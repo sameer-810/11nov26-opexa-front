@@ -1,5 +1,5 @@
 // Workflow Phase C: approved BOQ qty (once the MD approved the BOQ), delivered to site so far and still pending.
-export type BalanceRow = { workOrderItemId: string; serialNo: string; description: string; unit: string; boqQty: number; approvedBoqQty?: number | null; delivered?: number; pending?: number; requested: number; balance: number; tendered?: boolean; additionalStatus?: string | null };
+export type BalanceRow = { workOrderItemId: string; serialNo: string; description: string; unit: string; boqQty: number; approvedBoqQty?: number | null; delivered?: number; pending?: number; requested: number; approved?: number; ordered?: number; balance: number; tendered?: boolean; additionalStatus?: string | null };
 
 // Someone who may approve requests for a project; label = MD, Project Manager or their role.
 export type ApproverOption = { id: string; name: string; role: string; label: string };
@@ -48,7 +48,14 @@ export type Requisition = {
   deliveryAddress?: string;
   attachments?: Attachment[];
   neededBy: string | null;
-  status: 'pending_approval' | 'open' | 'rejected' | 'sent_back' | 'cancelled';
+  siteId?: string | null;
+  siteName?: string | null;
+  status: 'draft' | 'pending_approval' | 'open' | 'rejected' | 'sent_back' | 'cancelled';
+  // Additional material: the request it adds to, and why; on the original, the additional requests made later.
+  parentId?: string | null;
+  additionalReason?: string | null;
+  parent?: { id: string; number: string; status: string } | null;
+  additional?: { id: string; number: string; status: string; createdAt: string; reason: string }[];
   priority?: 'low' | 'normal' | 'high' | 'urgent';
   department?: string | null;
   cancelReason: string | null;
@@ -73,6 +80,9 @@ export type NewRequisition = {
   remarks?: string;
   priority?: 'low' | 'normal' | 'high' | 'urgent';
   department?: string;
+  draft?: boolean; // save without sending for approval
+  parentRequisitionId?: string;
+  additionalReason?: string;
 };
 
 export type TimelineEvent = {
@@ -88,6 +98,6 @@ export type TimelineEvent = {
 // One entry per line that would go past the BOQ (from the API's OVER_BOQ answer).
 export type OverBoqLine = { field: string; message: string; serialNo: string; boqQty: number; previouslyRequested: number; qtyRequested: number; overBy: number };
 
-export const REQ_STATUS_LABEL = { pending_approval: 'Waiting for approval', open: 'Open', rejected: 'Rejected', sent_back: 'Sent back', cancelled: 'Cancelled' } as const;
+export const REQ_STATUS_LABEL = { draft: 'Draft', pending_approval: 'Waiting for approval', open: 'Open', rejected: 'Rejected', sent_back: 'Sent back', cancelled: 'Cancelled' } as const;
 export const LINE_STATUS_LABEL = { approved: 'Approved', reduced: 'Reduced', rejected: 'Rejected' } as const;
 export const PURCHASE_LABEL = { 'to-order': 'To order', 'partly-ordered': 'Partly ordered', ordered: 'Ordered', received: 'Received at site', cancelled: 'Cancelled' } as const;

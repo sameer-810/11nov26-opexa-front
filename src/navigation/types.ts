@@ -18,8 +18,8 @@ export type RootStackParamList = {
   Boqs: undefined;
   BoqImport: { id: string; format?: 'sitc' | 'supply_installation' };
   Requisitions: { projectId?: string; overBoq?: string } | undefined;
-  NewRequisition: { projectId: string; requisitionId?: string; siteId?: string };
-  RequisitionDetail: { id: string; justCreated?: boolean; attachFailed?: number };
+  NewRequisition: { projectId: string; requisitionId?: string; siteId?: string; parentId?: string };
+  RequisitionDetail: { id: string; justCreated?: boolean; draftSaved?: boolean; attachFailed?: number };
   MaterialReceived: { requisitionId: string };
   Challans: { projectId?: string } | undefined;
   ChallanDetail: { id: string; justCreated?: boolean; attachFailed?: number };

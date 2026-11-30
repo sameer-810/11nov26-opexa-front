@@ -57,6 +57,7 @@ export function ExtraMaterialLines({ value, onChange }: { value: ExtraLine[]; on
   return (
     <View style={styles.box} testID="extra-lines">
       <Text style={styles.title}>Material not in the BOQ (not billed)</Text>
+      <Text style={styles.muted}>Search the material list, or add a material that is not in it: the purchaser checks and standardises new materials before buying.</Text>
       {value.map((v, i) => (
         <View key={v.materialId} style={styles.line} testID={`extra-line-${i}`}>
           <View style={styles.row}>
@@ -65,7 +66,7 @@ export function ExtraMaterialLines({ value, onChange }: { value: ExtraLine[]; on
             <Button title="Remove" variant="ghost" onPress={() => onChange(value.filter((_, j) => j !== i))} />
           </View>
           <View style={styles.row}>
-            <View style={styles.qty}><TextField label={`Quantity (${v.unit})`} value={v.qty} onChangeText={(q) => update(i, { qty: q })} keyboardType="decimal-pad" testID={`extra-qty-${i}`} /></View>
+            <View style={styles.qty}><TextField label={`Execution / extra quantity (${v.unit})`} value={v.qty} onChangeText={(q) => update(i, { qty: q })} keyboardType="decimal-pad" testID={`extra-qty-${i}`} /></View>
             <View style={styles.flex}><TextField label="Specification (optional)" value={v.specification} onChangeText={(t) => update(i, { specification: t })} maxLength={500} testID={`extra-spec-${i}`} /></View>
           </View>
         </View>
@@ -99,7 +100,7 @@ export function ExtraMaterialLines({ value, onChange }: { value: ExtraLine[]; on
             </View>
           ) : <Button title="Not in the list? Add a new material" variant="ghost" onPress={() => setAdding(true)} testID="extra-new-open" />}
         </View>
-      ) : <Button title="Add material not in the BOQ" variant="outline" onPress={() => setOpen(true)} testID="extra-open" />}
+      ) : <Button title="+ Add material not in the BOQ" variant="outline" onPress={() => setOpen(true)} testID="extra-open" />}
     </View>
   );
 }

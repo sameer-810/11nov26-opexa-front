@@ -13,6 +13,8 @@ export type PendingApproval = {
 export type ApprovalLine = {
   id: string; serialNo: string; description: string; unit: string; qtyRequested: number; qtyApproved: number; overBy: number;
   specification?: string; inBoq?: boolean; newMaterial?: boolean; status?: 'approved' | 'reduced' | 'rejected' | null; rejectReason?: string | null;
+  // When the request was raised: BOQ, requested before and the balance left; boq / package (extra for a BOQ line) / non_boq.
+  boqQty?: number; previouslyRequested?: number; balance?: number; reason?: string | null; kind?: 'boq' | 'package' | 'non_boq';
 };
 // Per-line decision on a material request: approve (possibly less) or reject with a reason.
 export type LineDecision = { lineId: string; qtyApproved?: number; reject?: boolean; rejectReason?: string };
@@ -23,7 +25,7 @@ export type ApprovalDetail = PendingApproval & {
     expenseId?: string; number?: string | null; amount?: number; category?: string; date?: string; billNo?: string;
     projectName?: string | null; projectCode?: string | null; employee?: { id: string | null; name: string | null } | null;
     priority?: string; department?: string | null; note?: string; lines?: ApprovalLine[];
-    requisitionId?: string; neededBy?: string | null; deliveryAddress?: string; attachments?: { id: string; name: string; contentType: string; size: number }[];
+    requisitionId?: string; parent?: { id: string; number: string } | null; additionalReason?: string | null; neededBy?: string | null; deliveryAddress?: string; attachments?: { id: string; name: string; contentType: string; size: number }[];
     justification?: string; allocations?: { serialNo: string | null; description: string | null; unit: string | null; vendorName: string | null; qty: number; rate: number; amount: number; lowest: boolean }[];
     reason?: string; changes?: { field: string; from: unknown; to: unknown }[];
     // Over-receipt (Q15): the extra quantity held on a lot, waiting for this decision.

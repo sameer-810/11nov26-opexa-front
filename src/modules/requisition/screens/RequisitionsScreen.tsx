@@ -67,8 +67,9 @@ export function RequisitionsScreen({ navigation, route }: Props) {
               <View style={styles.top}>
                 <Text style={styles.number}>{r.number}</Text>
                 <View style={styles.chips}>
+                  {r.parentId ? <StatusChip label="Additional" tone="info" /> : null}
                   {r.overBoq ? <StatusChip label="Over BOQ" tone="danger" /> : null}
-                  <StatusChip label={REQ_STATUS_LABEL[r.status] ?? r.status} tone={r.status === 'open' ? 'info' : r.status === 'pending_approval' ? 'warning' : r.status === 'cancelled' ? 'neutral' : 'danger'} />
+                  <StatusChip label={REQ_STATUS_LABEL[r.status] ?? r.status} tone={r.status === 'open' ? 'info' : r.status === 'pending_approval' ? 'warning' : r.status === 'cancelled' || r.status === 'draft' ? 'neutral' : 'danger'} />
                 </View>
               </View>
               <Text style={styles.title}>{r.projectCode} · {r.projectName}</Text>

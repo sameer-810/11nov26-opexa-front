@@ -144,6 +144,7 @@ export function ApprovalsScreen({ navigation }: Props) {
             {tab === 'completed' ? null : open?.id === item.id ? (
               <View style={styles.gap}>
                 <Details d={open.details} onOpenLp={(lpId) => navigation.navigate('LocalPurchaseDetail', { id: lpId })} />
+                {open.details?.parent ? <Text style={styles.text} testID="approval-additional">Additional material for {open.details.parent.number}{open.details.additionalReason ? `. Why: ${open.details.additionalReason}` : ''}</Text> : null}
                 {open.details?.kind === 'requisition' && open.details.requisitionId ? <StockAvailabilityPanel requisitionId={open.details.requisitionId} /> : null}
                 {open.details?.lines ? <RequisitionLineDecisions lines={open.details.lines} drafts={drafts} onChange={(lineId, d) => setDrafts((x) => ({ ...x, [lineId]: d }))} /> : null}
                 {open.details?.requisitionId && open.details.attachments?.length ? <AttachmentList items={open.details.attachments} onError={setProblem} fetchFile={(a) => requisitionApi.downloadAttachment(open.details?.requisitionId ?? '', a)} /> : null}

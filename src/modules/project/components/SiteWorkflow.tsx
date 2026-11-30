@@ -16,7 +16,7 @@ const MARK: Record<WorkflowStep['status'], { text: string; color: string; bg: st
   done: { text: 'Done', color: '#166534', bg: '#DCFCE7' },
   active: { text: 'In progress', color: '#92400E', bg: '#FEF3C7' },
   todo: { text: 'Not started', color: '#334155', bg: '#F1F5F9' },
-  none: { text: 'Not needed', color: '#64748B', bg: '#F8FAFC' },
+  none: { text: 'Not needed', color: '#334155', bg: '#F8FAFC' },
 };
 
 // The site's 12 workflow steps: what is done, what is being worked on, who acts, and the next actions this person

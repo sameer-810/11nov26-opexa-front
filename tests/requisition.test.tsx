@@ -28,8 +28,9 @@ describe('Phase 4 - Material request (engineer)', () => {
   test('within the balance: sent and shown with its number', async () => {
     const api = setup();
     await openNewRequest();
-    expect(screen.getByTestId('req-item-1')).toHaveTextContent(/balance 8/);
+    expect(screen.getByTestId('req-balance-1')).toHaveTextContent(/Available BOQ balance\s*8/);
     await fireEvent.changeText(screen.getByTestId('req-qty-1'), '5');
+    await fireEvent.press(screen.getByTestId('req-review-open'));
     await fireEvent.press(screen.getByTestId('req-submit'));
     expect(await screen.findByTestId('req-created')).toBeTruthy();
     expect(screen.getByTestId('req-line-1')).toHaveTextContent(/5/);
@@ -39,8 +40,9 @@ describe('Phase 4 - Material request (engineer)', () => {
   test('nothing entered: asks for a quantity and sends nothing', async () => {
     const api = setup();
     await openNewRequest();
-    await fireEvent.press(screen.getByTestId('req-submit'));
+    await fireEvent.press(screen.getByTestId('req-review-open'));
     expect(screen.getByTestId('req-error')).toHaveTextContent(/at least one item/);
+    expect(screen.queryByTestId('req-submit')).toBeNull();
     expect(api.reqs).toHaveLength(0);
   });
 
@@ -48,7 +50,8 @@ describe('Phase 4 - Material request (engineer)', () => {
     const api = setup();
     await openNewRequest();
     await fireEvent.changeText(screen.getByTestId('req-qty-1'), '10');
-    expect(screen.getByTestId('req-item-1')).toHaveTextContent(/2 extra/);
+    expect(screen.getByTestId('req-exceed-1')).toHaveTextContent(/2 \w+ over the BOQ balance/);
+    await fireEvent.press(screen.getByTestId('req-review-open'));
     await fireEvent.press(screen.getByTestId('req-submit'));
     const warn = await screen.findByTestId('over-boq-warning');
     expect(warn).toHaveTextContent(/BOQ 8, already requested 0, now 10/);
@@ -67,11 +70,12 @@ describe('Phase 4 - Material request (engineer)', () => {
     const api = setup();
     await openNewRequest();
     await fireEvent.changeText(screen.getByTestId('req-qty-1'), '10');
+    await fireEvent.press(screen.getByTestId('req-review-open'));
     await fireEvent.press(screen.getByTestId('req-submit'));
     await screen.findByTestId('over-boq-warning');
     await fireEvent.press(screen.getByTestId('over-cancel'));
     expect(screen.queryByTestId('over-boq-warning')).toBeNull();
-    expect(screen.getByTestId('req-submit')).toBeTruthy();
+    expect(screen.getByTestId('req-review-open')).toBeTruthy();
     expect(api.reqs).toHaveLength(0);
   });
 });

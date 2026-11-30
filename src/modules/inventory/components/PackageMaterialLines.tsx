@@ -8,7 +8,7 @@ import { colors, radius, spacing } from '../../../shared/designSystem';
 import { inventoryApi } from '../api/inventoryApi';
 import type { Material } from '../types';
 
-export type PackageLine = { workOrderItemId: string; materialId: string; label: string; qty: string; extraWorkItemId?: string };
+export type PackageLine = { workOrderItemId: string; materialId: string; label: string; unit?: string; qty: string; extraWorkItemId?: string };
 type BoqOption = { workOrderItemId: string; serialNo: string; description: string; tendered?: boolean; additionalStatus?: string | null };
 const NOT_BILLED = '';
 
@@ -32,17 +32,17 @@ export function PackageMaterialLines({ boq, value, onChange }: { boq: BoqOption[
     if (!parent) return;
     const item = boq.find((b) => b.workOrderItemId === parent);
     if (value.some((v) => v.workOrderItemId === parent && v.materialId === m.id)) return;
-    onChange([...value, { workOrderItemId: parent, materialId: m.id, label: `${m.name} (${m.unit}) for S.No ${item?.serialNo}`, qty: '' }]);
+    onChange([...value, { workOrderItemId: parent, materialId: m.id, label: `${m.name} (${m.unit}) for S.No ${item?.serialNo}`, unit: m.unit, qty: '' }]);
   };
 
   return (
     <View style={styles.box} testID="package-lines">
-      <Text style={styles.title}>Extra material for package items</Text>
-      <Text style={styles.muted}>For items the BOQ does not list, e.g. copper pipe and insulation for a ductable AC. They are bought against the BOQ line you choose and count in that line's cost. To bill one to the client, link it to an approved extra-work item.</Text>
+      <Text style={styles.title}>Extra material for a BOQ item (not listed separately)</Text>
+      <Text style={styles.muted}>Material a combined BOQ item needs but the BOQ does not list: insulation sleeves, fasteners, nuts and bolts, washers, clamps, saddles, support rods. It is bought against the BOQ item you choose and counts in its cost; the BOQ quantity and rate do not change. To bill one to the client, link it to an approved extra-work item.</Text>
       {value.map((v, i) => (
         <View key={`${v.workOrderItemId}-${v.materialId}`} style={styles.row}>
           <Text style={[styles.item, styles.flex]}>{v.label}</Text>
-          <TextField label="Quantity" value={v.qty} onChangeText={(q) => onChange(value.map((x, j) => (j === i ? { ...x, qty: q } : x)))} keyboardType="decimal-pad" testID={`pkg-qty-${i}`} />
+          <TextField label={`Execution / extra quantity${v.unit ? ` (${v.unit})` : ''}`} value={v.qty} onChangeText={(q) => onChange(value.map((x, j) => (j === i ? { ...x, qty: q } : x)))} keyboardType="decimal-pad" testID={`pkg-qty-${i}`} />
           <Button title="Remove" variant="ghost" onPress={() => onChange(value.filter((_, j) => j !== i))} />
           {extraWork.length ? <ChoiceChips label="Billed to the client?" options={billVia} value={v.extraWorkItemId ?? NOT_BILLED} onChange={(x) => onChange(value.map((y, j) => (j === i ? { ...y, extraWorkItemId: x || undefined } : y)))} testID={`pkg-bill-${i}`} /> : null}
         </View>
@@ -60,7 +60,7 @@ export function PackageMaterialLines({ boq, value, onChange }: { boq: BoqOption[
             {!materials.length ? <Text style={styles.muted}>No materials found. Ask the store to add it to the material list.</Text> : null}
           </View>
         </View>
-      ) : <Button title="Add extra material" variant="outline" onPress={() => setOpen(true)} testID="pkg-open" />}
+      ) : <Button title="+ Add extra material for a BOQ item" variant="outline" onPress={() => setOpen(true)} testID="pkg-open" />}
     </View>
   );
 }

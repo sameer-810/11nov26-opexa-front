@@ -26,6 +26,7 @@ test('Phase C - the engineer sends the material request to the project manager',
   await fireEvent.changeText(await screen.findByTestId('req-qty-1'), '10');
   expect(await screen.findByTestId('req-approver-')).toHaveTextContent('Company approval rules');
   await fireEvent.press(screen.getByTestId('req-approver-pm'));
+  await fireEvent.press(screen.getByTestId('req-review-open'));
   await fireEvent.press(screen.getByTestId('req-submit'));
   await waitFor(() => expect(api.reqs).toHaveLength(1));
   expect(api.reqs[0].approverId).toBe('pm');
@@ -34,8 +35,11 @@ test('Phase C - the engineer sends the material request to the project manager',
 test('Phase C - each BOQ line shows delivered and pending, and the total requested with this request', async () => {
   const row = { workOrderItemId: 'i1', serialNo: '1', description: 'Copper pipe', unit: 'RMT', boqQty: 100, approvedBoqQty: 100, requested: 60, delivered: 45, pending: 15, balance: 40 };
   await render(<BoqLines rows={[row]} value={{ i1: { qty: '50', specification: '' } }} onChange={jest.fn()} />);
-  expect(screen.getByTestId('req-progress-1')).toHaveTextContent('delivered 45 · pending 15 · total requested with this 110');
-  expect(screen.getByTestId('req-item-1')).toHaveTextContent(/More than the balance: 10 extra/);
+  expect(screen.getByTestId('req-delivered-1')).toHaveTextContent(/Delivered\s*45 RMT/);
+  expect(screen.getByTestId('req-pending-1')).toHaveTextContent(/Pending delivery\s*15 RMT/);
+  expect(screen.getByTestId('req-requested-1')).toHaveTextContent(/Requested before\s*60 RMT/);
+  expect(screen.getByTestId('req-balance-1')).toHaveTextContent(/Available BOQ balance\s*40 RMT/);
+  expect(screen.getByTestId('req-exceed-1')).toHaveTextContent('10 RMT over the BOQ balance: needs a BOQ variation');
 });
 
 test('Phase C - the approver forwards to another approver with a reason', async () => {

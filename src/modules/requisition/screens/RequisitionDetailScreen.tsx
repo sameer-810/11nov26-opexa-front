@@ -26,7 +26,7 @@ import { StockAvailabilityPanel } from '../../stockPlan/StockAvailabilityPanel';
 type Props = NativeStackScreenProps<RootStackParamList, 'RequisitionDetail'>;
 
 export function RequisitionDetailScreen({ navigation, route }: Props) {
-  const { id, justCreated, attachFailed } = route.params;
+  const { id, justCreated, draftSaved, attachFailed } = route.params;
   const { user } = useAuth();
   const [req, setReq] = useState<Requisition | null>(null);
   const [challans, setChallans] = useState<DeliveryChallan[]>([]);
@@ -52,7 +52,10 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
   if (loadError) return <AppScreen title="Material request" onBack={() => navigation.navigate('Dashboard')}><ErrorState message={loadError} onRetry={load} /></AppScreen>;
   if (!req) return <AppScreen title="Material request" onBack={() => navigation.navigate('Dashboard')}><ActivityIndicator /></AppScreen>;
 
-  const canCancel = req.status === 'open' && (req.raisedBy.id === user?.id || can(user, PERMS.PROJECT_MANAGE));
+  const mine = req.raisedBy.id === user?.id;
+  const canCancel = (req.status === 'open' && (mine || can(user, PERMS.PROJECT_MANAGE))) || (req.status === 'draft' && mine);
+  // More material found after sending: a new request linked to this one (this one is never changed).
+  const canAddMore = ['pending_approval', 'open'].includes(req.status) && can(user, PERMS.REQUISITION_CREATE);
   // Site / store staff record material received on an approved request (Q7).
   const canReceive = req.status === 'open' && [PERMS.PROJECT_MANAGE, PERMS.STORE_MANAGE, PERMS.RECEIVING_RECORD].some((p) => can(user, p)) && req.lines.some((l) => (l.receivable ?? 0) > 0);
   // Purchaser, store, managers and approvers see the stock position (Q13); the purchaser / store act on it.
@@ -95,6 +98,35 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
           <Text style={styles.okText}>Request sent. The purchaser has been notified.</Text>
         </View>
       ) : null}
+      {draftSaved ? (
+        <View style={styles.ok} testID="req-draft-saved">
+          <Text style={styles.okText}>Draft saved. It is not sent yet: finish it and send it when ready.</Text>
+        </View>
+      ) : null}
+      {req.status === 'draft' && mine ? (
+        <View style={styles.backBox} testID="req-draft-box">
+          <Text style={styles.backText}>Draft: not sent for approval, and only you can see it. It holds no BOQ balance until it is sent.</Text>
+          <Button title="Continue and send" onPress={() => navigation.navigate('NewRequisition', { projectId: req.projectId, requisitionId: req.id })} testID="req-continue-draft" style={styles.self} />
+        </View>
+      ) : null}
+      {req.parent ? (
+        <View style={styles.linkBox} testID="req-parent">
+          <Text style={styles.linkText}>Additional material for <Text style={styles.link} onPress={() => navigation.push('RequisitionDetail', { id: req.parent?.id ?? '' })}>{req.parent.number}</Text>{req.additionalReason ? `. Why: ${req.additionalReason}` : ''}</Text>
+        </View>
+      ) : null}
+      {req.additional?.length ? (
+        <View style={styles.linkBox} testID="req-additional-list">
+          <Text style={styles.linkTitle}>Additional requests linked to this one</Text>
+          {req.additional.map((a) => (
+            <Text key={a.id} style={styles.linkText} testID={`req-additional-${a.number}`}>
+              <Text style={styles.link} onPress={() => navigation.push('RequisitionDetail', { id: a.id })}>{a.number}</Text> · {REQ_STATUS_LABEL[a.status as keyof typeof REQ_STATUS_LABEL] ?? a.status} · {formatDateTime(a.createdAt)}{a.reason ? ` · ${a.reason}` : ''}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+      {canAddMore ? (
+        <Button title="+ Add additional material" variant="outline" onPress={() => navigation.navigate('NewRequisition', { projectId: req.projectId, parentId: req.id })} testID="req-add-more" style={styles.self} />
+      ) : null}
       {attachFailed ? <ErrorBanner message="The request was saved, but some attachments could not be uploaded." testID="req-attach-failed" /> : null}
       <View style={styles.info} testID="req-info">
         {req.deliveryAddress ? <Text style={styles.note}>Deliver to: {req.deliveryAddress}</Text> : null}
@@ -118,17 +150,17 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
       <ScrollView horizontal>
         <View style={styles.table}>
           <View style={[styles.tr, styles.head]}>
-            {['S.No', 'Item', 'Unit', 'BOQ', 'Earlier', 'This request', 'Approved', 'Over BOQ', 'Ordered', 'Dispatched', 'Received', 'Pending'].map((h, i) => (
+            {['S.No', 'Item', 'Unit', 'BOQ qty', 'Requested before', 'This request', 'Approved', 'Over BOQ', 'Ordered', 'Dispatched', 'Received', 'Pending'].map((h, i) => (
               <Text key={h} style={[styles.th, { width: W[i] }, i > 2 && styles.right]}>{h}</Text>
             ))}
           </View>
           {req.lines.map((l) => (
-            <View key={l.id} style={[styles.tr, l.overBy > 0 && styles.overRow, l.status === 'rejected' && styles.rejectedRow]} testID={`req-line-${l.serialNo}`}>
+            <View key={l.id} style={[styles.tr, l.billable === false && styles.extraRow, l.overBy > 0 && styles.overRow, l.status === 'rejected' && styles.rejectedRow]} testID={`req-line-${l.serialNo}`}>
               <Text style={[styles.td, { width: W[0] }]}>{l.serialNo}</Text>
               <View style={{ width: W[1], padding: 8, gap: 2 }}>
                 <Text style={styles.tdText}>{l.description}</Text>
                 <View style={styles.row}>
-                  {!l.workOrderItemId ? <StatusChip label="Not in BOQ" tone="neutral" /> : null}
+                  {!l.workOrderItemId ? <StatusChip label="Extra / non-BOQ" tone="warning" testID={`req-extra-${l.serialNo}`} /> : l.billable === false ? <StatusChip label={`Extra for BOQ ${l.serialNo}`} tone="warning" /> : null}
                   {l.newMaterial ? <StatusChip label="New – verify" tone="warning" testID={`req-new-${l.serialNo}`} /> : null}
                   {l.status ? <StatusChip label={LINE_STATUS_LABEL[l.status]} tone={l.status === 'rejected' ? 'danger' : l.status === 'reduced' ? 'warning' : 'success'} testID={`req-line-status-${l.serialNo}`} /> : null}
                 </View>
@@ -169,7 +201,7 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
       ) : null}
       <AttachmentList items={req.attachments ?? []} onError={setError} fetchFile={(a) => requisitionApi.downloadAttachment(req.id, a)} />
       {error ? <ErrorBanner message={error} /> : null}
-      {canCancel && !cancelling ? <Button title="Cancel this request" variant="outline" onPress={() => setCancelling(true)} testID="req-cancel" style={styles.self} /> : null}
+      {canCancel && !cancelling ? <Button title={req.status === 'draft' ? 'Discard draft' : 'Cancel this request'} variant="outline" onPress={() => setCancelling(true)} testID="req-cancel" style={styles.self} /> : null}
       {cancelling ? (
         <View style={styles.cancelBox}>
           <TextField label="Why cancel?" value={reason} onChangeText={(v) => { setReason(v); setReasonError(''); }} error={reasonError} testID="req-cancel-reason" />
@@ -196,6 +228,11 @@ const styles = StyleSheet.create({
   tr: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.border, alignItems: 'center' },
   head: { backgroundColor: colors.surfaceAlt },
   overRow: { backgroundColor: '#FEF2F2' },
+  extraRow: { backgroundColor: '#FFFBEB' },
+  linkBox: { gap: 4, borderWidth: 1, borderColor: '#93C5FD', backgroundColor: '#EFF6FF', borderRadius: radius.lg, padding: spacing.md },
+  linkTitle: { fontSize: 14, fontWeight: '700', color: '#1E3A8A' },
+  linkText: { fontSize: 14, color: '#1E3A8A' },
+  link: { color: colors.primary, fontWeight: '700', textDecorationLine: 'underline' },
   rejectedRow: { backgroundColor: '#F8FAFC', opacity: 0.8 },
   info: { gap: 2 },
   backBox: { gap: spacing.sm, borderWidth: 1, borderColor: '#FCD34D', backgroundColor: '#FFFBEB', borderRadius: radius.lg, padding: spacing.md },

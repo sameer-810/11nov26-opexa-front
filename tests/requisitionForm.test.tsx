@@ -50,10 +50,11 @@ describe('1B - Material request form', () => {
     await fireEvent.changeText(screen.getByTestId('extra-qty-1'), '100');
 
     await fireEvent.changeText(screen.getByTestId('req-needed-by'), '15-12-2026');
-    await fireEvent.press(screen.getByTestId('req-submit'));
+    await fireEvent.press(screen.getByTestId('req-review-open'));
     expect(screen.getByTestId('req-error')).toHaveTextContent(/YYYY-MM-DD/);
     await fireEvent.changeText(screen.getByTestId('req-needed-by'), '2026-12-15');
     await fireEvent.changeText(screen.getByTestId('req-note'), 'For floor 3');
+    await fireEvent.press(screen.getByTestId('req-review-open'));
     await fireEvent.press(screen.getByTestId('req-submit'));
 
     expect(await screen.findByTestId('req-created')).toBeTruthy();
@@ -88,6 +89,7 @@ describe('1B - Material request form', () => {
     await waitFor(() => expect(screen.getByTestId('req-qty-1').props.value).toBe('5'));
     expect(screen.getByTestId('req-address').props.value).toBe('Gate 2');
     await fireEvent.changeText(screen.getByTestId('req-qty-1'), '4');
+    await fireEvent.press(screen.getByTestId('req-review-open'));
     await fireEvent.press(screen.getByTestId('req-submit'));
     expect(await screen.findByTestId('req-created')).toBeTruthy();
     expect(api.reqs[0]).toMatchObject({ status: 'pending_approval', deliveryAddress: 'Gate 2' });
@@ -141,6 +143,7 @@ test('Phase 2 access - with two sites the engineer picks the site; the address f
   await fireEvent.press(await screen.findByText('Tower B'));
   await waitFor(() => expect(screen.getByTestId('req-address').props.value).toBe('Tower B gate 2, Worli'));
   await fireEvent.changeText(screen.getByTestId('req-qty-1'), '2');
+  await fireEvent.press(screen.getByTestId('req-review-open'));
   await fireEvent.press(screen.getByTestId('req-submit'));
   expect(await screen.findByTestId('req-created')).toBeTruthy();
   expect(api.reqs[0]).toMatchObject({ siteId: 'sB', deliveryAddress: 'Tower B gate 2, Worli' });

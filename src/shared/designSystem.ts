@@ -3,7 +3,7 @@ export const colors = {
   primaryDark: '#0A3FA8',
   accent: '#00B8D9',
   text: '#0F172A',
-  textMuted: '#475569',
+  textMuted: '#1E293B', // secondary text: dark enough to read easily (was grey #475569)
   border: '#E2E8F0',
   surface: '#FFFFFF',
   surfaceAlt: '#F1F5F9',
@@ -18,7 +18,7 @@ export const glass = {
   panel: 'rgba(255,255,255,0.62)',
   panelBorder: 'rgba(255,255,255,0.9)',
   ink: '#1E1B4B',
-  inkMuted: '#6B6F8E',
+  inkMuted: '#25284A', // secondary text on glass panels (was grey #6B6F8E)
   line: 'rgba(99,102,241,0.12)',
   indigo: '#5B5BEF',
   violet: '#8B5CF6',

@@ -202,7 +202,8 @@ export function BoqItemForm({ initial, format = 'sitc', suggestedSerial, onSave,
 const qtyText = (v: number | null | undefined) => (v === null || v === undefined ? '—' : formatNumber(v));
 
 const styles = StyleSheet.create({
-  box: { borderWidth: 1, borderColor: colors.primary, borderRadius: radius.lg, padding: spacing.md, gap: spacing.md, backgroundColor: '#F8FAFF' },
+  // zIndex: the Unit list hangs below the box, so the whole box must sit above the BOQ table that follows it.
+  box: { position: 'relative', zIndex: 50, borderWidth: 1, borderColor: colors.primary, borderRadius: radius.lg, padding: spacing.md, gap: spacing.md, backgroundColor: '#F8FAFF' },
   title: { fontSize: 17, fontWeight: '700', color: colors.text },
   table: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, overflow: 'hidden', backgroundColor: colors.surface },
   row: { flexDirection: 'row', alignItems: 'stretch' },
@@ -215,7 +216,7 @@ const styles = StyleSheet.create({
   error: { fontSize: 13, color: colors.danger },
   select: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   selectText: { fontSize: 14, color: colors.text },
-  placeholder: { fontSize: 14, color: '#94A3B8' },
+  placeholder: { fontSize: 14, color: '#475569' },
   // Floats over the content below (like a native select) instead of pushing it down.
   tableWrap: { position: 'relative', zIndex: 20 },
   menu: { position: 'absolute', zIndex: 30, borderWidth: 1, borderColor: colors.border, borderRadius: 6, backgroundColor: colors.surface, paddingVertical: 2, boxShadow: '0px 6px 16px rgba(15,23,42,0.16)' },

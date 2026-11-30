@@ -50,6 +50,7 @@ describe('Phase 4 - package material on a material request (engineer)', () => {
     await fireEvent.press(screen.getByTestId('pkg-parent-i1'));
     await fireEvent.press(await screen.findByTestId('pkg-mat-MAT-00001'));
     await fireEvent.changeText(screen.getByTestId('pkg-qty-0'), '120');
+    await fireEvent.press(screen.getByTestId('req-review-open'));
     await fireEvent.press(screen.getByTestId('req-submit'));
     await screen.findByTestId('requisition-detail-screen');
     expect(api.reqs[0].lines).toEqual([expect.objectContaining({ billable: false, materialId: 'm1', qtyRequested: 120 })]);
@@ -75,6 +76,7 @@ describe('Phase 4 - package material on a material request (engineer)', () => {
     expect(screen.getByTestId('pkg-bill-0-a1')).toBeTruthy();
     expect(screen.queryByTestId('pkg-bill-0-a2')).toBeNull();
     await fireEvent.press(screen.getByTestId('pkg-bill-0-a1'));
+    await fireEvent.press(screen.getByTestId('req-review-open'));
     await fireEvent.press(screen.getByTestId('req-submit'));
     await screen.findByTestId('requisition-detail-screen');
     expect(api.reqs[0].lines).toEqual([expect.objectContaining({ billable: false, materialId: 'm1', qtyRequested: 30, extraWorkItemId: 'a1' })]);

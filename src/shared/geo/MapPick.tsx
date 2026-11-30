@@ -6,13 +6,14 @@ type Props = { lat: number | null; lng: number | null; onPick: (lat: number, lng
 
 const MUMBAI = { lat: 19.076, lng: 72.8777 };
 
-// OpenStreetMap + Leaflet in a sandboxed frame. Tap or drag the pin; the page and the frame talk by postMessage.
+// OpenStreetMap + Leaflet in a frame. allow-same-origin lets the frame send the app's address as Referer, which the
+// OSM tile policy requires (without it tiles come back "Access blocked"); Leaflet is pinned by its integrity hash. Tap or drag the pin; the page and the frame talk by postMessage.
 const page = (lat: number, lng: number, pin: boolean) => `<!doctype html><html><head><meta charset="utf-8">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <style>html,body,#m{height:100%;margin:0}</style></head><body><div id="m"></div><script>
 var map = L.map('m').setView([${lat}, ${lng}], ${pin ? 16 : 11});
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, referrerPolicy: 'strict-origin-when-cross-origin', attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
 var pin = null;
 function place(lat, lng) {
   if (!pin) { pin = L.marker([lat, lng], { draggable: true }).addTo(map); pin.on('dragend', function () { var p = pin.getLatLng(); send(p.lat, p.lng); }); }
@@ -53,7 +54,7 @@ export function MapPick({ lat, lng, onPick, testID }: Props) {
       ref={frame}
       title="Site location map"
       srcDoc={doc}
-      sandbox="allow-scripts"
+      sandbox="allow-scripts allow-same-origin"
       data-testid={testID}
       onLoad={() => { if (has) frame.current?.contentWindow?.postMessage({ type: 'opexa-map-set', lat, lng }, '*'); }}
       style={{ width: '100%', height: 320, border: `1px solid ${colors.border}`, borderRadius: 12 }}

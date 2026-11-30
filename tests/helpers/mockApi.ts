@@ -180,15 +180,15 @@ export function installMockApi() {
       if (missing.length) {
         return fail(422, 'OVER_BOQ', 'Some items go beyond the work order (BOQ).', missing.map((l: { workOrderItemId: string; serialNo: string; boqQty: number; previouslyRequested: number; qtyRequested: number; overBy: number }) => ({ field: l.workOrderItemId, message: 'over', serialNo: l.serialNo, boqQty: l.boqQty, previouslyRequested: l.previouslyRequested, qtyRequested: l.qtyRequested, overBy: l.overBy })));
       }
-      const header = { approverId: body.approverId ?? null, siteId: body.siteId ?? null, note: body.remarks ?? body.note ?? '', remarks: body.remarks ?? body.note ?? '', deliveryAddress: body.deliveryAddress ?? '', neededBy: body.neededBy ?? null, overBoq: lines.some((l: { overBy: number }) => l.overBy > 0), lines };
+      const header = { approverId: body.approverId ?? null, siteId: body.siteId ?? null, note: body.remarks ?? body.note ?? '', remarks: body.remarks ?? body.note ?? '', deliveryAddress: body.deliveryAddress ?? '', neededBy: body.neededBy ?? null, parentId: body.parentRequisitionId ?? null, additionalReason: body.additionalReason ?? null, overBoq: lines.some((l: { overBy: number }) => l.overBy > 0), lines };
       if (editReq) {
         const r = reqs.find((x) => x.id === editReq[1]);
-        if (r.status !== 'sent_back') return fail(409, 'NOT_SENT_BACK', 'Only a request sent back for changes can be edited and resubmitted');
-        Object.assign(r, header, { status: 'pending_approval' });
+        if (!['sent_back', 'draft'].includes(r.status)) return fail(409, 'NOT_SENT_BACK', 'Only a draft or a request sent back for changes can be edited');
+        Object.assign(r, header, { status: body.draft ? 'draft' : 'pending_approval', parentId: r.parentId });
         r.timeline.push({ type: 'resubmitted', at: new Date().toISOString(), by: { id: me.id, name: me.name, role: me.role }, comment: '' });
         return ok(withProgress(r));
       }
-      const r = { id: `r${reqs.length + 1}`, number: `MR-000${reqs.length + 1}`, projectId: newReq![1], projectName: 'Worli', projectCode: 'P-001', raisedBy: { id: me.id, name: me.name }, ...header, status: 'open', cancelReason: null, createdAt: new Date().toISOString(), attachments: [], timeline: [{ type: 'created', at: new Date().toISOString(), by: { id: me.id, name: me.name, role: me.role }, comment: '' }] };
+      const r = { id: `r${reqs.length + 1}`, number: `MR-000${reqs.length + 1}`, projectId: newReq![1], projectName: 'Worli', projectCode: 'P-001', raisedBy: { id: me.id, name: me.name }, ...header, status: body.draft ? 'draft' : 'open', cancelReason: null, createdAt: new Date().toISOString(), attachments: [], timeline: [{ type: 'created', at: new Date().toISOString(), by: { id: me.id, name: me.name, role: me.role }, comment: '' }] };
       reqs.push(r);
       return ok(r, 201);
     }
@@ -199,7 +199,11 @@ export function installMockApi() {
     if (approvalOne && approvalOne[2] && method === 'POST') { const a = approvals.find((x) => x.id === approvalOne[1]); a.acted = body; return ok(a); }
     if (approvalOne) return ok(approvals.find((x) => x.id === approvalOne[1]));
     const oneReq = path.match(/^\/requisitions\/([^/]+)$/);
-    if (oneReq) return ok(withProgress(reqs.find((r) => r.id === oneReq[1])));
+    if (oneReq) {
+      const r = reqs.find((x) => x.id === oneReq[1]);
+      const p = reqs.find((x) => x.id === r.parentId);
+      return ok({ ...withProgress(r), parent: p ? { id: p.id, number: p.number, status: p.status } : null, additional: reqs.filter((x) => x.parentId === r.id).map((x) => ({ id: x.id, number: x.number, status: x.status, createdAt: x.createdAt, reason: x.additionalReason ?? '' })) });
+    }
     if (path.startsWith('/requisitions')) return ok(reqs.map(withProgress));
     const buyer = perms(me).includes('purchase.manage');
     if (path === '/vendors') {
