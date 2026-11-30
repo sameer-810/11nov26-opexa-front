@@ -10,6 +10,7 @@ import { TextField } from '../../../shared/ui/TextField';
 import { projectApi } from '../../project/api/projectApi';
 import { inventoryApi } from '../api/inventoryApi';
 import { s, useAction, useData } from '../ui';
+import { SitePicker } from '../../project/components/SitePicker';
 
 // Material issued to subcontractors / staff (from a warehouse, or package material from a site),
 // then returned or confirmed as consumed.
@@ -22,13 +23,15 @@ export function IssuesTab() {
   const { busy, problem, run } = useAction(() => void reload());
   const [fromKind, setFromKind] = useState<'warehouse' | 'site'>('warehouse');
   const [from, setFrom] = useState('');
+  const [fromSite, setFromSite] = useState('');
   const [kind, setKind] = useState<'subcontractor' | 'employee' | 'other'>('subcontractor');
   const [who, setWho] = useState('');
   const [qtys, setQtys] = useState<Record<string, string>>({});
   const [settle, setSettle] = useState<Record<string, string>>({});
   if (error) return <ErrorState message={error} onRetry={reload} />;
   if (!data) return null;
-  const avail = data.stock.filter((r) => r.location.kind === fromKind && r.location.id === from && r.available > 0);
+  // Site stock is per site (Phase 3): only what is at the chosen site can be issued from it.
+  const avail = data.stock.filter((r) => r.location.kind === fromKind && r.location.id === from && (fromKind !== 'site' || !fromSite || r.location.siteId === fromSite) && r.available > 0);
   return (
     <View style={s.list} testID="issues-tab">
       {problem ? <ErrorBanner message={problem} /> : null}
@@ -36,11 +39,12 @@ export function IssuesTab() {
         <Text style={s.title}>Issue material</Text>
         <Text style={s.muted}>From a site, only package (non-billable) material is issued; BOQ items are recorded as installed.</Text>
         <ChoiceChips label="From" options={[{ value: 'warehouse', label: 'Warehouse' }, { value: 'site', label: 'Project site' }]} value={fromKind} onChange={(v) => { setFromKind(v as 'warehouse' | 'site'); setFrom(''); }} />
-        <ChoiceChips label={fromKind === 'site' ? 'Project' : 'Warehouse'} options={fromKind === 'site' ? data.projects.map((p) => ({ value: p.id, label: `${p.code} ${p.name}` })) : data.warehouses.map((w) => ({ value: w.id, label: w.name }))} value={from} onChange={setFrom} testID="issue-from" />
+        <ChoiceChips label={fromKind === 'site' ? 'Project' : 'Warehouse'} options={fromKind === 'site' ? data.projects.map((p) => ({ value: p.id, label: `${p.code} ${p.name}` })) : data.warehouses.filter((w) => w.isActive).map((w) => ({ value: w.id, label: w.label }))} value={from} onChange={setFrom} testID="issue-from" />
+        {fromKind === 'site' && from ? <SitePicker projectId={from} value={fromSite} onChange={setFromSite} label="From site" testID="issue-from-site" /> : null}
         <ChoiceChips label="Issue to" options={[{ value: 'subcontractor', label: 'Subcontractor' }, { value: 'employee', label: 'Employee' }, { value: 'other', label: 'Other' }]} value={kind} onChange={(v) => setKind(v as typeof kind)} />
         <TextField label="Name" value={who} onChangeText={setWho} testID="issue-who" />
         {avail.map((r) => <View key={r.materialId} style={s.row}><Text style={[s.muted, s.cell]}>{r.name}: {formatNumber(r.available)} {r.unit}</Text><TextField label="Qty" value={qtys[r.materialId] ?? ''} onChangeText={(v) => setQtys((q) => ({ ...q, [r.materialId]: v }))} keyboardType="decimal-pad" /></View>)}
-        <Button title="Issue" onPress={() => run('issue', async () => { await inventoryApi.createIssue({ from: { kind: fromKind, id: from }, issuedTo: { kind, name: who }, lines: avail.map((r) => ({ materialId: r.materialId, qty: parseNumber(qtys[r.materialId] ?? '') ?? 0, ...(fromKind === 'site' ? { billable: false } : {}) })).filter((l) => l.qty > 0) }); setQtys({}); })} loading={busy === 'issue'} testID="issue-save" />
+        <Button title="Issue" onPress={() => run('issue', async () => { await inventoryApi.createIssue({ from: { kind: fromKind, id: from, ...(fromKind === 'site' && fromSite ? { siteId: fromSite } : {}) }, issuedTo: { kind, name: who }, lines: avail.map((r) => ({ materialId: r.materialId, qty: parseNumber(qtys[r.materialId] ?? '') ?? 0, ...(fromKind === 'site' ? { billable: false } : {}) })).filter((l) => l.qty > 0) }); setQtys({}); })} loading={busy === 'issue'} testID="issue-save" />
       </View>
       {data.issues.map((i) => (
         <View key={i.id} style={s.card} testID={`issue-${i.number}`}>

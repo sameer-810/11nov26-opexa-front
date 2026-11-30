@@ -12,6 +12,7 @@ import { inventoryApi } from '../api/inventoryApi';
 import type { Transfer } from '../types';
 import { HandoverActions } from './HandoverActions';
 import { s, useAction, useData } from '../ui';
+import { SitePicker } from '../../project/components/SitePicker';
 
 const TONE: Record<string, 'success' | 'warning' | 'info' | 'neutral' | 'danger'> = { pending_approval: 'warning', approved: 'info', dispatched: 'info', partially_received: 'warning', received: 'success', discrepancy: 'danger', closed: 'neutral', cancelled: 'neutral', rejected: 'danger' };
 
@@ -27,19 +28,20 @@ export function TransfersTab() {
   const [from, setFrom] = useState('');
   const [toKind, setToKind] = useState<'site' | 'warehouse'>('site');
   const [toId, setToId] = useState('');
+  const [toSite, setToSite] = useState('');
   const [qtys, setQtys] = useState<Record<string, string>>({});
   const [receiving, setReceiving] = useState<Record<string, string>>({});
   const [reason, setReason] = useState('');
   if (error) return <ErrorState message={error} onRetry={reload} />;
   if (!data) return null;
-  const name = (t: Transfer) => (t.to.kind === 'warehouse' ? data.warehouses.find((w) => w.id === t.to.id)?.name : data.projects.find((p) => p.id === t.to.id)?.name) ?? '—';
+  const name = (t: Transfer) => (t.to.kind === 'warehouse' ? data.warehouses.find((w) => w.id === t.to.id)?.label : data.projects.find((p) => p.id === t.to.id)?.name) ?? '—';
   const available = data.stock.filter((r) => r.location.id === from && r.available > 0);
 
   const create = () => run('create', async () => {
     const lines = available.map((r) => ({ materialId: r.materialId, qty: parseNumber(qtys[r.materialId] ?? '') ?? 0 })).filter((l) => l.qty > 0);
     if (!from || !toId || !lines.length) throw new Error('Choose source, destination and at least one quantity');
     // Site transfers need the BOQ line; the store picks material lines and the server maps them to the project's BOQ.
-    await inventoryApi.createTransfer({ fromWarehouseId: from, to: { kind: toKind, id: toId }, reason, lines });
+    await inventoryApi.createTransfer({ fromWarehouseId: from, to: { kind: toKind, id: toId, ...(toKind === 'site' && toSite ? { siteId: toSite } : {}) }, reason, lines });
     setCreating(false); setQtys({});
   });
 
@@ -48,9 +50,10 @@ export function TransfersTab() {
       {problem ? <ErrorBanner message={problem} testID="transfer-problem" /> : null}
       {creating ? (
         <View style={s.form}>
-          <ChoiceChips label="From warehouse" options={data.warehouses.map((w) => ({ value: w.id, label: w.name }))} value={from} onChange={setFrom} testID="tr-from" />
+          <ChoiceChips label="From warehouse" options={data.warehouses.filter((w) => w.isActive).map((w) => ({ value: w.id, label: w.label }))} value={from} onChange={setFrom} testID="tr-from" />
           <ChoiceChips label="To" options={[{ value: 'site', label: 'Project site' }, { value: 'warehouse', label: 'Another warehouse' }]} value={toKind} onChange={(v) => { setToKind(v as 'site' | 'warehouse'); setToId(''); }} />
-          <ChoiceChips label={toKind === 'site' ? 'Project' : 'Warehouse'} options={toKind === 'site' ? data.projects.map((p) => ({ value: p.id, label: `${p.code} ${p.name}` })) : data.warehouses.filter((w) => w.id !== from).map((w) => ({ value: w.id, label: w.name }))} value={toId} onChange={setToId} testID="tr-to" />
+          <ChoiceChips label={toKind === 'site' ? 'Project' : 'Warehouse'} options={toKind === 'site' ? data.projects.map((p) => ({ value: p.id, label: `${p.code} ${p.name}` })) : data.warehouses.filter((w) => w.isActive && w.id !== from).map((w) => ({ value: w.id, label: w.label }))} value={toId} onChange={setToId} testID="tr-to" />
+          {toKind === 'site' && toId ? <SitePicker projectId={toId} value={toSite} onChange={setToSite} label="To site" testID="tr-to-site" /> : null}
           {available.map((r) => (
             <View key={r.materialId} style={s.row}>
               <Text style={[s.title, s.cell]}>{r.name} · available {formatNumber(r.available)} {r.unit}</Text>
@@ -65,7 +68,7 @@ export function TransfersTab() {
       {data.transfers.map((t) => (
         <View key={t.id} style={s.card} testID={`transfer-${t.number}`}>
           <View style={s.row}><Text style={s.number}>{t.number}</Text><StatusChip label={t.status.replace(/_/g, ' ')} tone={TONE[t.status] ?? 'neutral'} /></View>
-          <Text style={s.title}>{data.warehouses.find((w) => w.id === t.fromWarehouseId)?.name} → {name(t)}</Text>
+          <Text style={s.title}>{data.warehouses.find((w) => w.id === t.fromWarehouseId)?.label} → {name(t)}</Text>
           <Text style={s.muted}>{formatDate(t.createdAt)}{t.issueNo ? ` · ${t.issueNo}` : ''}{t.gatePassNo ? ` · gate pass ${t.gatePassNo}` : ''}{t.vehicleNo ? ` · ${t.vehicleNo}` : ''}</Text>
           {t.lines.map((l) => (
             <View key={l.id} style={s.row}>

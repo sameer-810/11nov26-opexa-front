@@ -85,36 +85,39 @@ describe('2F.4 - Physical count', () => {
   });
 });
 
-describe('Warehouses - add and edit (admin)', () => {
-  test('owner adds a warehouse and edits one', async () => {
+describe('Main stores - add and edit (Phase 4)', () => {
+  test('owner adds a main store with its location name and edits one', async () => {
     const { mock } = setup();
     await signIn('owner@airtech.in', 'Owner12345');
     await fireEvent.press(await screen.findByTestId('store-tab-warehouses'));
     await fireEvent.press(await screen.findByTestId('warehouse-add'));
     await fireEvent.press(screen.getByTestId('warehouse-save'));
-    expect(screen.getByTestId('warehouse-problem')).toHaveTextContent('Enter the warehouse name');
-    await fireEvent.changeText(screen.getByTestId('warehouse-name'), 'Thane');
+    expect(screen.getByTestId('warehouse-problem')).toHaveTextContent('Enter the store name');
+    await fireEvent.changeText(screen.getByTestId('warehouse-name'), 'Central Warehouse');
+    await fireEvent.press(screen.getByTestId('warehouse-save'));
+    expect(screen.getByTestId('warehouse-problem')).toHaveTextContent(/Enter the location name/);
+    await fireEvent.changeText(screen.getByTestId('warehouse-location'), 'Thane Store');
     await fireEvent.changeText(screen.getByTestId('warehouse-code'), 'THN');
     await fireEvent.changeText(screen.getByTestId('warehouse-address'), 'Wagle Estate');
+    await fireEvent.press(await screen.findByTestId('warehouse-manager-u2'));
     await fireEvent.press(screen.getByTestId('warehouse-save'));
-    expect(await screen.findByTestId('warehouse-THN')).toHaveTextContent(/Thane.*Wagle Estate/);
-    expect(mock.calls[0]).toEqual({ method: 'POST', path: '/inventory/warehouses', body: { name: 'Thane', code: 'THN', address: 'Wagle Estate' } });
+    expect(await screen.findByTestId('warehouse-THN')).toHaveTextContent(/Thane Store.*Central Warehouse.*Wagle Estate/);
+    expect(mock.calls[0]).toEqual({ method: 'POST', path: '/inventory/warehouses', body: { name: 'Central Warehouse', locationName: 'Thane Store', code: 'THN', address: 'Wagle Estate', managerIds: ['u2'] } });
 
     await fireEvent.press(screen.getByTestId('warehouse-edit-BHW'));
     await fireEvent.changeText(screen.getByTestId('warehouse-name'), 'Bhiwandi Store');
     await fireEvent.press(screen.getByTestId('warehouse-active-no'));
     await fireEvent.press(screen.getByTestId('warehouse-save'));
     expect(await screen.findByTestId('warehouse-BHW')).toHaveTextContent(/Bhiwandi Store.*Inactive/);
-    expect(mock.calls[1]).toEqual({ method: 'PATCH', path: '/inventory/warehouses/w2', body: { name: 'Bhiwandi Store', code: 'BHW', address: '', isActive: false } });
+    expect(mock.calls[1]).toEqual({ method: 'PATCH', path: '/inventory/warehouses/w2', body: { name: 'Bhiwandi Store', locationName: 'Bhiwandi', code: 'BHW', address: '', managerIds: [], isActive: false } });
     await fireEvent.press(screen.getByTestId('warehouse-edit-CS'));
     expect(screen.queryByTestId('warehouse-active-no')).toBeNull(); // the Central Store stays active
   });
 
-  test('store staff do not get the warehouses section', async () => {
+  test('store managers get the Main stores section (Phase 4: they may create stores)', async () => {
     setup();
     await signIn('store@airtech.in', 'Store12345');
-    await screen.findByTestId('store-tab-counts');
-    expect(screen.queryByTestId('store-tab-warehouses')).toBeNull();
+    expect(await screen.findByTestId('store-tab-warehouses')).toHaveTextContent('Main stores');
   });
 });
 

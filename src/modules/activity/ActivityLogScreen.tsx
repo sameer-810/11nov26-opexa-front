@@ -17,7 +17,7 @@ import { ENTITY_LABEL, type ActivityFilters } from './activityApi';
 type Props = NativeStackScreenProps<RootStackParamList, 'ActivityLog'>;
 type Option = { value: string; label: string };
 const ALL = '';
-const TYPES = ['project', 'boq_item', 'boq_revision', 'requisition', 'purchase_order', 'delivery_challan', 'stock_adjustment', 'invoice', 'expense', 'subcontract_certificate', 'amc', 'asset', 'user'];
+const TYPES = ['project', 'boq_item', 'boq_revision', 'requisition', 'purchase_order', 'delivery_challan', 'stock_adjustment', 'stock_transfer', 'local_purchase', 'boq_variation', 'warehouse', 'invoice', 'expense', 'subcontract_certificate', 'amc', 'asset', 'user'];
 
 // X2: the company-wide audit log, for people with "View the company activity log".
 export function ActivityLogScreen({ navigation }: Props) {

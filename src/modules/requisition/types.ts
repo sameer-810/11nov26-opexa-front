@@ -25,6 +25,7 @@ export type RequisitionLine = {
   specification?: string;
   overBy: number;
   overrideReason: string | null;
+  variationId?: string | null; // Phase 10: the BOQ variation raised for the extra
   ordered?: number;
   dispatched?: number;
   received?: number;

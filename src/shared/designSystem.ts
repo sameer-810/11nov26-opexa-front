@@ -9,6 +9,7 @@ export const colors = {
   surfaceAlt: '#F1F5F9',
   danger: '#DC2626',
   success: '#16A34A',
+  warning: '#B45309', // amber: something is waiting
 };
 
 // Signed-in web look: soft lavender canvas with frosted-glass panels.

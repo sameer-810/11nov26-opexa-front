@@ -7,7 +7,7 @@ import { ActivityFeed } from './ActivityTimeline';
 import { entityLabel } from './activityApi';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ProjectActivity'>;
-const TYPES = ['', 'project', 'boq_item', 'milestone', 'requisition', 'purchase_order', 'delivery_challan', 'invoice', 'expense', 'material_return', 'stock_transfer'];
+const TYPES = ['', 'project', 'boq_item', 'milestone', 'requisition', 'purchase_order', 'delivery_challan', 'invoice', 'expense', 'material_return', 'stock_transfer', 'local_purchase', 'boq_variation', 'site_transfer', 'closure_exception'];
 
 // 1A.6: everything that changed on one project, newest first. Any project member can read it.
 export function ProjectActivityScreen({ navigation, route }: Props) {

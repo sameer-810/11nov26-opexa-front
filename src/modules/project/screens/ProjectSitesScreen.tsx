@@ -25,6 +25,7 @@ export function ProjectSitesScreen({ navigation, route }: Props) {
   const manage = can(user, PERMS.PROJECT_MANAGE);
   const fetcher = useCallback(() => projectApi.sites(id), [id]);
   const { data, error, reload } = useData(fetcher);
+  const projectName = useData(useCallback(() => projectApi.get(id).then((x) => x.name), [id])).data;
   const [open, setOpen] = useState<string | null>(null);
   const [f, setF] = useState({ name: '', address: '', lat: '', lng: '', radius: '' });
   const { busy, problem, run } = useAction(() => { setF({ name: '', address: '', lat: '', lng: '', radius: '' }); void reload(); });
@@ -42,7 +43,7 @@ export function ProjectSitesScreen({ navigation, route }: Props) {
   });
 
   return (
-    <AppScreen title="Sites" subtitle="Each site has its own address and attendance area; people can be limited to some sites" onBack={() => navigation.navigate('ProjectDetail', { id })} testID="project-sites-screen">
+    <AppScreen title="Sites" subtitle="Each site has its own address and attendance area; people can be limited to some sites" onBack={() => navigation.navigate('ProjectDetail', { id })} crumbs={[{ label: 'Projects', onPress: () => navigation.navigate('Projects') }, { label: projectName ?? 'Project', onPress: () => navigation.navigate('ProjectDetail', { id }) }, { label: 'Sites' }]} testID="project-sites-screen">
       {error ? <ErrorState message={error} onRetry={reload} /> : null}
       {problem ? <ErrorBanner message={problem} testID="sites-problem" /> : null}
       <View style={s.list}>

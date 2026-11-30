@@ -25,7 +25,7 @@ export function ReturnsScreen({ navigation, route }: Props) {
   const projectId = route.name === 'ProjectReturns' ? (route.params as { id: string }).id : undefined;
   const { user } = useAuth();
   const [rows, setRows] = useState<MaterialReturn[] | null>(null);
-  const [filter, setFilter] = useState(projectId ? 'all' : 'pending');
+  const [filter, setFilter] = useState(projectId ? 'all' : 'open');
   const [mayAdd, setMayAdd] = useState(false);
   const [error, setError] = useState('');
   const load = useCallback(async () => {
@@ -42,8 +42,11 @@ export function ReturnsScreen({ navigation, route }: Props) {
   }, [projectId, user]);
   useFocusEffect(useCallback(() => void load(), [load]));
 
-  const pending = rows?.filter((r) => r.status === 'pending').length ?? 0;
-  const shown = (rows ?? []).filter((r) => filter === 'all' || r.status === filter);
+  // Still to finish: one-step returns waiting, and routed store returns before (or short at) receipt (Phase 8).
+  const OPEN = ['pending', 'requested', 'routed', 'dispatched', 'discrepancy'];
+  const DONE = ['accepted', 'received'];
+  const pending = rows?.filter((r) => OPEN.includes(r.status)).length ?? 0;
+  const shown = (rows ?? []).filter((r) => filter === 'all' || (filter === 'open' ? OPEN.includes(r.status) : filter === 'accepted' ? DONE.includes(r.status) : r.status === filter));
   return (
     <AppScreen
       title={projectId ? 'Returns & transfers' : 'Returns to confirm'}
@@ -52,10 +55,10 @@ export function ReturnsScreen({ navigation, route }: Props) {
       testID="returns-screen"
     >
       {mayAdd && projectId ? <Button title="Send material back" onPress={() => navigation.navigate('NewReturn', { id: projectId })} testID="return-new" style={styles.self} /> : null}
-      <ChoiceChips label="Show" value={filter} onChange={setFilter} testID="returns-filter" options={[{ value: 'pending', label: `Waiting (${pending})` }, { value: 'accepted', label: 'Confirmed' }, { value: 'rejected', label: 'Rejected' }, { value: 'all', label: 'All' }]} />
+      <ChoiceChips label="Show" value={filter} onChange={setFilter} testID="returns-filter" options={[{ value: 'open', label: `Waiting (${pending})` }, { value: 'accepted', label: 'Confirmed' }, { value: 'rejected', label: 'Rejected' }, { value: 'all', label: 'All' }]} />
       {error ? <ErrorState message={error} onRetry={load} /> : null}
       {!rows && !error ? <ActivityIndicator /> : null}
-      {rows && shown.length === 0 ? <EmptyState title={filter === 'pending' ? 'Nothing waiting' : 'No returns'} /> : null}
+      {rows && shown.length === 0 ? <EmptyState title={filter === 'open' ? 'Nothing waiting' : 'No returns'} /> : null}
       <View style={styles.list}>
         {shown.map((r) => (
           <Pressable key={r.id} onPress={() => navigation.navigate('ReturnDetail', { id: r.id })} style={({ pressed }) => [styles.card, pressed && styles.pressed]} testID={`return-${r.number}`}>

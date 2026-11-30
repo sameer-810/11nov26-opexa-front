@@ -1,0 +1,59 @@
+import { useState } from 'react';
+import { Text, View } from 'react-native';
+import { formatDate, formatDateTime, formatMoney, formatNumber, parseNumber } from '../../../shared/format';
+import { Button } from '../../../shared/ui/Button';
+import { StatusChip } from '../../../shared/ui/StatusChip';
+import { TextField } from '../../../shared/ui/TextField';
+import { s } from '../../inventory/ui';
+import { VARIATION_STATUS, type Variation } from '../types';
+
+type Props = {
+  v: Variation; mayCancel: boolean; mayResubmit: boolean; busy: boolean;
+  onCancel: (reason: string) => void; onResubmit: (extraQty: number, reason: string) => void; onOpenRequest: (id: string) => void;
+};
+
+// One variation: what extra was asked for and why, where it stands, who decided, the full history; cancel / resubmit when allowed.
+export function VariationCard({ v, mayCancel, mayResubmit, busy, onCancel, onResubmit, onOpenRequest }: Props) {
+  const [mode, setMode] = useState<'' | 'cancel' | 'resubmit' | 'history'>('');
+  const [note, setNote] = useState('');
+  const [qty, setQty] = useState(String(v.extraQty));
+  const st = VARIATION_STATUS[v.status];
+  const extra = parseNumber(qty);
+  return (
+    <View style={s.card} testID={`variation-${v.number}`}>
+      <View style={s.row}>
+        <Text style={s.number}>{v.number}</Text>
+        <StatusChip label={st.label} tone={st.tone} />
+        <Text style={s.title}>S.No {v.serialNo} · +{formatNumber(v.extraQty)} {v.unit}</Text>
+      </View>
+      <Text style={s.muted}>{v.description} · BOQ {formatNumber(v.boqQty)}{v.approvedBefore ? ` · approved extra before ${formatNumber(v.approvedBefore)}` : ''}{typeof v.amount === 'number' ? ` · value ${formatMoney(v.amount)}` : ''}</Text>
+      <Text style={s.muted}>Why: {v.reason}</Text>
+      <Text style={s.muted}>
+        Raised by {v.requestedBy?.name ?? '—'} on {formatDate(v.createdAt)}
+        {v.approvedBy ? ` · approved by ${v.approvedBy.name} ${formatDate(v.approvedAt)}` : ''}{v.decisionNote ? ` · "${v.decisionNote}"` : ''}
+      </Text>
+      <View style={s.row}>
+        {v.requisition ? <Button title={`From ${v.requisition.number}`} variant="ghost" onPress={() => onOpenRequest(v.requisition!.id)} testID={`variation-mr-${v.number}`} /> : null}
+        <Button title={mode === 'history' ? 'Hide history' : 'History'} variant="ghost" onPress={() => setMode(mode === 'history' ? '' : 'history')} testID={`variation-history-${v.number}`} />
+        {mayResubmit ? <Button title="Correct and resubmit" variant="outline" onPress={() => setMode('resubmit')} testID={`variation-resubmit-${v.number}`} /> : null}
+        {mayCancel ? <Button title="Cancel" variant="ghost" onPress={() => setMode('cancel')} testID={`variation-cancel-${v.number}`} /> : null}
+      </View>
+      {mode === 'history' ? v.history.map((h, i) => (
+        <Text key={`${h.action}-${i}`} style={s.muted}>{formatDateTime(h.at)} · {h.action.replace('_', ' ')} · {h.by?.name ?? 'System'}{h.from ? ` (${h.from.replace('_', ' ')} → ${h.to.replace('_', ' ')})` : ''}{h.note ? ` · ${h.note}` : ''}</Text>
+      )) : null}
+      {mode === 'cancel' ? (
+        <View style={s.form}>
+          <TextField label="Why cancel?" value={note} onChangeText={setNote} testID={`variation-cancel-reason-${v.number}`} />
+          <Button title="Cancel variation" variant="outline" disabled={note.trim().length < 3} loading={busy} onPress={() => onCancel(note.trim())} testID={`variation-cancel-save-${v.number}`} />
+        </View>
+      ) : null}
+      {mode === 'resubmit' ? (
+        <View style={s.form}>
+          <TextField label={`Extra quantity (${v.unit})`} value={qty} onChangeText={setQty} keyboardType="decimal-pad" testID={`variation-resubmit-qty-${v.number}`} />
+          <TextField label="Why more is needed" value={note || v.reason} onChangeText={setNote} testID={`variation-resubmit-reason-${v.number}`} />
+          <Button title="Send for approval again" disabled={!extra || extra <= 0} loading={busy} onPress={() => onResubmit(extra ?? 0, (note || v.reason).trim())} testID={`variation-resubmit-save-${v.number}`} />
+        </View>
+      ) : null}
+    </View>
+  );
+}

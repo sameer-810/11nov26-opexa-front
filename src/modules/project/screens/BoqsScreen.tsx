@@ -49,7 +49,7 @@ export function BoqsScreen({ navigation }: Props) {
               <Icon name={v ? 'chevronDown' : 'chevronRight'} size={18} color={colors.textMuted} />
               <View style={styles.flex}>
                 <Text style={styles.title}><Text style={styles.code}>{p.code}</Text>  {p.name}</Text>
-                <Text style={styles.muted}>{p.clientName} · {p.boqItemCount} BOQ item{p.boqItemCount === 1 ? '' : 's'} · {formatMoney(p.boqValue)}</Text>
+                <Text style={styles.muted}>{p.clientName} · {p.boqItemCount} BOQ item{p.boqItemCount === 1 ? '' : 's'}{p.boqValue !== undefined ? ` · ${formatMoney(p.boqValue)}` : ''}</Text>
               </View>
               <Button title="Open project" variant="ghost" onPress={() => navigation.navigate('ProjectDetail', { id: p.id })} testID={`boqs-open-${p.code}`} />
             </Pressable>

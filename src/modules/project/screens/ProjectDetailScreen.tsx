@@ -5,8 +5,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { ApiError } from '../../../shared/api/apiClient';
 import { useAuth } from '../../../shared/store/useAuthStore';
-import { can, canEditBoq, PERMS, canSeeCosting } from '../../../shared/permissions';
-import { CHALLAN_VIEWERS } from '../../../navigation/navItems';
+import { can, canEditBoq, PERMS } from '../../../shared/permissions';
 import { formatMoney } from '../../../shared/format';
 import { saveBlob } from '../../../shared/download';
 import { AppScreen } from '../../../shared/ui/AppScreen';
@@ -20,6 +19,8 @@ import { projectFinanceApi } from '../../projectFinance/projectFinanceApi';
 import { BoqTable } from '../components/BoqTable';
 import { BoqItemForm } from '../components/BoqItemForm';
 import { BoqColumnsSheet } from '../components/BoqColumnsSheet';
+import { ProjectSitesPanel } from '../components/ProjectSitesPanel';
+import { ProjectQuickLinks } from '../components/ProjectQuickLinks';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { BOQ_FORMAT_LABEL, DEFAULT_BOQ_COLUMNS, STATUS_LABEL, type BoqItem, type BoqView, type Project } from '../types';
 
@@ -108,6 +109,7 @@ export function ProjectDetailScreen({ navigation, route }: Props) {
       title={project.name}
       subtitle={`${project.code} · ${project.clientName}`}
       onBack={back}
+      crumbs={[{ label: 'Projects', onPress: back }, { label: project.name }]}
       right={
         <View style={styles.row}>
           <StatusChip label={STATUS_LABEL[project.status]} tone={project.status === 'active' ? 'success' : 'warning'} />
@@ -124,39 +126,18 @@ export function ProjectDetailScreen({ navigation, route }: Props) {
         <Fact label="Sites" value={siteCount == null ? '—' : `${siteCount} site${siteCount === 1 ? '' : 's'} · open`} onPress={() => navigation.navigate('ProjectSites', { id })} testID="fact-sites" />
         <Fact label="Team" value={`${project.memberIds.length} member${project.memberIds.length === 1 ? '' : 's'}`} />
         <Fact label="Schedule" value={project.milestones?.total ? `${project.milestones.progressPct}% (${project.milestones.done} of ${project.milestones.total} milestones)${project.milestones.delayed ? `, ${project.milestones.delayed} delayed` : ''}` : 'No milestones'} testID="fact-schedule" />
-        <Fact label="BOQ value" value={formatMoney(project.boqValue)} testID="fact-boq-value" />
+        {project.boqValue !== undefined ? <Fact label="BOQ value" value={formatMoney(project.boqValue)} testID="fact-boq-value" /> : null}
         <Fact label="BOQ format" value={`${BOQ_FORMAT_LABEL[format]}${project.boqLocked ? ' · locked' : ''}`} testID="fact-boq-format" />
-        {format === 'supply_installation' ? (
+        {format === 'supply_installation' && project.boqSupplyValue !== undefined ? (
           <Fact label="Supply / Installation" value={`${formatMoney(project.boqSupplyValue ?? 0)} / ${formatMoney(project.boqInstallationValue ?? 0)}`} testID="fact-boq-split" />
         ) : null}
       </View>
-      <View style={styles.row}>
-        <Button title="Material requests" onPress={() => navigation.navigate('Requisitions', { projectId: id })} testID="project-requisitions" />
-        <Button title="Deliveries (lots)" variant="outline" onPress={() => navigation.navigate('ProjectLots', { id })} testID="project-lots" />
-        {CHALLAN_VIEWERS.some((p) => can(user, p)) ? <Button title="Delivery challans" variant="outline" onPress={() => navigation.navigate('Challans', { projectId: id })} testID="project-challans" /> : null}
-        <Button title="Material status" variant="outline" onPress={() => navigation.navigate('MaterialStatus', { id })} testID="project-material" />
-        <Button title="Quantities" variant="outline" onPress={() => navigation.navigate('ProjectQuantities', { id })} testID="project-quantities" />
-        <Button title="Local purchase" variant="outline" onPress={() => navigation.navigate('LocalPurchases', { id })} testID="project-local-purchase" />
-        <Button title="Installation log" variant="outline" onPress={() => navigation.navigate('Usage', { id })} testID="project-usage" />
-        <Button title="Returns & transfers" variant="outline" onPress={() => navigation.navigate('ProjectReturns', { id })} testID="project-returns" />
-        <Button title="Stock count" variant="outline" onPress={() => navigation.navigate('StockCount', { id })} testID="project-stock-count" />
-        {canSeeCosting(user) ? <Button title="Costing" variant="outline" onPress={() => navigation.navigate('ProjectCost', { id })} testID="project-costing" /> : null}
-        {can(user, PERMS.REQUISITION_CREATE) && project.status !== 'closed' && items.length > 0 ? (
-          <Button title="New material request" variant="outline" onPress={() => navigation.navigate('NewRequisition', { projectId: id })} testID="project-new-requisition" />
-        ) : null}
-        {[PERMS.INVOICE_CREATE, PERMS.INVOICE_EDIT, PERMS.PROJECT_MANAGE, PERMS.RECEIVING_RECORD].some((p) => can(user, p)) ? <Button title="Client billing" variant="outline" onPress={() => navigation.navigate('ProjectBilling', { id })} testID="project-billing" /> : null}
-        <Button title="Documents" variant="outline" onPress={() => navigation.navigate('ProjectDocuments', { id })} testID="project-documents" />
-        <Button title="Schedule" variant="outline" onPress={() => navigation.navigate('ProjectMilestones', { id })} testID="project-milestones" />
-        <Button title="Activity" variant="outline" onPress={() => navigation.navigate('ProjectActivity', { id })} testID="project-activity" />
-        {[PERMS.PROJECT_MANAGE, PERMS.SERVICE_MANAGE, PERMS.SERVICE_VIEW, PERMS.REPORTS_VIEW].some((p) => can(user, p)) ? <Button title="Handover & AMC" variant="outline" onPress={() => navigation.navigate('HandoverAmc', { id })} testID="project-handover" /> : null}
-        {can(user, PERMS.PROJECT_MANAGE) || can(user, PERMS.REPORTS_VIEW) ? <Button title="Estimate & profit" variant="outline" onPress={() => navigation.navigate('ProjectFinance', { id })} testID="project-finance" /> : null}
-        {manage ? <Button title="Manage project team" variant="outline" onPress={() => navigation.navigate('ProjectTeam', { id })} testID="manage-team" /> : null}
-        <Button title="Sites" variant="outline" onPress={() => navigation.navigate('ProjectSites', { id })} testID="project-sites" />
-      </View>
+      <ProjectSitesPanel projectId={id} canCreate={manage && project.status !== 'closed'} onCreate={() => navigation.navigate('ProjectSites', { id })} onOpen={(siteId) => navigation.navigate('SiteDetail', { projectId: id, siteId })} />
+      <ProjectQuickLinks navigation={navigation} user={user} projectId={id} canRequest={can(user, PERMS.REQUISITION_CREATE) && project.status !== 'closed' && items.length > 0} />
 
       <View style={styles.sectionHead}>
         <View style={styles.row}>
-          <Text style={styles.section}>Work order (BOQ)</Text>
+          <Text style={styles.section} testID="project-boq-section">Work order (BOQ)</Text>
           <StatusChip label={{ draft: 'Draft', submitted: 'Awaiting MD approval', approved: 'Approved by MD' }[boqStatus]} tone={{ draft: 'neutral', submitted: 'warning', approved: 'success' }[boqStatus] as 'neutral' | 'warning' | 'success'} testID="boq-status" />
         </View>
         <View style={styles.row}>

@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -14,6 +14,7 @@ import { ErrorState } from '../../../shared/ui/ErrorState';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { colors, radius, spacing } from '../../../shared/designSystem';
 import { projectApi } from '../../project/api/projectApi';
+import { SitePicker } from '../../project/components/SitePicker';
 import { receivingApi } from '../../receiving/api/receivingApi';
 import { canRecordAtSite } from '../../receiving/canRecord';
 import type { MaterialRow } from '../../receiving/types';
@@ -39,6 +40,14 @@ export function StockCountScreen({ navigation, route }: Props) {
   const [loadError, setLoadError] = useState('');
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<string | null>(route.params.countId ?? null);
+  // Phase 3: a count is of one site; its books are that site's own stock (items never booked per site: the project's).
+  const [siteId, setSiteId] = useState('');
+  const [siteBooks, setSiteBooks] = useState<Map<string, number>>(new Map());
+  useEffect(() => {
+    if (!siteId) return;
+    projectApi.siteStock(id, siteId).then((r) => setSiteBooks(new Map(r.filter((x) => x.workOrderItemId).map((x) => [x.workOrderItemId as string, x.onHand])))).catch(() => setSiteBooks(new Map()));
+  }, [id, siteId]);
+  const book = (r: MaterialRow) => siteBooks.get(r.workOrderItemId) ?? r.atSite;
 
   const load = useCallback(async () => {
     setLoadError('');
@@ -55,7 +64,7 @@ export function StockCountScreen({ navigation, route }: Props) {
   useFocusEffect(useCallback(() => void load(), [load]));
 
   const start = () => {
-    setEntries(Object.fromEntries((rows ?? []).map((r) => [r.workOrderItemId, { counted: String(Math.max(0, r.atSite)), reason: '' }])));
+    setEntries(Object.fromEntries((rows ?? []).map((r) => [r.workOrderItemId, { counted: String(Math.max(0, book(r))), reason: '' }])));
     setCounting(true);
     setError('');
   };
@@ -68,14 +77,14 @@ export function StockCountScreen({ navigation, route }: Props) {
       const e = entries[r.workOrderItemId];
       const n = parseNumber(e?.counted ?? '');
       if (n === null || n < 0) errs[r.workOrderItemId] = 'Enter the counted quantity';
-      else if (n !== r.atSite && e.reason.trim().length < 3) errs[r.workOrderItemId] = 'Count differs from the books - say why';
+      else if (n !== book(r) && e.reason.trim().length < 3) errs[r.workOrderItemId] = 'Count differs from the books - say why';
       return { workOrderItemId: r.workOrderItemId, countedQty: n ?? 0, reason: e?.reason.trim() || undefined };
     });
     setLineErrors(errs);
     if (Object.keys(errs).length) return setError('Please fix the highlighted items');
     setBusy(true);
     try {
-      const r = await submitOrQueue<StockCount>('Stock count', 'POST', `/projects/${id}/stock-counts`, { note: note.trim() || undefined, lines });
+      const r = await submitOrQueue<StockCount>('Stock count', 'POST', `/projects/${id}/stock-counts`, { ...(siteId ? { siteId } : {}), note: note.trim() || undefined, lines });
       setCounting(false);
       if (r.queued) setError('No network. The count is saved on this phone and will be sent when you are back online.');
       else setOpen(r.data.id);
@@ -95,6 +104,7 @@ export function StockCountScreen({ navigation, route }: Props) {
       {loadError ? <ErrorState message={loadError} onRetry={load} /> : null}
       {!rows && !loadError ? <ActivityIndicator /> : null}
       {rows && rows.length === 0 ? <EmptyState title="Nothing has come to site yet" /> : null}
+      {rows && rows.length > 0 && mayCount && !counting ? <SitePicker projectId={id} value={siteId} onChange={setSiteId} label="Count at site" testID="sc-site" /> : null}
       {rows && rows.length > 0 && mayCount && !counting ? <Button title="Start a count" onPress={start} testID="sc-start" style={styles.self} /> : null}
       {counting && rows ? (
         <View style={styles.gap}>
@@ -102,11 +112,11 @@ export function StockCountScreen({ navigation, route }: Props) {
           {rows.map((r) => {
             const e = entries[r.workOrderItemId];
             const n = parseNumber(e?.counted ?? '');
-            const diff = n === null ? 0 : n - r.atSite;
+            const diff = n === null ? 0 : n - book(r);
             return (
               <View key={r.workOrderItemId} style={styles.card} testID={`sc-line-${r.serialNo}`}>
                 <Text style={styles.title}>{r.serialNo}. {r.description}</Text>
-                <Text style={styles.muted}>Books: {formatNumber(r.atSite)} {r.unit} (in {formatNumber(r.received + r.localPurchased + r.transferredIn)}, returned {formatNumber(r.returned)}, installed {formatNumber(r.installed)})</Text>
+                <Text style={styles.muted}>Books at this site: {formatNumber(book(r))} {r.unit}{siteBooks.has(r.workOrderItemId) ? '' : ` (project: in ${formatNumber(r.received + r.localPurchased + r.transferredIn)}, returned ${formatNumber(r.returned)}, installed ${formatNumber(r.installed)})`}</Text>
                 <View style={styles.row}>
                   <TextInput value={e?.counted ?? ''} onChangeText={set(r.workOrderItemId, 'counted')} keyboardType="decimal-pad" inputMode="decimal" style={styles.input} testID={`sc-count-${r.serialNo}`} />
                   <Text style={diff ? styles.bad : styles.muted}>{diff ? `${diff > 0 ? '+' : ''}${formatNumber(diff)} ${r.unit}` : 'matches'}</Text>
@@ -131,12 +141,12 @@ export function StockCountScreen({ navigation, route }: Props) {
         return (
           <View key={c.id} style={styles.card} testID={`sc-${c.number}`}>
             <Text style={styles.title} onPress={() => setOpen(open === c.id ? null : c.id)}>
-              {c.number} · {formatDateTime(c.countedAt)} · {off.length ? `${off.length} item(s) differ, ${formatMoney(c.varianceValue)}` : 'all matched'}
+              {c.number} · {formatDateTime(c.countedAt)} · {off.length ? `${off.length} item(s) differ${c.varianceValue !== undefined ? `, ${formatMoney(c.varianceValue)}` : ''}${c.adjustmentId ? ' · stock adjustment sent for approval' : ''}` : 'all matched'}
             </Text>
             <Text style={styles.muted}>by {c.createdBy?.name ?? '—'}{c.note ? ` · ${c.note}` : ''}</Text>
             {open === c.id ? c.lines.map((l) => (
               <Text key={l.workOrderItemId} style={l.variance ? styles.bad : styles.text}>
-                {l.serialNo}. {l.description}: books {formatNumber(l.expectedQty)}, counted {formatNumber(l.countedQty)}{l.variance ? ` (${l.variance > 0 ? '+' : ''}${formatNumber(l.variance)}, ${formatMoney(l.varianceValue)}) - ${l.reason}` : ''}
+                {l.serialNo}. {l.description}: books {formatNumber(l.expectedQty)}, counted {formatNumber(l.countedQty)}{l.variance ? ` (${l.variance > 0 ? '+' : ''}${formatNumber(l.variance)}${l.varianceValue !== undefined ? `, ${formatMoney(l.varianceValue)}` : ''}) - ${l.reason}` : ''}
               </Text>
             )) : null}
           </View>

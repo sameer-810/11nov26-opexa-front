@@ -17,6 +17,12 @@ export const materialApi = {
   decide: (id: string, decision: 'accepted' | 'rejected', note?: string, receivedLines?: { lineId: string; qtyReceived: number }[]) =>
     api<MaterialReturn>(`/returns/${id}/decision`, { method: 'POST', body: { decision, note, ...(receivedLines?.length ? { receivedLines } : {}) } }),
   warehouses: () => api<WarehouseChoice[]>('/transfer-targets/warehouses'),
+  // Phase 8 routed store returns.
+  routeReturn: (id: string, warehouseId: string, note?: string) => api<MaterialReturn>(`/returns/${id}/route`, { method: 'POST', body: { warehouseId, note } }),
+  rejectReturn: (id: string, reason: string) => api<MaterialReturn>(`/returns/${id}/reject`, { method: 'POST', body: { reason } }),
+  dispatchReturn: (id: string, body: { vehicleNo?: string; challanNo?: string; note?: string; lines?: { lineId: string; qty: number }[] }) => api<MaterialReturn>(`/returns/${id}/dispatch`, { method: 'POST', body }),
+  receiveReturn: (id: string, body: { note?: string; lines?: { lineId: string; qtyReceived: number }[] }) => api<MaterialReturn>(`/returns/${id}/receive`, { method: 'POST', body }),
+  resolveReturn: (id: string, body: { remarks: string; lines: { lineId: string; action: 'found' | 'shortage' | 'back_to_site' }[] }) => api<MaterialReturn>(`/returns/${id}/resolve`, { method: 'POST', body }),
   addAttachment: (id: string, picked: PickedFile) => api<MaterialReturn>(`/returns/${id}/attachments`, { method: 'POST', body: attachmentForm(picked) }),
   downloadAttachment: (id: string, a: Pick<Attachment, 'id'>) => apiBlob(`/returns/${id}/attachments/${a.id}`),
   printLink: (id: string, kind: 'challan' | 'gatepass') => api<{ url: string }>(`/returns/${id}/print-link/${kind}`),

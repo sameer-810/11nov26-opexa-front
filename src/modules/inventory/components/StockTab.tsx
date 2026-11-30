@@ -1,5 +1,7 @@
 import { useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
+import { useNavigation, type NavigationProp } from '@react-navigation/native';
+import type { RootStackParamList } from '../../../navigation/types';
 import { formatMoney, formatNumber } from '../../../shared/format';
 import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { ErrorState } from '../../../shared/ui/ErrorState';
@@ -17,6 +19,7 @@ const VIEWS = [{ value: '', label: 'All locations' }, { value: 'warehouse', labe
 
 // Stock by warehouse / site / in transit, with reserved and available quantity and value.
 export function StockTab() {
+  const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const [view, setView] = useState('');
   const [acting, setActing] = useState('');
   const { user } = useAuth();
@@ -42,7 +45,7 @@ export function StockTab() {
             const key = `${r.materialId}-${r.location.kind}-${r.location.id}`;
             return (
               <View key={key} style={s.card} testID={`stock-${r.code}-${r.location.kind}`}>
-                <View style={s.row}><Text style={s.title}>{r.name}</Text>{r.low ? <StatusChip label={`Below minimum ${formatNumber(r.minStock)}${r.reorderQty ? ` · reorder ${formatNumber(r.reorderQty)}` : ''}`} tone="danger" /> : null}</View>
+                <View style={s.row}><Text style={s.title}>{r.name}</Text><Button title="History" variant="ghost" onPress={() => navigation.navigate('MaterialHistory', { id: r.materialId })} testID={`history-${r.code}-${r.location.kind}`} />{r.low ? <StatusChip label={`Below minimum ${formatNumber(r.minStock)}${r.reorderQty ? ` · reorder ${formatNumber(r.reorderQty)}` : ''}`} tone="danger" /> : null}</View>
                 <Text style={s.muted}>{r.location.name} · on hand {formatNumber(r.onHand)} {r.unit}{r.reserved ? ` · reserved ${formatNumber(r.reserved)} · available ${formatNumber(r.available)}` : ''}{r.damaged ? ` · damaged ${formatNumber(r.damaged)}` : ''} · {formatMoney(r.value)} (avg {formatMoney(r.avgRate)})</Text>
                 {storeStaff && r.location.kind === 'warehouse' ? (
                   <Button title={acting === key ? 'Close' : 'Damaged stock'} variant="ghost" onPress={() => setActing(acting === key ? '' : key)} testID={`damaged-open-${r.code}`} style={s.self} />

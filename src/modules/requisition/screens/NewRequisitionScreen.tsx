@@ -41,7 +41,8 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
   const [others, setOthers] = useState<ExtraLine[]>([]);
   const [address, setAddress] = useState('');
   const [sites, setSites] = useState<ProjectSite[]>([]);
-  const [siteId, setSiteId] = useState('');
+  // Opened from a site's page: that site is already chosen.
+  const [siteId, setSiteId] = useState(route.params.siteId ?? '');
   const [approvers, setApprovers] = useState<ApproverOption[]>([]);
   const [approverId, setApproverId] = useState('');
   const [neededBy, setNeededBy] = useState('');
@@ -204,10 +205,10 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
               <Text style={styles.extra}>{formatNumber(o.overBy)} extra</Text>
             </Text>
           ))}
-          <Text style={styles.warnBody}>Do you really need the extra quantity? The extra also needs the MD's approval, and it goes on the PO amendment list.</Text>
+          <Text style={styles.warnBody}>Do you really need the extra quantity? The extra goes as a separate BOQ variation: the MD or an authorized project manager must approve it before this request can be approved and anything extra bought.</Text>
           <TextField label="Reason" testID="over-reason" value={reason} onChangeText={(v) => { setReason(v); setReasonError(''); }} error={reasonError} placeholder="e.g. Client approved 2 extra on call, PO amendment coming" />
           <View style={styles.row}>
-            <Button title="Yes, request anyway" onPress={confirmOver} loading={busy} testID="over-confirm" />
+            <Button title="Yes, request with a variation" onPress={confirmOver} loading={busy} testID="over-confirm" />
             <Button title="No, change quantities" variant="ghost" onPress={() => { setOver(null); setReason(''); }} testID="over-cancel" />
           </View>
         </View>

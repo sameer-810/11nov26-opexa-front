@@ -15,6 +15,7 @@ import { ErrorBanner } from '../../shared/ui/Banner';
 import { ErrorState } from '../../shared/ui/ErrorState';
 import { colors, radius, spacing } from '../../shared/designSystem';
 import { CATEGORY_LABEL, costingApi, type Cost } from './costingApi';
+import { LocalPurchaseCost } from './LocalPurchaseCost';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ProjectCost'>;
 
@@ -96,6 +97,8 @@ export function ProjectCostScreen({ navigation, route }: Props) {
 
       <Text style={styles.h2}>Labour</Text>
       {c.labour?.length ? c.labour.map((l) => <Text key={l.userId} style={styles.text}>{l.name}: {l.hours} h · {formatMoney(l.cost)}{l.hasRate ? '' : ' (no pay rate set)'}</Text>) : <Text style={styles.muted}>No attendance at this site yet.</Text>}
+
+      {c.localPurchases ? <LocalPurchaseCost lp={c.localPurchases} onOpen={(lpId) => navigation.navigate('LocalPurchaseDetail', { id: lpId })} /> : null}
 
       <Text style={styles.h2}>Other site expenses</Text>
       <Text style={styles.muted}>Paid expense vouchers and direct entries. Vouchers waiting for approval or payment are not counted yet.</Text>

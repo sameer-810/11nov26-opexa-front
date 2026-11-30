@@ -19,6 +19,9 @@ export type ActivityEntry = {
   approverId: string | null;
   remarks: string | null;
   documentIds: string[];
+  // Phase 11: where it happened, what it came from and who must act (names resolved by the server).
+  siteId?: string | null; site?: string | null; warehouseId?: string | null; store?: string | null;
+  source?: { type: string; id: string; number: string | null } | null; assignedUserId?: string | null; assignedTo?: string | null;
 };
 export type ActivityPage = { items: ActivityEntry[]; total: number; page: number; limit: number };
 export type ActivityFilters = { projectId?: string; entityType?: string; userId?: string; from?: string; to?: string; page?: number; limit?: number };
@@ -32,6 +35,8 @@ export const ENTITY_LABEL: Record<string, string> = {
   attendance: 'Attendance', transfer: 'Stock transfer', additional_work: 'Additional work', work_certificate: 'Subcontract certificate', work_order: 'Subcontract work order',
   change_request: 'Change request', retention_release: 'Retention release', project_estimate: 'Project estimate',
   material_issue: 'Material issue', goods_receipt: 'Goods receipt (GRN)', usage: 'Installation',
+  local_purchase: 'Local purchase', boq_variation: 'BOQ variation', closure_exception: 'Closure exception', site_transfer: 'Site transfer',
+  warehouse: 'Main store', physical_count: 'Physical count', stock_level: 'Stock level', tool: 'Tool', requisition_line: 'Material request line',
 };
 export const entityLabel = (t: string) => ENTITY_LABEL[t] ?? t.replace(/_/g, ' ');
 export const actionLabel = (a: string) => {

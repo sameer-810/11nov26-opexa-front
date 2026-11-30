@@ -1,11 +1,11 @@
 import { api, apiBlob } from '../../../shared/api/apiClient';
-import type { Adjustment, DamagedInput, Issue, LedgerRow, Material, MaterialInput, Party, Receiver, Resolution, StockCount, StockLevel, StockRow, Tool, ToolHistory, ToolMaintenance, Transfer, Warehouse, WarehouseInput } from '../types';
+import type { Adjustment, MaterialHistory, DamagedInput, Issue, LedgerRow, Material, MaterialInput, Party, Receiver, Resolution, StockCount, StockLevel, StockRow, Tool, ToolHistory, ToolMaintenance, Transfer, Warehouse, WarehouseInput } from '../types';
 
 const qs = (q: Record<string, string | undefined>) => {
   const p = new URLSearchParams(Object.entries(q).filter(([, v]) => v) as [string, string][]).toString();
   return p ? `?${p}` : '';
 };
-type Loc = { kind: 'warehouse' | 'site'; id: string };
+type Loc = { kind: 'warehouse' | 'site'; id: string; siteId?: string };
 type LineIn = { materialId?: string; workOrderItemId?: string; billable?: boolean; qty: number };
 
 export const inventoryApi = {
@@ -15,11 +15,13 @@ export const inventoryApi = {
   verifyMaterial: (id: string, body: Partial<Pick<MaterialInput, 'name' | 'unit' | 'category'>> = {}) => api<Material>(`/inventory/materials/${id}/verify`, { method: 'POST', body }),
   mergeMaterial: (id: string, intoId: string) => api<Material>(`/inventory/materials/${id}/merge`, { method: 'POST', body: { intoId } }),
   updateMaterial: (id: string, body: Partial<Material>) => api<Material>(`/inventory/materials/${id}`, { method: 'PATCH', body }),
-  warehouses: () => api<Warehouse[]>('/inventory/warehouses'),
+  warehouses: (activeOnly = false) => api<Warehouse[]>(`/inventory/warehouses${activeOnly ? '?active=true' : ''}`),
+  warehouseManagers: () => api<{ id: string; name: string; role: string }[]>('/inventory/warehouses/manager-options'),
   createWarehouse: (body: WarehouseInput) => api<Warehouse>('/inventory/warehouses', { method: 'POST', body }),
   updateWarehouse: (id: string, body: Partial<WarehouseInput>) => api<Warehouse>(`/inventory/warehouses/${id}`, { method: 'PATCH', body }),
   stock: (q: { kind?: string; locationId?: string; low?: string } = {}) => api<StockRow[]>(`/inventory/stock${qs(q)}`),
   movements: (q: Record<string, string | undefined> = {}) => api<LedgerRow[]>(`/inventory/movements${qs(q)}`),
+  materialHistory: (id: string) => api<MaterialHistory>(`/inventory/materials/${id}/history`),
   valuation: () => api<{ locations: { location: { kind: string; id: string; name: string }; items: number; value: number }[]; total: number }>('/inventory/reports/valuation'),
   reconciliation: () => api<{ ok: boolean; checked: number; mismatches: unknown[]; negatives: unknown[] }>('/inventory/reconciliation'),
   transfers: (q: { status?: string; projectId?: string } = {}) => api<Transfer[]>(`/inventory/transfers${qs(q)}`),

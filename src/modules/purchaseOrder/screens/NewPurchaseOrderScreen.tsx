@@ -99,7 +99,7 @@ export function NewPurchaseOrderScreen({ navigation, route }: Props) {
       )}
 
       <Text style={styles.section}>Items</Text>
-      <Text style={styles.muted}>Order part of a line from this vendor and the rest from another, if needed. Rate defaults to the BOQ rate.</Text>
+      <Text style={styles.muted}>Order part of a line from this vendor and the rest from another, if needed. Enter your purchase rate for each item.</Text>
       {open.length === 0 ? <Text style={styles.muted}>Everything on this request has been ordered.</Text> : null}
       {open.map((l) => (
         <View key={l.id} style={styles.item} testID={`po-item-${l.serialNo}`}>
@@ -115,7 +115,7 @@ export function NewPurchaseOrderScreen({ navigation, route }: Props) {
             </View>
             <View>
               <Text style={styles.small}>Rate ₹</Text>
-              <TextInput value={rates[l.id] ?? ''} onChangeText={(v) => setRates((r) => ({ ...r, [l.id]: v }))} placeholder="BOQ" keyboardType="decimal-pad" inputMode="decimal" style={styles.input} accessibilityLabel={`Rate in rupees for ${l.serialNo}. ${l.description}`} testID={`po-rate-${l.serialNo}`} />
+              <TextInput value={rates[l.id] ?? ''} onChangeText={(v) => setRates((r) => ({ ...r, [l.id]: v }))} placeholder="Rate" keyboardType="decimal-pad" inputMode="decimal" style={styles.input} accessibilityLabel={`Rate in rupees for ${l.serialNo}. ${l.description}`} testID={`po-rate-${l.serialNo}`} />
             </View>
           </View>
         </View>
@@ -126,7 +126,7 @@ export function NewPurchaseOrderScreen({ navigation, route }: Props) {
           testID="po-custody"
           value={custodyId || warehouses.find((w) => w.isCentral)?.id || ''}
           onChange={(v) => setCustodyId(warehouses.find((w) => w.id === v)?.isCentral ? '' : v)}
-          options={warehouses.map((w) => ({ value: w.id, label: w.name, hint: w.isCentral ? 'default' : undefined }))}
+          options={warehouses.map((w) => ({ value: w.id, label: w.label, hint: w.isCentral ? 'default' : undefined }))}
         />
       ) : null}
       <TextField label="Notes for the vendor (optional)" value={notes} onChangeText={setNotes} multiline />

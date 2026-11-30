@@ -1,5 +1,7 @@
 import { useCallback, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { useNavigation, type NavigationProp } from '@react-navigation/native';
+import type { RootStackParamList } from '../../../navigation/types';
 import { formatDate, formatNumber, parseNumber } from '../../../shared/format';
 import { Button } from '../../../shared/ui/Button';
 import { ErrorBanner } from '../../../shared/ui/Banner';
@@ -11,6 +13,7 @@ import { s, useAction, useData } from '../ui';
 
 // Material master, and stock adjustments waiting for approval.
 export function MaterialsTab() {
+  const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const fetcher = useCallback(async () => ({ materials: await inventoryApi.materials(), adjustments: await inventoryApi.adjustments() }), []);
   const { data, error, reload } = useData(fetcher);
   const { busy, problem, run, setProblem } = useAction(() => void reload());
@@ -74,10 +77,10 @@ export function MaterialsTab() {
         <Button title="Save material" onPress={() => run('add', async () => { await inventoryApi.createMaterial({ name, unit, category: category || undefined, minStock: parseNumber(min) ?? undefined }); setName(''); setUnit(''); setCategory(''); setMin(''); })} loading={busy === 'add'} testID="mat-save" />
       </View>
       {data.materials.map((m) => (
-        <View key={m.id} style={s.card}>
+        <Pressable key={m.id} style={s.card} onPress={() => navigation.navigate('MaterialHistory', { id: m.id })} accessibilityRole="link" accessibilityHint="Opens the product history" testID={`material-${m.code}`}>
           <View style={s.row}><Text style={s.title}>{m.code} · {m.name}</Text>{!m.isActive ? <StatusChip label="Inactive" tone="neutral" /> : null}{m.verification === 'pending' && m.isActive ? <StatusChip label="New – verify" tone="warning" /> : null}</View>
           <Text style={s.muted}>{m.unit}{m.category ? ` · ${m.category}` : ''}{m.minStock ? ` · minimum ${formatNumber(m.minStock)}` : ''}</Text>
-        </View>
+        </Pressable>
       ))}
     </View>
   );

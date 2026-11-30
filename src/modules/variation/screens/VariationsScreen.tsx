@@ -1,0 +1,107 @@
+import { useCallback, useRef, useState, type ComponentRef } from 'react';
+import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { RootStackParamList } from '../../../navigation/types';
+import { useAuth } from '../../../shared/store/useAuthStore';
+import { can, PERMS } from '../../../shared/permissions';
+import { formatNumber, parseNumber } from '../../../shared/format';
+import { AppScreen } from '../../../shared/ui/AppScreen';
+import { Button } from '../../../shared/ui/Button';
+import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
+import { ErrorBanner } from '../../../shared/ui/Banner';
+import { colors } from '../../../shared/designSystem';
+import { ErrorState } from '../../../shared/ui/ErrorState';
+import { TextField } from '../../../shared/ui/TextField';
+import { projectApi } from '../../project/api/projectApi';
+import { SitePicker } from '../../project/components/SitePicker';
+import type { BoqViewLine } from '../../project/types';
+import { errText, s, useData } from '../../inventory/ui';
+import { BoqQuantityRows } from '../components/BoqQuantityRows';
+import { VariationCard } from '../components/VariationCard';
+import { variationApi } from '../variationApi';
+
+type Props = NativeStackScreenProps<RootStackParamList, 'ProjectVariations'>;
+const FILTERS = [{ value: 'open', label: 'Waiting' }, { value: '', label: 'All' }];
+
+// Phase 10: BOQ variations of a project. Each BOQ line shows original / approved / variation / execution quantities;
+// more than the limit is asked for here (or raised by a material request) and counts only once the MD or an
+// authorized PM approves it in Approvals. The approved BOQ quantity itself never changes.
+export function VariationsScreen({ navigation, route }: Props) {
+  const { id } = route.params;
+  const { user } = useAuth();
+  const [filter, setFilter] = useState('open');
+  const fetcher = useCallback(async () => {
+    const [project, boq, variations] = await Promise.all([projectApi.get(id), projectApi.boqView(id), variationApi.list(id, filter === 'open' ? 'open' : undefined)]);
+    return { project, boq, variations };
+  }, [id, filter]);
+  const { data, error, reload } = useData(fetcher);
+  const [line, setLine] = useState<BoqViewLine | null>(null);
+  const [qty, setQty] = useState('');
+  const [reason, setReason] = useState('');
+  const [siteId, setSiteId] = useState('');
+  const [busy, setBusy] = useState('');
+  const [problem, setProblem] = useState('');
+  const [message, setMessage] = useState('');
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const back = () => navigation.navigate('ProjectDetail', { id });
+  if (error) return <AppScreen title="BOQ variations" onBack={back}><ErrorState message={error} onRetry={reload} /></AppScreen>;
+  if (!data) return <AppScreen title="BOQ variations" onBack={back}><ActivityIndicator /></AppScreen>;
+
+  const mayRaise = [PERMS.REQUISITION_CREATE, PERMS.PROJECT_MANAGE, PERMS.BOQ_EDIT, PERMS.PURCHASE_MANAGE].some((p) => can(user, p)) && data.project.status !== 'closed';
+  const run = async (key: string, fn: () => Promise<unknown>, done: string) => {
+    setBusy(key); setProblem(''); setMessage('');
+    try { await fn(); if (done) setMessage(done); await reload(); } catch (e) { setProblem(errText(e)); }
+    setBusy('');
+  };
+  const extra = parseNumber(qty);
+  const submit = () => run('create', async () => {
+    const v = await variationApi.create(id, { workOrderItemId: line!.id, extraQty: extra ?? 0, reason: reason.trim(), siteId: siteId || null });
+    setLine(null); setQty(''); setReason('');
+    setMessage(`${v.number} sent for approval: +${formatNumber(v.extraQty)} ${v.unit} on S.No ${v.serialNo}. It counts only once approved.`);
+  }, '');
+
+  return (
+    <AppScreen
+      title="BOQ variations" subtitle={`${data.project.code} ${data.project.name}`} onBack={back} testID="variations-screen" scrollRef={scrollRef}
+      crumbs={[{ label: 'Projects', onPress: () => navigation.navigate('Projects') }, { label: data.project.name, onPress: back }, { label: 'BOQ variations' }]}
+    >
+      <Text style={s.muted}>More than the approved BOQ quantity needs a separate variation, approved by the MD or an authorized project manager, before anything extra is requested, bought or billed.</Text>
+      {problem ? <ErrorBanner message={problem} testID="variation-error" /> : null}
+      {message ? <Text style={{ color: colors.success, fontWeight: '600' }} testID="variation-message">{message}</Text> : null}
+
+      {line ? (
+        <View style={s.form} testID="variation-form">
+          <Text style={s.title}>More of S.No {line.serialNo} · {line.description}</Text>
+          <Text style={s.muted}>Approved {formatNumber(line.boqApprovedQty ?? line.quantity)} · approved extra {formatNumber(line.variationQty ?? 0)} · executed {formatNumber(line.executedQty)} {line.unit}</Text>
+          <TextField label={`Extra quantity (${line.unit})`} value={qty} onChangeText={setQty} keyboardType="decimal-pad" testID="variation-qty" />
+          <TextField label="Why more is needed" value={reason} onChangeText={setReason} placeholder="e.g. Server room needs one more unit; client confirmed by mail" testID="variation-reason" />
+          <SitePicker projectId={id} value={siteId} onChange={setSiteId} label="For site" testID="variation-site" />
+          <View style={s.row}>
+            <Button title="Send for approval" disabled={!extra || extra <= 0 || reason.trim().length < 5} loading={busy === 'create'} onPress={submit} testID="variation-save" />
+            <Button title="Close" variant="ghost" onPress={() => setLine(null)} />
+          </View>
+        </View>
+      ) : null}
+
+      <Text style={s.title}>Variations</Text>
+      <ChoiceChips label="Show" options={FILTERS} value={filter} onChange={setFilter} testID="variation-filter" />
+      {data.variations.length === 0 ? <Text style={s.muted}>{filter === 'open' ? 'Nothing waiting for approval.' : 'No variations yet.'}</Text> : null}
+      {data.variations.map((v) => {
+        const mine = v.requestedBy?.id === user?.id;
+        const open = ['pending_approval', 'sent_back'].includes(v.status);
+        return (
+          <VariationCard
+            key={v.id} v={v} busy={busy === v.id}
+            mayCancel={open && (mine || can(user, PERMS.PROJECT_MANAGE))} mayResubmit={v.status === 'sent_back' && mine && !v.requisition}
+            onCancel={(why) => run(v.id, () => variationApi.cancel(id, v.id, why), `${v.number} cancelled`)}
+            onResubmit={(q, why) => run(v.id, () => variationApi.resubmit(id, v.id, { extraQty: q, reason: why }), `${v.number} sent for approval again`)}
+            onOpenRequest={(reqId) => navigation.navigate('RequisitionDetail', { id: reqId })}
+          />
+        );
+      })}
+
+      <Text style={s.title}>BOQ quantities</Text>
+      <BoqQuantityRows lines={data.boq.lines} onRequest={mayRaise ? (l) => { setLine(l); setQty(''); setReason(''); setMessage(''); scrollRef.current?.scrollTo({ y: 0, animated: true }); } : undefined} />
+    </AppScreen>
+  );
+}

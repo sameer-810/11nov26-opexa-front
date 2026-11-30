@@ -55,7 +55,7 @@ describe('Phase 6 - Site receiving (supervisor)', () => {
     expect(api.pos[0].lots[0].lines[0]).toMatchObject({ qtyReceived: 4, qtyDamaged: 1, remark: 'box crushed' });
   });
 
-  test('local purchase: pick a BOQ item, reason required, over-BOQ is flagged', async () => {
+  test('local purchase (Phase 5): BOQ item, bill no. and reason required; sent for approval with payment details', async () => {
     const api = setup();
     await signIn();
     await fireEvent.press(await screen.findByTestId('tile-projects'));
@@ -65,16 +65,23 @@ describe('Phase 6 - Site receiving (supervisor)', () => {
     await fireEvent.press(screen.getByTestId('lp-save'));
     expect(screen.getByTestId('lp-search-error')).toHaveTextContent(/Choose the BOQ item/);
     expect(screen.getByTestId('lp-reason-error')).toHaveTextContent(/Say why/);
+    expect(screen.getByTestId('lp-bill-error')).toHaveTextContent(/bill \/ reference number/);
 
     await fireEvent.changeText(screen.getByTestId('lp-search'), '1');
     await fireEvent.press(screen.getByTestId('lp-pick-1'));
     await fireEvent.changeText(screen.getByTestId('lp-qty'), '12');
     await fireEvent.changeText(screen.getByTestId('lp-rate'), '480');
     await fireEvent.changeText(screen.getByTestId('lp-vendor'), 'Lamington Road Hardware');
+    await fireEvent.changeText(screen.getByTestId('lp-bill'), 'LRH-5521');
+    await fireEvent.press(screen.getByTestId('lp-method-upi'));
+    expect(screen.getByTestId('lp-total')).toHaveTextContent(/5,760/);
     await fireEvent.changeText(screen.getByTestId('lp-reason'), 'Vendor late, work stopped');
     await fireEvent.press(screen.getByTestId('lp-save'));
-    expect(await screen.findByTestId('lp-message')).toHaveTextContent(/LP-0001 saved. Note: this goes 2 Nos over the BOQ/);
-    expect(await screen.findByTestId('lp-LP-0001')).toHaveTextContent(/Over BOQ by 2/);
-    expect(api.localPurchases[0]).toMatchObject({ qty: 12, rate: 480, vendorName: 'Lamington Road Hardware' });
+    // Opens the purchase: waiting for approval, received already, over BOQ shown.
+    expect(await screen.findByTestId('lpd-status')).toHaveTextContent('Pending approval');
+    expect(screen.getByTestId('lpd-next')).toHaveTextContent(/Waiting for the project manager/);
+    expect(screen.getByTestId('lpd-qty')).toHaveTextContent('12 Nos · received 12');
+    expect(screen.getByTestId('lpd-payment')).toHaveTextContent('UPI · Paid');
+    expect(api.localPurchases[0]).toMatchObject({ qty: 12, rate: 480, vendorName: 'Lamington Road Hardware', billNo: 'LRH-5521', paymentMethod: 'upi', paymentStatus: 'paid', receivedNow: true });
   });
 });

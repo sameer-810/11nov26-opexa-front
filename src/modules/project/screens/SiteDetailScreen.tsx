@@ -1,5 +1,6 @@
-import { useCallback } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useRef } from 'react';
+import type { ComponentRef } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { useAuth } from '../../../shared/store/useAuthStore';
@@ -15,6 +16,8 @@ import { requisitionApi } from '../../requisition/api/requisitionApi';
 import { REQ_STATUS_LABEL } from '../../requisition/types';
 import { projectApi } from '../api/projectApi';
 import { SitePanel } from '../components/SitePanel';
+import { SiteWorkflow } from '../components/SiteWorkflow';
+import { SiteStockPanel } from '../components/SiteStockPanel';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SiteDetail'>;
 
@@ -24,17 +27,27 @@ export function SiteDetailScreen({ navigation, route }: Props) {
   const { user } = useAuth();
   const manage = can(user, PERMS.PROJECT_MANAGE);
   const fetcher = useCallback(async () => {
-    const [project, site, boq, usage, requests] = await Promise.all([
+    const [project, site, boq, usage, requests, workflow] = await Promise.all([
       projectApi.get(projectId), projectApi.site(projectId, siteId), projectApi.boqView(projectId),
-      projectApi.siteUsage(projectId, siteId), requisitionApi.list({ projectId, siteId }).catch(() => []),
+      projectApi.siteUsage(projectId, siteId), requisitionApi.list({ projectId, siteId }).catch(() => []), projectApi.siteWorkflow(projectId, siteId),
     ]);
-    return { project, site, boq, usage: new Map(usage.map((u) => [u.workOrderItemId, u])), requests };
+    return { project, site, boq, usage: new Map(usage.map((u) => [u.workOrderItemId, u])), requests, workflow };
   }, [projectId, siteId]);
   const { data, error, reload } = useData(fetcher);
+  // "Assign engineer" in the workflow scrolls down to the engineer panel on this page.
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const teamY = useRef(0);
+  const teamRef = useRef<ComponentRef<typeof Text>>(null);
+  const toTeam = () => {
+    // On the web the page itself scrolls: bring the heading into view; on phones scroll the screen's list.
+    const el = teamRef.current as unknown as { scrollIntoView?: (o: { behavior: string; block: string }) => void } | null;
+    if (Platform.OS === 'web' && el?.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    else scrollRef.current?.scrollTo({ y: teamY.current, animated: true });
+  };
   const back = () => navigation.navigate('ProjectSites', { id: projectId });
   if (error) return <AppScreen title="Site" onBack={back}><ErrorState message={error} onRetry={reload} /></AppScreen>;
   if (!data) return <AppScreen title="Site" onBack={back}><Text style={styles.muted}>Loading…</Text></AppScreen>;
-  const { project, site, boq, usage, requests } = data;
+  const { project, site, boq, usage, requests, workflow } = data;
   const n = (v: number | undefined) => (v ? formatNumber(v) : '—');
 
   return (
@@ -42,6 +55,8 @@ export function SiteDetailScreen({ navigation, route }: Props) {
       title={`${site.code} · ${site.name}`}
       subtitle={`${project.code} · ${project.name}`}
       onBack={back}
+      scrollRef={scrollRef}
+      crumbs={[{ label: 'Projects', onPress: () => navigation.navigate('Projects') }, { label: project.name, onPress: () => navigation.navigate('ProjectDetail', { id: projectId }) }, { label: site.name }]}
       right={<Button title="Open project" variant="outline" onPress={() => navigation.navigate('ProjectDetail', { id: projectId })} testID="site-open-project" />}
       testID="site-detail-screen"
     >
@@ -53,6 +68,8 @@ export function SiteDetailScreen({ navigation, route }: Props) {
         <Fact label="Attendance radius" value={`${site.geofenceRadiusM} m`} />
         <Fact label="Open material requests" value={String(requests.filter((r) => r.status === 'pending_approval').length + requests.filter((r) => r.status === 'open').length)} testID="site-fact-requests" />
       </View>
+
+      <SiteWorkflow workflow={workflow} navigation={navigation} user={user} onAssignEngineer={toTeam} />
 
       <Text style={styles.section}>BOQ · this site&apos;s use</Text>
       <Text style={styles.muted}>The BOQ belongs to the whole project. Requested, received (supplier lots checked in here) and installed are for this site only; store issues are booked to the project.</Text>
@@ -75,9 +92,11 @@ export function SiteDetailScreen({ navigation, route }: Props) {
         </View>
       </ScrollView>
 
+      <SiteStockPanel projectId={projectId} siteId={siteId} canMove={(can(user, PERMS.PROJECT_MANAGE) || can(user, PERMS.RECEIVING_RECORD)) && project.status !== 'closed'} onMoved={() => void reload()} />
+
       <View style={styles.headRow}>
         <Text style={styles.section}>Material requests for this site</Text>
-        {can(user, PERMS.REQUISITION_CREATE) ? <Button title="New material request" variant="outline" onPress={() => navigation.navigate('NewRequisition', { projectId })} testID="site-new-request" /> : null}
+        {can(user, PERMS.REQUISITION_CREATE) ? <Button title="New material request" variant="outline" onPress={() => navigation.navigate('NewRequisition', { projectId, siteId })} testID="site-new-request" /> : null}
       </View>
       {requests.length ? requests.map((r) => (
         <Pressable key={r.id} onPress={() => navigation.navigate('RequisitionDetail', { id: r.id })} style={({ pressed }) => [styles.card, pressed && styles.pressed]} testID={`site-request-${r.number}`}>
@@ -86,7 +105,7 @@ export function SiteDetailScreen({ navigation, route }: Props) {
         </Pressable>
       )) : <Text style={styles.muted}>No material requests for this site yet.</Text>}
 
-      <Text style={styles.section}>Engineer, team and activity</Text>
+      <Text ref={teamRef} style={styles.section} onLayout={(e) => { teamY.current = e.nativeEvent.layout.y; }} testID="site-team-section">Engineer, team and activity</Text>
       <SitePanel projectId={projectId} siteId={siteId} manage={manage} onChanged={() => void reload()} />
     </AppScreen>
   );
@@ -105,7 +124,7 @@ function Fact({ label, value, testID }: { label: string; value: string; testID?:
 
 const styles = StyleSheet.create({
   facts: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  fact: { flexGrow: 1, flexBasis: 180, padding: spacing.md, borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  fact: { flexGrow: 1, flexBasis: 140, padding: spacing.md, borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   factLabel: { fontSize: 12, color: colors.textMuted, fontWeight: '700', textTransform: 'uppercase' },
   factValue: { fontSize: 15, color: colors.text, marginTop: 4 },
   section: { fontSize: 18, fontWeight: '800', color: colors.text, marginTop: spacing.sm },

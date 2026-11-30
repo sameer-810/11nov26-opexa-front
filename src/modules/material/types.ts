@@ -1,7 +1,8 @@
 import type { Attachment } from '../requisition/types';
 
 export type ReturnType = 'store' | 'vendor' | 'transfer';
-export type ReturnStatus = 'pending' | 'accepted' | 'rejected';
+// Phase 8 routed store returns: requested -> routed -> dispatched -> received | discrepancy (| rejected before dispatch).
+export type ReturnStatus = 'pending' | 'accepted' | 'rejected' | 'requested' | 'routed' | 'dispatched' | 'received' | 'discrepancy';
 type Person = { id: string; name: string } | null;
 
 export type MaterialReturn = {
@@ -12,7 +13,10 @@ export type MaterialReturn = {
   // Store returns: destination warehouse, returnable challan, gate pass.
   warehouseId?: string | null; warehouseName?: string | null; returnable?: boolean; gatePassNo?: string | null; vehicleNo?: string | null;
   attachments?: Attachment[];
-  lines: { id: string; workOrderItemId: string; serialNo: string; description: string; unit: string; qty: number; qtyReceived?: number | null; toWorkOrderItemId: string | null; toSerialNo: string | null }[];
+  flow?: 'routed' | null; siteName?: string | null;
+  routedBy?: Person; routedAt?: string | null; dispatchedBy?: Person; dispatchedAt?: string | null; receivedBy?: Person; receivedAt?: string | null; resolvedBy?: Person; resolvedAt?: string | null;
+  history?: { action: string; by: Person; at: string; note: string }[];
+  lines: { id: string; workOrderItemId: string; serialNo: string; description: string; unit: string; qty: number; qtyReceived?: number | null; qtyDispatched?: number | null; qtyBack?: number | null; resolution?: 'found' | 'shortage' | 'back_to_site' | null; toWorkOrderItemId: string | null; toSerialNo: string | null }[];
 };
 export type NewReturn = {
   type: ReturnType; vendorId?: string; toProjectId?: string; reason: string; challanNo?: string;
@@ -28,11 +32,11 @@ export type Usage = {
 export type NewUsage = { date: string; area?: string; note?: string; lines: { workOrderItemId: string; qty: number }[] };
 
 export type StockCount = {
-  id: string; number: string; countedAt: string; note: string; varianceValue: number; createdBy: Person; createdAt: string;
-  lines: { workOrderItemId: string; serialNo: string; description: string; unit: string; expectedQty: number; countedQty: number; variance: number; varianceValue: number; reason: string }[];
+  id: string; number: string; countedAt: string; note: string; varianceValue?: number; adjustmentId: string | null; createdBy: Person; createdAt: string;
+  lines: { workOrderItemId: string; serialNo: string; description: string; unit: string; expectedQty: number; countedQty: number; variance: number; varianceValue?: number; reason: string }[];
 };
 export type NewStockCount = { note?: string; lines: { workOrderItemId: string; countedQty: number; reason?: string }[] };
 
 export const RETURN_TYPE_LABEL: Record<ReturnType, string> = { store: 'Back to store', vendor: 'Back to vendor', transfer: 'To another project' };
-export const RETURN_STATUS_LABEL: Record<ReturnStatus, string> = { pending: 'Waiting to confirm', accepted: 'Confirmed', rejected: 'Rejected' };
-export const RETURN_TONE = { pending: 'warning', accepted: 'success', rejected: 'neutral' } as const;
+export const RETURN_STATUS_LABEL: Record<ReturnStatus, string> = { pending: 'Waiting to confirm', accepted: 'Confirmed', rejected: 'Rejected', requested: 'Requested', routed: 'Purchaser routed', dispatched: 'Dispatched', received: 'Received', discrepancy: 'Discrepancy' };
+export const RETURN_TONE = { pending: 'warning', accepted: 'success', rejected: 'neutral', requested: 'warning', routed: 'info', dispatched: 'info', received: 'success', discrepancy: 'danger' } as const;

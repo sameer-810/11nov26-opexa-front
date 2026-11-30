@@ -19,12 +19,12 @@ export const ALL = [
 ];
 export const DEFAULTS: Record<string, string[]> = {
   owner: ALL,
-  purchaser: ['purchase.manage', 'reports.view', 'attendance.self'],
+  purchaser: ['purchase.manage', 'reports.view', 'attendance.self', 'warehouse.manage'],
   engineer: ['requisition.create', 'receiving.record', 'attendance.self', 'service.manage'],
   supervisor: ['receiving.record', 'attendance.self'],
   accounts: ['attendance.viewAll', 'payroll.manage', 'invoice.create', 'invoice.edit', 'reports.view', 'attendance.self'],
   staff: ['attendance.self'],
-  store_incharge: ['store.manage', 'receiving.record', 'attendance.self'],
+  store_incharge: ['store.manage', 'receiving.record', 'attendance.self', 'warehouse.manage'],
 };
 export type MockProject = {
   id: string; code: string; name: string; clientName: string; status: string; siteAddress: string | null;

@@ -16,6 +16,7 @@ import { materialApi } from '../api/materialApi';
 import { openPrint } from '../../invoice/invoiceApi';
 import { AttachmentList } from '../../requisition/components/Attachments';
 import { RETURN_STATUS_LABEL, RETURN_TONE, RETURN_TYPE_LABEL, type MaterialReturn } from '../types';
+import { RoutedReturnFlow } from '../components/RoutedReturnFlow';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ReturnDetail'>;
 
@@ -29,7 +30,8 @@ export function ReturnDetailScreen({ navigation, route }: Props) {
   const [busy, setBusy] = useState<'' | 'accepted' | 'rejected'>('');
   const manager = can(user, PERMS.PROJECT_MANAGE) || can(user, PERMS.PURCHASE_MANAGE);
   // Store returns are confirmed by the store team too (the server checks the warehouse).
-  const decider = manager || (r?.type === 'store' && can(user, PERMS.STORE_MANAGE));
+  // Whoever raised it cannot confirm it (checked on the server too).
+  const decider = (manager || (r?.type === 'store' && can(user, PERMS.STORE_MANAGE))) && r?.createdBy?.id !== user?.id;
 
   useEffect(() => {
     materialApi.getReturn(id).then(setR).catch((e) => setError(e instanceof ApiError ? e.message : 'Could not load'));
@@ -65,7 +67,7 @@ export function ReturnDetailScreen({ navigation, route }: Props) {
     <AppScreen title={r.number} subtitle={`${RETURN_TYPE_LABEL[r.type]}: ${r.projectName} → ${dest}`} onBack={back} testID="return-detail-screen">
       <View style={styles.row}>
         <StatusChip label={RETURN_STATUS_LABEL[r.status]} tone={RETURN_TONE[r.status]} testID="return-status" />
-        <Text style={styles.muted}>Sent {formatDateTime(r.createdAt)} by {r.createdBy?.name ?? '—'}{r.challanNo ? ` · challan ${r.challanNo}` : ''}</Text>
+        <Text style={styles.muted}>{r.flow === 'routed' ? 'Asked' : 'Sent'} {formatDateTime(r.createdAt)} by {r.createdBy?.name ?? '—'}{r.siteName ? ` from ${r.siteName}` : ''}{r.challanNo ? ` · challan ${r.challanNo}` : ''}</Text>
       </View>
       <Text style={styles.text}>Reason: {r.reason}</Text>
       {r.type === 'store' ? (
@@ -75,14 +77,14 @@ export function ReturnDetailScreen({ navigation, route }: Props) {
       ) : null}
       {attachFailed ? <ErrorBanner message="The return was saved, but some attachments could not be uploaded." testID="return-attach-failed" /> : null}
       <View style={styles.row}>
-        <Button title={r.returnable ? 'Returnable challan' : 'Return challan'} variant="outline" onPress={() => print('challan')} testID="return-print-challan" />
+        {r.flow !== 'routed' || r.dispatchedAt ? <Button title={r.returnable ? 'Returnable challan' : 'Return challan'} variant="outline" onPress={() => print('challan')} testID="return-print-challan" /> : null}
         {r.gatePassNo ? <Button title="Gate pass" variant="outline" onPress={() => print('gatepass')} testID="return-print-gatepass" /> : null}
       </View>
       <AttachmentList items={r.attachments ?? []} onError={setError} fetchFile={(a) => materialApi.downloadAttachment(r.id, a)} />
       {r.lines.map((l) => (
         <View key={l.id} style={styles.card} testID={`return-line-${l.serialNo}`}>
           <Text style={styles.title}>{l.serialNo}. {l.description}</Text>
-          <Text style={styles.text}>{formatNumber(l.qty)} {l.unit}{l.toSerialNo ? ` → S.No ${l.toSerialNo} at ${r.toProject?.name}` : ''}{l.qtyReceived != null ? ` · received ${formatNumber(l.qtyReceived)}` : ''}</Text>
+          <Text style={styles.text}>{formatNumber(l.qty)} {l.unit}{l.toSerialNo ? ` → S.No ${l.toSerialNo} at ${r.toProject?.name}` : ''}{l.qtyDispatched != null ? ` · sent ${formatNumber(l.qtyDispatched)}` : ''}{l.qtyReceived != null ? ` · received ${formatNumber(l.qtyReceived)}` : ''}{l.qtyBack ? ` · ${formatNumber(l.qtyBack)} back at site` : ''}{l.resolution ? ` (${l.resolution.replace(/_/g, ' ')})` : ''}</Text>
           {r.status === 'pending' && decider ? (
             <View style={styles.row}>
               <TextInput value={got[l.id] ?? ''} onChangeText={(v) => setGot((g) => ({ ...g, [l.id]: v }))} keyboardType="decimal-pad" inputMode="decimal" placeholder={formatNumber(l.qty)}
@@ -92,7 +94,8 @@ export function ReturnDetailScreen({ navigation, route }: Props) {
           ) : null}
         </View>
       ))}
-      {r.decidedAt ? (
+      {r.flow === 'routed' ? <RoutedReturnFlow r={r} onChange={setR} /> : null}
+      {r.decidedAt && r.flow !== 'routed' ? (
         <Text style={styles.muted} testID="return-decided">{r.status === 'accepted' ? 'Confirmed' : 'Rejected'} by {r.decidedBy?.name ?? '—'} on {formatDateTime(r.decidedAt)}{r.decisionNote ? ` · "${r.decisionNote}"` : ''}</Text>
       ) : null}
       {r.status === 'pending' && decider ? (

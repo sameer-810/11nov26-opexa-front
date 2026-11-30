@@ -28,6 +28,11 @@ export function ActivityTimeline({ entries, showProject = false }: { entries: Ac
           <Text style={s.muted}>
             {e.user?.name ?? 'System'}{roleText(e.user?.role ?? null)} · {formatDateTime(e.at)}
           </Text>
+          {e.site || e.store || e.source || e.assignedTo || e.approvalStatus ? (
+            <Text style={s.muted} testID={`activity-${e.id}-context`}>
+              {[e.site && `Site: ${e.site}`, e.store && `Store: ${e.store}`, e.source && `From: ${entityLabel(e.source.type)}${e.source.number ? ` ${e.source.number}` : ''}`, e.assignedTo && `Assigned to: ${e.assignedTo}`, e.approvalStatus && `Approval: ${e.approvalStatus.replace(/_/g, ' ')}`].filter(Boolean).join(' · ')}
+            </Text>
+          ) : null}
           {e.changes.map((c, i) => (
             <Text key={`${c.field}-${i}`} style={styles.change} testID={`activity-${e.id}-change-${i}`}>
               {fieldLabel(c.field)}: {show(c.old)} → {show(c.new)}

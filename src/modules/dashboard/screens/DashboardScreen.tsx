@@ -46,6 +46,8 @@ export function DashboardScreen({ navigation }: Props) {
   const [ov, setOv] = useState<Overview | null | undefined>(undefined); // undefined: still loading, null: not available
   const buyer = can(user, PERMS.PURCHASE_MANAGE);
   const manager = can(user, PERMS.PROJECT_MANAGE);
+  // The company overview is commercial: only for managers the owner allows to see BOQ values.
+  const commercial = manager && can(user, PERMS.COMMERCIAL_VIEW);
   const site = can(user, PERMS.RECEIVING_RECORD);
   const invoices = can(user, PERMS.INVOICE_CREATE) || can(user, PERMS.INVOICE_EDIT);
 
@@ -57,9 +59,9 @@ export function DashboardScreen({ navigation }: Props) {
       if (manager) requisitionApi.list({ overBoq: true }).then((r) => setOverBoq(r.filter((x) => x.status === 'open').length)).catch(() => undefined);
       if (site) receivingApi.toReceive().then(setToReceive).catch(() => undefined);
       if (can(user, PERMS.ATTENDANCE_SELF)) attendanceApi.today().then(setAtt).catch(() => undefined);
-      if (manager || buyer || can(user, PERMS.STORE_MANAGE)) materialApi.returns(undefined, 'pending').then((r) => setReturnsWaiting(r.length)).catch(() => undefined);
-      if (manager) overviewApi.get().then((o) => setOv(o?.billing && o.totals ? o : null)).catch(() => setOv(null));
-    }, [buyer, manager, site]), // eslint-disable-line react-hooks/exhaustive-deps
+      if (manager || buyer || can(user, PERMS.STORE_MANAGE)) materialApi.returns(undefined, 'open').then((r) => setReturnsWaiting(r.length)).catch(() => undefined);
+      if (commercial) overviewApi.get().then((o) => setOv(o?.billing && o.totals ? o : null)).catch(() => setOv(null));
+    }, [buyer, manager, commercial, site]), // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   const openLink = (link: string | null) => {
@@ -95,7 +97,7 @@ export function DashboardScreen({ navigation }: Props) {
               <StatCard icon="receipt" tint={glass.violet} label="Billed this month" value={short(ov.billing.months[5]?.billed ?? 0)} delta={pctChange(ov.billing.months[5]?.billed ?? 0, ov.billing.months[4]?.billed ?? 0)} sub="vs. previous month" onPress={invoices ? () => navigation.navigate('Invoices') : undefined} testID="stat-billed" />
               <StatCard icon="wallet" tint={glass.pink} label="Outstanding from clients" value={short(ov.billing.outstanding)} sub="Issued invoices not yet received" testID="stat-outstanding" />
             </>
-          ) : manager && ov === undefined ? null : (
+          ) : commercial && ov === undefined ? null : (
             <>
               <StatCard icon="bell" tint={glass.indigo} label="Unread notifications" value={String(unread)} onPress={() => navigation.navigate('Notifications')} testID="stat-unread" />
               {site ? <StatCard icon="truck" tint={glass.sky} label="Deliveries on the way" value={String(toReceive?.length ?? '—')} testID="stat-receive" /> : null}

@@ -12,8 +12,8 @@ const ok = (data: unknown, status = 200) => ({ ok: true, status, json: async () 
 const fail = (status: number, code: string, message: string) => ({ ok: false, status, json: async () => ({ success: false, error: { code, message, details: [] } }) });
 
 export const WAREHOUSES = [
-  { id: 'w1', code: 'CS', name: 'Central Store', address: '', isCentral: true, managerIds: [], isActive: true },
-  { id: 'w2', code: 'BHW', name: 'Bhiwandi', address: '', isCentral: false, managerIds: [], isActive: true },
+  { id: 'w1', code: 'CS', name: 'Central Store', locationName: 'Central Store', label: 'Central Store', address: '', isCentral: true, managerIds: [] as string[], managers: [] as { id: string; name: string }[], isActive: true },
+  { id: 'w2', code: 'BHW', name: 'Bhiwandi', locationName: 'Bhiwandi', label: 'Bhiwandi', address: '', isCentral: false, managerIds: [] as string[], managers: [] as { id: string; name: string }[], isActive: true },
 ];
 
 export function installStockControlMock(api: BaseApi, { payments = [] as SupplierPayment[] } = {}) {
@@ -47,9 +47,10 @@ export function installStockControlMock(api: BaseApi, { payments = [] as Supplie
     const b: Body = typeof init?.body === 'string' ? JSON.parse(init.body) : {};
     const record = () => calls.push({ method, path: p, body: init?.body instanceof FormData ? 'file' : b });
 
-    if (p === '/inventory/warehouses' && method === 'POST') { record(); const w = { id: `w${warehouses.length + 1}`, code: `WH-00${warehouses.length + 1}`, address: '', isCentral: false, managerIds: [], isActive: true, ...b } as typeof warehouses[number]; warehouses.push(w); return ok(w, 201); }
+    if (p === '/inventory/warehouses' && method === 'POST') { record(); const w = { id: `w${warehouses.length + 1}`, code: `WH-00${warehouses.length + 1}`, address: '', isCentral: false, managerIds: [], managers: [], isActive: true, label: '', ...b } as unknown as typeof warehouses[number]; w.label = w.locationName !== w.name ? `${w.locationName} (${w.name})` : w.name; warehouses.push(w); return ok(w, 201); }
     const wm = p.match(/^\/inventory\/warehouses\/([^/]+)$/);
-    if (wm && method === 'PATCH') { record(); const w = warehouses.find((x) => x.id === wm[1]); return w ? ok(Object.assign(w, b)) : fail(404, 'NOT_FOUND', 'Warehouse not found'); }
+    if (p === '/inventory/warehouses/manager-options') return ok([{ id: 'u2', name: 'Store', role: 'store_incharge' }]);
+    if (wm && method === 'PATCH') { record(); const w = warehouses.find((x) => x.id === wm[1]); return w ? ok(Object.assign(w, b, { managers: ((b as { managerIds?: string[] }).managerIds ?? w.managerIds).map((id) => ({ id, name: 'Store' })) })) : fail(404, 'NOT_FOUND', 'Warehouse not found'); }
     if (p === '/inventory/warehouses') return ok(warehouses);
     const att = p.match(/^\/supplier-payments\/([^/]+)\/attachments$/);
     if (att && method === 'POST') {

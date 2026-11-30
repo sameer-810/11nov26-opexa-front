@@ -19,7 +19,7 @@ export type LineDecision = { lineId: string; qtyApproved?: number; reject?: bool
 export type ApprovalDetail = PendingApproval & {
   history: HistoryEntry[];
   details: null | {
-    kind: 'requisition' | 'supplier_selection' | 'po_revision' | 'expense' | 'over_receipt' | 'supplier_payment' | 'early_billing' | 'credit_note';
+    kind: 'requisition' | 'supplier_selection' | 'po_revision' | 'expense' | 'over_receipt' | 'supplier_payment' | 'early_billing' | 'credit_note' | 'local_purchase' | 'closure_exception' | 'boq_variation';
     expenseId?: string; number?: string | null; amount?: number; category?: string; date?: string; billNo?: string;
     projectName?: string | null; projectCode?: string | null; employee?: { id: string | null; name: string | null } | null;
     priority?: string; department?: string | null; note?: string; lines?: ApprovalLine[];
@@ -40,7 +40,7 @@ export type ApprovalDetail = PendingApproval & {
 };
 export type ApprovalAction = 'approve' | 'reject' | 'send_back';
 
-export const TRANSACTION_TYPES = ['requisition', 'purchase_order', 'transfer', 'supplier_selection', 'po_revision', 'boq_baseline', 'boq_revision', 'additional_work', 'work_order', 'work_certificate', 'billing', 'expense', 'over_receipt', 'supplier_payment', 'retention_release', 'early_billing', 'credit_note'] as const;
+export const TRANSACTION_TYPES = ['requisition', 'purchase_order', 'transfer', 'supplier_selection', 'po_revision', 'boq_baseline', 'boq_revision', 'additional_work', 'work_order', 'work_certificate', 'billing', 'expense', 'over_receipt', 'supplier_payment', 'retention_release', 'early_billing', 'credit_note', 'boq_variation'] as const;
 export type TransactionType = (typeof TRANSACTION_TYPES)[number];
 export type WorkflowLevel = { sequence: number; approverRole?: string | null; approverUserId?: string | null };
 export type Workflow = {

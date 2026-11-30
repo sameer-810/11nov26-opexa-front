@@ -15,6 +15,8 @@ import { materialApi, type TransferTarget } from '../api/materialApi';
 import { ItemSearch, LineList, type Line, type PickItem } from '../ItemLines';
 import type { ReturnType, WarehouseChoice } from '../types';
 import type { PickedFile } from '../../requisition/api/requisitionApi';
+import { projectApi } from '../../project/api/projectApi';
+import { SitePicker } from '../../project/components/SitePicker';
 import { AttachmentPicker } from '../../requisition/components/Attachments';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'NewReturn'>;
@@ -22,7 +24,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'NewReturn'>;
 export function NewReturnScreen({ navigation, route }: Props) {
   const { id } = route.params;
   const [items, setItems] = useState<PickItem[] | null>(null);
-  const [type, setType] = useState<ReturnType>('store');
+  const [type, setType] = useState<ReturnType>(route.params.type ?? 'store');
   const [vendors, setVendors] = useState<{ id: string; name: string }[]>([]);
   const [vendorId, setVendorId] = useState('');
   const [projects, setProjects] = useState<TransferTarget[]>([]);
@@ -40,6 +42,14 @@ export function NewReturnScreen({ navigation, route }: Props) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // Phase 3: the site it leaves from (its own stock), and for a transfer the other project's site.
+  const [siteId, setSiteId] = useState(route.params.siteId ?? '');
+  const [toSiteId, setToSiteId] = useState('');
+  const [siteAvail, setSiteAvail] = useState<Map<string, number>>(new Map());
+  useEffect(() => {
+    if (!siteId) return;
+    projectApi.siteStock(id, siteId).then((rows) => setSiteAvail(new Map(rows.filter((r) => r.workOrderItemId).map((r) => [r.workOrderItemId as string, r.onHand])))).catch(() => setSiteAvail(new Map()));
+  }, [id, siteId]);
 
   useEffect(() => {
     receivingApi.material(id)
@@ -61,6 +71,8 @@ export function NewReturnScreen({ navigation, route }: Props) {
 
   const back = () => navigation.navigate('ProjectReturns', { id });
   if (!items) return <AppScreen title="Send material back" onBack={back}>{error ? <ErrorBanner message={error} /> : <ActivityIndicator />}</AppScreen>;
+  // Available = what is at the chosen site (items never booked per site keep the project figure).
+  const shown = items.map((i) => (siteAvail.has(i.id) ? { ...i, available: siteAvail.get(i.id) } : i));
 
   const save = async () => {
     setError('');
@@ -68,12 +80,11 @@ export function NewReturnScreen({ navigation, route }: Props) {
     const le: Record<string, string> = {};
     if (type === 'vendor' && !vendorId) e.vendorId = 'Choose the vendor';
     if (type === 'transfer' && !toProjectId) e.toProjectId = 'Choose the project';
-    if (type === 'store' && warehouses.length && !warehouseId) e.warehouseId = 'Choose the store';
     if (reason.trim().length < 3) e.reason = 'Say why it is going back';
     if (!lines.length) e.items = 'Add at least one item';
     const body = lines.map((l) => {
       const q = parseNumber(l.qty);
-      const i = items.find((x) => x.id === l.itemId)!;
+      const i = shown.find((x) => x.id === l.itemId)!;
       if (!q || q <= 0) le[l.itemId] = 'Enter the quantity';
       else if (q > (i.available ?? 0)) le[l.itemId] = `Only ${formatNumber(i.available ?? 0)} ${i.unit} at site`;
       if (type === 'transfer' && !l.extra) le[l.itemId] = 'Choose the matching item in the other project';
@@ -85,8 +96,8 @@ export function NewReturnScreen({ navigation, route }: Props) {
     setBusy(true);
     try {
       const r = await materialApi.createReturn(id, {
-        type, reason: reason.trim(), challanNo: challanNo.trim() || undefined, lines: body,
-        ...(type === 'vendor' ? { vendorId } : {}), ...(type === 'transfer' ? { toProjectId } : {}),
+        type, reason: reason.trim(), challanNo: challanNo.trim() || undefined, lines: body, ...(siteId ? { siteId } : {}),
+        ...(type === 'vendor' ? { vendorId } : {}), ...(type === 'transfer' ? { toProjectId, ...(toSiteId ? { toSiteId } : {}) } : {}),
         ...(type === 'store' ? { warehouseId: warehouseId || undefined, returnable: returnable === 'yes', vehicleNo: vehicleNo.trim() || undefined } : {}),
       });
       let failed = 0;
@@ -102,7 +113,8 @@ export function NewReturnScreen({ navigation, route }: Props) {
   };
 
   return (
-    <AppScreen title="Send material back" subtitle="It leaves this site's stock now; the manager or buyer confirms when it reaches" onBack={back} testID="new-return-screen">
+    <AppScreen title="Send material back" subtitle={type === 'store' ? 'A request: the purchaser chooses the main store; stock leaves the site when it is dispatched' : "It leaves this site's stock now; the manager or buyer confirms when it reaches"} onBack={back} testID="new-return-screen">
+      <SitePicker projectId={id} value={siteId} onChange={setSiteId} label="From site" testID="rt-site" />
       <ChoiceChips label="Where is it going?" value={type} onChange={(v) => setType(v as ReturnType)} testID="rt-type"
         options={[{ value: 'store', label: 'Back to store' }, { value: 'vendor', label: 'Back to vendor' }, { value: 'transfer', label: 'Another project' }]} />
       {type === 'vendor' ? (
@@ -115,20 +127,21 @@ export function NewReturnScreen({ navigation, route }: Props) {
           : <Text style={styles.muted}>No other open project.</Text>
       ) : null}
       {errors.toProjectId ? <Text style={styles.err}>{errors.toProjectId}</Text> : null}
+      {type === 'transfer' && toProjectId ? <SitePicker projectId={toProjectId} value={toSiteId} onChange={setToSiteId} label="To site" testID="rt-to-site" /> : null}
       {type === 'store' && warehouses.length ? (
-        <ChoiceChips label="Return to which store" value={warehouseId} onChange={setWarehouseId} error={errors.warehouseId} testID="rt-warehouse" options={warehouses.map((w) => ({ value: w.id, label: w.name }))} />
+        <ChoiceChips label="Suggested store (optional - the purchaser decides)" value={warehouseId} onChange={setWarehouseId} error={errors.warehouseId} testID="rt-warehouse" options={warehouses.map((w) => ({ value: w.id, label: w.name }))} />
       ) : null}
       {type === 'store' ? (
         <ChoiceChips label="Returnable (comes back to site later)?" value={returnable} onChange={setReturnable} testID="rt-returnable" options={[{ value: 'no', label: 'No' }, { value: 'yes', label: 'Yes, returnable' }]} />
       ) : null}
 
       <ItemSearch items={items} exclude={lines.map((l) => l.itemId)} onPick={(i) => setLines((ls) => [...ls, { itemId: i.id, qty: '' }])} testID="rt-search" error={errors.items} />
-      <LineList lines={lines} items={items} errors={lineErrors} testID="rt"
+      <LineList lines={lines} items={shown} errors={lineErrors} testID="rt"
         onQty={(itemId, v) => setLines((ls) => ls.map((l) => (l.itemId === itemId ? { ...l, qty: v } : l)))}
         onRemove={(itemId) => setLines((ls) => ls.filter((l) => l.itemId !== itemId))}
         renderExtra={type === 'transfer' && toProjectId ? (l) => {
           const chosen = toItems.find((t) => t.id === l.extra);
-          const from = items.find((x) => x.id === l.itemId)!;
+          const from = shown.find((x) => x.id === l.itemId)!;
           return chosen ? (
             <Text style={styles.muted} testID={`rt-to-${from.serialNo}`}>Becomes S.No {chosen.serialNo}. {chosen.description} there · <Text style={styles.link} onPress={() => setLines((ls) => ls.map((x) => (x.itemId === l.itemId ? { ...x, extra: undefined } : x)))}>change</Text></Text>
           ) : (

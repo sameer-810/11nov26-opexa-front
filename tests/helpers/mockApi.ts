@@ -301,12 +301,14 @@ export function installMockApi() {
       }
       return ok(r);
     }
+    const lpOne = path.match(/^\/local-purchases\/([^/]+)$/);
+    if (lpOne && method === 'GET') { const lp = localPurchases.find((x) => x.id === lpOne[1]); return lp ? ok(lp) : fail(404, 'NOT_FOUND', 'Local purchase not found'); }
     const lpM = path.match(/^\/projects\/([^/]+)\/local-purchases$/);
     if (lpM) {
       if (method === 'GET') return ok(localPurchases.filter((x) => x.projectId === lpM[1]).slice().reverse());
       const item = boq.find((b) => b.id === body.workOrderItemId)!;
       const already = localPurchases.filter((x) => x.workOrderItemId === item.id).reduce((s2, x) => s2 + x.qty, 0);
-      const lp = { id: `lp${localPurchases.length + 1}`, number: `LP-000${localPurchases.length + 1}`, projectId: lpM[1], ...body, serialNo: item.serialNo, description: `Item ${item.serialNo}`, unit: 'Nos', amount: body.qty * body.rate, billNo: body.billNo ?? null, overBy: Math.min(body.qty, Math.max(0, already + body.qty - item.quantity)), createdBy: { id: me.id, name: me.name }, createdAt: new Date().toISOString() };
+      const lp = { id: `lp${localPurchases.length + 1}`, number: `LP-000${localPurchases.length + 1}`, projectId: lpM[1], ...body, serialNo: item.serialNo, description: `Item ${item.serialNo}`, unit: 'Nos', amount: body.qty * body.rate, billNo: body.billNo ?? null, status: 'pending_approval', attachments: [], history: [{ action: 'submitted', by: { id: me.id, name: me.name }, at: new Date().toISOString(), note: body.reason ?? '', changes: [] }], projectName: 'Project', siteName: null, billable: true, qtyReceived: body.receivedNow ? body.qty : null, purchasedBy: { id: me.id, name: me.name }, approvedBy: null, approvedAt: null, receivedBy: null, receivedAt: null, decisionNote: '', receiptNote: '', supplierContact: body.supplierContact ?? '', itemDescription: body.itemDescription ?? '', overBy: Math.min(body.qty, Math.max(0, already + body.qty - item.quantity)), createdBy: { id: me.id, name: me.name }, createdAt: new Date().toISOString() };
       localPurchases.push(lp);
       return ok(lp, 201);
     }

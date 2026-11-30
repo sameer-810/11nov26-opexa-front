@@ -19,8 +19,8 @@ const TABS = [{ value: 'stock', label: 'Stock' }, { value: 'transfers', label: '
 export function StoreScreen({ navigation }: Props) {
   const [tab, setTab] = useState('stock');
   const { user } = useAuth();
-  // Adding and editing warehouses is an admin (settings.manage) action in the API.
-  const tabs = can(user, PERMS.SETTINGS_MANAGE) ? [...TABS, { value: 'warehouses', label: 'Warehouses' }] : TABS;
+  // Main stores: owner, store managers and purchasers with "Create and edit main stores" (or company settings).
+  const tabs = can(user, PERMS.WAREHOUSE_MANAGE) || can(user, PERMS.SETTINGS_MANAGE) ? [...TABS, { value: 'warehouses', label: 'Main stores' }] : TABS;
   return (
     <AppScreen title="Store" subtitle="Warehouses and site stock, transfers with gate pass, issues, physical counts, tools and materials" onBack={() => navigation.navigate('Dashboard')} testID="store-screen">
       <ChoiceChips label="Section" options={tabs} value={tab} onChange={setTab} testID="store-tab" />

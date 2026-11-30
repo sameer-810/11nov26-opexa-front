@@ -24,12 +24,37 @@ import { can, PERMS } from '../../../shared/permissions';
 import { ApprovalHistory } from '../components/ApprovalHistory';
 import { StockAvailabilityPanel } from '../../stockPlan/StockAvailabilityPanel';
 import { SupplierPaymentApprovalDetails } from '../../supplierPayment/components/SupplierPaymentApprovalDetails';
+import { LocalPurchaseApprovalDetails } from '../../localPurchase/components/LocalPurchaseApprovalDetails';
+import type { LocalPurchase } from '../../localPurchase/types';
+import type { ClosureException } from '../../project/types';
+import type { Variation } from '../../variation/types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Approvals'>;
 const message = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
 
-function Details({ d }: { d: ApprovalDetail['details'] }) {
+function Details({ d, onOpenLp }: { d: ApprovalDetail['details']; onOpenLp?: (id: string) => void }) {
   if (!d) return null;
+  if (d.kind === 'closure_exception') {
+    const ex = d as unknown as ClosureException & { projectCode?: string; projectName?: string };
+    return (
+      <View style={styles.gap} testID="approval-closure-exception">
+        <Text style={styles.text}>Close {ex.projectCode} {ex.projectName} with {ex.leftovers.length} item(s) left. Nothing is written off.</Text>
+        <Text style={styles.text}>Reason: {ex.reason}{ex.remarks ? ` · ${ex.remarks}` : ''} · responsible: {ex.responsible?.name ?? '—'} · {ex.documents} document(s)</Text>
+        {ex.leftovers.map((l) => <Text key={l.key} style={styles.text}>• {l.description}{l.qty ? `: ${formatNumber(l.qty)} ${l.unit}` : ''}{l.location ? ` at ${l.location}` : ''}{l.custodian ? ` (with ${l.custodian})` : ''}</Text>)}
+      </View>
+    );
+  }
+  if (d.kind === 'boq_variation') {
+    const v = d as unknown as Variation & { projectCode?: string; projectName?: string };
+    return (
+      <View style={styles.gap} testID="approval-variation">
+        <Text style={styles.text}>{v.projectCode} {v.projectName} · S.No {v.serialNo} {v.description}: +{formatNumber(v.extraQty)} {v.unit} over the approved {formatNumber(v.boqQty)}{v.approvedBefore ? ` (approved extra so far ${formatNumber(v.approvedBefore)})` : ''}</Text>
+        <Text style={styles.text}>Why: {v.reason}{v.requisition ? ` · raised by material request ${v.requisition.number}` : ''} · by {v.requestedBy?.name ?? '—'}</Text>
+        <Text style={styles.text}>The approved BOQ quantity stays as it is; once approved this extra may be requested, bought and billed.</Text>
+      </View>
+    );
+  }
+  if (d.kind === 'local_purchase') { const lp = d as unknown as LocalPurchase; return <LocalPurchaseApprovalDetails d={lp} onOpen={() => onOpenLp?.(lp.id)} />; }
   if (d.kind === 'supplier_selection') return <View style={styles.gap}><Text style={styles.text}>Why: {d.justification}</Text>{d.allocations?.map((a, i) => <Text key={i} style={styles.text}>S.No {a.serialNo} {a.description}: {formatNumber(a.qty)} {a.unit} from {a.vendorName} @ {formatMoney(a.rate)} = {formatMoney(a.amount)}{a.lowest ? '' : ' (not the lowest)'}</Text>)}</View>;
   if (d.kind === 'expense') return (
     <View style={styles.gap} testID="approval-expense">
@@ -118,11 +143,12 @@ export function ApprovalsScreen({ navigation }: Props) {
             <ApprovalHistory items={item.history ?? []} testID={`history-${item.id}`} />
             {tab === 'completed' ? null : open?.id === item.id ? (
               <View style={styles.gap}>
-                <Details d={open.details} />
+                <Details d={open.details} onOpenLp={(lpId) => navigation.navigate('LocalPurchaseDetail', { id: lpId })} />
                 {open.details?.kind === 'requisition' && open.details.requisitionId ? <StockAvailabilityPanel requisitionId={open.details.requisitionId} /> : null}
                 {open.details?.lines ? <RequisitionLineDecisions lines={open.details.lines} drafts={drafts} onChange={(lineId, d) => setDrafts((x) => ({ ...x, [lineId]: d }))} /> : null}
                 {open.details?.requisitionId && open.details.attachments?.length ? <AttachmentList items={open.details.attachments} onError={setProblem} fetchFile={(a) => requisitionApi.downloadAttachment(open.details?.requisitionId ?? '', a)} /> : null}
                 {open.details?.expenseId && open.details.attachments?.length ? <AttachmentList items={open.details.attachments} onError={setProblem} fetchFile={(a) => expenseApi.downloadAttachment(open.details?.expenseId ?? '', a)} /> : null}
+                {problem ? <ErrorBanner message={problem} testID="approval-problem-here" /> : null}
                 <TextField label="Comment (required to reject or send back)" value={comment} onChangeText={setComment} testID="approval-comment" />
                 <View style={styles.row}>
                   <Button title="Approve" onPress={() => act(item.id, 'approve')} loading={acting === `${item.id}:approve`} testID={`approve-${item.id}`} />

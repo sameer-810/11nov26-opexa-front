@@ -108,6 +108,12 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
         </View>
       ) : null}
       {req.status === 'cancelled' ? <Text style={styles.cancelled}>Cancelled: {req.cancelReason}</Text> : null}
+      {req.lines.some((l) => l.variationId) ? (
+        <View style={styles.backBox} testID="req-variation-note">
+          <Text style={styles.backText}>Part of this request goes beyond the BOQ. It was sent as a BOQ variation; the request can be approved only once the variation is approved (or the quantity is reduced).</Text>
+          <Button title="See BOQ variations" variant="outline" onPress={() => navigation.navigate('ProjectVariations', { id: req.projectId })} testID="req-variations" style={styles.self} />
+        </View>
+      ) : null}
 
       <ScrollView horizontal>
         <View style={styles.table}>

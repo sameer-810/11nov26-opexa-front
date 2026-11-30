@@ -1,8 +1,10 @@
 export type Material = { id: string; code: string; name: string; unit: string; category: string | null; minStock: number; isActive: boolean; description?: string; specifications?: string; verification?: 'pending' | 'verified'; mergedInto?: string | null };
 export type MaterialInput = { name: string; unit: string; category?: string; minStock?: number; description?: string; specifications?: string };
-export type Warehouse = { id: string; code: string; name: string; address: string; isCentral: boolean; managerIds: string[]; isActive: boolean };
-export type WarehouseInput = { name: string; code?: string; address?: string; isActive?: boolean };
-export type Location = { kind: 'warehouse' | 'site' | 'transit' | 'custody' | 'damaged'; id: string; name: string };
+// Main store (Phase 4): store name + location name (what people pick), who manages it. label = "Location (Store name)".
+export type Warehouse = { id: string; code: string; name: string; locationName: string; label: string; address: string; isCentral: boolean; managerIds: string[]; managers: { id: string; name: string }[]; isActive: boolean };
+export type WarehouseInput = { name: string; locationName: string; code?: string; address?: string; managerIds?: string[]; isActive?: boolean };
+// siteId: which site of the project, for site stock (Phase 3).
+export type Location = { kind: 'warehouse' | 'site' | 'transit' | 'custody' | 'damaged'; id: string; siteId?: string | null; name: string };
 // damaged: quantity in the warehouse's damaged holding area (Q16); never part of on hand or available.
 export type StockRow = { materialId: string; code: string; name: string; unit: string; location: Location; onHand: number; reserved: number; available: number; damaged?: number; value: number; avgRate: number; minStock: number; reorderQty?: number; low: boolean };
 export type DamagedInput = { warehouseId: string; materialId: string; qty: number; reason: string; purchaseOrderId?: string };
@@ -34,3 +36,14 @@ export type StockCount = {
   lines: CountLine[]; totals: { lines: number; counted: number; withVariance: number; shortValue: number; excessValue: number; netValue: number; damagedValue: number };
 };
 export type StockLevel = { id: string; materialId: string; location: { kind: 'warehouse' | 'site'; id: string }; minQty: number | null; reorderQty: number };
+// Phase 9 product history (GET /inventory/materials/:id/history). Rates and values are absent for people who may not see money.
+export type HistoryPo = { purchaseOrderId: string; number: string; date: string; status: string; projectId: string; project: string; supplier: { id: string; name: string; phone: string; email: string; gstin: string } | null; ordered: number; received: number; damaged: number; onTheWay: number; pending: number; rate?: number; value?: number };
+export type HistoryLot = { lotId: string; projectId: string; lotNo: number; challanNo: string; dispatchDate: string; receivedAt: string | null; purchaseOrder: string; project: string; qty: number; qtyReceived: number | null; qtyDamaged: number | null };
+export type HistoryChallan = { id: string; number: string; date: string; project: string; supplier: string; supplierChallanNo: string; qty: number; rate?: number; value?: number };
+export type HistoryLp = { id: string; number: string; status: string; date: string; project: string; siteId: string | null; supplier: string; supplierContact: string; billNo: string; qty: number; qtyReceived: number | null; rate?: number; value?: number; paymentStatus: string; documents: number };
+export type MaterialHistory = {
+  material: { id: string; code: string; name: string; unit: string; category: string; verification: string; boqItems: { id: string; project: string; serialNo: string; description: string }[] };
+  totals: { orderedOnPo: number; receivedOnPo: number; purchasedLocally: number; receivedOnChallan: number; totalPurchased: number; pendingDeliveries: number; consumed: number; returned: number; damaged: number; transferredBetweenStores: number; onHand: number; available: number };
+  stock: StockRow[]; purchaseOrders: HistoryPo[]; lots: HistoryLot[]; challans: HistoryChallan[]; localPurchases: HistoryLp[];
+  usage: { where: string; qty: number }[]; transfers: { to: string; qty: number }[]; ledger: (Omit<LedgerRow, 'rate' | 'value'> & { rate?: number; value?: number })[];
+};

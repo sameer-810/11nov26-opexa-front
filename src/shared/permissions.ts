@@ -4,6 +4,7 @@ export const PERMS = {
   TEAM_MANAGE: 'team.manage',
   PROJECT_MANAGE: 'project.manage',
   BOQ_EDIT: 'boq.edit',
+  COMMERCIAL_VIEW: 'commercial.view',
   REQUISITION_CREATE: 'requisition.create',
   PURCHASE_MANAGE: 'purchase.manage',
   RECEIVING_RECORD: 'receiving.record',
@@ -20,6 +21,7 @@ export const PERMS = {
   APPROVAL_ACT: 'approval.act',
   SUPPLIER_INVOICE_VERIFY: 'supplierInvoice.verify',
   STORE_MANAGE: 'store.manage',
+  WAREHOUSE_MANAGE: 'warehouse.manage',
   AUDIT_VIEW: 'audit.view',
   // Q28: read-only rights (directors, HR).
   PROJECT_VIEW: 'project.view',

@@ -66,7 +66,7 @@ export function ProjectsScreen({ navigation }: Props) {
             <Text style={styles.name}>{p.name}</Text>
             <Text style={styles.muted}>{p.clientName}{p.siteAddress ? ` · ${p.siteAddress}` : ''}</Text>
             <Text style={styles.meta}>
-              {p.boqItemCount} BOQ item{p.boqItemCount === 1 ? '' : 's'} · {formatMoney(p.boqValue)} · {p.memberIds.length} in team
+              {p.boqItemCount} BOQ item{p.boqItemCount === 1 ? '' : 's'}{p.boqValue !== undefined ? ` · ${formatMoney(p.boqValue)}` : ''} · {p.memberIds.length} in team
             </Text>
           </Pressable>
         ))}

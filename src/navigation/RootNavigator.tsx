@@ -41,6 +41,7 @@ import { FollowUpsScreen } from '../modules/procurement/screens/FollowUpsScreen'
 import { SupplierInvoicesScreen } from '../modules/procurement/screens/SupplierInvoicesScreen';
 import { SupplierInvoiceDetailScreen } from '../modules/procurement/screens/SupplierInvoiceDetailScreen';
 import { StoreScreen } from '../modules/inventory/screens/StoreScreen';
+import { MaterialHistoryScreen } from '../modules/inventory/screens/MaterialHistoryScreen';
 import { ProjectFinanceScreen } from '../modules/projectFinance/ProjectFinanceScreen';
 import { SubcontractScreen } from '../modules/subcontract/SubcontractScreen';
 import { ProjectBillingScreen } from '../modules/billing/ProjectBillingScreen';
@@ -69,6 +70,10 @@ import { ProjectLotsScreen } from '../modules/purchaseOrder/screens/ProjectLotsS
 import { LotDetailScreen } from '../modules/receiving/screens/LotDetailScreen';
 import { MaterialStatusScreen } from '../modules/receiving/screens/MaterialStatusScreen';
 import { LocalPurchasesScreen } from '../modules/receiving/screens/LocalPurchasesScreen';
+import { ProjectClosingScreen } from '../modules/project/screens/ProjectClosingScreen';
+import { VariationsScreen } from '../modules/variation/screens/VariationsScreen';
+import { LocalPurchaseDetailScreen } from '../modules/localPurchase/screens/LocalPurchaseDetailScreen';
+import { AllLocalPurchasesScreen } from '../modules/localPurchase/screens/AllLocalPurchasesScreen';
 import { UsageScreen } from '../modules/material/screens/UsageScreen';
 import { ReturnsScreen } from '../modules/material/screens/ReturnsScreen';
 import { NewReturnScreen } from '../modules/material/screens/NewReturnScreen';
@@ -163,6 +168,10 @@ export function RootNavigator({ showLanding = Platform.OS === 'web', transparent
         <Stack.Screen name="LotDetail" component={LotDetailScreen} options={{ title: 'Opexa - Lot' }} />
         <Stack.Screen name="MaterialStatus" component={MaterialStatusScreen} options={{ title: 'Opexa - Material status' }} />
         <Stack.Screen name="LocalPurchases" component={LocalPurchasesScreen} options={{ title: 'Opexa - Local purchase' }} />
+        <Stack.Screen name="ProjectClosing" component={ProjectClosingScreen} options={{ title: 'Opexa - Closing check' }} />
+        <Stack.Screen name="ProjectVariations" component={VariationsScreen} options={{ title: 'Opexa - BOQ variations' }} />
+        <Stack.Screen name="LocalPurchaseDetail" component={LocalPurchaseDetailScreen} options={{ title: 'Opexa - Local purchase' }} />
+        <Stack.Screen name="AllLocalPurchases" component={AllLocalPurchasesScreen} options={{ title: 'Opexa - Local purchases' }} />
         <Stack.Screen name="Usage" component={UsageScreen} options={{ title: 'Opexa - Installation log' }} />
         <Stack.Screen name="Returns" component={ReturnsScreen} options={{ title: 'Opexa - Returns' }} />
         <Stack.Screen name="ProjectReturns" component={ReturnsScreen} options={{ title: 'Opexa - Returns' }} />
@@ -233,6 +242,7 @@ export function RootNavigator({ showLanding = Platform.OS === 'web', transparent
         {[PERMS.INVOICE_CREATE, PERMS.INVOICE_EDIT, PERMS.PROJECT_MANAGE, PERMS.RECEIVING_RECORD].some((p) => can(user, p)) && <Stack.Screen name="ProjectBilling" component={ProjectBillingScreen} options={{ title: 'Opexa - Client billing' }} />}
         {(can(user, PERMS.PROJECT_MANAGE) || can(user, PERMS.REPORTS_VIEW)) && <Stack.Screen name="ProjectFinance" component={ProjectFinanceScreen} options={{ title: 'Opexa - Estimate & profit' }} />}
         {(can(user, PERMS.STORE_MANAGE) || can(user, PERMS.PURCHASE_MANAGE) || can(user, PERMS.PROJECT_MANAGE)) && <Stack.Screen name="Store" component={StoreScreen} options={{ title: 'Opexa - Store' }} />}
+        {(can(user, PERMS.STORE_MANAGE) || can(user, PERMS.PURCHASE_MANAGE) || can(user, PERMS.PROJECT_MANAGE)) && <Stack.Screen name="MaterialHistory" component={MaterialHistoryScreen} options={{ title: 'Opexa - Product history' }} />}
         {(can(user, PERMS.PURCHASE_MANAGE) || can(user, PERMS.SUPPLIER_INVOICE_VERIFY)) && <Stack.Screen name="SupplierInvoiceDetail" component={SupplierInvoiceDetailScreen} options={{ title: 'Opexa - Supplier invoice' }} />}
       </Stack.Navigator>
     );
