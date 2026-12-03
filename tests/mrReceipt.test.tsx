@@ -64,3 +64,23 @@ test('quote comparison shows what we paid before for the item (D3)', async () =>
   expect(await screen.findByTestId('price-history-1')).toHaveTextContent(/Bought before:.*Supplier 2 · ₹\s?480(\.00)?\/Rmt · 400 Rmt · PO-0001/);
   expect(screen.getByTestId('price-history-2')).toHaveTextContent('Not bought before.');
 });
+
+test('D2: material issued to me - accept, or reject with a reason', async () => {
+  const { IssuesAwaitingMe } = jest.requireActual<typeof import('../src/modules/inventory/components/IssuesAwaitingMe')>('../src/modules/inventory/components/IssuesAwaitingMe');
+  const { inventoryApi } = jest.requireActual<typeof import('../src/modules/inventory/api/inventoryApi')>('../src/modules/inventory/api/inventoryApi');
+  const issue = { id: 'i1', number: 'MIS-0001', status: 'pending_acceptance' as const, from: { kind: 'site', id: 'p1' }, projectId: 'p1', issuedTo: { kind: 'employee', name: 'Salman', refId: 'u3' }, purpose: 'Terrace units', createdAt: '2026-12-03T10:00:00Z', lines: [{ id: 'l1', name: 'Copper pipe 5/8"', unit: 'Rmt', qty: 30, qtyReturned: 0, qtyConsumed: 0, withHolder: 30 }] };
+  const list = jest.spyOn(inventoryApi, 'issues').mockResolvedValueOnce([issue, { ...issue, id: 'i2', number: 'MIS-0002' }]).mockResolvedValueOnce([{ ...issue, id: 'i2', number: 'MIS-0002' }]).mockResolvedValue([]);
+  const accept = jest.spyOn(inventoryApi, 'acceptIssue').mockResolvedValue({ ...issue, status: 'issued' });
+  const reject = jest.spyOn(inventoryApi, 'rejectIssue').mockResolvedValue({ ...issue, status: 'rejected' });
+  await render(<IssuesAwaitingMe />);
+  expect(await screen.findByTestId('issues-awaiting-me')).toHaveTextContent(/Material issued to you \(2\).*Copper pipe 5\/8": 30 Rmt/);
+  expect(list).toHaveBeenCalledWith({ mine: 'true', status: 'pending_acceptance' });
+  await fireEvent.press(screen.getByTestId('my-issue-reject-MIS-0002'));
+  await fireEvent.changeText(screen.getByTestId('my-issue-reason-MIS-0002'), 'Wrong size, need 3/4"');
+  await fireEvent.press(screen.getByTestId('my-issue-accept-MIS-0001'));
+  await waitFor(() => expect(accept).toHaveBeenCalledWith('i1'));
+  await waitFor(() => expect(screen.queryByTestId('my-issue-MIS-0001')).toBeNull());
+  await fireEvent.press(screen.getByTestId('my-issue-reject-confirm-MIS-0002'));
+  await waitFor(() => expect(reject).toHaveBeenCalledWith('i2', 'Wrong size, need 3/4"'));
+  await waitFor(() => expect(screen.queryByTestId('issues-awaiting-me')).toBeNull());
+});

@@ -13,7 +13,15 @@ export type TransferLine = { id: string; materialId: string; name: string; unit:
 export type Resolution = 'site' | 'store' | 'write_off';
 export type Receiver = { id: string; name: string; role: string; siteEngineer: boolean };
 export type Transfer = { id: string; number: string; status: string; fromWarehouseId: string; to: { kind: 'warehouse' | 'site'; id: string }; reason: string; challanNo: string; gatePassNo: string; vehicleNo: string; dispatchedAt: string | null; createdAt: string; lines: TransferLine[]; issueNo: string; receiverId: string | null; discrepancy: { raisedAt: string; note: string; resolvedAt: string | null; remarks: string } | null };
-export type Issue = { id: string; number: string; status: 'issued' | 'closed'; from: { kind: string; id: string }; projectId: string | null; issuedTo: { kind: string; name: string }; purpose: string; createdAt: string; lines: { id: string; name: string; unit: string; qty: number; qtyReturned: number; qtyConsumed: number; withHolder: number }[] };
+// D2: an issue to an engineer waits for their acceptance; a rejected one is held until the store manager resolves it.
+export type IssueStatus = 'pending_acceptance' | 'issued' | 'rejected' | 'closed';
+export const ISSUE_STATUS = {
+  pending_acceptance: { label: 'Waiting for acceptance', tone: 'warning' },
+  issued: { label: 'With holder', tone: 'info' },
+  rejected: { label: 'Rejected - held', tone: 'danger' },
+  closed: { label: 'Closed', tone: 'neutral' },
+} as const;
+export type Issue = { id: string; number: string; status: IssueStatus; from: { kind: string; id: string }; projectId: string | null; issuedTo: { kind: string; name: string; refId?: string | null }; purpose: string; createdAt: string; rejectReason?: string; resolution?: string; lines: { id: string; name: string; unit: string; qty: number; qtyReturned: number; qtyConsumed: number; withHolder: number }[] };
 export type Adjustment = { id: string; number: string; status: 'pending' | 'approved' | 'rejected'; location: { kind: string; id: string }; reason: string; createdAt: string; lines: { id: string; name: string; unit: string; bookQty: number; physicalQty: number; qty: number }[] };
 export type ToolCondition = 'good' | 'fair' | 'needs_repair' | 'damaged' | 'missing' | 'scrapped';
 export type Party = { kind: 'employee' | 'subcontractor' | 'other'; name: string; refId?: string };

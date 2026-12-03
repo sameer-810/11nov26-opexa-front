@@ -23,6 +23,7 @@ import { PayChip, Panel, StatCard, Tile } from '../components/widgets';
 import { ActivityList, HeroCard, MobileHeader, SectionTitle, type HeroChip } from '../components/mobile';
 import type { AppNotification } from '../../notification/api/notificationApi';
 import { canSeePayables } from '../../supplierPayment/supplierPaymentApi';
+import { IssuesAwaitingMe } from '../../inventory/components/IssuesAwaitingMe';
 import { RoleDashboard } from '../components/RoleDashboard';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Dashboard'>;
@@ -144,6 +145,7 @@ export function DashboardScreen({ navigation }: Props) {
           </>
         )}
 
+        <IssuesAwaitingMe />
         {ov ? <ManagerPanels ov={ov} navigation={navigation} invoices={invoices} user={user} /> : null}
 
         <RoleDashboard onDrill={(t) => { if (navigation.getState()?.routeNames.includes(t.screen as keyof RootStackParamList)) (navigation.navigate as (n: string, p?: object) => void)(t.screen, t.params); }} />
