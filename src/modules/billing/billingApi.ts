@@ -32,12 +32,20 @@ type SheetAction =
   | { action: 'correct'; role: CorrectionRole; clientEngineer?: string; corrections: { rowId: string; correctedQty: number; reason: string }[] };
 export type Receivable = { invoiceId: string; number: string; project: string; client: string; invoiceDate: string; kind: string; total: number; retention: number; received: number; tds: number; outstanding: number; ageDays: number; bucket: string };
 
+// Phase 5: running-account abstract (previous / current / cumulative / remaining) and each bill's payment status.
+export type PaymentStatus = 'paid' | 'part_paid' | 'unpaid';
+export type RaLine = { workOrderItemId: string; serialNo: string; description: string; unit: string; revisedQty: number; rate: number; previousQty: number; currentQty: number; cumulativeQty: number; remainingQty: number; previousAmount: number; currentAmount: number; cumulativeAmount: number; remainingAmount: number };
+export type RaSlab = { milestoneId: string; name: string; planAmount: number; previousAmount: number; currentAmount: number; cumulativeAmount: number; remainingAmount: number };
+export type RaBill = { id: string; label: string; kind: string; invoiceDate: string; total: number; outstanding: number; paymentStatus: PaymentStatus };
+export type RaAbstract = { current: { id: string; label: string; status: 'draft' | 'issued'; invoiceDate: string } | null; lines: RaLine[]; milestones: RaSlab[]; bills: RaBill[] };
+
 const P = (id: string) => `/projects/${id}`;
 export const billingApi = {
   plan: (id: string) => api<Plan | null>(`${P(id)}/billing-plan`),
   savePlan: (id: string, body: { retentionPct?: number; advanceRecoveryPct?: number; slabBase?: SlabBase; highSideItemIds?: string[]; milestones: PlanMilestoneIn[]; reason?: string }) => api<Plan>(`${P(id)}/billing-plan`, { method: 'PUT', body }),
   approvePlan: (id: string) => api<Plan>(`${P(id)}/billing-plan/approve`, { method: 'POST' }),
   position: (id: string) => api<Position>(`${P(id)}/billing-position`),
+  raAbstract: (id: string) => api<RaAbstract>(`${P(id)}/ra-abstract`),
   milestoneInvoice: (id: string, body: { milestoneId: string; invoiceDate: string; amount?: number; reason?: string }) => api<{ id: string }>(`${P(id)}/milestone-invoices`, { method: 'POST', body }),
   completeSlab: (id: string, milestoneId: string, body: { completedOn: string; note?: string }) => api<Completion>(`${P(id)}/billing-plan/milestones/${milestoneId}/completion`, { method: 'POST', body }),
   addSlabEvidence: (id: string, milestoneId: string, picked: PickedFile) => api<Completion>(`${P(id)}/billing-plan/milestones/${milestoneId}/completion/files`, { method: 'POST', body: attachmentForm(picked) }),

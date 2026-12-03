@@ -13,6 +13,7 @@ import { s, useAction, useData } from '../inventory/ui';
 import { billingApi } from './billingApi';
 import { SlabsTab } from './SlabsTab';
 import { MeasurementTab } from './MeasurementTab';
+import { RaAbstractTab } from './RaAbstractTab';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ProjectBilling'>;
 
@@ -48,9 +49,10 @@ export function ProjectBillingScreen({ navigation, route }: Props) {
   const openInvoice = (invoiceId: string) => navigation.navigate('InvoiceDetail', { id: invoiceId });
   return (
     <AppScreen title="Client billing" subtitle="High-side by payment terms, low-side by client-verified measurement" onBack={() => navigation.navigate('ProjectDetail', { id })} testID="project-billing-screen">
-      <ChoiceChips label="Section" options={[{ value: 'slabs', label: 'Payment terms' }, { value: 'measure', label: 'Measurement sheets' }, { value: 'recv', label: 'Receivables' }]} value={tab} onChange={setTab} testID="billing-tab" />
+      <ChoiceChips label="Section" options={[{ value: 'slabs', label: 'Payment terms' }, { value: 'measure', label: 'Measurement sheets' }, { value: 'ra', label: 'RA abstract' }, { value: 'recv', label: 'Receivables' }]} value={tab} onChange={setTab} testID="billing-tab" />
       {tab === 'slabs' ? <SlabsTab projectId={id} onInvoice={openInvoice} /> : null}
       {tab === 'measure' ? <MeasurementTab projectId={id} onInvoice={openInvoice} /> : null}
+      {tab === 'ra' ? <RaAbstractTab projectId={id} onInvoice={openInvoice} /> : null}
       {tab === 'recv' ? <Receivables projectId={id} /> : null}
     </AppScreen>
   );

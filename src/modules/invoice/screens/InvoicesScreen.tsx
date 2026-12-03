@@ -17,9 +17,13 @@ import { colors, radius, spacing } from '../../../shared/designSystem';
 import { projectApi } from '../../project/api/projectApi';
 import type { Project } from '../../project/types';
 import { CompanyLogo } from '../components/CompanyLogo';
+import { PAYMENT_BADGE } from '../../billing/RaAbstractTab';
+import type { PaymentStatus } from '../../billing/billingApi';
 import { invoiceApi, STATUS_LABEL, STATUS_TONE, type Billing, type Invoice } from '../invoiceApi';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Invoices'>;
+// Phase 5: paid / part paid / unpaid, as the server works it out for the RA abstract.
+const payOf = (i: Invoice): PaymentStatus => ((i.outstanding ?? 0) <= 0.5 ? 'paid' : (i.received ?? 0) + (i.tds ?? 0) + (i.allocated ?? 0) > 0 ? 'part_paid' : 'unpaid');
 const FIELDS: [Exclude<keyof Billing, 'hasLogo'>, string][] = [['legalName', 'Company legal name'], ['address', 'Address'], ['gstin', 'Our GSTIN'], ['state', 'State'], ['email', 'Email'], ['bankName', 'Bank'], ['bankAccount', 'Account no.'], ['ifsc', 'IFSC'], ['invoicePrefix', 'Invoice number prefix'], ['terms', 'Terms printed on invoice']];
 
 export function InvoicesScreen({ navigation }: Props) {
@@ -80,7 +84,10 @@ export function InvoicesScreen({ navigation }: Props) {
         <Pressable key={i.id} onPress={() => navigation.navigate('InvoiceDetail', { id: i.id })} style={({ pressed }) => [styles.card, pressed && styles.pressed]} testID={`inv-row-${i.label}`}>
           <View style={styles.top}>
             <Text style={styles.title}>{i.label}</Text>
-            <StatusChip label={STATUS_LABEL[i.status]} tone={STATUS_TONE[i.status]} />
+            <View style={styles.chips}>
+              <StatusChip label={STATUS_LABEL[i.status]} tone={STATUS_TONE[i.status]} />
+              {i.status === 'issued' ? <StatusChip label={PAYMENT_BADGE[payOf(i)].label} tone={PAYMENT_BADGE[payOf(i)].tone} testID={`inv-pay-${i.label}`} /> : null}
+            </View>
           </View>
           <Text style={styles.muted}>{i.project.code} {i.project.name} · {formatDate(i.invoiceDate)} · {formatMoney(i.total)}</Text>
         </Pressable>
@@ -90,6 +97,7 @@ export function InvoicesScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
+  chips: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
   box: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
   card: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: 4 },
   pressed: { backgroundColor: colors.surfaceAlt },
