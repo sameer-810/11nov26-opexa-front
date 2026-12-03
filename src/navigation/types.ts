@@ -16,7 +16,7 @@ export type RootStackParamList = {
   SiteDetail: { projectId: string; siteId: string };
   Sites: undefined;
   Boqs: undefined;
-  BoqImport: { id: string; format?: 'sitc' | 'supply_installation' };
+  BoqImport: { id: string; format?: 'sitc' | 'supply_installation'; mode?: 'upsert' };
   Requisitions: { projectId?: string; overBoq?: string } | undefined;
   NewRequisition: { projectId: string; requisitionId?: string; siteId?: string; parentId?: string };
   RequisitionDetail: { id: string; justCreated?: boolean; draftSaved?: boolean; attachFailed?: number };

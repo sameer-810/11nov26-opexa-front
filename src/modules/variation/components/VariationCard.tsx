@@ -4,16 +4,21 @@ import { formatDate, formatDateTime, formatMoney, formatNumber, parseNumber } fr
 import { Button } from '../../../shared/ui/Button';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { TextField } from '../../../shared/ui/TextField';
+import { AttachmentList, pickAttachment } from '../../requisition/components/Attachments';
+import type { PickedFile } from '../../requisition/api/requisitionApi';
+import type { Attachment } from '../../requisition/types';
 import { s } from '../../inventory/ui';
 import { VARIATION_STATUS, type Variation } from '../types';
 
 type Props = {
   v: Variation; mayCancel: boolean; mayResubmit: boolean; busy: boolean;
   onCancel: (reason: string) => void; onResubmit: (extraQty: number, reason: string) => void; onOpenRequest: (id: string) => void;
+  mayAttach?: boolean; onAttach?: (file: PickedFile) => void; fetchFile?: (a: Attachment) => Promise<Blob>;
 };
 
 // One variation: what extra was asked for and why, where it stands, who decided, the full history; cancel / resubmit when allowed.
-export function VariationCard({ v, mayCancel, mayResubmit, busy, onCancel, onResubmit, onOpenRequest }: Props) {
+export function VariationCard({ v, mayCancel, mayResubmit, busy, onCancel, onResubmit, onOpenRequest, mayAttach, onAttach, fetchFile }: Props) {
+  const [fileError, setFileError] = useState('');
   const [mode, setMode] = useState<'' | 'cancel' | 'resubmit' | 'history'>('');
   const [note, setNote] = useState('');
   const [qty, setQty] = useState(String(v.extraQty));
@@ -24,10 +29,12 @@ export function VariationCard({ v, mayCancel, mayResubmit, busy, onCancel, onRes
       <View style={s.row}>
         <Text style={s.number}>{v.number}</Text>
         <StatusChip label={st.label} tone={st.tone} />
-        <Text style={s.title}>S.No {v.serialNo} · +{formatNumber(v.extraQty)} {v.unit}</Text>
+        <Text style={s.title}>S.No {v.serialNo} · {v.extraQty > 0 ? '+' : ''}{formatNumber(v.extraQty)} {v.unit}</Text>
       </View>
       <Text style={s.muted}>{v.description} · BOQ {formatNumber(v.boqQty)}{v.approvedBefore ? ` · approved extra before ${formatNumber(v.approvedBefore)}` : ''}{typeof v.amount === 'number' ? ` · value ${formatMoney(v.amount)}` : ''}</Text>
       <Text style={s.muted}>Why: {v.reason}</Text>
+      {v.attachments?.length && fetchFile ? <AttachmentList items={v.attachments} onError={setFileError} fetchFile={fetchFile} /> : null}
+      {fileError ? <Text style={s.muted}>{fileError}</Text> : null}
       <Text style={s.muted}>
         Raised by {v.requestedBy?.name ?? '—'} on {formatDate(v.createdAt)}
         {v.approvedBy ? ` · approved by ${v.approvedBy.name} ${formatDate(v.approvedAt)}` : ''}{v.decisionNote ? ` · "${v.decisionNote}"` : ''}
@@ -36,6 +43,7 @@ export function VariationCard({ v, mayCancel, mayResubmit, busy, onCancel, onRes
         {v.requisition ? <Button title={`From ${v.requisition.number}`} variant="ghost" onPress={() => onOpenRequest(v.requisition!.id)} testID={`variation-mr-${v.number}`} /> : null}
         <Button title={mode === 'history' ? 'Hide history' : 'History'} variant="ghost" onPress={() => setMode(mode === 'history' ? '' : 'history')} testID={`variation-history-${v.number}`} />
         {mayResubmit ? <Button title="Correct and resubmit" variant="outline" onPress={() => setMode('resubmit')} testID={`variation-resubmit-${v.number}`} /> : null}
+        {mayAttach && onAttach ? <Button title="Add document" variant="ghost" onPress={async () => { const f = await pickAttachment(); if (f) onAttach(f); }} testID={`variation-attach-${v.number}`} /> : null}
         {mayCancel ? <Button title="Cancel" variant="ghost" onPress={() => setMode('cancel')} testID={`variation-cancel-${v.number}`} /> : null}
       </View>
       {mode === 'history' ? v.history.map((h, i) => (
@@ -49,9 +57,9 @@ export function VariationCard({ v, mayCancel, mayResubmit, busy, onCancel, onRes
       ) : null}
       {mode === 'resubmit' ? (
         <View style={s.form}>
-          <TextField label={`Extra quantity (${v.unit})`} value={qty} onChangeText={setQty} keyboardType="decimal-pad" testID={`variation-resubmit-qty-${v.number}`} />
+          <TextField label={`Variation quantity (${v.unit}): minus to reduce`} value={qty} onChangeText={setQty} keyboardType="decimal-pad" testID={`variation-resubmit-qty-${v.number}`} />
           <TextField label="Why more is needed" value={note || v.reason} onChangeText={setNote} testID={`variation-resubmit-reason-${v.number}`} />
-          <Button title="Send for approval again" disabled={!extra || extra <= 0} loading={busy} onPress={() => onResubmit(extra ?? 0, (note || v.reason).trim())} testID={`variation-resubmit-save-${v.number}`} />
+          <Button title="Send for approval again" disabled={!extra} loading={busy} onPress={() => onResubmit(extra ?? 0, (note || v.reason).trim())} testID={`variation-resubmit-save-${v.number}`} />
         </View>
       ) : null}
     </View>

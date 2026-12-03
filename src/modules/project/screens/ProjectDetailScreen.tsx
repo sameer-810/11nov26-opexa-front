@@ -17,6 +17,7 @@ import { colors, radius, spacing } from '../../../shared/designSystem';
 import { projectApi } from '../api/projectApi';
 import { projectFinanceApi } from '../../projectFinance/projectFinanceApi';
 import { BoqTable } from '../components/BoqTable';
+import { BoqGroupedTable } from '../components/BoqGroupedTable';
 import { BoqItemForm } from '../components/BoqItemForm';
 import { BoqColumnsSheet } from '../components/BoqColumnsSheet';
 import { ProjectSitesPanel } from '../components/ProjectSitesPanel';
@@ -44,7 +45,9 @@ export function ProjectDetailScreen({ navigation, route }: Props) {
   const [error, setError] = useState('');
   const [editing, setEditing] = useState<BoqItem | 'new' | null>(null);
   const [columnsOpen, setColumnsOpen] = useState(false);
-  const [exporting, setExporting] = useState(false);
+  const [exporting, setExporting] = useState<'' | 'xlsx' | 'csv'>('');
+  // The client's sheet (Tendering | Variation | Execution) or the project's own column set.
+  const [layout, setLayout] = useState<'grouped' | 'columns'>('grouped');
   const [submitting, setSubmitting] = useState(false);
   const [siteCount, setSiteCount] = useState<number | null>(null);
 
@@ -92,15 +95,15 @@ export function ProjectDetailScreen({ navigation, route }: Props) {
     }
   };
   const columns = view?.columns ?? project.boqColumns ?? DEFAULT_BOQ_COLUMNS;
-  const exportExcel = async () => {
+  const exportBoq = async (kind: 'xlsx' | 'csv') => {
     setViewError('');
-    setExporting(true);
+    setExporting(kind);
     try {
-      if (!saveBlob(await projectApi.exportBoq(id), `${project.code}-boq.xlsx`)) setViewError('Export the BOQ from the web app on a computer.');
+      if (!saveBlob(await projectApi.exportBoq(id, kind), `${project.code}-boq.${kind}`)) setViewError('Export the BOQ from the web app on a computer.');
     } catch (e) {
       setViewError(e instanceof ApiError ? e.message : 'Export failed');
     } finally {
-      setExporting(false);
+      setExporting('');
     }
   };
 
@@ -142,8 +145,10 @@ export function ProjectDetailScreen({ navigation, route }: Props) {
         </View>
         <View style={styles.row}>
           {manage && openBoq && items.length ? <Button title={isMd ? 'Approve & lock BOQ' : 'Submit BOQ for MD approval'} variant="outline" onPress={submitBoq} loading={submitting} testID="boq-submit" /> : null}
-          {items.length ? <Button title="Export to Excel" variant="ghost" onPress={exportExcel} loading={exporting} testID="export-boq" /> : null}
-          {manage ? <Button title="Columns" variant="outline" onPress={() => setColumnsOpen(true)} testID="boq-columns" /> : null}
+          {items.length ? <Button title="Export to Excel" variant="ghost" onPress={() => exportBoq('xlsx')} loading={exporting === 'xlsx'} testID="export-boq" /> : null}
+          {items.length ? <Button title="Export CSV" variant="ghost" onPress={() => exportBoq('csv')} loading={exporting === 'csv'} testID="export-boq-csv" /> : null}
+          {editBoq && items.length && boqStatus !== 'submitted' ? <Button title="Update from CSV" variant="outline" onPress={() => navigation.navigate('BoqImport', { id, format, mode: 'upsert' })} testID="update-boq-csv" /> : null}
+          {manage && layout === 'columns' ? <Button title="Columns" variant="outline" onPress={() => setColumnsOpen(true)} testID="boq-columns" /> : null}
           {editBoq && openBoq ? <Button title="Import from Excel" variant="outline" onPress={() => navigation.navigate('BoqImport', { id, format })} testID="import-boq" /> : null}
           {editBoq && openBoq ? <Button title="Add item" onPress={() => setEditing('new')} testID="add-boq-item" /> : null}
         </View>
@@ -185,8 +190,14 @@ export function ProjectDetailScreen({ navigation, route }: Props) {
         <EmptyState title="No BOQ items yet" body={editBoq ? 'Import the client work order from Excel, or add items one by one.' : 'The office has not loaded the work order yet.'} />
       ) : (
         <>
-          {editBoq ? <Text style={styles.muted}>Tap a row to edit it.</Text> : null}
-          <BoqTable columns={columns} lines={view?.lines ?? items} onPressItem={editBoq ? (i) => setEditing(i) : undefined} />
+          <View style={styles.row}>
+            {view ? <Button title="Tendering | Variation | Execution" variant={layout === 'grouped' ? 'primary' : 'ghost'} onPress={() => setLayout('grouped')} testID="boq-layout-grouped" /> : null}
+            <Button title="Custom columns" variant={layout === 'columns' || !view ? 'primary' : 'ghost'} onPress={() => setLayout('columns')} testID="boq-layout-columns" />
+            {editBoq ? <Text style={styles.muted}>Tap a row to edit it.</Text> : null}
+          </View>
+          {view && layout === 'grouped'
+            ? <BoqGroupedTable lines={view.lines} summary={view.summary} onPressItem={editBoq ? (i) => setEditing(i) : undefined} />
+            : <BoqTable columns={columns} lines={view?.lines ?? items} onPressItem={editBoq ? (i) => setEditing(i) : undefined} />}
         </>
       )}
     </AppScreen>

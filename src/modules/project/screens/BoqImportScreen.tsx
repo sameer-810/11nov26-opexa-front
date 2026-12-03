@@ -11,12 +11,15 @@ import { Button } from '../../../shared/ui/Button';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { colors, radius, spacing } from '../../../shared/designSystem';
 import { projectApi } from '../api/projectApi';
-import type { ImportResult } from '../types';
+import type { ImportResult, ImportRow } from '../types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'BoqImport'>;
 type Picked = DocumentPicker.DocumentPickerAsset;
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const TYPES = [XLSX, 'text/csv', 'text/comma-separated-values', 'application/vnd.ms-excel', '.csv'];
+const FIELD: Record<string, string> = { quantity: 'Qty', rate: 'Rate', supplyRate: 'Supply rate', installationRate: 'Install. rate', description: 'Description', unit: 'Unit', itemCode: 'BOQ No.', remarks: 'Remarks' };
+const change = (r: ImportRow) => (r.action === 'new' ? 'New line' : r.action === 'same' ? 'No change' : (r.changes ?? []).map((c) => `${FIELD[c.field] ?? c.field}: ${c.old} → ${c.new}`).join('; '));
 
 function toForm(file: Picked): FormData {
   const form = new FormData();
@@ -29,6 +32,8 @@ export function BoqImportScreen({ navigation, route }: Props) {
   const { id } = route.params;
   // Q18: the template, the expected columns and the preview follow the project's BOQ format.
   const split = route.params.format === 'supply_installation';
+  // Update mode: the BOQ exported as CSV (or Excel), edited and brought back; rows are matched by S.No.
+  const upsert = route.params.mode === 'upsert';
   const [file, setFile] = useState<Picked | null>(null);
   const [preview, setPreview] = useState<ImportResult | null>(null);
   const [error, setError] = useState('');
@@ -36,14 +41,14 @@ export function BoqImportScreen({ navigation, route }: Props) {
 
   const pick = async () => {
     setError('');
-    const res = await DocumentPicker.getDocumentAsync({ type: [XLSX], copyToCacheDirectory: true, multiple: false });
+    const res = await DocumentPicker.getDocumentAsync({ type: upsert ? TYPES : [XLSX], copyToCacheDirectory: true, multiple: false });
     if (res.canceled || !res.assets?.[0]) return;
     const f = res.assets[0];
     setFile(f);
     setPreview(null);
     setBusy('check');
     try {
-      setPreview(await projectApi.importBoq(id, toForm(f), true));
+      setPreview(await projectApi.importBoq(id, toForm(f), true, upsert));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Could not read the file');
     } finally {
@@ -56,7 +61,7 @@ export function BoqImportScreen({ navigation, route }: Props) {
     setError('');
     setBusy('import');
     try {
-      await projectApi.importBoq(id, toForm(file), false);
+      await projectApi.importBoq(id, toForm(file), false, upsert);
       navigation.navigate('ProjectDetail', { id });
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Import failed');
@@ -80,7 +85,15 @@ export function BoqImportScreen({ navigation, route }: Props) {
   const total = preview?.rows.reduce((s, r) => s + (r.quantity ?? 0) * (r.rate ?? 0), 0) ?? 0;
 
   return (
-    <AppScreen title="Import BOQ from Excel" subtitle="Rows are checked first. Nothing is saved until you confirm." onBack={() => navigation.navigate('ProjectDetail', { id })} testID="boq-import-screen">
+    <AppScreen title={upsert ? 'Update BOQ from a file' : 'Import BOQ from Excel'} subtitle="Rows are checked first. Nothing is saved until you confirm." onBack={() => navigation.navigate('ProjectDetail', { id })} testID="boq-import-screen">
+      {upsert ? (
+        <View style={styles.steps} testID="import-upsert-help">
+          <Text style={styles.step}>1. Export the BOQ to CSV, change the Tendering columns (Description, Unit, Quantity, Unit Price, BOQ No., Remarks) or add new rows.</Text>
+          <Text style={styles.step}>2. Choose the edited .csv or .xlsx file. Rows are matched by Sr. No.: a new Sr. No. is added, a changed one updated.</Text>
+          <Text style={styles.step}>3. Variation and Execution columns are only for reading: they are never imported, so their history stays as it is.</Text>
+          <Text style={styles.step}>4. After the MD has approved the BOQ, the changes go as one BOQ revision for approval.</Text>
+        </View>
+      ) : (
       <View style={styles.steps}>
         <Text style={styles.step} testID="import-columns">
           1. The first sheet needs columns: S.No, Description, Unit, Qty, {split ? 'Supply rate, Installation rate' : 'SITC rate'} and optionally Remarks (headings can be in any of the first 15 rows).
@@ -88,9 +101,10 @@ export function BoqImportScreen({ navigation, route }: Props) {
         <Text style={styles.step}>2. Choose the .xlsx file. Each row is checked and problems are shown below.</Text>
         <Text style={styles.step}>3. If every row is fine, confirm the import.</Text>
       </View>
+      )}
       <View style={styles.row}>
-        <Button title="Download template" variant="ghost" onPress={downloadTemplate} loading={busy === 'template'} testID="download-template" />
-        <Button title={file ? 'Choose a different file' : 'Choose Excel file'} variant="outline" onPress={pick} loading={busy === 'check'} testID="choose-file" />
+        {upsert ? null : <Button title="Download template" variant="ghost" onPress={downloadTemplate} loading={busy === 'template'} testID="download-template" />}
+        <Button title={file ? 'Choose a different file' : upsert ? 'Choose CSV or Excel file' : 'Choose Excel file'} variant="outline" onPress={pick} loading={busy === 'check'} testID="choose-file" />
       </View>
       {file ? <Text style={styles.muted} testID="chosen-file">File: {file.name}</Text> : null}
       {error ? <ErrorBanner message={error} testID="import-error" /> : null}
@@ -99,13 +113,14 @@ export function BoqImportScreen({ navigation, route }: Props) {
         <View style={styles.gap}>
           <Text style={[styles.summary, preview.errorCount ? styles.bad : styles.good]} testID="import-summary">
             {preview.errorCount
-              ? `${preview.errorCount} of ${preview.rows.length} rows have problems. Fix them in Excel and choose the file again.`
-              : `All ${preview.rows.length} rows are fine · Total ${formatMoney(total)}`}
+              ? `${preview.errorCount} of ${preview.rows.length} rows have problems. Fix them and choose the file again.`
+              : upsert ? `${preview.newCount ?? 0} new, ${preview.updateCount ?? 0} changed, ${preview.sameCount ?? 0} unchanged${preview.locked ? ' · will go as a BOQ revision for approval' : ''}`
+                : `All ${preview.rows.length} rows are fine · Total ${formatMoney(total)}`}
           </Text>
           <ScrollView horizontal>
             <View style={styles.table}>
               <View style={[styles.tr, styles.head]}>
-                {[['Row', 50], ['S.No', 60], ['Description', 260], ['Unit', 60], ['Qty', 80], ...(split ? [['Supply', 100], ['Installation', 100]] : []), ['Rate', 100], ['Problem', 260]].map(([h, w]) => (
+                {[['Row', 50], ['S.No', 60], ['Description', 260], ['Unit', 60], ['Qty', 80], ...(split ? [['Supply', 100], ['Installation', 100]] : []), ['Rate', 100], ...(upsert ? [['Change', 260]] : []), ['Problem', 260]].map(([h, w]) => (
                   <Text key={h} style={[styles.th, { width: Number(w) }]}>{h}</Text>
                 ))}
               </View>
@@ -119,12 +134,16 @@ export function BoqImportScreen({ navigation, route }: Props) {
                   {split ? <Text style={[styles.td, { width: 100 }]}>{r.supplyRate === null || r.supplyRate === undefined ? '—' : formatMoney(r.supplyRate)}</Text> : null}
                   {split ? <Text style={[styles.td, { width: 100 }]}>{r.installationRate === null || r.installationRate === undefined ? '—' : formatMoney(r.installationRate)}</Text> : null}
                   <Text style={[styles.td, { width: 100 }]}>{r.rate === null ? '—' : formatMoney(r.rate)}</Text>
+                  {upsert ? <Text style={[styles.td, { width: 260 }]} testID={`import-change-${r.row}`}>{r.errors.length ? '' : change(r)}</Text> : null}
                   <Text style={[styles.td, styles.problem, { width: 260 }]}>{r.errors.join('; ')}</Text>
                 </View>
               ))}
             </View>
           </ScrollView>
-          {preview.errorCount === 0 ? (
+          {preview.errorCount === 0 && upsert && (preview.newCount ?? 0) + (preview.updateCount ?? 0) > 0 ? (
+            <Button title={preview.locked ? 'Send changes for approval' : `Apply ${(preview.newCount ?? 0) + (preview.updateCount ?? 0)} changes`} onPress={confirm} loading={busy === 'import'} testID="confirm-import" style={styles.self} />
+          ) : null}
+          {preview.errorCount === 0 && !upsert ? (
             <Button title={`Import ${preview.rows.length} items`} onPress={confirm} loading={busy === 'import'} testID="confirm-import" style={styles.self} />
           ) : null}
         </View>

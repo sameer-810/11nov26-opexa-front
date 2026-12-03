@@ -1,4 +1,4 @@
-// Phase 10 BOQ variation: a request for more of a BOQ line than approved; it counts only once approved.
+// Phase 10 BOQ variation: plus adds to a BOQ line, minus reduces it; it counts only once approved.
 export type VariationStatus = 'pending_approval' | 'sent_back' | 'approved' | 'rejected' | 'cancelled';
 type Person = { id: string; name: string } | null;
 export type Variation = {
@@ -7,6 +7,7 @@ export type Variation = {
   reason: string; status: VariationStatus; requisition: { id: string; number: string } | null;
   requestedBy: Person; approvedBy: Person; approvedAt: string | null; decisionNote: string; createdAt: string;
   history: { action: string; by: Person; at: string; from: string; to: string; note: string }[];
+  attachments?: { id: string; name: string; contentType: string; size: number; uploadedAt: string }[];
 };
 export type VariationInput = { workOrderItemId: string; extraQty: number; reason: string; siteId?: string | null };
 

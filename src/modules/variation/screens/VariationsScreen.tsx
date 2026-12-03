@@ -57,7 +57,7 @@ export function VariationsScreen({ navigation, route }: Props) {
   const submit = () => run('create', async () => {
     const v = await variationApi.create(id, { workOrderItemId: line!.id, extraQty: extra ?? 0, reason: reason.trim(), siteId: siteId || null });
     setLine(null); setQty(''); setReason('');
-    setMessage(`${v.number} sent for approval: +${formatNumber(v.extraQty)} ${v.unit} on S.No ${v.serialNo}. It counts only once approved.`);
+    setMessage(`${v.number} sent for approval: ${v.extraQty > 0 ? '+' : ''}${formatNumber(v.extraQty)} ${v.unit} on S.No ${v.serialNo}. It counts only once approved.`);
   }, '');
 
   return (
@@ -71,13 +71,14 @@ export function VariationsScreen({ navigation, route }: Props) {
 
       {line ? (
         <View style={s.form} testID="variation-form">
-          <Text style={s.title}>More of S.No {line.serialNo} · {line.description}</Text>
+          <Text style={s.title}>Variation on S.No {line.serialNo} · {line.description}</Text>
           <Text style={s.muted}>Approved {formatNumber(line.boqApprovedQty ?? line.quantity)} · approved extra {formatNumber(line.variationQty ?? 0)} · executed {formatNumber(line.executedQty)} {line.unit}</Text>
-          <TextField label={`Extra quantity (${line.unit})`} value={qty} onChangeText={setQty} keyboardType="decimal-pad" testID="variation-qty" />
-          <TextField label="Why more is needed" value={reason} onChangeText={setReason} placeholder="e.g. Server room needs one more unit; client confirmed by mail" testID="variation-reason" />
+          <TextField label={`Variation quantity (${line.unit}): plus to add, minus to reduce`} value={qty} onChangeText={setQty} keyboardType="numbers-and-punctuation" placeholder="e.g. 2 or -1" testID="variation-qty" />
+          {extra && extra < 0 ? <Text style={s.muted} testID="variation-minus-note">Reduces the BOQ line to {formatNumber((line.allowedQty ?? line.quantity) + extra)} {line.unit}. It cannot go below what is already requested, measured or billed.</Text> : null}
+          <TextField label="Reason / remark" value={reason} onChangeText={setReason} placeholder="e.g. Server room needs one more unit; client confirmed by mail" testID="variation-reason" />
           <SitePicker projectId={id} value={siteId} onChange={setSiteId} label="For site" testID="variation-site" />
           <View style={s.row}>
-            <Button title="Send for approval" disabled={!extra || extra <= 0 || reason.trim().length < 5} loading={busy === 'create'} onPress={submit} testID="variation-save" />
+            <Button title="Send for approval" disabled={!extra || reason.trim().length < 5} loading={busy === 'create'} onPress={submit} testID="variation-save" />
             <Button title="Close" variant="ghost" onPress={() => setLine(null)} />
           </View>
         </View>
@@ -96,6 +97,9 @@ export function VariationsScreen({ navigation, route }: Props) {
             onCancel={(why) => run(v.id, () => variationApi.cancel(id, v.id, why), `${v.number} cancelled`)}
             onResubmit={(q, why) => run(v.id, () => variationApi.resubmit(id, v.id, { extraQty: q, reason: why }), `${v.number} sent for approval again`)}
             onOpenRequest={(reqId) => navigation.navigate('RequisitionDetail', { id: reqId })}
+            mayAttach={(mine || can(user, PERMS.PROJECT_MANAGE)) && !['cancelled', 'rejected'].includes(v.status)}
+            onAttach={(f) => run(v.id, () => variationApi.addAttachment(id, v.id, f), 'Document added')}
+            fetchFile={(a) => variationApi.downloadAttachment(id, v.id, a.id)}
           />
         );
       })}

@@ -54,6 +54,9 @@ describe('Q18 - BOQ format choice', () => {
     expect(screen.getByTestId('bi-total')).toHaveTextContent(/4,25,000/);
     await fireEvent.press(screen.getByTestId('bi-save'));
 
+    // The project's own column set (the grouped client sheet is the default layout).
+    expect(await screen.findByTestId('boqg-row-1')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('boq-layout-columns'));
     expect(await screen.findByTestId('boq-row-1')).toBeTruthy();
     expect(boqMock.itemBodies[0]).toMatchObject({ supplyRate: 40000, installationRate: 2500 });
     expect(boqMock.itemBodies[0]).not.toHaveProperty('rate');
@@ -99,6 +102,7 @@ describe('Q19 - BOQ columns', () => {
     await fireEvent.press(screen.getByTestId('tile-projects'));
     await fireEvent.press(await screen.findByTestId('project-P-001'));
 
+    await fireEvent.press(await screen.findByTestId('boq-layout-columns'));
     await screen.findByTestId('boq-over-summary');
     expect(headers().slice(0, 2)).toEqual(['boq-col-description', 'boq-col-serialNo']);
     expect(screen.getByTestId('boq-col-description')).toHaveTextContent('Item');

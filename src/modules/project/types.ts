@@ -87,14 +87,25 @@ export type BoqViewLine = BoqItem & {
   // Phase 10: variationQty = approved extra over the BOQ; pendingVariationQty waits for approval; allowedQty = BOQ + approved extra.
   variationQty: number | null; pendingVariationQty?: number; allowedQty?: number; executedQty: number; approvedQty: number; billedQty: number; overBoq: boolean; overBoqQty: number;
   approvalStatus?: LineApproval; originalQty?: number | null; boqApprovedQty?: number | null; remainingQty?: number; originalAmount?: number | null; variationAmount?: number | null; executedAmount?: number;
+  // Grouped BOQ (Tendering | Variation | Execution): execution = approved measurement; revised = BOQ + approved variation.
+  variationRemark?: string; revisedQty?: number; revisedAmount?: number; executionQty?: number; executionAmount?: number; executionRemark?: string; balanceQty?: number;
 };
+type SumCell = { qty: number; amount?: number };
+export type BoqSummary = { tender: SumCell; variation: SumCell; revised: SumCell; execution: SumCell; remaining: SumCell };
 export type BoqView = {
-  projectId: string; boqFormat: BoqFormat; boqLocked: boolean; boqStatus?: BoqStatus; columns: BoqColumn[]; lines: BoqViewLine[];
+  projectId: string; boqFormat: BoqFormat; boqLocked: boolean; boqStatus?: BoqStatus; columns: BoqColumn[]; lines: BoqViewLine[]; summary?: BoqSummary;
   totals: { amount: number; supplyAmount: number | null; installationAmount: number | null; overBoqLines: number; originalAmount?: number; variationAmount?: number; executedAmount?: number };
 };
 
-export type ImportRow = { row: number; serialNo: string; description: string; unit: string; quantity: number | null; rate: number | null; supplyRate?: number | null; installationRate?: number | null; remarks?: string; errors: string[] };
-export type ImportResult = { rows: ImportRow[]; validCount: number; errorCount: number; imported: number };
+export type ImportRow = {
+  row: number; serialNo: string; description: string; unit: string; quantity: number | null; rate: number | null; supplyRate?: number | null; installationRate?: number | null; remarks?: string; errors: string[];
+  // Update mode: what the row does to the BOQ (matched by S.No).
+  action?: 'new' | 'update' | 'same' | 'error'; changes?: { field: string; old: string | number; new: string | number }[];
+};
+export type ImportResult = {
+  rows: ImportRow[]; validCount: number; errorCount: number; imported: number;
+  mode?: 'upsert'; locked?: boolean; newCount?: number; updateCount?: number; sameCount?: number; revision?: { revisionNo: number; status: string } | null;
+};
 
 export type AssignableUser = { id: string; name: string; email: string; role: string; canManage?: boolean };
 
