@@ -7,8 +7,9 @@ import { TextField } from '../../../shared/ui/TextField';
 import { colors, radius, spacing } from '../../../shared/designSystem';
 import { inventoryApi } from '../api/inventoryApi';
 import type { Material } from '../types';
+import { MakeRemarkFields, makeRemarkOf, type MakeRemark } from '../../requisition/components/MakeRemarkFields';
 
-export type PackageLine = { workOrderItemId: string; materialId: string; label: string; unit?: string; qty: string; extraWorkItemId?: string };
+export type PackageLine = { workOrderItemId: string; materialId: string; label: string; unit?: string; qty: string; extraWorkItemId?: string } & MakeRemark;
 type BoqOption = { workOrderItemId: string; serialNo: string; description: string; tendered?: boolean; additionalStatus?: string | null };
 const NOT_BILLED = '';
 
@@ -45,6 +46,7 @@ export function PackageMaterialLines({ boq, value, onChange }: { boq: BoqOption[
           <TextField label={`Execution / extra quantity${v.unit ? ` (${v.unit})` : ''}`} value={v.qty} onChangeText={(q) => onChange(value.map((x, j) => (j === i ? { ...x, qty: q } : x)))} keyboardType="decimal-pad" testID={`pkg-qty-${i}`} />
           <Button title="Remove" variant="ghost" onPress={() => onChange(value.filter((_, j) => j !== i))} />
           {extraWork.length ? <ChoiceChips label="Billed to the client?" options={billVia} value={v.extraWorkItemId ?? NOT_BILLED} onChange={(x) => onChange(value.map((y, j) => (j === i ? { ...y, extraWorkItemId: x || undefined } : y)))} testID={`pkg-bill-${i}`} /> : null}
+          <MakeRemarkFields make={v.make} remark={v.remark} onChange={(x) => onChange(value.map((y, j) => (j === i ? { ...y, ...x } : y)))} testID={`pkg-${i}`} />
         </View>
       ))}
       {open ? (
@@ -65,7 +67,7 @@ export function PackageMaterialLines({ boq, value, onChange }: { boq: BoqOption[
   );
 }
 
-export const packageLinesFor = (v: PackageLine[]) => v.map((l) => ({ workOrderItemId: l.workOrderItemId, materialId: l.materialId, billable: false, qty: parseNumber(l.qty) ?? 0, ...(l.extraWorkItemId ? { extraWorkItemId: l.extraWorkItemId } : {}) })).filter((l) => l.qty > 0);
+export const packageLinesFor = (v: PackageLine[]) => v.map((l) => ({ workOrderItemId: l.workOrderItemId, materialId: l.materialId, billable: false, qty: parseNumber(l.qty) ?? 0, ...(l.extraWorkItemId ? { extraWorkItemId: l.extraWorkItemId } : {}), ...makeRemarkOf(l) })).filter((l) => l.qty > 0);
 
 const styles = StyleSheet.create({
   box: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },

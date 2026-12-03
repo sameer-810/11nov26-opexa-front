@@ -18,6 +18,8 @@ import { requisitionApi } from '../api/requisitionApi';
 import { LINE_STATUS_LABEL, PURCHASE_LABEL, REQ_STATUS_LABEL, type Requisition } from '../types';
 import { AttachmentList } from '../components/Attachments';
 import { RequisitionTimeline } from '../components/RequisitionTimeline';
+import { CloseRequest } from '../components/CloseRequest';
+import { openPrint } from '../../invoice/invoiceApi';
 import { challanApi } from '../../deliveryChallan/api/challanApi';
 import { ChallanList } from '../../deliveryChallan/components/ChallanList';
 import type { DeliveryChallan } from '../../deliveryChallan/types';
@@ -57,9 +59,19 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
   // More material found after sending: a new request linked to this one (this one is never changed).
   const canAddMore = ['pending_approval', 'open'].includes(req.status) && can(user, PERMS.REQUISITION_CREATE);
   // Site / store staff record material received on an approved request (Q7).
-  const canReceive = req.status === 'open' && [PERMS.PROJECT_MANAGE, PERMS.STORE_MANAGE, PERMS.RECEIVING_RECORD].some((p) => can(user, p)) && req.lines.some((l) => (l.receivable ?? 0) > 0);
+  const canReceive = req.status === 'open' && !req.closedAt && [PERMS.PROJECT_MANAGE, PERMS.STORE_MANAGE, PERMS.RECEIVING_RECORD].some((p) => can(user, p)) && req.lines.some((l) => (l.receivable ?? 0) > 0);
   // Purchaser, store, managers and approvers see the stock position (Q13); the purchaser / store act on it.
   const seesStock = !['cancelled', 'rejected'].includes(req.status) && [PERMS.PURCHASE_MANAGE, PERMS.STORE_MANAGE, PERMS.PROJECT_MANAGE, PERMS.APPROVAL_ACT].some((p) => can(user, p));
+  // Close MR: the requester, the store, the purchaser or a manager (the server checks again).
+  const canClose = req.status === 'open' && !req.closedAt && (mine || [PERMS.PROJECT_MANAGE, PERMS.STORE_MANAGE, PERMS.PURCHASE_MANAGE].some((p) => can(user, p)));
+  const print = async () => {
+    setError('');
+    try {
+      openPrint((await requisitionApi.printLink(req.id)).url);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Could not open the print');
+    }
+  };
   const canResubmit = req.status === 'sent_back' && req.raisedBy.id === user?.id && can(user, PERMS.REQUISITION_CREATE);
 
   const doCancel = async () => {
@@ -140,6 +152,7 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
         </View>
       ) : null}
       {req.status === 'cancelled' ? <Text style={styles.cancelled}>Cancelled: {req.cancelReason}</Text> : null}
+      {req.closedAt ? <Text style={styles.closed} testID="req-closed">Closed on {formatDate(req.closedAt)}{req.closeReason ? `: ${req.closeReason}` : ' (all material received)'}</Text> : null}
       {req.lines.some((l) => l.variationId) ? (
         <View style={styles.backBox} testID="req-variation-note">
           <Text style={styles.backText}>Part of this request goes beyond the BOQ. It was sent as a BOQ variation; the request can be approved only once the variation is approved (or the quantity is reduced).</Text>
@@ -165,6 +178,10 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
                   {l.status ? <StatusChip label={LINE_STATUS_LABEL[l.status]} tone={l.status === 'rejected' ? 'danger' : l.status === 'reduced' ? 'warning' : 'success'} testID={`req-line-status-${l.serialNo}`} /> : null}
                 </View>
                 {l.specification ? <Text style={styles.muted}>Spec: {l.specification}</Text> : null}
+                {l.make ? <Text style={styles.muted} testID={`req-make-${l.serialNo}`}>Make: {l.make}</Text> : null}
+                {l.remark ? <Text style={styles.muted} testID={`req-remark-${l.serialNo}`}>Remark: {l.remark}</Text> : null}
+                {(l.awaitingConfirmation ?? 0) > 0 ? <Text style={styles.waiting} testID={`req-awaiting-${l.serialNo}`}>{formatNumber(l.awaitingConfirmation ?? 0)} {l.unit} received, waiting for confirmation</Text> : null}
+                {(l.shortClosedQty ?? 0) > 0 ? <Text style={styles.muted}>Closed short by {formatNumber(l.shortClosedQty ?? 0)} {l.unit}</Text> : null}
                 {l.overrideReason ? <Text style={styles.reason}>Reason: {l.overrideReason}</Text> : null}
                 {l.rejectReason ? <Text style={styles.reason}>Rejected: {l.rejectReason}</Text> : null}
               </View>
@@ -190,9 +207,11 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
         </View>
       ) : null}
 
-      {canReceive ? (
-        <Button title="Material received" onPress={() => navigation.navigate('MaterialReceived', { requisitionId: req.id })} testID="req-material-received" style={styles.self} />
-      ) : null}
+      <View style={styles.actions}>
+        {canReceive ? <Button title="Material received" onPress={() => navigation.navigate('MaterialReceived', { requisitionId: req.id })} testID="req-material-received" /> : null}
+        {req.status !== 'draft' ? <Button title="Print MR" variant="outline" onPress={print} testID="req-print" /> : null}
+      </View>
+      {canClose ? <CloseRequest req={req} onClosed={setReq} /> : null}
       {challans.length ? (
         <View style={styles.gap}>
           <Text style={styles.sectionTitle}>Delivery challans ({challans.length})</Text>
@@ -224,6 +243,8 @@ const styles = StyleSheet.create({
   okText: { color: '#065F46', fontWeight: '700' },
   note: { fontSize: 15, color: colors.text },
   cancelled: { fontSize: 15, color: colors.danger, fontWeight: '600' },
+  closed: { fontSize: 15, color: colors.text, fontWeight: '600' },
+  waiting: { fontSize: 12, color: '#92400E', fontWeight: '600' },
   table: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md },
   tr: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.border, alignItems: 'center' },
   head: { backgroundColor: colors.surfaceAlt },

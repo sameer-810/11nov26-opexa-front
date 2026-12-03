@@ -19,10 +19,13 @@ export type NewRfq = { requisitionId: string; vendorIds: string[]; deadline: str
 export type NewQuote = { vendorId: string; number: string; validUntil?: string; deliveryDays?: number; paymentTerms?: string; freight?: number; other?: number; remarks?: string; lines: { requisitionLineId: string; qty: number; rate: number; discount?: number; taxPercent?: number }[] };
 
 export type Offer = { vendorId: string; vendorName: string | null; quoteId: string; qty: number; rate: number; discount: number; taxPercent: number; gst: number; taxable: number; charges: number; landed: number; landedPerUnit: number; fullQty: boolean; expired: boolean; lowest: boolean };
+// D3: what the company paid before for the same material (newest first).
+export type PastPrice = { poNumber: string; supplier: string; rate: number; qty: number; date: string };
+
 export type Comparison = {
   rfq: { id: string; number: string; status: RfqStatus; deadline: string; evaluationRemarks: string };
   suppliers: { vendorId: string; vendorName: string | null; status: string; declineReason: string | null; quote: null | { id: string; number: string; version: number; validUntil: string | null; expired: boolean; deliveryDays: number | null; paymentTerms: string; remarks: string; taxable: number; gst: number; freight: number; other: number; total: number; coversAll: boolean } }[];
-  lines: { requisitionLineId: string; serialNo: string; description: string; unit: string; qty: number; offers: Offer[]; lowestVendorId: string | null }[];
+  lines: { requisitionLineId: string; serialNo: string; description: string; unit: string; qty: number; offers: Offer[]; lowestVendorId: string | null; priceHistory?: PastPrice[] }[];
   lowestTotalVendorId: string | null;
   missingQuotations: string[];
   selections: { id: string; number: string; status: string; amount: number; justification: string; createdAt: string }[];

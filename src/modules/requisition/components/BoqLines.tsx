@@ -3,8 +3,9 @@ import { formatNumber, parseNumber } from '../../../shared/format';
 import { TextField } from '../../../shared/ui/TextField';
 import { colors, radius, spacing } from '../../../shared/designSystem';
 import type { BalanceRow } from '../types';
+import { MakeRemarkFields, type MakeRemark } from './MakeRemarkFields';
 
-export type BoqEntry = { qty: string; specification: string };
+export type BoqEntry = { qty: string; specification: string } & MakeRemark;
 
 type Props = { rows: BalanceRow[]; value: Record<string, BoqEntry>; onChange: (id: string, entry: BoqEntry) => void };
 
@@ -67,7 +68,10 @@ export function BoqLines({ rows, value, onChange }: Props) {
               </View>
             </View>
             {n > 0 ? (
-              <TextField label="Specification (optional)" value={entry.specification} onChangeText={(v) => onChange(r.workOrderItemId, { ...entry, specification: v })} placeholder="Make, size, grade…" maxLength={500} testID={`req-spec-${r.serialNo}`} />
+              <>
+                <TextField label="Specification (optional)" value={entry.specification} onChangeText={(v) => onChange(r.workOrderItemId, { ...entry, specification: v })} placeholder="Size, grade…" maxLength={500} testID={`req-spec-${r.serialNo}`} />
+                <MakeRemarkFields make={entry.make} remark={entry.remark} onChange={(v) => onChange(r.workOrderItemId, { ...entry, ...v })} testID={`req-${r.serialNo}`} />
+              </>
             ) : null}
           </View>
         );

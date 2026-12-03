@@ -61,7 +61,7 @@ describe('1C/1D - Material received and delivery challan', () => {
     await fireEvent.changeText(screen.getByTestId('mr-recv-vehicle'), 'MH01AB1234');
     await fireEvent.changeText(screen.getByTestId('mr-recv-remarks'), 'Boxes sealed');
     await fireEvent.press(screen.getByTestId('mr-recv-ok'));
-    expect(await screen.findByTestId('mr-confirm-1')).toHaveTextContent(/Received now 8 Nos · pending after this 2/);
+    expect(await screen.findByTestId('mr-confirm-1')).toHaveTextContent(/Received now 8 Nos · still to receive after this 2/);
     await fireEvent.press(screen.getByTestId('mr-recv-create'));
 
     expect(await screen.findByTestId('dc-created')).toHaveTextContent(/DC-0001/);
@@ -71,12 +71,19 @@ describe('1C/1D - Material received and delivery challan', () => {
 
     await fireEvent.press(screen.getByTestId('dc-print'));
     await waitFor(() => expect(open).toHaveBeenCalledWith(expect.stringMatching(/\/print\/delivery-challans\/dc1\?/)));
-    expect(screen.queryByTestId('dc-cancel')).toBeNull(); // site staff cannot cancel
+    // D4: recorded at site, waiting for the store / PM; the engineer cannot confirm it but may withdraw it.
+    expect(screen.getByTestId('dc-status')).toHaveTextContent('Waiting for confirmation');
+    expect(screen.getByTestId('dc-created')).toHaveTextContent(/once the store or project manager confirms/);
+    expect(screen.getByTestId('dc-awaiting')).toBeTruthy();
+    expect(screen.queryByTestId('dc-confirm')).toBeNull();
+    expect(screen.getByTestId('dc-cancel')).toBeTruthy();
 
-    // Back on the request: pending 2 and the challan in its delivery history.
+    // Back on the request: 8 held for confirmation, nothing received yet, the challan in its delivery history.
     await fireEvent.press(screen.getByTestId('dc-open-mr'));
     expect(await screen.findByTestId('dc-DC-0001')).toBeTruthy();
-    expect(screen.getByTestId('req-pending-1')).toHaveTextContent('2');
+    expect(screen.getByTestId('dc-status-DC-0001')).toHaveTextContent('Waiting for confirmation');
+    expect(screen.getByTestId('req-awaiting-1')).toHaveTextContent('8 Nos received, waiting for confirmation');
+    expect(screen.getByTestId('req-pending-1')).toHaveTextContent('10');
     open.mockRestore();
   });
 
@@ -89,12 +96,19 @@ describe('1C/1D - Material received and delivery challan', () => {
     await fireEvent.press(screen.getByTestId('mr-recv-ok'));
     await fireEvent.press(await screen.findByTestId('mr-recv-create'));
     await screen.findByTestId('dc-created');
+    // Someone else recorded it (Ravi in the mock), so the owner confirms: stock moves now.
+    await fireEvent.press(screen.getByTestId('dc-confirm'));
+    expect(await screen.findByTestId('dc-confirmed-by')).toHaveTextContent(/Confirmed by Owner/);
+    expect(screen.getByTestId('dc-status')).toHaveTextContent('Received');
+    expect(screen.getByTestId('dc-history')).toHaveTextContent(/Confirmed by Owner/);
     await fireEvent.press(screen.getByTestId('dc-open-mr'));
     await fireEvent.press(await screen.findByTestId('req-material-received'));
     await fireEvent.changeText(await screen.findByTestId('mr-recv-qty-1'), '6');
     await fireEvent.press(screen.getByTestId('mr-recv-ok'));
     await fireEvent.press(await screen.findByTestId('mr-recv-create'));
     expect(await screen.findByTestId('dc-created')).toHaveTextContent(/DC-0002/);
+    await fireEvent.press(screen.getByTestId('dc-confirm'));
+    await screen.findByTestId('dc-confirmed-by');
     expect(api.reqs[0].lines[0]).toMatchObject({ received: 10, pending: 0 });
     // Nothing pending any more: no entry form, Create challan is off.
     await fireEvent.press(screen.getByTestId('dc-open-mr'));

@@ -22,6 +22,7 @@ import { BoqLines, type BoqEntry } from '../components/BoqLines';
 import { ExtraMaterialLines, extraLinesFor, type ExtraLine } from '../components/ExtraMaterialLines';
 import { RequestSummary, type SummaryLine } from '../components/RequestSummary';
 import { AttachmentPicker } from '../components/Attachments';
+import { makeRemarkOf } from '../components/MakeRemarkFields';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'NewRequisition'>;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -104,13 +105,13 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
       setRemarks(r.remarks ?? r.note ?? '');
       setApproverId(r.approver?.id ?? '');
       setExisting(r.attachments ?? []);
-      setBoq(Object.fromEntries(r.lines.filter((l) => l.workOrderItemId && l.billable !== false).map((l) => [l.workOrderItemId as string, { qty: String(l.qtyRequested), specification: l.specification ?? '' }])));
+      setBoq(Object.fromEntries(r.lines.filter((l) => l.workOrderItemId && l.billable !== false).map((l) => [l.workOrderItemId as string, { qty: String(l.qtyRequested), specification: l.specification ?? '', make: l.make ?? '', remark: l.remark ?? '' }])));
       setExtras(r.lines.filter((l) => l.workOrderItemId && l.billable === false && l.materialId).map((l) => ({ workOrderItemId: l.workOrderItemId as string, materialId: l.materialId as string, label: `${l.description} (${l.unit}) for S.No ${l.serialNo}`, unit: l.unit, qty: String(l.qtyRequested), ...(l.extraWorkItemId ? { extraWorkItemId: l.extraWorkItemId } : {}) })));
-      setOthers(r.lines.filter((l) => !l.workOrderItemId && l.materialId).map((l) => ({ materialId: l.materialId as string, label: `${l.serialNo} · ${l.description}`, unit: l.unit, qty: String(l.qtyRequested), specification: l.specification ?? '', isNew: Boolean(l.newMaterial) })));
+      setOthers(r.lines.filter((l) => !l.workOrderItemId && l.materialId).map((l) => ({ materialId: l.materialId as string, label: `${l.serialNo} · ${l.description}`, unit: l.unit, qty: String(l.qtyRequested), specification: l.specification ?? '', make: l.make ?? '', remark: l.remark ?? '', isNew: Boolean(l.newMaterial) })));
     }).catch((e) => setLoadError(message(e)));
   }, [requisitionId]);
 
-  const chosen = Object.entries(boq).map(([id, v]) => ({ id, qty: parseNumber(v.qty), specification: v.specification.trim() })).filter((x): x is { id: string; qty: number; specification: string } => x.qty !== null && x.qty > 0);
+  const chosen = Object.entries(boq).map(([id, v]) => ({ id, qty: parseNumber(v.qty), specification: v.specification.trim(), extra: makeRemarkOf(v) })).filter((x): x is { id: string; qty: number; specification: string; extra: ReturnType<typeof makeRemarkOf> } => x.qty !== null && x.qty > 0);
   const badQty = [...Object.values(boq).map((v) => v.qty), ...extras.map((v) => v.qty), ...others.map((v) => v.qty)].some((q) => q.trim() !== '' && !((parseNumber(q) ?? 0) > 0));
   const visible = (rows ?? []).filter((r) => !search.trim() || `${r.serialNo} ${r.description}`.toLowerCase().includes(search.trim().toLowerCase()));
   const current = projects.find((p) => p.id === projectId);
@@ -157,7 +158,7 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
     if (p) return setError(p);
     const body: NewRequisition = {
       lines: [
-        ...chosen.map((c) => ({ workOrderItemId: c.id, qty: c.qty, ...(c.specification ? { specification: c.specification } : {}), ...(withReason ? { reason: withReason } : {}) })),
+        ...chosen.map((c) => ({ workOrderItemId: c.id, qty: c.qty, ...(c.specification ? { specification: c.specification } : {}), ...c.extra, ...(withReason ? { reason: withReason } : {}) })),
         ...packageLinesFor(extras),
         ...extraLinesFor(others),
       ],

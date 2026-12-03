@@ -59,6 +59,10 @@ export function RfqComparisonScreen({ navigation, route }: Props) {
           {cmp.lines.map((l) => (
             <Section key={l.requisitionLineId} title={`S.No ${l.serialNo} ${l.description} — ${formatNumber(l.qty)} ${l.unit}`}>
               {l.offers.length === 0 ? <Text style={styles.muted}>Nobody quoted this item.</Text> : null}
+              <View testID={`price-history-${l.serialNo}`}>
+                <Text style={styles.muted}>{l.priceHistory?.length ? 'Bought before:' : 'Not bought before.'}</Text>
+                {(l.priceHistory ?? []).map((h) => <Text key={`${h.poNumber}-${h.rate}`} style={styles.muted}>{formatDate(h.date)} · {h.supplier} · {formatMoney(h.rate)}/{l.unit} · {formatNumber(h.qty)} {l.unit} · {h.poNumber}</Text>)}
+              </View>
               {l.offers.map((o) => (
                 <View key={o.quoteId} style={[styles.row, o.lowest && { backgroundColor: '#E7F6EC' }]} testID={`offer-${l.serialNo}-${o.vendorName}`}>
                   <Pressable accessibilityRole="button" accessibilityLabel={`Buy all quoted quantity from ${o.vendorName}`} style={styles.cell} onPress={() => setAlloc((a) => ({ ...a, [key(l.requisitionLineId, o.quoteId)]: String(o.qty) }))}>

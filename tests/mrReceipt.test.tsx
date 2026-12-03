@@ -1,0 +1,66 @@
+import { NavigationContainer } from '@react-navigation/native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { CloseRequest } from '../src/modules/requisition/components/CloseRequest';
+import { makeRemarkOf } from '../src/modules/requisition/components/MakeRemarkFields';
+import { BoqLines } from '../src/modules/requisition/components/BoqLines';
+import { requisitionApi } from '../src/modules/requisition/api/requisitionApi';
+import { RfqComparisonScreen } from '../src/modules/procurement/screens/RfqComparisonScreen';
+import { procurementApi } from '../src/modules/procurement/api/procurementApi';
+import type { Requisition } from '../src/modules/requisition/types';
+import type { Comparison } from '../src/modules/procurement/types';
+
+jest.mock('../src/modules/requisition/api/requisitionApi', () => ({ requisitionApi: { close: jest.fn() } }));
+jest.mock('../src/modules/procurement/api/procurementApi', () => ({ procurementApi: { comparison: jest.fn() } }));
+
+const line = { id: 'l1', workOrderItemId: 'i1', serialNo: '1', description: 'Split AC 2 TR', unit: 'Nos', boqQty: 10, previouslyRequested: 0, qtyRequested: 10, qtyApproved: 10, overBy: 0, overrideReason: null, status: 'approved' as const, received: 6, pending: 4 };
+const req: Requisition = { id: 'r1', number: 'MR-0001', projectId: 'p1', projectName: 'Worli', projectCode: 'P-001', raisedBy: { id: 'u1', name: 'Ravi' }, note: '', neededBy: null, status: 'open', cancelReason: null, createdAt: '2026-12-03T10:00:00Z', overBoq: false, lines: [line] };
+
+test('Close MR short: lists what did not arrive, needs a reason, then sends it', async () => {
+  const closed = { ...req, closedAt: '2026-12-03T12:00:00Z', closeReason: 'Client changed scope' };
+  (requisitionApi.close as jest.Mock).mockResolvedValue(closed);
+  const onClosed = jest.fn();
+  await render(<CloseRequest req={req} onClosed={onClosed} />);
+  await fireEvent.press(screen.getByTestId('req-close'));
+  expect(screen.getByTestId('req-close-box')).toHaveTextContent(/S.No 1 Split AC 2 TR: 4 Nos not received/);
+  await fireEvent.press(screen.getByTestId('req-close-confirm'));
+  expect(screen.getByTestId('req-close-error')).toHaveTextContent(/Say why/);
+  expect(requisitionApi.close).not.toHaveBeenCalled();
+  await fireEvent.changeText(screen.getByTestId('req-close-reason'), 'Client changed scope');
+  await fireEvent.press(screen.getByTestId('req-close-confirm'));
+  await waitFor(() => expect(onClosed).toHaveBeenCalledWith(closed));
+  expect(requisitionApi.close).toHaveBeenCalledWith('r1', 'Client changed scope');
+});
+
+test('Close MR when everything arrived needs no reason', async () => {
+  (requisitionApi.close as jest.Mock).mockClear().mockResolvedValue(req);
+  await render(<CloseRequest req={{ ...req, lines: [{ ...line, received: 10, pending: 0 }] }} onClosed={jest.fn()} />);
+  await fireEvent.press(screen.getByTestId('req-close'));
+  expect(screen.queryByTestId('req-close-reason')).toBeNull();
+  await fireEvent.press(screen.getByTestId('req-close-confirm'));
+  await waitFor(() => expect(requisitionApi.close).toHaveBeenCalledWith('r1', undefined));
+});
+
+test('make and remark: typed per BOQ line once a quantity is entered; only filled values are sent', async () => {
+  const onChange = jest.fn();
+  const row = { workOrderItemId: 'i1', serialNo: '1', description: 'Split AC 2 TR', unit: 'Nos', boqQty: 10, requested: 0, balance: 10 };
+  await render(<BoqLines rows={[row]} value={{ i1: { qty: '4', specification: '' } }} onChange={onChange} />);
+  await fireEvent.changeText(screen.getByTestId('req-1-make'), 'Daikin / Blue Star');
+  expect(onChange).toHaveBeenLastCalledWith('i1', { qty: '4', specification: '', make: 'Daikin / Blue Star', remark: '' });
+  expect(makeRemarkOf({ make: ' Daikin ', remark: '  ' })).toEqual({ make: 'Daikin' });
+});
+
+test('quote comparison shows what we paid before for the item (D3)', async () => {
+  const cmp: Comparison = {
+    rfq: { id: 'q1', number: 'RFQ-0001', status: 'sent', deadline: '2026-12-10T00:00:00Z', evaluationRemarks: '' },
+    suppliers: [], missingQuotations: [], selections: [], lowestTotalVendorId: null,
+    lines: [
+      { requisitionLineId: 'l1', serialNo: '1', description: 'Copper pipe 5/8"', unit: 'Rmt', qty: 600, offers: [], lowestVendorId: null, priceHistory: [{ poNumber: 'PO-0001', supplier: 'Supplier 2', rate: 480, qty: 400, date: '2026-11-20T10:00:00Z' }] },
+      { requisitionLineId: 'l2', serialNo: '2', description: 'Split AC 2 TR', unit: 'Nos', qty: 10, offers: [], lowestVendorId: null, priceHistory: [] },
+    ],
+  };
+  (procurementApi.comparison as jest.Mock).mockResolvedValue(cmp);
+  const props = { navigation: { navigate: jest.fn() }, route: { params: { id: 'q1' } } } as unknown as Parameters<typeof RfqComparisonScreen>[0];
+  await render(<NavigationContainer><RfqComparisonScreen {...props} /></NavigationContainer>);
+  expect(await screen.findByTestId('price-history-1')).toHaveTextContent(/Bought before:.*Supplier 2 · ₹\s?480(\.00)?\/Rmt · 400 Rmt · PO-0001/);
+  expect(screen.getByTestId('price-history-2')).toHaveTextContent('Not bought before.');
+});

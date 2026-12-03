@@ -14,6 +14,7 @@ export const challanApi = {
   },
   get: (id: string) => api<DeliveryChallan>(`/delivery-challans/${id}`),
   create: (body: NewChallan) => api<DeliveryChallan>('/delivery-challans', { method: 'POST', body }),
+  confirm: (id: string) => api<DeliveryChallan>(`/delivery-challans/${id}/confirm`, { method: 'POST' }),
   cancel: (id: string, reason: string) => api<DeliveryChallan>(`/delivery-challans/${id}/cancel`, { method: 'POST', body: { reason } }),
   printLink: (id: string) => api<{ url: string }>(`/delivery-challans/${id}/print-link`),
   addAttachment: (id: string, picked: PickedFile) => api<DeliveryChallan>(`/delivery-challans/${id}/attachments`, { method: 'POST', body: attachmentForm(picked) }),

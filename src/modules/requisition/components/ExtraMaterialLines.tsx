@@ -9,8 +9,9 @@ import { TextField } from '../../../shared/ui/TextField';
 import { colors, radius, spacing } from '../../../shared/designSystem';
 import { inventoryApi } from '../../inventory/api/inventoryApi';
 import type { Material } from '../../inventory/types';
+import { MakeRemarkFields, makeRemarkOf, type MakeRemark } from './MakeRemarkFields';
 
-export type ExtraLine = { materialId: string; label: string; unit: string; qty: string; specification: string; isNew: boolean };
+export type ExtraLine = { materialId: string; label: string; unit: string; qty: string; specification: string; isNew: boolean } & MakeRemark;
 
 const EMPTY_NEW = { name: '', unit: '', category: '', description: '', specifications: '' };
 
@@ -69,6 +70,7 @@ export function ExtraMaterialLines({ value, onChange }: { value: ExtraLine[]; on
             <View style={styles.qty}><TextField label={`Execution / extra quantity (${v.unit})`} value={v.qty} onChangeText={(q) => update(i, { qty: q })} keyboardType="decimal-pad" testID={`extra-qty-${i}`} /></View>
             <View style={styles.flex}><TextField label="Specification (optional)" value={v.specification} onChangeText={(t) => update(i, { specification: t })} maxLength={500} testID={`extra-spec-${i}`} /></View>
           </View>
+          <MakeRemarkFields make={v.make} remark={v.remark} onChange={(x) => update(i, x)} testID={`extra-${i}`} />
         </View>
       ))}
       {problem ? <ErrorBanner message={problem} testID="extra-problem" /> : null}
@@ -106,7 +108,7 @@ export function ExtraMaterialLines({ value, onChange }: { value: ExtraLine[]; on
 }
 
 export const extraLinesFor = (v: ExtraLine[]) =>
-  v.map((l) => ({ materialId: l.materialId, qty: parseNumber(l.qty) ?? 0, ...(l.specification.trim() ? { specification: l.specification.trim() } : {}) })).filter((l) => l.qty > 0);
+  v.map((l) => ({ materialId: l.materialId, qty: parseNumber(l.qty) ?? 0, ...(l.specification.trim() ? { specification: l.specification.trim() } : {}), ...makeRemarkOf(l) })).filter((l) => l.qty > 0);
 
 const styles = StyleSheet.create({
   box: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },

@@ -113,7 +113,7 @@ export function MaterialReceivedScreen({ navigation, route }: Props) {
         {entered.map(({ l, q }) => (
           <View key={l.id} style={styles.card} testID={`mr-confirm-${l.serialNo}`}>
             <Text style={styles.title}>{l.serialNo}. {l.description}</Text>
-            <Text style={styles.text}>Received now {formatNumber(q)} {l.unit} · pending after this {formatNumber(Math.max(0, (l.pending ?? 0) - q))}</Text>
+            <Text style={styles.text}>Received now {formatNumber(q)} {l.unit} · still to receive after this {formatNumber(Math.max(0, receivable(l) - q))}</Text>
           </View>
         ))}
         <Text style={styles.muted}>{[supplierName || vendors.find((v) => v.id === vendorId)?.name, vendorChallanNo && `supplier challan ${vendorChallanNo}`, vehicleNo && `vehicle ${vehicleNo}`, picked.length ? `${picked.length} attachment(s)` : null].filter(Boolean).join(' · ')}</Text>
@@ -137,6 +137,7 @@ export function MaterialReceivedScreen({ navigation, route }: Props) {
             Requested {formatNumber(l.qtyRequested)} · approved {formatNumber(l.qtyApproved ?? l.qtyRequested)} · delivered {formatNumber(l.received ?? 0)} · pending {formatNumber(l.pending ?? 0)} {l.unit}
           </Text>
           {(l.inTransit ?? 0) > 0 ? <Text style={styles.muted}>{formatNumber(l.inTransit ?? 0)} {l.unit} is on the way on a supplier lot: check it in on the lot.</Text> : null}
+          {(l.awaitingConfirmation ?? 0) > 0 ? <Text style={styles.muted} testID={`mr-recv-awaiting-${l.serialNo}`}>{formatNumber(l.awaitingConfirmation ?? 0)} {l.unit} is on a challan waiting for confirmation.</Text> : null}
           <View style={styles.row}>
             <TextInput value={qty[l.id] ?? ''} onChangeText={(v) => setQty((s) => ({ ...s, [l.id]: v }))} keyboardType="decimal-pad" inputMode="decimal" placeholder="0" editable={receivable(l) > 0}
               style={styles.input} testID={`mr-recv-qty-${l.serialNo}`} accessibilityLabel={`Quantity received for ${l.description}`} />

@@ -16,12 +16,13 @@ import { colors, radius, spacing } from '../../../shared/designSystem';
 import { openPrint } from '../../invoice/invoiceApi';
 import { AttachmentList } from '../../requisition/components/Attachments';
 import { challanApi } from '../api/challanApi';
-import type { DeliveryChallan } from '../types';
+import { CHALLAN_STATUS, type DeliveryChallan } from '../types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ChallanDetail'>;
 
 const HEAD = ['S.No', 'Material', 'Unit', 'Requested', 'This challan', 'Delivered to date', 'Pending'];
 const W = [80, 240, 60, 90, 100, 120, 80];
+const HISTORY = { created: 'Created', confirmed: 'Confirmed', cancelled: 'Cancelled' } as const;
 
 export function ChallanDetailScreen({ navigation, route }: Props) {
   const { id, justCreated, attachFailed } = route.params;
@@ -50,7 +51,12 @@ export function ChallanDetailScreen({ navigation, route }: Props) {
 
   const cancelled = dc.status === 'cancelled';
   const cols = cancelled ? 5 : HEAD.length;
-  const canCancel = dc.status === 'active' && (can(user, PERMS.PROJECT_MANAGE) || can(user, PERMS.STORE_MANAGE));
+  const pending = dc.status === 'pending_confirmation';
+  const manager = can(user, PERMS.PROJECT_MANAGE) || can(user, PERMS.STORE_MANAGE);
+  const mine = dc.preparedBy?.id === user?.id;
+  // D4: a second person confirms; the one who recorded it may withdraw it while it waits.
+  const canConfirm = pending && manager && !mine;
+  const canCancel = (dc.status === 'active' && manager) || (pending && (manager || mine));
   const act = async (what: string, fn: () => Promise<void>) => {
     setBusy(what);
     setError('');
@@ -74,10 +80,17 @@ export function ChallanDetailScreen({ navigation, route }: Props) {
       title={`Delivery challan ${dc.number}`}
       subtitle={`${dc.projectCode ?? ''} ${dc.projectName ?? ''} · ${dc.requisitionNumber ?? ''} · ${formatDate(dc.date)}`}
       onBack={back}
-      right={<StatusChip label={dc.status === 'active' ? 'Received' : 'Cancelled'} tone={cancelled ? 'danger' : 'success'} testID="dc-status" />}
+      right={<StatusChip label={CHALLAN_STATUS[dc.status].label} tone={cancelled ? 'danger' : CHALLAN_STATUS[dc.status].tone} testID="dc-status" />}
       testID="challan-detail-screen"
     >
-      {justCreated ? <Text style={styles.ok} testID="dc-created">Challan {dc.number} created. Stock at site is updated.</Text> : null}
+      {justCreated ? <Text style={styles.ok} testID="dc-created">Challan {dc.number} created. {pending ? 'Stock is added once the store or project manager confirms it.' : 'Stock at site is updated.'}</Text> : null}
+      {pending ? (
+        <View style={styles.waitBox} testID="dc-awaiting">
+          <Text style={styles.waitText}>Waiting for confirmation. The quantity is held for this challan; stock at site is added when the store or project manager confirms the material arrived.</Text>
+          {canConfirm ? <Button title="Confirm material received" onPress={() => act('confirm', async () => setDc(await challanApi.confirm(dc.id)))} loading={busy === 'confirm'} testID="dc-confirm" style={styles.self} /> : null}
+          {pending && mine && manager ? <Text style={styles.muted}>You recorded this challan, so someone else must confirm it.</Text> : null}
+        </View>
+      ) : null}
       {attachFailed ? <ErrorBanner message="The challan was saved, but some attachments could not be uploaded." testID="dc-attach-failed" /> : null}
       {cancelled ? (
         <View style={styles.cancelBox}>
@@ -90,6 +103,7 @@ export function ChallanDetailScreen({ navigation, route }: Props) {
         <Text style={styles.text}>Deliver to: {dc.deliveryAddress || '—'}</Text>
         <Text style={styles.text}>Supplier: {dc.supplierName || '—'}{dc.vendorChallanNo ? ` · supplier challan ${dc.vendorChallanNo}` : ''}{dc.vehicleNo ? ` · vehicle ${dc.vehicleNo}` : ''}</Text>
         <Text style={styles.text}>Prepared by {dc.preparedBy?.name ?? '—'} · received by {dc.receivedByName || '—'}</Text>
+        {dc.confirmedBy ? <Text style={styles.text} testID="dc-confirmed-by">Confirmed by {dc.confirmedBy.name} · {formatDateTime(dc.confirmedAt)}</Text> : null}
         {dc.remarks ? <Text style={styles.text}>Remarks: {dc.remarks}</Text> : null}
       </View>
       <ScrollView horizontal>
@@ -117,7 +131,7 @@ export function ChallanDetailScreen({ navigation, route }: Props) {
       </View>
       {cancelling ? (
         <View style={styles.box}>
-          <Text style={styles.text}>Cancelling reverses the stock this challan added and makes the quantity pending again. The challan stays on record.</Text>
+          <Text style={styles.text}>{pending ? 'Withdrawing releases the held quantity. No stock was added yet. The challan stays on record.' : 'Cancelling reverses the stock this challan added and makes the quantity pending again. The challan stays on record.'}</Text>
           <TextField label="Why cancel?" value={reason} onChangeText={setReason} testID="dc-cancel-reason" />
           <View style={styles.row}>
             <Button title="Yes, cancel challan" onPress={doCancel} loading={busy === 'cancel'} style={styles.danger} testID="dc-cancel-confirm" />
@@ -130,7 +144,7 @@ export function ChallanDetailScreen({ navigation, route }: Props) {
       <View style={styles.box} testID="dc-history">
         <Text style={styles.title}>History</Text>
         {dc.history.map((h, i) => (
-          <Text key={`${h.action}-${i}`} style={styles.muted}>{h.action === 'created' ? 'Created' : 'Cancelled'} by {h.by?.name ?? '—'} · {formatDateTime(h.at)}{h.comment ? ` · ${h.comment}` : ''}</Text>
+          <Text key={`${h.action}-${i}`} style={styles.muted}>{HISTORY[h.action]} by {h.by?.name ?? '—'} · {formatDateTime(h.at)}{h.comment ? ` · ${h.comment}` : ''}</Text>
         ))}
       </View>
     </AppScreen>
@@ -143,6 +157,9 @@ const styles = StyleSheet.create({
   cancelBox: { borderWidth: 2, borderColor: colors.danger, borderRadius: radius.md, padding: spacing.md, gap: 4 },
   cancelHead: { fontSize: 20, fontWeight: '800', color: colors.danger, letterSpacing: 1 },
   info: { gap: 2 },
+  waitBox: { gap: spacing.sm, borderWidth: 1, borderColor: '#FCD34D', backgroundColor: '#FFFBEB', borderRadius: radius.lg, padding: spacing.md },
+  waitText: { fontSize: 14, color: '#92400E' },
+  self: { alignSelf: 'flex-start' },
   text: { fontSize: 14, color: colors.text },
   muted: { fontSize: 13, color: colors.textMuted },
   title: { fontSize: 15, fontWeight: '700', color: colors.text },

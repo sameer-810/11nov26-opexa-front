@@ -23,6 +23,9 @@ export type RequisitionLine = {
   qtyRequested: number;
   qtyApproved?: number;
   specification?: string;
+  make?: string; // approved suppliers / make
+  remark?: string;
+  shortClosedQty?: number; // not received when the request was closed short
   overBy: number;
   overrideReason: string | null;
   variationId?: string | null; // Phase 10: the BOQ variation raised for the extra
@@ -31,7 +34,8 @@ export type RequisitionLine = {
   received?: number;
   inTransit?: number; // dispatched by a supplier, not yet checked in
   pending?: number;
-  receivable?: number; // what a Delivery Challan may still take (pending minus in transit)
+  awaitingConfirmation?: number; // on a challan waiting for the store / PM to confirm (D4)
+  receivable?: number; // what a Delivery Challan may still take (pending minus in transit and awaiting confirmation)
   toOrder?: number;
 };
 
@@ -59,16 +63,18 @@ export type Requisition = {
   priority?: 'low' | 'normal' | 'high' | 'urgent';
   department?: string | null;
   cancelReason: string | null;
+  closedAt?: string | null;
+  closeReason?: string | null;
   createdAt: string;
   overBoq: boolean;
   lines: RequisitionLine[];
-  purchaseStatus?: 'to-order' | 'partly-ordered' | 'ordered' | 'received' | 'cancelled';
+  purchaseStatus?: 'to-order' | 'partly-ordered' | 'ordered' | 'received' | 'cancelled' | 'closed';
 };
 
 export type Attachment = { id: string; name: string; contentType: string; size: number; uploadedAt?: string };
 
 // A line is a BOQ item, package material against a BOQ item (billable: false), or a non-BOQ material (materialId only).
-export type NewRequisitionLine = { workOrderItemId?: string; materialId?: string; billable?: boolean; qty: number; reason?: string; specification?: string; extraWorkItemId?: string };
+export type NewRequisitionLine = { workOrderItemId?: string; materialId?: string; billable?: boolean; qty: number; reason?: string; specification?: string; make?: string; remark?: string; extraWorkItemId?: string };
 export type NewRequisition = {
   lines: NewRequisitionLine[];
   // Phase 2 access: the site the material is for (the project's main site when left out).
@@ -100,4 +106,4 @@ export type OverBoqLine = { field: string; message: string; serialNo: string; bo
 
 export const REQ_STATUS_LABEL = { draft: 'Draft', pending_approval: 'Waiting for approval', open: 'Open', rejected: 'Rejected', sent_back: 'Sent back', cancelled: 'Cancelled' } as const;
 export const LINE_STATUS_LABEL = { approved: 'Approved', reduced: 'Reduced', rejected: 'Rejected' } as const;
-export const PURCHASE_LABEL = { 'to-order': 'To order', 'partly-ordered': 'Partly ordered', ordered: 'Ordered', received: 'Received at site', cancelled: 'Cancelled' } as const;
+export const PURCHASE_LABEL = { 'to-order': 'To order', 'partly-ordered': 'Partly ordered', ordered: 'Ordered', received: 'Received at site', cancelled: 'Cancelled', closed: 'Closed' } as const;

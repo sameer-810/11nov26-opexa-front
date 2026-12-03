@@ -5,7 +5,7 @@ import type { DeliveryChallan } from '../../src/modules/deliveryChallan/types';
 
 type BaseApi = ReturnType<typeof installMockApi>;
 type Init = { method?: string; body?: unknown; headers?: Record<string, string> };
-type ReqLine = { id: string; serialNo: string; description: string; unit: string; qtyRequested: number; qtyApproved?: number; received?: number; pending?: number; receivable?: number; specification?: string };
+type ReqLine = { id: string; serialNo: string; description: string; unit: string; qtyRequested: number; qtyApproved?: number; received?: number; pending?: number; receivable?: number; awaitingConfirmation?: number; specification?: string };
 
 export function installChallanMock(api: BaseApi) {
   const challans: DeliveryChallan[] = [];
@@ -28,14 +28,15 @@ export function installChallanMock(api: BaseApi) {
       const l = req.lines.find((y: ReqLine) => y.id === x.lineId) as ReqLine;
       const approved = l.qtyApproved ?? l.qtyRequested;
       const before = l.received ?? 0;
-      Object.assign(l, { received: before + x.qty, pending: approved - before - x.qty, receivable: (l.receivable ?? 0) - x.qty });
+      // D4: held until the store / PM confirms; received moves on confirm.
+      Object.assign(l, { awaitingConfirmation: (l.awaitingConfirmation ?? 0) + x.qty, receivable: (l.receivable ?? 0) - x.qty });
       return { id: `dl${i}`, requisitionLineId: l.id, serialNo: l.serialNo, description: l.description, unit: l.unit, specification: l.specification ?? '', billable: true, qtyRequested: l.qtyRequested, qtyApproved: approved, deliveredBefore: before, qty: x.qty, cumulative: before + x.qty, pending: approved - before - x.qty, poQty: 0, directQty: x.qty };
     });
     const at = new Date().toISOString();
     const dc: DeliveryChallan = {
-      id: `dc${challans.length + 1}`, number, date: at, status: 'active', projectId: req.projectId, projectName: req.projectName, projectCode: req.projectCode, requisitionId: req.id, requisitionNumber: req.number,
+      id: `dc${challans.length + 1}`, number, date: at, status: 'pending_confirmation', projectId: req.projectId, projectName: req.projectName, projectCode: req.projectCode, requisitionId: req.id, requisitionNumber: req.number,
       deliveryAddress: req.deliveryAddress ?? '', vendor: null, supplierName: body.supplierName ?? '', vendorChallanNo: body.vendorChallanNo ?? '', vehicleNo: body.vehicleNo ?? '', remarks: body.remarks ?? '',
-      receivedByName: body.receivedByName ?? '', preparedBy: { id: 'u2', name: 'Ravi Kumar' }, cancelledBy: null, cancelledAt: null, cancelReason: '', createdAt: at, attachments: [],
+      receivedByName: body.receivedByName ?? '', preparedBy: { id: 'u2', name: 'Ravi Kumar' }, confirmedBy: null, confirmedAt: null, cancelledBy: null, cancelledAt: null, cancelReason: '', createdAt: at, attachments: [],
       history: [{ action: 'created', by: { id: 'u2', name: 'Ravi Kumar' }, at, comment: '' }], lines,
     };
     challans.unshift(dc);
@@ -60,6 +61,18 @@ export function installChallanMock(api: BaseApi) {
       if (!dc) return fail(404, 'NOT_FOUND', 'Delivery challan not found');
       if (dcM[2] === '/print-link') { printed.push(dc.id); return ok({ url: `/print/delivery-challans/${dc.id}?exp=1&sig=x` }); }
       if (dcM[2] === '/attachments') { dc.attachments.push({ id: `a${dc.attachments.length + 1}`, name: 'photo.jpg', contentType: 'image/jpeg', size: 2048 }); return ok(dc, 201); }
+      if (dcM[2] === '/confirm') {
+        if (dc.status !== 'pending_confirmation') return fail(409, 'BAD_STATUS', 'Already confirmed');
+        const req = api.reqs.find((r) => r.id === dc.requisitionId);
+        for (const x of dc.lines) {
+          const l = req.lines.find((y: ReqLine) => y.id === x.requisitionLineId) as ReqLine;
+          Object.assign(l, { received: (l.received ?? 0) + x.qty, pending: (l.pending ?? 0) - x.qty, awaitingConfirmation: (l.awaitingConfirmation ?? 0) - x.qty });
+        }
+        const at = new Date().toISOString();
+        Object.assign(dc, { status: 'active', confirmedBy: { id: 'u1', name: 'Owner' }, confirmedAt: at });
+        dc.history.push({ action: 'confirmed', by: { id: 'u1', name: 'Owner' }, at, comment: '' });
+        return ok(dc);
+      }
       if (dcM[2] === '/cancel') Object.assign(dc, { status: 'cancelled', cancelReason: body.reason, cancelledBy: { id: 'u1', name: 'Owner' }, cancelledAt: new Date().toISOString() });
       return ok(dc);
     }
