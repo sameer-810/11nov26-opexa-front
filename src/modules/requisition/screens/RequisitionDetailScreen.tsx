@@ -50,6 +50,9 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
   // Reloaded when coming back from "Material received" or a challan.
   useFocusEffect(useCallback(() => void load(), [load]));
 
+  // Lot-wise receipts per line: each challan (oldest first) with what it brought and its state.
+  const lotsOf = (lineId: string) => [...challans].reverse().filter((c) => c.status !== 'cancelled').flatMap((c) => c.lines.filter((x) => x.requisitionLineId === lineId)
+    .map((x) => `${c.number} ${formatNumber(x.qty)}${c.status === 'pending_confirmation' ? ' (waiting)' : ''}`));
   const back = () => (req ? navigation.navigate('Requisitions', { projectId: req.projectId }) : navigation.navigate('Dashboard'));
   if (loadError) return <AppScreen title="Material request" onBack={() => navigation.navigate('Dashboard')}><ErrorState message={loadError} onRetry={load} /></AppScreen>;
   if (!req) return <AppScreen title="Material request" onBack={() => navigation.navigate('Dashboard')}><ActivityIndicator /></AppScreen>;
@@ -181,6 +184,7 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
                 {l.make ? <Text style={styles.muted} testID={`req-make-${l.serialNo}`}>Make: {l.make}</Text> : null}
                 {l.remark ? <Text style={styles.muted} testID={`req-remark-${l.serialNo}`}>Remark: {l.remark}</Text> : null}
                 {(l.awaitingConfirmation ?? 0) > 0 ? <Text style={styles.waiting} testID={`req-awaiting-${l.serialNo}`}>{formatNumber(l.awaitingConfirmation ?? 0)} {l.unit} received, waiting for confirmation</Text> : null}
+                {lotsOf(l.id).length ? <Text style={styles.muted} testID={`req-lots-${l.serialNo}`}>Lots: {lotsOf(l.id).join(' · ')}</Text> : null}
                 {(l.shortClosedQty ?? 0) > 0 ? <Text style={styles.muted}>Closed short by {formatNumber(l.shortClosedQty ?? 0)} {l.unit}</Text> : null}
                 {l.overrideReason ? <Text style={styles.reason}>Reason: {l.overrideReason}</Text> : null}
                 {l.rejectReason ? <Text style={styles.reason}>Rejected: {l.rejectReason}</Text> : null}

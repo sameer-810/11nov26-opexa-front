@@ -15,6 +15,7 @@ import { EmptyState } from '../../../shared/ui/EmptyState';
 import { colors, radius, spacing } from '../../../shared/designSystem';
 import { projectApi } from '../../project/api/projectApi';
 import { canRecordAtSite } from '../../receiving/canRecord';
+import { can, PERMS } from '../../../shared/permissions';
 import { materialApi } from '../api/materialApi';
 import { RETURN_STATUS_LABEL, RETURN_TONE, RETURN_TYPE_LABEL, type MaterialReturn } from '../types';
 
@@ -34,7 +35,7 @@ export function ReturnsScreen({ navigation, route }: Props) {
       setRows(await materialApi.returns(projectId));
       if (projectId) {
         const p = await projectApi.get(projectId);
-        setMayAdd(p.status !== 'closed' && canRecordAtSite(user, p.memberIds));
+        setMayAdd(p.status !== 'closed' && (canRecordAtSite(user, p.memberIds) || can(user, PERMS.PURCHASE_MANAGE)));
       }
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Could not load');

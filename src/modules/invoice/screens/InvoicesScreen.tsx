@@ -16,10 +16,11 @@ import { EmptyState } from '../../../shared/ui/EmptyState';
 import { colors, radius, spacing } from '../../../shared/designSystem';
 import { projectApi } from '../../project/api/projectApi';
 import type { Project } from '../../project/types';
+import { CompanyLogo } from '../components/CompanyLogo';
 import { invoiceApi, STATUS_LABEL, STATUS_TONE, type Billing, type Invoice } from '../invoiceApi';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Invoices'>;
-const FIELDS: [keyof Billing, string][] = [['legalName', 'Company legal name'], ['address', 'Address'], ['gstin', 'Our GSTIN'], ['state', 'State'], ['email', 'Email'], ['bankName', 'Bank'], ['bankAccount', 'Account no.'], ['ifsc', 'IFSC'], ['invoicePrefix', 'Invoice number prefix'], ['terms', 'Terms printed on invoice']];
+const FIELDS: [Exclude<keyof Billing, 'hasLogo'>, string][] = [['legalName', 'Company legal name'], ['address', 'Address'], ['gstin', 'Our GSTIN'], ['state', 'State'], ['email', 'Email'], ['bankName', 'Bank'], ['bankAccount', 'Account no.'], ['ifsc', 'IFSC'], ['invoicePrefix', 'Invoice number prefix'], ['terms', 'Terms printed on invoice']];
 
 export function InvoicesScreen({ navigation }: Props) {
   const [rows, setRows] = useState<Invoice[] | null>(null);
@@ -66,6 +67,7 @@ export function InvoicesScreen({ navigation }: Props) {
       {showBilling && billing ? (
         <View style={styles.box}>
           {FIELDS.map(([k, label]) => <TextField key={k} label={label} value={billing[k]} onChangeText={(v) => setBilling({ ...billing, [k]: v })} testID={`bill-${k}`} />)}
+          <CompanyLogo billing={billing} onChange={setBilling} />
           {error ? <ErrorBanner message={error} /> : null}
           <Button title="Save" onPress={saveBilling} testID="bill-save" style={styles.self} />
           {saved ? <Text style={styles.ok}>{saved}</Text> : null}

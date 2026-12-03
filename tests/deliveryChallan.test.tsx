@@ -84,6 +84,7 @@ describe('1C/1D - Material received and delivery challan', () => {
     expect(screen.getByTestId('dc-status-DC-0001')).toHaveTextContent('Waiting for confirmation');
     expect(screen.getByTestId('req-awaiting-1')).toHaveTextContent('8 Nos received, waiting for confirmation');
     expect(screen.getByTestId('req-pending-1')).toHaveTextContent('10');
+    expect(screen.getByTestId('req-lots-1')).toHaveTextContent('Lots: DC-0001 8 (waiting)');
     open.mockRestore();
   });
 

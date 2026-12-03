@@ -1,5 +1,6 @@
 import { Linking, Platform } from 'react-native';
 import { env } from '../../config/env';
+import { attachmentForm, type PickedFile } from '../requisition/api/requisitionApi';
 import { api } from '../../shared/api/apiClient';
 
 export type Basis = 'lots' | 'installed' | 'manual' | 'measurement' | 'milestone';
@@ -30,7 +31,7 @@ export type Invoice = {
 };
 export type LineIn = { workOrderItemId: string; qty: number; rate?: number; hsnSac?: string; gstRate?: number; overBoqChoice?: 'boq' | 'actual' };
 export type InvoiceIn = { projectId: string; basis: Basis; lotIds?: string[]; invoiceDate: string; gstRate: number; interState: boolean; client?: { gstin?: string; address?: string; state?: string }; notes?: string; lines: LineIn[] };
-export type Billing = { legalName: string; address: string; gstin: string; state: string; email: string; bankName: string; bankAccount: string; ifsc: string; invoicePrefix: string; terms: string };
+export type Billing = { legalName: string; address: string; gstin: string; state: string; email: string; bankName: string; bankAccount: string; ifsc: string; invoicePrefix: string; terms: string; hasLogo?: boolean };
 
 export const invoiceApi = {
   list: (projectId?: string) => api<Invoice[]>(`/invoices${projectId ? `?projectId=${projectId}` : ''}`),
@@ -50,7 +51,10 @@ export const invoiceApi = {
   printLink: (id: string) => api<{ url: string; raUrl?: string }>(`/invoices/${id}/print-link`),
   lotPrintLink: (projectId: string, lotId: string) => api<{ url: string }>(`/projects/${projectId}/lots/${lotId}/print-link`),
   billing: () => api<Billing>('/invoices/billing-details'),
-  setBilling: (body: Billing) => api<Billing>('/invoices/billing-details', { method: 'PUT', body }),
+  setBilling: ({ hasLogo, ...body }: Billing) => api<Billing>('/invoices/billing-details', { method: 'PUT', body }),
+  // The logo printed on every document (challan, MR, PO, ...).
+  setLogo: (picked: PickedFile) => api<Billing>('/invoices/billing-details/logo', { method: 'POST', body: attachmentForm(picked) }),
+  removeLogo: () => api<Billing>('/invoices/billing-details/logo', { method: 'DELETE' }),
 };
 
 // Opens a signed print page: new browser tab on the web, the phone's browser in the app.
