@@ -26,6 +26,7 @@ export const linking: LinkingOptions<RootStackParamList> = {
       BoqImport: 'app/projects/:id/boq/import',
       Requisitions: 'app/requisitions',
       NewRequisition: 'app/projects/:projectId/requisitions/new',
+      RequestMaterials: 'app/request-materials',
       RequisitionDetail: { path: 'app/requisitions/:id', stringify: { justCreated: () => '', draftSaved: () => '', attachFailed: () => '' } },
       MaterialReceived: 'app/requisitions/:requisitionId/received',
       Challans: 'app/delivery-challans',

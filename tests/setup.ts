@@ -47,3 +47,6 @@ afterEach(async () => {
 
 // The API client's short memory cache must not carry one test's answers into the next.
 afterEach(() => require('../src/shared/api/apiClient').clearApiMemory());
+
+// Existing tests drive the full (Advanced Mode) screens; Simple Mode tests opt back in with forceDefaultUiMode(null).
+beforeEach(() => require('../src/shared/uiMode').forceDefaultUiMode('advanced'));

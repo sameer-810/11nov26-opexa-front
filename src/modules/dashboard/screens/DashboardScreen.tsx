@@ -25,6 +25,8 @@ import type { AppNotification } from '../../notification/api/notificationApi';
 import { canSeePayables } from '../../supplierPayment/supplierPaymentApi';
 import { IssuesAwaitingMe } from '../../inventory/components/IssuesAwaitingMe';
 import { RoleDashboard } from '../components/RoleDashboard';
+import { SimpleHome } from '../components/SimpleHome';
+import { setUiMode, useUiMode } from '../../../shared/uiMode';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Dashboard'>;
 type Nav = Props['navigation'];
@@ -33,7 +35,14 @@ type TileDef = { show: boolean; title: string; body: string; icon: IconName; tin
 const monthLabel = (ym: string) => new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1, 1).toLocaleDateString('en-IN', { month: 'short' });
 const pctChange = (cur: number, prev: number) => (prev ? Math.round(((cur - prev) / prev) * 1000) / 10 : null);
 
-export function DashboardScreen({ navigation }: Props) {
+// Home: the Simple Mode home for site staff, the full dashboard for everyone else (each person can switch).
+export function DashboardScreen({ navigation, route }: Props) {
+  const { user } = useAuth();
+  const mode = useUiMode(user);
+  return mode === 'simple' ? <SimpleHome navigation={navigation} /> : <FullDashboard navigation={navigation} route={route} />;
+}
+
+function FullDashboard({ navigation }: Props) {
   const { user, organization, signOut } = useAuth();
   const { width } = useWindowDimensions();
   const wide = Platform.OS === 'web' && width >= 1024; // the web shell shows sign-out in the top bar
@@ -293,6 +302,7 @@ function quickTiles(navigation: Nav, user: ReturnType<typeof useAuth>['user'], s
   const go = (name: keyof RootStackParamList) => () => (navigation.navigate as (n: string) => void)(name);
   return [
     { show: true, title: 'Projects', body: 'Sites, work orders (BOQ) and teams', icon: 'folder', tint: glass.indigo, onPress: go('Projects'), testID: 'tile-projects' },
+    { show: can(user, PERMS.REQUISITION_CREATE), title: 'Simple view', body: 'Big buttons, one task at a time', icon: 'sliders', tint: glass.green, onPress: () => { if (user) void setUiMode(user.id, 'simple'); }, testID: 'tile-simple-mode' },
     { show: true, title: s.unread ? `Notifications (${s.unread})` : 'Notifications', body: s.unread ? `${s.unread} unread` : 'You are up to date', icon: 'bell', tint: glass.violet, onPress: go('Notifications'), testID: 'tile-notifications' },
     { show: canSeeApprovals(user), title: 'My approvals', body: 'Requests waiting for your decision', icon: 'check', tint: glass.green, onPress: go('Approvals'), testID: 'tile-approvals' },
     {

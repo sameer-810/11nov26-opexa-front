@@ -23,6 +23,7 @@ import { BoqImportScreen } from '../modules/project/screens/BoqImportScreen';
 import { canEditBoq } from '../shared/permissions';
 import { RequisitionsScreen } from '../modules/requisition/screens/RequisitionsScreen';
 import { NewRequisitionScreen } from '../modules/requisition/screens/NewRequisitionScreen';
+import { RequestMaterialsScreen } from '../modules/requisition/screens/RequestMaterialsScreen';
 import { RequisitionDetailScreen } from '../modules/requisition/screens/RequisitionDetailScreen';
 import { NotificationsScreen } from '../modules/notification/screens/NotificationsScreen';
 import { ApprovalsScreen } from '../modules/approval/screens/ApprovalsScreen';
@@ -157,6 +158,7 @@ export function RootNavigator({ showLanding = Platform.OS === 'web', transparent
         {editBoq && <Stack.Screen name="BoqImport" component={BoqImportScreen} options={{ title: pageTitle('Import BOQ') }} />}
         <Stack.Screen name="Requisitions" component={RequisitionsScreen} options={{ title: pageTitle('Material requests') }} />
         {can(user, PERMS.REQUISITION_CREATE) && <Stack.Screen name="NewRequisition" component={NewRequisitionScreen} options={{ title: pageTitle('New material request') }} />}
+        {can(user, PERMS.REQUISITION_CREATE) && <Stack.Screen name="RequestMaterials" component={RequestMaterialsScreen} options={{ title: pageTitle('Request materials') }} />}
         <Stack.Screen name="RequisitionDetail" component={RequisitionDetailScreen} options={{ title: pageTitle('Material request') }} />
         {[PERMS.RECEIVING_RECORD, PERMS.STORE_MANAGE, PERMS.PROJECT_MANAGE].some((p) => can(user, p)) && <Stack.Screen name="MaterialReceived" component={MaterialReceivedScreen} options={{ title: pageTitle('Material received') }} />}
         {CHALLAN_VIEWERS.some((p) => can(user, p)) && <Stack.Screen name="Challans" component={ChallansScreen} options={{ title: pageTitle('Delivery challans') }} />}

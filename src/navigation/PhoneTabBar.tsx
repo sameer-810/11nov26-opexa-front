@@ -5,6 +5,7 @@ import { notificationApi } from '../modules/notification/api/notificationApi';
 import { glass } from '../shared/designSystem';
 import { can, PERMS } from '../shared/permissions';
 import { useAuth } from '../shared/store/useAuthStore';
+import { useUiMode } from '../shared/uiMode';
 import { lit } from '../shared/ui/Glass';
 import { Icon, type IconName } from '../shared/ui/Icon';
 import { activeItem } from './navItems';
@@ -21,6 +22,7 @@ const TABS: { route: string; label: string; icon: IconName }[] = [
 // Phone / narrow-window frame: page above, bottom tab bar with a floating "+" for quick actions.
 export function PhoneShell({ route, go, children }: Props) {
   const { user } = useAuth();
+  const mode = useUiMode(user);
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
   const [unread, setUnread] = useState(0);
@@ -33,7 +35,7 @@ export function PhoneShell({ route, go, children }: Props) {
 
   const actions = [
     can(user, PERMS.ATTENDANCE_SELF) && { label: 'Check in / out', icon: 'clock' as IconName, route: 'Attendance' },
-    can(user, PERMS.REQUISITION_CREATE) && { label: 'New material request', icon: 'clipboard' as IconName, route: 'Projects' },
+    can(user, PERMS.REQUISITION_CREATE) && { label: 'New material request', icon: 'clipboard' as IconName, route: mode === 'simple' ? 'RequestMaterials' : 'Projects' },
     can(user, PERMS.RECEIVING_RECORD) && { label: 'Deliveries to check in', icon: 'truck' as IconName, route: 'Projects' },
     can(user, PERMS.SERVICE_MANAGE) && { label: 'New complaint', icon: 'tool' as IconName, route: 'NewTicket' },
     can(user, PERMS.APPROVAL_ACT) && { label: 'My approvals', icon: 'check' as IconName, route: 'Approvals' },

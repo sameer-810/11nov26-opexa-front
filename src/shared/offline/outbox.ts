@@ -43,9 +43,10 @@ export async function discard(id: string) {
   await save((await load()).filter((i) => i.id !== id));
 }
 
-// Sends now if possible; if there is no network, keeps it for later.
-export async function submitOrQueue<T>(label: string, method: 'POST' | 'PATCH', path: string, body: unknown): Promise<{ queued: true } | { queued: false; data: T }> {
-  const id = newKey();
+// Sends now if possible; if there is no network, keeps it for later. Pass `key` to reuse one Idempotency-Key
+// across retries of the same submission (a double tap or a retry after a timeout then never creates two).
+export async function submitOrQueue<T>(label: string, method: 'POST' | 'PATCH', path: string, body: unknown, key?: string): Promise<{ queued: true } | { queued: false; data: T }> {
+  const id = key ?? newKey();
   try {
     return { queued: false, data: await api<T>(path, { method, body, headers: { 'Idempotency-Key': id } }) };
   } catch (e) {
