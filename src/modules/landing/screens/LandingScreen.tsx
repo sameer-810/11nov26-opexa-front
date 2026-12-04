@@ -4,6 +4,8 @@ import type { RootStackParamList } from '../../../navigation/types';
 import { Button } from '../../../shared/ui/Button';
 import { colors, maxContentWidth, radius, spacing } from '../../../shared/designSystem';
 import { features, steps } from '../content';
+import { BrandMark } from '../../../shared/ui/BrandMark';
+import { BRAND } from '../../../shared/brand';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Landing'>;
 
@@ -14,7 +16,7 @@ export function LandingScreen({ navigation }: Props) {
   return (
     <ScrollView contentContainerStyle={styles.page} testID="landing-screen">
       <View style={[styles.container, styles.header]}>
-        <Text style={styles.logo} accessibilityRole="header">Opexa</Text>
+        <View accessibilityRole="header"><BrandMark nameStyle={styles.logo} /></View>
         <View style={styles.row}>
           <Button title="Sign in" variant="ghost" onPress={() => navigation.navigate('SignIn')} testID="header-signin" />
         </View>
@@ -50,7 +52,7 @@ export function LandingScreen({ navigation }: Props) {
       </View>
 
       <View style={[styles.container, styles.footer]}>
-        <Text style={styles.footerText}>© {new Date().getFullYear()} Opexa</Text>
+        <Text style={styles.footerText}>© {new Date().getFullYear()} {BRAND.name}</Text>
       </View>
     </ScrollView>
   );
@@ -60,7 +62,7 @@ const styles = StyleSheet.create({
   page: { backgroundColor: colors.surface, paddingBottom: spacing.xl },
   container: { width: '100%', maxWidth: maxContentWidth, alignSelf: 'center', paddingHorizontal: spacing.lg },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: spacing.md },
-  logo: { fontSize: 24, fontWeight: '800', color: colors.primary },
+  logo: { fontSize: 24, color: colors.primary },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' },
   hero: { paddingVertical: spacing.xxl, gap: spacing.lg },
   heroTitle: { fontSize: 34, fontWeight: '800', color: colors.text, lineHeight: 42 },

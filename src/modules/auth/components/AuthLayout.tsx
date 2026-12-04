@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, spacing } from '../../../shared/designSystem';
+import { BrandMark } from '../../../shared/ui/BrandMark';
 
 type Props = { title: string; subtitle: string; children: ReactNode; onLogoPress?: () => void };
 
@@ -10,7 +11,7 @@ export function AuthLayout({ title, subtitle, children, onLogoPress }: Props) {
       <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
         <View style={styles.card}>
           <Pressable onPress={onLogoPress} disabled={!onLogoPress} accessibilityRole={onLogoPress ? 'link' : undefined}>
-            <Text style={styles.logo}>Opexa</Text>
+            <View style={styles.logo}><BrandMark nameStyle={styles.logoName} /></View>
           </Pressable>
           <Text style={styles.title} accessibilityRole="header">{title}</Text>
           <Text style={styles.subtitle}>{subtitle}</Text>
@@ -35,7 +36,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  logo: { fontSize: 22, fontWeight: '800', color: colors.primary, marginBottom: spacing.sm },
+  logo: { marginBottom: spacing.sm },
+  logoName: { fontSize: 22, color: colors.primary },
   title: { fontSize: 26, fontWeight: '800', color: colors.text },
   subtitle: { fontSize: 15, color: colors.textMuted, marginBottom: spacing.sm },
   body: { gap: spacing.md },

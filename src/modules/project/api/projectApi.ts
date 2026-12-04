@@ -36,6 +36,7 @@ export const projectApi = {
   template: (format: BoqFormat = 'sitc') => apiBlob(`/projects/boq-template${format === 'sitc' ? '' : `?format=${format}`}`),
   boqView: (id: string) => api<BoqView>(`/projects/${id}/boq-view`),
   exportBoq: (id: string, format: 'xlsx' | 'csv' = 'xlsx') => apiBlob(`/projects/${id}/boq-export${format === 'csv' ? '?format=csv' : ''}`),
+  boqPrintLink: (id: string) => api<{ url: string }>(`/projects/${id}/boq-print-link`),
   saveColumns: (id: string, columns: BoqColumn[]) => api<BoqColumn[]>(`/projects/${id}/boq-columns`, { method: 'PUT', body: { columns } }),
 
   milestones: (id: string) => api<MilestoneList>(`/projects/${id}/milestones`),

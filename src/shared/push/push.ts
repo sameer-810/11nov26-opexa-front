@@ -4,6 +4,7 @@ import * as Device from 'expo-device';
 import Constants from 'expo-constants';
 import { api } from '../api/apiClient';
 import { kvStore } from '../offline/kvStore';
+import { BRAND } from '../brand';
 
 const KEY = 'opexa.pushToken';
 const isPhone = Platform.OS === 'ios' || Platform.OS === 'android';
@@ -21,7 +22,7 @@ export async function registerForPush(): Promise<string | null> {
   if (!isPhone || !Device.isDevice) return null;
   try {
     if (Platform.OS === 'android') {
-      await Notifications.setNotificationChannelAsync('default', { name: 'Opexa', importance: Notifications.AndroidImportance.HIGH });
+      await Notifications.setNotificationChannelAsync('default', { name: BRAND.name, importance: Notifications.AndroidImportance.HIGH });
     }
     let { status } = await Notifications.getPermissionsAsync();
     if (status !== 'granted') status = (await Notifications.requestPermissionsAsync()).status;

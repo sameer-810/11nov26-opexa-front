@@ -10,6 +10,7 @@ import type { RootStackParamList } from './types';
 import { useAuth } from '../shared/store/useAuthStore';
 import { RootNavigator, navMode } from './RootNavigator';
 import { linking } from './linking';
+import { BRAND } from '../shared/brand';
 
 // Waits until the saved session has been checked before reading the URL,
 // so links like /app open the right screen after a page reload.
@@ -51,7 +52,7 @@ export function AppNavigator() {
         if (link) go(link);
       }}
       key={navMode(isSignedIn, user?.mustChangePassword)}
-      linking={linking} documentTitle={{ formatter: (options) => options?.title ?? 'Opexa' }}>
+      linking={linking} documentTitle={{ formatter: (options) => options?.title ?? BRAND.product }}>
       {isSignedIn ? <OfflineSync /> : null}
       {shell ? (
         <WebShell route={route} go={(name) => (navigationRef.navigate as (n: string) => void)(name)}>

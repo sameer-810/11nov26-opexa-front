@@ -14,6 +14,7 @@ import { projectApi } from '../../project/api/projectApi';
 import { approvalApi } from '../../approval/api/approvalApi';
 import { errText, s } from '../../inventory/ui';
 import { expenseApi, STATUS_LABEL, statusTone, type ExpenseReport, type ExpenseStatus, type ReportFilters } from '../expenseApi';
+import { BRAND } from '../../../shared/brand';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ExpenseReport'>;
 type Option = { value: string; label: string };
@@ -43,7 +44,7 @@ export function ExpenseReportScreen({ navigation }: Props) {
   useEffect(() => { void load(); }, [load]);
   const download = async () => {
     setBusy('xlsx');
-    try { if (!saveBlob(await expenseApi.reportExcel(filters()), `opexa-expenses-${applied.from || 'all'}-to-${applied.to || 'today'}.xlsx`)) setProblem('Open this on the web to download the Excel file.'); } catch (e) { setProblem(errText(e)); } finally { setBusy(''); }
+    try { if (!saveBlob(await expenseApi.reportExcel(filters()), `${BRAND.filePrefix}-expenses-${applied.from || 'all'}-to-${applied.to || 'today'}.xlsx`)) setProblem('Open this on the web to download the Excel file.'); } catch (e) { setProblem(errText(e)); } finally { setBusy(''); }
   };
   const set = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
   const all = (label: string, rest: Option[]) => [{ value: ALL, label }, ...rest];

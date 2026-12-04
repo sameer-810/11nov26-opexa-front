@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Opexa",
+    "name": "Global Air Tech ERP",
     "slug": "opexa",
     "version": "0.1.0",
     "orientation": "default",
@@ -34,7 +34,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Opexa uses your location to set a project's site position and to check you are at the site when you mark attendance."
+          "locationWhenInUsePermission": "Global Air Tech ERP uses your location to set a project's site position and to check you are at the site when you mark attendance."
         }
       ],
       [
@@ -46,7 +46,7 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "Opexa uses the camera for the attendance selfie when you check in at a site.",
+          "cameraPermission": "Global Air Tech ERP uses the camera for the attendance selfie when you check in at a site.",
           "photosPermission": false
         }
       ]

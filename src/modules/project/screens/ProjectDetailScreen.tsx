@@ -16,6 +16,7 @@ import { EmptyState } from '../../../shared/ui/EmptyState';
 import { colors, radius, spacing } from '../../../shared/designSystem';
 import { projectApi } from '../api/projectApi';
 import { projectFinanceApi } from '../../projectFinance/projectFinanceApi';
+import { openPrint } from '../../invoice/invoiceApi';
 import { BoqTable } from '../components/BoqTable';
 import { BoqGroupedTable } from '../components/BoqGroupedTable';
 import { BoqItemForm } from '../components/BoqItemForm';
@@ -45,7 +46,7 @@ export function ProjectDetailScreen({ navigation, route }: Props) {
   const [error, setError] = useState('');
   const [editing, setEditing] = useState<BoqItem | 'new' | null>(null);
   const [columnsOpen, setColumnsOpen] = useState(false);
-  const [exporting, setExporting] = useState<'' | 'xlsx' | 'csv'>('');
+  const [exporting, setExporting] = useState<'' | 'xlsx' | 'csv' | 'print'>('');
   // The client's sheet (Tendering | Variation | Execution) or the project's own column set.
   const [layout, setLayout] = useState<'grouped' | 'columns'>('grouped');
   const [submitting, setSubmitting] = useState(false);
@@ -106,6 +107,17 @@ export function ProjectDetailScreen({ navigation, route }: Props) {
       setExporting('');
     }
   };
+  const printBoq = async () => {
+    setViewError('');
+    setExporting('print');
+    try {
+      await openPrint((await projectApi.boqPrintLink(id)).url);
+    } catch (e) {
+      setViewError(e instanceof ApiError ? e.message : 'Could not open the BOQ print');
+    } finally {
+      setExporting('');
+    }
+  };
 
   return (
     <AppScreen
@@ -147,6 +159,7 @@ export function ProjectDetailScreen({ navigation, route }: Props) {
           {manage && openBoq && items.length ? <Button title={isMd ? 'Approve & lock BOQ' : 'Submit BOQ for MD approval'} variant="outline" onPress={submitBoq} loading={submitting} testID="boq-submit" /> : null}
           {items.length ? <Button title="Export to Excel" variant="ghost" onPress={() => exportBoq('xlsx')} loading={exporting === 'xlsx'} testID="export-boq" /> : null}
           {items.length ? <Button title="Export CSV" variant="ghost" onPress={() => exportBoq('csv')} loading={exporting === 'csv'} testID="export-boq-csv" /> : null}
+          {items.length ? <Button title="Print / PDF" variant="ghost" onPress={printBoq} loading={exporting === 'print'} testID="print-boq" /> : null}
           {editBoq && items.length && boqStatus !== 'submitted' ? <Button title="Update from CSV" variant="outline" onPress={() => navigation.navigate('BoqImport', { id, format, mode: 'upsert' })} testID="update-boq-csv" /> : null}
           {manage && layout === 'columns' ? <Button title="Columns" variant="outline" onPress={() => setColumnsOpen(true)} testID="boq-columns" /> : null}
           {editBoq && openBoq ? <Button title="Import from Excel" variant="outline" onPress={() => navigation.navigate('BoqImport', { id, format })} testID="import-boq" /> : null}

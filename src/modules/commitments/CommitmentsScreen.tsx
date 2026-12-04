@@ -14,6 +14,7 @@ import { ErrorState } from '../../shared/ui/ErrorState';
 import { StatusChip } from '../../shared/ui/StatusChip';
 import { TextField } from '../../shared/ui/TextField';
 import { s, useAction, useData } from '../inventory/ui';
+import { brandFile } from '../../shared/brand';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Commitments'>;
 type RetRow = { projectId: string; projectCode: string; projectName: string; client: string; held: number; released: number; claimedOpen: number; outstanding: number; releaseDueDate: string | null; due: boolean; daysToRelease: number | null; retentionPct: number | null; retentionBase: 'taxable' | 'gross'; dlpMonths?: number };
@@ -49,7 +50,7 @@ export function CommitmentsScreen({ navigation }: Props) {
         <View style={s.list}>
           <Text style={s.title} testID="ret-total">Retention outstanding {formatMoney(data.ret.totalOutstanding)}</Text>
           <View style={s.row}>
-            <Button title="Register to Excel" variant="outline" onPress={() => download('rx', '/retention/export', 'opexa-retention-register.xlsx')} loading={busy === 'rx'} testID="ret-export" />
+            <Button title="Register to Excel" variant="outline" onPress={() => download('rx', '/retention/export', brandFile('retention-register.xlsx'))} loading={busy === 'rx'} testID="ret-export" />
             <Button title="Print register" variant="outline" onPress={() => run('rp', async () => openPrint((await api<{ url: string }>(`${C}/retention/print-link`)).url))} loading={busy === 'rp'} testID="ret-print" />
           </View>
           {data.ret.byClient.map((c) => <Text key={c.client} style={s.muted}>{c.client}: {formatMoney(c.outstanding)}</Text>)}
@@ -88,7 +89,7 @@ export function CommitmentsScreen({ navigation }: Props) {
           <View style={s.row}>
             <TextField label="Alert days before expiry / release (company)" value={v('lead') || String(data.bgs.leadDays)} onChangeText={set('lead')} keyboardType="number-pad" testID="bg-lead" />
             <Button title="Save" variant="outline" onPress={() => run('lead', () => api(`${C}/settings`, { method: 'PUT', body: { alertLeadDays: parseNumber(v('lead')) ?? data.bgs.leadDays } }))} testID="bg-lead-save" />
-            <Button title="Register to Excel" variant="outline" onPress={() => download('bx', '/bank-guarantees/export', 'opexa-bank-guarantees.xlsx')} loading={busy === 'bx'} testID="bg-export" />
+            <Button title="Register to Excel" variant="outline" onPress={() => download('bx', '/bank-guarantees/export', brandFile('bank-guarantees.xlsx'))} loading={busy === 'bx'} testID="bg-export" />
           </View>
           <View style={s.form}>
             <Text style={s.title}>Register a bank guarantee</Text>

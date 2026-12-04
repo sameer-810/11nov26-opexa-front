@@ -13,6 +13,7 @@ import { ErrorState } from '../../shared/ui/ErrorState';
 import { StatusChip } from '../../shared/ui/StatusChip';
 import { TextField } from '../../shared/ui/TextField';
 import { s, useAction, useData } from '../inventory/ui';
+import { brandFile, BRAND } from '../../shared/brand';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Tally'>;
 type Reversal = { id: string; number: string; amount: number; paidDate: string | null; reason: string; path: 'expense-reversals' | 'supplier-payment-reversals' };
@@ -38,7 +39,7 @@ export function TallyScreen({ navigation }: Props) {
   const [reason, setReason] = useState('');
   const [imported, setImported] = useState<Record<string, string>>({});
   if (error) return <AppScreen title="Tally export" onBack={() => navigation.navigate('Dashboard')}><ErrorState message={error} onRetry={reload} /></AppScreen>;
-  const download = (e: Exp) => run(`dl-${e.id}`, async () => { saveBlob(await apiBlob(`/tally/exports/${e.id}/file`), `opexa-tally-${e.kind}-${e.from}-to-${e.to}.xml`); });
+  const download = (e: Exp) => run(`dl-${e.id}`, async () => { saveBlob(await apiBlob(`/tally/exports/${e.id}/file`), `${BRAND.filePrefix}-tally-${e.kind}-${e.from}-to-${e.to}.xml`); });
   return (
     <AppScreen title="Tally export" subtitle="Vouchers are checked to balance before export; each document goes to Tally once" onBack={() => navigation.navigate('Dashboard')} testID="tally-screen">
       {problem ? <ErrorBanner message={problem} testID="tally-problem" /> : null}
@@ -51,7 +52,7 @@ export function TallyScreen({ navigation }: Props) {
         </View>
         <View style={s.row}>
           <Button title="Create export" onPress={() => run('gen', () => api('/tally/exports', { method: 'POST', body: { kind, from, to, ...(reason ? { reexport: true, reason } : {}) } }))} loading={busy === 'gen'} testID="tally-create" />
-          <Button title="Download ledger & party masters (import once)" variant="outline" onPress={() => run('masters', async () => { saveBlob(await apiBlob('/tally/masters'), 'opexa-tally-masters.xml'); })} loading={busy === 'masters'} testID="tally-masters" />
+          <Button title="Download ledger & party masters (import once)" variant="outline" onPress={() => run('masters', async () => { saveBlob(await apiBlob('/tally/masters'), brandFile('tally-masters.xml')); })} loading={busy === 'masters'} testID="tally-masters" />
         </View>
         <Text style={s.muted}>Sales and output GST go to one ledger per GST rate (e.g. "Output CGST @ 9%"); import the masters first.</Text>
       </View>
@@ -68,7 +69,7 @@ export function TallyScreen({ navigation }: Props) {
       ) : null}
       {reversals.data?.length ? (
         <View style={s.card} testID="tally-reversals">
-          <Text style={s.danger}>Voided or cancelled after export: reverse these in Tally (Opexa does not delete anything there)</Text>
+          <Text style={s.danger}>Voided or cancelled after export: reverse these in Tally ({BRAND.name} does not delete anything there)</Text>
           {reversals.data.map((r) => (
             <View key={r.id} style={s.row} testID={`tally-reversal-${r.number}`}>
               <Text style={s.muted}>{r.number} · {formatMoney(r.amount)} · paid {formatDate(r.paidDate)} · {r.reason}</Text>

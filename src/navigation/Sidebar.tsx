@@ -3,6 +3,8 @@ import { glass } from '../shared/designSystem';
 import { useAuth } from '../shared/store/useAuthStore';
 import { lit, GlassCard } from '../shared/ui/Glass';
 import { Icon, type IconName } from '../shared/ui/Icon';
+import { BrandMark } from '../shared/ui/BrandMark';
+import { BRAND } from '../shared/brand';
 import { activeItem, NAV_ITEMS } from './navItems';
 
 type Props = { route?: string; go: (route: string) => void };
@@ -24,9 +26,9 @@ export function Sidebar({ route, go }: Props) {
   return (
     <GlassCard style={styles.bar} testID="sidebar">
       <View style={styles.brand}>
-        <View style={styles.logo}><Icon name="layers" size={20} color="#fff" strokeWidth={2.2} /></View>
+        <BrandMark showName={false} />
         <View style={styles.flex}>
-          <Text style={styles.brandName}>Opexa</Text>
+          <Text style={styles.brandName} numberOfLines={2}>{BRAND.name}</Text>
           <Text style={styles.org} numberOfLines={1}>{organization?.name ?? 'HVAC projects'}</Text>
         </View>
       </View>
@@ -47,8 +49,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   bar: { width: 236, flex: 1, padding: 14, gap: 8 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 6, paddingBottom: 14 },
-  logo: { width: 38, height: 38, borderRadius: 12, backgroundColor: glass.indigo, alignItems: 'center', justifyContent: 'center', boxShadow: '0px 6px 16px rgba(91,91,239,0.35)' },
-  brandName: { fontSize: 20, fontWeight: '800', color: glass.ink },
+  brandName: { fontSize: 17, fontWeight: '800', color: glass.ink },
   org: { fontSize: 11, color: glass.inkMuted },
   list: { gap: 4 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12 },

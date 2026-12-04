@@ -16,6 +16,7 @@ import { approvalApi } from '../../approval/api/approvalApi';
 import { departmentApi } from '../../department/departmentApi';
 import { attendanceApi } from '../api/attendanceApi';
 import { hm, type AttendanceReport, type MusterCode, type ReportFilters } from '../types';
+import { BRAND } from '../../../shared/brand';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'AttendanceReport'>;
 type Option = { value: string; label: string };
@@ -44,7 +45,7 @@ export function AttendanceReportScreen({ navigation }: Props) {
   useEffect(() => { void load(); }, [load]);
   const download = async () => {
     setBusy('xlsx');
-    try { if (!saveBlob(await attendanceApi.reportExcel(filters()), `opexa-attendance-${applied.from}-to-${applied.to}.xlsx`)) setProblem('Open this on the web to download the Excel file.'); } catch (e) { setProblem(errText(e)); } finally { setBusy(''); }
+    try { if (!saveBlob(await attendanceApi.reportExcel(filters()), `${BRAND.filePrefix}-attendance-${applied.from}-to-${applied.to}.xlsx`)) setProblem('Open this on the web to download the Excel file.'); } catch (e) { setProblem(errText(e)); } finally { setBusy(''); }
   };
   const set = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
   const all = (label: string, rest: Option[]) => [{ value: ALL, label }, ...rest];

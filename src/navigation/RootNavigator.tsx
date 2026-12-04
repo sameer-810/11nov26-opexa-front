@@ -114,6 +114,7 @@ import { SupplierPaymentDetailScreen } from '../modules/supplierPayment/screens/
 import { SupplierLedgerScreen } from '../modules/supplierPayment/screens/SupplierLedgerScreen';
 import { VendorDetailScreen } from '../modules/vendor/screens/VendorDetailScreen';
 import { VendorRankingScreen } from '../modules/vendor/screens/VendorRankingScreen';
+import { pageTitle } from '../shared/brand';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const screenOptions = { headerShown: false, contentStyle: { backgroundColor: colors.surface } };
@@ -128,7 +129,7 @@ export function RootNavigator({ showLanding = Platform.OS === 'web', transparent
   if (isSignedIn && user?.mustChangePassword) {
     return (
       <Stack.Navigator screenOptions={screenOptions}>
-        <Stack.Screen name="SetPassword" component={ChangePasswordScreen} options={{ title: 'Opexa - Set your password' }} />
+        <Stack.Screen name="SetPassword" component={ChangePasswordScreen} options={{ title: pageTitle('Set your password') }} />
       </Stack.Navigator>
     );
   }
@@ -139,119 +140,119 @@ export function RootNavigator({ showLanding = Platform.OS === 'web', transparent
     const editBoq = canEditBoq(user);
     return (
       <Stack.Navigator initialRouteName="Dashboard" screenOptions={transparent ? glassOptions : screenOptions}>
-        <Stack.Screen name="Dashboard" component={DashboardScreen} options={{ title: 'Opexa - Dashboard' }} />
-        {(manageTeam || can(user, PERMS.TEAM_VIEW)) && <Stack.Screen name="Team" component={TeamScreen} options={{ title: 'Opexa - Team' }} />}
-        {manageTeam && <Stack.Screen name="AddMember" component={AddMemberScreen} options={{ title: 'Opexa - Add member' }} />}
-        {manageTeam && <Stack.Screen name="MemberDetail" component={MemberDetailScreen} options={{ title: 'Opexa - Team member' }} />}
-        <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} options={{ title: 'Opexa - Change password' }} />
-        <Stack.Screen name="Projects" component={ProjectsScreen} options={{ title: 'Opexa - Projects' }} />
-        {manageProjects && <Stack.Screen name="NewProject" component={ProjectFormScreen} options={{ title: 'Opexa - New project' }} />}
-        <Stack.Screen name="ProjectDetail" component={ProjectDetailScreen} options={{ title: 'Opexa - Project' }} />
-        {manageProjects && <Stack.Screen name="EditProject" component={ProjectFormScreen} options={{ title: 'Opexa - Edit project' }} />}
-        {manageProjects && <Stack.Screen name="ProjectTeam" component={ProjectTeamScreen} options={{ title: 'Opexa - Project team' }} />}
-        <Stack.Screen name="ProjectSites" component={ProjectSitesScreen} options={{ title: 'Opexa - Sites' }} />
-        <Stack.Screen name="SiteDetail" component={SiteDetailScreen} options={{ title: 'Opexa - Site' }} />
-        <Stack.Screen name="Sites" component={SitesScreen} options={{ title: 'Opexa - Sites' }} />
-        <Stack.Screen name="Boqs" component={BoqsScreen} options={{ title: 'Opexa - BOQ' }} />
-        {editBoq && <Stack.Screen name="BoqImport" component={BoqImportScreen} options={{ title: 'Opexa - Import BOQ' }} />}
-        <Stack.Screen name="Requisitions" component={RequisitionsScreen} options={{ title: 'Opexa - Material requests' }} />
-        {can(user, PERMS.REQUISITION_CREATE) && <Stack.Screen name="NewRequisition" component={NewRequisitionScreen} options={{ title: 'Opexa - New material request' }} />}
-        <Stack.Screen name="RequisitionDetail" component={RequisitionDetailScreen} options={{ title: 'Opexa - Material request' }} />
-        {[PERMS.RECEIVING_RECORD, PERMS.STORE_MANAGE, PERMS.PROJECT_MANAGE].some((p) => can(user, p)) && <Stack.Screen name="MaterialReceived" component={MaterialReceivedScreen} options={{ title: 'Opexa - Material received' }} />}
-        {CHALLAN_VIEWERS.some((p) => can(user, p)) && <Stack.Screen name="Challans" component={ChallansScreen} options={{ title: 'Opexa - Delivery challans' }} />}
-        <Stack.Screen name="ChallanDetail" component={ChallanDetailScreen} options={{ title: 'Opexa - Delivery challan' }} />
-        <Stack.Screen name="Notifications" component={NotificationsScreen} options={{ title: 'Opexa - Notifications' }} />
-        {canSeeApprovals(user) && <Stack.Screen name="Approvals" component={ApprovalsScreen} options={{ title: 'Opexa - My approvals' }} />}
-        {canSeeApprovals(user) && <Stack.Screen name="Delegations" component={DelegationsScreen} options={{ title: 'Opexa - Delegate approvals' }} />}
-        {can(user, PERMS.APPROVAL_MANAGE) && <Stack.Screen name="ApprovalSettings" component={ApprovalSettingsScreen} options={{ title: 'Opexa - Approval settings' }} />}
-        <Stack.Screen name="ProjectLots" component={ProjectLotsScreen} options={{ title: 'Opexa - Deliveries' }} />
-        <Stack.Screen name="LotDetail" component={LotDetailScreen} options={{ title: 'Opexa - Lot' }} />
-        <Stack.Screen name="MaterialStatus" component={MaterialStatusScreen} options={{ title: 'Opexa - Material status' }} />
-        <Stack.Screen name="LocalPurchases" component={LocalPurchasesScreen} options={{ title: 'Opexa - Local purchase' }} />
-        <Stack.Screen name="ProjectClosing" component={ProjectClosingScreen} options={{ title: 'Opexa - Closing check' }} />
-        <Stack.Screen name="ProjectVariations" component={VariationsScreen} options={{ title: 'Opexa - BOQ variations' }} />
-        <Stack.Screen name="LocalPurchaseDetail" component={LocalPurchaseDetailScreen} options={{ title: 'Opexa - Local purchase' }} />
-        <Stack.Screen name="AllLocalPurchases" component={AllLocalPurchasesScreen} options={{ title: 'Opexa - Local purchases' }} />
-        <Stack.Screen name="Usage" component={UsageScreen} options={{ title: 'Opexa - Installation log' }} />
-        <Stack.Screen name="Returns" component={ReturnsScreen} options={{ title: 'Opexa - Returns' }} />
-        <Stack.Screen name="ProjectReturns" component={ReturnsScreen} options={{ title: 'Opexa - Returns' }} />
-        <Stack.Screen name="NewReturn" component={NewReturnScreen} options={{ title: 'Opexa - Send material back' }} />
-        <Stack.Screen name="ReturnDetail" component={ReturnDetailScreen} options={{ title: 'Opexa - Return' }} />
-        <Stack.Screen name="StockCount" component={StockCountScreen} options={{ title: 'Opexa - Stock count' }} />
-        <Stack.Screen name="Outbox" component={OutboxScreen} options={{ title: 'Opexa - Saved on this device' }} />
-        {can(user, PERMS.ATTENDANCE_SELF) && <Stack.Screen name="Attendance" component={AttendanceScreen} options={{ title: 'Opexa - Attendance' }} />}
-        {(can(user, PERMS.INVOICE_CREATE) || can(user, PERMS.INVOICE_EDIT)) && <Stack.Screen name="Invoices" component={InvoicesScreen} options={{ title: 'Opexa - Invoices' }} />}
-        {(can(user, PERMS.INVOICE_CREATE) || can(user, PERMS.INVOICE_EDIT)) && <Stack.Screen name="InvoiceForm" component={InvoiceFormScreen} options={{ title: 'Opexa - Invoice' }} />}
-        {(can(user, PERMS.INVOICE_CREATE) || can(user, PERMS.INVOICE_EDIT)) && <Stack.Screen name="InvoiceDetail" component={InvoiceDetailScreen} options={{ title: 'Opexa - Invoice' }} />}
-        {canSeeCosting(user) && <Stack.Screen name="Costing" component={CostingScreen} options={{ title: 'Opexa - Project costing' }} />}
-        {canSeeCosting(user) && <Stack.Screen name="ProjectCost" component={ProjectCostScreen} options={{ title: 'Opexa - Costing' }} />}
-        <Stack.Screen name="Service" component={ServiceScreen} options={{ title: 'Opexa - Service' }} />
-        <Stack.Screen name="TicketDetail" component={TicketDetailScreen} options={{ title: 'Opexa - Service job' }} />
-        {can(user, PERMS.SERVICE_MANAGE) && <Stack.Screen name="NewTicket" component={NewTicketScreen} options={{ title: 'Opexa - New complaint' }} />}
-        {can(user, PERMS.SERVICE_MANAGE) && <Stack.Screen name="ServiceAssets" component={AssetsScreen} options={{ title: 'Opexa - Equipment' }} />}
-        {[PERMS.SERVICE_MANAGE, PERMS.SERVICE_VIEW, PERMS.PROJECT_MANAGE, PERMS.PROJECT_VIEW, PERMS.SALES_MANAGE].some((p) => can(user, p)) && <Stack.Screen name="Customers" component={CustomersScreen} options={{ title: 'Opexa - Customers' }} />}
-        {can(user, PERMS.SALES_MANAGE) && <Stack.Screen name="Sales" component={SalesScreen} options={{ title: 'Opexa - Sales' }} />}
-        {can(user, PERMS.SALES_MANAGE) && <Stack.Screen name="NewLead" component={NewLeadScreen} options={{ title: 'Opexa - New enquiry' }} />}
-        {can(user, PERMS.SALES_MANAGE) && <Stack.Screen name="LeadDetail" component={LeadDetailScreen} options={{ title: 'Opexa - Enquiry' }} />}
-        {can(user, PERMS.SALES_MANAGE) && <Stack.Screen name="QuoteForm" component={QuoteFormScreen} options={{ title: 'Opexa - Quotation' }} />}
-        <Stack.Screen name="Payslips" component={MyPayslipsScreen} options={{ title: 'Opexa - My payslips' }} />
-        {can(user, PERMS.PAYROLL_MANAGE) && <Stack.Screen name="Payroll" component={PayrollScreen} options={{ title: 'Opexa - Payroll' }} />}
-        {can(user, PERMS.PAYROLL_MANAGE) && <Stack.Screen name="PayrollRun" component={PayrollRunScreen} options={{ title: 'Opexa - Payroll' }} />}
-        {can(user, PERMS.PAYROLL_MANAGE) && <Stack.Screen name="PayrollPeople" component={PayrollPeopleScreen} options={{ title: 'Opexa - Pay rates' }} />}
-        {can(user, PERMS.ATTENDANCE_VIEW) && <Stack.Screen name="TeamAttendance" component={TeamAttendanceScreen} options={{ title: 'Opexa - Team attendance' }} />}
-        {can(user, PERMS.ATTENDANCE_VIEW) && <Stack.Screen name="AttendanceReport" component={AttendanceReportScreen} options={{ title: 'Opexa - Attendance report' }} />}
-        <Stack.Screen name="ProjectMilestones" component={ProjectMilestonesScreen} options={{ title: 'Opexa - Schedule' }} />
-        <Stack.Screen name="ProjectActivity" component={ProjectActivityScreen} options={{ title: 'Opexa - Project activity' }} />
-        {canSeeActivityLog(user) && <Stack.Screen name="ActivityLog" component={ActivityLogScreen} options={{ title: 'Opexa - Activity log' }} />}
-        {can(user, PERMS.PROJECT_MANAGE) && <Stack.Screen name="Overview" component={OverviewScreen} options={{ title: 'Opexa - Business overview' }} />}
-        {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="Vendors" component={VendorsScreen} options={{ title: 'Opexa - Vendors' }} />}
-        {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="VendorDetail" component={VendorDetailScreen} options={{ title: 'Opexa - Supplier' }} />}
-        {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="VendorRanking" component={VendorRankingScreen} options={{ title: 'Opexa - Supplier performance' }} />}
-        {canSeePayables(user) && <Stack.Screen name="Payables" component={PayablesScreen} options={{ title: 'Opexa - Supplier payables' }} />}
-        {canSeePayables(user) && <Stack.Screen name="SupplierPayments" component={SupplierPaymentsScreen} options={{ title: 'Opexa - Supplier payments' }} />}
-        {canSeePayables(user) && <Stack.Screen name="SupplierPaymentDetail" component={SupplierPaymentDetailScreen} options={{ title: 'Opexa - Supplier payment' }} />}
-        {canSeePayables(user) && <Stack.Screen name="SupplierLedger" component={SupplierLedgerScreen} options={{ title: 'Opexa - Supplier ledger' }} />}
-        {canPaySuppliers(user) && <Stack.Screen name="SupplierPaymentForm" component={SupplierPaymentFormScreen} options={{ title: 'Opexa - Supplier payment' }} />}
-        {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="PurchaseOrders" component={PurchaseOrdersScreen} options={{ title: 'Opexa - Purchase orders' }} />}
-        {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="NewPurchaseOrder" component={NewPurchaseOrderScreen} options={{ title: 'Opexa - New purchase order' }} />}
-        {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="PurchaseOrderDetail" component={PurchaseOrderDetailScreen} options={{ title: 'Opexa - Purchase order' }} />}
-        {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="Procurement" component={ProcurementDashboardScreen} options={{ title: 'Opexa - Procurement' }} />}
-        {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="PendingQuantities" component={PendingQuantitiesScreen} options={{ title: 'Opexa - Pending quantities' }} />}
-        {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="Rfqs" component={RfqsScreen} options={{ title: 'Opexa - RFQs' }} />}
-        {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="NewRfq" component={NewRfqScreen} options={{ title: 'Opexa - Request quotations' }} />}
-        {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="RfqDetail" component={RfqDetailScreen} options={{ title: 'Opexa - RFQ' }} />}
-        {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="RfqComparison" component={RfqComparisonScreen} options={{ title: 'Opexa - Comparative statement' }} />}
-        {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="SelectionDetail" component={SelectionDetailScreen} options={{ title: 'Opexa - Supplier selection' }} />}
-        {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="FollowUps" component={FollowUpsScreen} options={{ title: 'Opexa - Pending deliveries' }} />}
-        {(can(user, PERMS.PURCHASE_MANAGE) || can(user, PERMS.SUPPLIER_INVOICE_VERIFY)) && <Stack.Screen name="SupplierInvoices" component={SupplierInvoicesScreen} options={{ title: 'Opexa - Supplier invoices' }} />}
-        {[PERMS.PROJECT_MANAGE, PERMS.PURCHASE_MANAGE, PERMS.SUPPLIER_INVOICE_VERIFY, PERMS.RECEIVING_RECORD, PERMS.REPORTS_VIEW].some((p) => can(user, p)) && <Stack.Screen name="Subcontract" component={SubcontractScreen} options={{ title: 'Opexa - Subcontractors' }} />}
-        {(can(user, PERMS.INVOICE_EDIT) || can(user, PERMS.SUPPLIER_INVOICE_VERIFY)) && <Stack.Screen name="Tally" component={TallyScreen} options={{ title: 'Opexa - Tally export' }} />}
-        {[PERMS.INVOICE_CREATE, PERMS.INVOICE_EDIT, PERMS.SUPPLIER_INVOICE_VERIFY, PERMS.REPORTS_VIEW].some((p) => can(user, p)) && <Stack.Screen name="Notes" component={NotesScreen} options={{ title: 'Opexa - Credit & debit notes' }} />}
-        {canSeeReceivables(user) && <Stack.Screen name="ClientReceipts" component={ClientReceiptsScreen} options={{ title: 'Opexa - Client receipts' }} />}
-        {canSeeReceivables(user) && <Stack.Screen name="ClientLedger" component={ClientLedgerScreen} options={{ title: 'Opexa - Client ledger' }} />}
-        <Stack.Screen name="MyExpenses" component={MyExpensesScreen} options={{ title: 'Opexa - My expenses' }} />
-        <Stack.Screen name="NewExpense" component={ExpenseFormScreen} options={{ title: 'Opexa - New expense' }} />
-        <Stack.Screen name="ExpenseForm" component={ExpenseFormScreen} options={{ title: 'Opexa - Expense' }} />
-        {canPayExpenses(user) && <Stack.Screen name="ExpensesToPay" component={ExpensesToPayScreen} options={{ title: 'Opexa - Expenses to pay' }} />}
-        {canSeeExpenseReport(user) && <Stack.Screen name="ExpenseReport" component={ExpenseReportScreen} options={{ title: 'Opexa - Expense report' }} />}
-        {can(user, PERMS.SETTINGS_MANAGE) && <Stack.Screen name="ExpenseCategories" component={ExpenseCategoriesScreen} options={{ title: 'Opexa - Expense categories' }} />}
-        <Stack.Screen name="ProjectDocuments" component={ProjectDocumentsScreen} options={{ title: 'Opexa - Project documents' }} />
-        <Stack.Screen name="ProjectQuantities" component={QuantityViewScreen} options={{ title: 'Opexa - Quantities' }} />
-        {[PERMS.PROJECT_MANAGE, PERMS.SERVICE_MANAGE, PERMS.SERVICE_VIEW, PERMS.PROJECT_VIEW, PERMS.REPORTS_VIEW].some((p) => can(user, p)) && <Stack.Screen name="HandoverAmc" component={HandoverAmcScreen} options={{ title: 'Opexa - Handover & AMC' }} />}
-        {[PERMS.INVOICE_CREATE, PERMS.INVOICE_EDIT, PERMS.PROJECT_MANAGE, PERMS.REPORTS_VIEW].some((p) => can(user, p)) && <Stack.Screen name="Commitments" component={CommitmentsScreen} options={{ title: 'Opexa - Retention & guarantees' }} />}
-        {[PERMS.INVOICE_CREATE, PERMS.INVOICE_EDIT, PERMS.PROJECT_MANAGE, PERMS.RECEIVING_RECORD].some((p) => can(user, p)) && <Stack.Screen name="ProjectBilling" component={ProjectBillingScreen} options={{ title: 'Opexa - Client billing' }} />}
-        {(can(user, PERMS.PROJECT_MANAGE) || can(user, PERMS.REPORTS_VIEW)) && <Stack.Screen name="ProjectFinance" component={ProjectFinanceScreen} options={{ title: 'Opexa - Estimate & profit' }} />}
-        {(can(user, PERMS.STORE_MANAGE) || can(user, PERMS.PURCHASE_MANAGE) || can(user, PERMS.PROJECT_MANAGE)) && <Stack.Screen name="Store" component={StoreScreen} options={{ title: 'Opexa - Store' }} />}
-        {(can(user, PERMS.STORE_MANAGE) || can(user, PERMS.PURCHASE_MANAGE) || can(user, PERMS.PROJECT_MANAGE)) && <Stack.Screen name="MaterialHistory" component={MaterialHistoryScreen} options={{ title: 'Opexa - Product history' }} />}
-        {(can(user, PERMS.PURCHASE_MANAGE) || can(user, PERMS.SUPPLIER_INVOICE_VERIFY)) && <Stack.Screen name="SupplierInvoiceDetail" component={SupplierInvoiceDetailScreen} options={{ title: 'Opexa - Supplier invoice' }} />}
+        <Stack.Screen name="Dashboard" component={DashboardScreen} options={{ title: pageTitle('Dashboard') }} />
+        {(manageTeam || can(user, PERMS.TEAM_VIEW)) && <Stack.Screen name="Team" component={TeamScreen} options={{ title: pageTitle('Team') }} />}
+        {manageTeam && <Stack.Screen name="AddMember" component={AddMemberScreen} options={{ title: pageTitle('Add member') }} />}
+        {manageTeam && <Stack.Screen name="MemberDetail" component={MemberDetailScreen} options={{ title: pageTitle('Team member') }} />}
+        <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} options={{ title: pageTitle('Change password') }} />
+        <Stack.Screen name="Projects" component={ProjectsScreen} options={{ title: pageTitle('Projects') }} />
+        {manageProjects && <Stack.Screen name="NewProject" component={ProjectFormScreen} options={{ title: pageTitle('New project') }} />}
+        <Stack.Screen name="ProjectDetail" component={ProjectDetailScreen} options={{ title: pageTitle('Project') }} />
+        {manageProjects && <Stack.Screen name="EditProject" component={ProjectFormScreen} options={{ title: pageTitle('Edit project') }} />}
+        {manageProjects && <Stack.Screen name="ProjectTeam" component={ProjectTeamScreen} options={{ title: pageTitle('Project team') }} />}
+        <Stack.Screen name="ProjectSites" component={ProjectSitesScreen} options={{ title: pageTitle('Sites') }} />
+        <Stack.Screen name="SiteDetail" component={SiteDetailScreen} options={{ title: pageTitle('Site') }} />
+        <Stack.Screen name="Sites" component={SitesScreen} options={{ title: pageTitle('Sites') }} />
+        <Stack.Screen name="Boqs" component={BoqsScreen} options={{ title: pageTitle('BOQ') }} />
+        {editBoq && <Stack.Screen name="BoqImport" component={BoqImportScreen} options={{ title: pageTitle('Import BOQ') }} />}
+        <Stack.Screen name="Requisitions" component={RequisitionsScreen} options={{ title: pageTitle('Material requests') }} />
+        {can(user, PERMS.REQUISITION_CREATE) && <Stack.Screen name="NewRequisition" component={NewRequisitionScreen} options={{ title: pageTitle('New material request') }} />}
+        <Stack.Screen name="RequisitionDetail" component={RequisitionDetailScreen} options={{ title: pageTitle('Material request') }} />
+        {[PERMS.RECEIVING_RECORD, PERMS.STORE_MANAGE, PERMS.PROJECT_MANAGE].some((p) => can(user, p)) && <Stack.Screen name="MaterialReceived" component={MaterialReceivedScreen} options={{ title: pageTitle('Material received') }} />}
+        {CHALLAN_VIEWERS.some((p) => can(user, p)) && <Stack.Screen name="Challans" component={ChallansScreen} options={{ title: pageTitle('Delivery challans') }} />}
+        <Stack.Screen name="ChallanDetail" component={ChallanDetailScreen} options={{ title: pageTitle('Delivery challan') }} />
+        <Stack.Screen name="Notifications" component={NotificationsScreen} options={{ title: pageTitle('Notifications') }} />
+        {canSeeApprovals(user) && <Stack.Screen name="Approvals" component={ApprovalsScreen} options={{ title: pageTitle('My approvals') }} />}
+        {canSeeApprovals(user) && <Stack.Screen name="Delegations" component={DelegationsScreen} options={{ title: pageTitle('Delegate approvals') }} />}
+        {can(user, PERMS.APPROVAL_MANAGE) && <Stack.Screen name="ApprovalSettings" component={ApprovalSettingsScreen} options={{ title: pageTitle('Approval settings') }} />}
+        <Stack.Screen name="ProjectLots" component={ProjectLotsScreen} options={{ title: pageTitle('Deliveries') }} />
+        <Stack.Screen name="LotDetail" component={LotDetailScreen} options={{ title: pageTitle('Lot') }} />
+        <Stack.Screen name="MaterialStatus" component={MaterialStatusScreen} options={{ title: pageTitle('Material status') }} />
+        <Stack.Screen name="LocalPurchases" component={LocalPurchasesScreen} options={{ title: pageTitle('Local purchase') }} />
+        <Stack.Screen name="ProjectClosing" component={ProjectClosingScreen} options={{ title: pageTitle('Closing check') }} />
+        <Stack.Screen name="ProjectVariations" component={VariationsScreen} options={{ title: pageTitle('BOQ variations') }} />
+        <Stack.Screen name="LocalPurchaseDetail" component={LocalPurchaseDetailScreen} options={{ title: pageTitle('Local purchase') }} />
+        <Stack.Screen name="AllLocalPurchases" component={AllLocalPurchasesScreen} options={{ title: pageTitle('Local purchases') }} />
+        <Stack.Screen name="Usage" component={UsageScreen} options={{ title: pageTitle('Installation log') }} />
+        <Stack.Screen name="Returns" component={ReturnsScreen} options={{ title: pageTitle('Returns') }} />
+        <Stack.Screen name="ProjectReturns" component={ReturnsScreen} options={{ title: pageTitle('Returns') }} />
+        <Stack.Screen name="NewReturn" component={NewReturnScreen} options={{ title: pageTitle('Send material back') }} />
+        <Stack.Screen name="ReturnDetail" component={ReturnDetailScreen} options={{ title: pageTitle('Return') }} />
+        <Stack.Screen name="StockCount" component={StockCountScreen} options={{ title: pageTitle('Stock count') }} />
+        <Stack.Screen name="Outbox" component={OutboxScreen} options={{ title: pageTitle('Saved on this device') }} />
+        {can(user, PERMS.ATTENDANCE_SELF) && <Stack.Screen name="Attendance" component={AttendanceScreen} options={{ title: pageTitle('Attendance') }} />}
+        {(can(user, PERMS.INVOICE_CREATE) || can(user, PERMS.INVOICE_EDIT)) && <Stack.Screen name="Invoices" component={InvoicesScreen} options={{ title: pageTitle('Invoices') }} />}
+        {(can(user, PERMS.INVOICE_CREATE) || can(user, PERMS.INVOICE_EDIT)) && <Stack.Screen name="InvoiceForm" component={InvoiceFormScreen} options={{ title: pageTitle('Invoice') }} />}
+        {(can(user, PERMS.INVOICE_CREATE) || can(user, PERMS.INVOICE_EDIT)) && <Stack.Screen name="InvoiceDetail" component={InvoiceDetailScreen} options={{ title: pageTitle('Invoice') }} />}
+        {canSeeCosting(user) && <Stack.Screen name="Costing" component={CostingScreen} options={{ title: pageTitle('Project costing') }} />}
+        {canSeeCosting(user) && <Stack.Screen name="ProjectCost" component={ProjectCostScreen} options={{ title: pageTitle('Costing') }} />}
+        <Stack.Screen name="Service" component={ServiceScreen} options={{ title: pageTitle('Service') }} />
+        <Stack.Screen name="TicketDetail" component={TicketDetailScreen} options={{ title: pageTitle('Service job') }} />
+        {can(user, PERMS.SERVICE_MANAGE) && <Stack.Screen name="NewTicket" component={NewTicketScreen} options={{ title: pageTitle('New complaint') }} />}
+        {can(user, PERMS.SERVICE_MANAGE) && <Stack.Screen name="ServiceAssets" component={AssetsScreen} options={{ title: pageTitle('Equipment') }} />}
+        {[PERMS.SERVICE_MANAGE, PERMS.SERVICE_VIEW, PERMS.PROJECT_MANAGE, PERMS.PROJECT_VIEW, PERMS.SALES_MANAGE].some((p) => can(user, p)) && <Stack.Screen name="Customers" component={CustomersScreen} options={{ title: pageTitle('Customers') }} />}
+        {can(user, PERMS.SALES_MANAGE) && <Stack.Screen name="Sales" component={SalesScreen} options={{ title: pageTitle('Sales') }} />}
+        {can(user, PERMS.SALES_MANAGE) && <Stack.Screen name="NewLead" component={NewLeadScreen} options={{ title: pageTitle('New enquiry') }} />}
+        {can(user, PERMS.SALES_MANAGE) && <Stack.Screen name="LeadDetail" component={LeadDetailScreen} options={{ title: pageTitle('Enquiry') }} />}
+        {can(user, PERMS.SALES_MANAGE) && <Stack.Screen name="QuoteForm" component={QuoteFormScreen} options={{ title: pageTitle('Quotation') }} />}
+        <Stack.Screen name="Payslips" component={MyPayslipsScreen} options={{ title: pageTitle('My payslips') }} />
+        {can(user, PERMS.PAYROLL_MANAGE) && <Stack.Screen name="Payroll" component={PayrollScreen} options={{ title: pageTitle('Payroll') }} />}
+        {can(user, PERMS.PAYROLL_MANAGE) && <Stack.Screen name="PayrollRun" component={PayrollRunScreen} options={{ title: pageTitle('Payroll') }} />}
+        {can(user, PERMS.PAYROLL_MANAGE) && <Stack.Screen name="PayrollPeople" component={PayrollPeopleScreen} options={{ title: pageTitle('Pay rates') }} />}
+        {can(user, PERMS.ATTENDANCE_VIEW) && <Stack.Screen name="TeamAttendance" component={TeamAttendanceScreen} options={{ title: pageTitle('Team attendance') }} />}
+        {can(user, PERMS.ATTENDANCE_VIEW) && <Stack.Screen name="AttendanceReport" component={AttendanceReportScreen} options={{ title: pageTitle('Attendance report') }} />}
+        <Stack.Screen name="ProjectMilestones" component={ProjectMilestonesScreen} options={{ title: pageTitle('Schedule') }} />
+        <Stack.Screen name="ProjectActivity" component={ProjectActivityScreen} options={{ title: pageTitle('Project activity') }} />
+        {canSeeActivityLog(user) && <Stack.Screen name="ActivityLog" component={ActivityLogScreen} options={{ title: pageTitle('Activity log') }} />}
+        {can(user, PERMS.PROJECT_MANAGE) && <Stack.Screen name="Overview" component={OverviewScreen} options={{ title: pageTitle('Business overview') }} />}
+        {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="Vendors" component={VendorsScreen} options={{ title: pageTitle('Vendors') }} />}
+        {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="VendorDetail" component={VendorDetailScreen} options={{ title: pageTitle('Supplier') }} />}
+        {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="VendorRanking" component={VendorRankingScreen} options={{ title: pageTitle('Supplier performance') }} />}
+        {canSeePayables(user) && <Stack.Screen name="Payables" component={PayablesScreen} options={{ title: pageTitle('Supplier payables') }} />}
+        {canSeePayables(user) && <Stack.Screen name="SupplierPayments" component={SupplierPaymentsScreen} options={{ title: pageTitle('Supplier payments') }} />}
+        {canSeePayables(user) && <Stack.Screen name="SupplierPaymentDetail" component={SupplierPaymentDetailScreen} options={{ title: pageTitle('Supplier payment') }} />}
+        {canSeePayables(user) && <Stack.Screen name="SupplierLedger" component={SupplierLedgerScreen} options={{ title: pageTitle('Supplier ledger') }} />}
+        {canPaySuppliers(user) && <Stack.Screen name="SupplierPaymentForm" component={SupplierPaymentFormScreen} options={{ title: pageTitle('Supplier payment') }} />}
+        {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="PurchaseOrders" component={PurchaseOrdersScreen} options={{ title: pageTitle('Purchase orders') }} />}
+        {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="NewPurchaseOrder" component={NewPurchaseOrderScreen} options={{ title: pageTitle('New purchase order') }} />}
+        {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="PurchaseOrderDetail" component={PurchaseOrderDetailScreen} options={{ title: pageTitle('Purchase order') }} />}
+        {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="Procurement" component={ProcurementDashboardScreen} options={{ title: pageTitle('Procurement') }} />}
+        {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="PendingQuantities" component={PendingQuantitiesScreen} options={{ title: pageTitle('Pending quantities') }} />}
+        {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="Rfqs" component={RfqsScreen} options={{ title: pageTitle('RFQs') }} />}
+        {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="NewRfq" component={NewRfqScreen} options={{ title: pageTitle('Request quotations') }} />}
+        {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="RfqDetail" component={RfqDetailScreen} options={{ title: pageTitle('RFQ') }} />}
+        {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="RfqComparison" component={RfqComparisonScreen} options={{ title: pageTitle('Comparative statement') }} />}
+        {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="SelectionDetail" component={SelectionDetailScreen} options={{ title: pageTitle('Supplier selection') }} />}
+        {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="FollowUps" component={FollowUpsScreen} options={{ title: pageTitle('Pending deliveries') }} />}
+        {(can(user, PERMS.PURCHASE_MANAGE) || can(user, PERMS.SUPPLIER_INVOICE_VERIFY)) && <Stack.Screen name="SupplierInvoices" component={SupplierInvoicesScreen} options={{ title: pageTitle('Supplier invoices') }} />}
+        {[PERMS.PROJECT_MANAGE, PERMS.PURCHASE_MANAGE, PERMS.SUPPLIER_INVOICE_VERIFY, PERMS.RECEIVING_RECORD, PERMS.REPORTS_VIEW].some((p) => can(user, p)) && <Stack.Screen name="Subcontract" component={SubcontractScreen} options={{ title: pageTitle('Subcontractors') }} />}
+        {(can(user, PERMS.INVOICE_EDIT) || can(user, PERMS.SUPPLIER_INVOICE_VERIFY)) && <Stack.Screen name="Tally" component={TallyScreen} options={{ title: pageTitle('Tally export') }} />}
+        {[PERMS.INVOICE_CREATE, PERMS.INVOICE_EDIT, PERMS.SUPPLIER_INVOICE_VERIFY, PERMS.REPORTS_VIEW].some((p) => can(user, p)) && <Stack.Screen name="Notes" component={NotesScreen} options={{ title: pageTitle('Credit & debit notes') }} />}
+        {canSeeReceivables(user) && <Stack.Screen name="ClientReceipts" component={ClientReceiptsScreen} options={{ title: pageTitle('Client receipts') }} />}
+        {canSeeReceivables(user) && <Stack.Screen name="ClientLedger" component={ClientLedgerScreen} options={{ title: pageTitle('Client ledger') }} />}
+        <Stack.Screen name="MyExpenses" component={MyExpensesScreen} options={{ title: pageTitle('My expenses') }} />
+        <Stack.Screen name="NewExpense" component={ExpenseFormScreen} options={{ title: pageTitle('New expense') }} />
+        <Stack.Screen name="ExpenseForm" component={ExpenseFormScreen} options={{ title: pageTitle('Expense') }} />
+        {canPayExpenses(user) && <Stack.Screen name="ExpensesToPay" component={ExpensesToPayScreen} options={{ title: pageTitle('Expenses to pay') }} />}
+        {canSeeExpenseReport(user) && <Stack.Screen name="ExpenseReport" component={ExpenseReportScreen} options={{ title: pageTitle('Expense report') }} />}
+        {can(user, PERMS.SETTINGS_MANAGE) && <Stack.Screen name="ExpenseCategories" component={ExpenseCategoriesScreen} options={{ title: pageTitle('Expense categories') }} />}
+        <Stack.Screen name="ProjectDocuments" component={ProjectDocumentsScreen} options={{ title: pageTitle('Project documents') }} />
+        <Stack.Screen name="ProjectQuantities" component={QuantityViewScreen} options={{ title: pageTitle('Quantities') }} />
+        {[PERMS.PROJECT_MANAGE, PERMS.SERVICE_MANAGE, PERMS.SERVICE_VIEW, PERMS.PROJECT_VIEW, PERMS.REPORTS_VIEW].some((p) => can(user, p)) && <Stack.Screen name="HandoverAmc" component={HandoverAmcScreen} options={{ title: pageTitle('Handover & AMC') }} />}
+        {[PERMS.INVOICE_CREATE, PERMS.INVOICE_EDIT, PERMS.PROJECT_MANAGE, PERMS.REPORTS_VIEW].some((p) => can(user, p)) && <Stack.Screen name="Commitments" component={CommitmentsScreen} options={{ title: pageTitle('Retention & guarantees') }} />}
+        {[PERMS.INVOICE_CREATE, PERMS.INVOICE_EDIT, PERMS.PROJECT_MANAGE, PERMS.RECEIVING_RECORD].some((p) => can(user, p)) && <Stack.Screen name="ProjectBilling" component={ProjectBillingScreen} options={{ title: pageTitle('Client billing') }} />}
+        {(can(user, PERMS.PROJECT_MANAGE) || can(user, PERMS.REPORTS_VIEW)) && <Stack.Screen name="ProjectFinance" component={ProjectFinanceScreen} options={{ title: pageTitle('Estimate & profit') }} />}
+        {(can(user, PERMS.STORE_MANAGE) || can(user, PERMS.PURCHASE_MANAGE) || can(user, PERMS.PROJECT_MANAGE)) && <Stack.Screen name="Store" component={StoreScreen} options={{ title: pageTitle('Store') }} />}
+        {(can(user, PERMS.STORE_MANAGE) || can(user, PERMS.PURCHASE_MANAGE) || can(user, PERMS.PROJECT_MANAGE)) && <Stack.Screen name="MaterialHistory" component={MaterialHistoryScreen} options={{ title: pageTitle('Product history') }} />}
+        {(can(user, PERMS.PURCHASE_MANAGE) || can(user, PERMS.SUPPLIER_INVOICE_VERIFY)) && <Stack.Screen name="SupplierInvoiceDetail" component={SupplierInvoiceDetailScreen} options={{ title: pageTitle('Supplier invoice') }} />}
       </Stack.Navigator>
     );
   }
 
   return (
     <Stack.Navigator initialRouteName={showLanding ? 'Landing' : 'SignIn'} screenOptions={screenOptions}>
-      {showLanding && <Stack.Screen name="Landing" component={LandingScreen} options={{ title: 'Opexa - HVAC project management' }} />}
-      <Stack.Screen name="SignIn" component={SignInScreen} options={{ title: 'Opexa - Sign in' }} />
+      {showLanding && <Stack.Screen name="Landing" component={LandingScreen} options={{ title: pageTitle('HVAC project management') }} />}
+      <Stack.Screen name="SignIn" component={SignInScreen} options={{ title: pageTitle('Sign in') }} />
       {PROTECTED_ROUTES.map((name) => (
         <Stack.Screen key={name} name={name} component={RedirectToSignIn} />
       ))}

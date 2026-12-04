@@ -13,6 +13,7 @@ import { TextField } from '../../shared/ui/TextField';
 import { projectApi } from '../project/api/projectApi';
 import { s, useAction, useData } from '../inventory/ui';
 import { receiptsApi, type Ledger, type Reconciliation } from './receivablesApi';
+import { brandFile } from '../../shared/brand';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ClientLedger'>;
 
@@ -42,7 +43,7 @@ export function ClientLedgerScreen({ navigation }: Props) {
       <View style={s.row}>
         {tab === 'ledger' ? <><View style={s.cell}><TextField label="From (YYYY-MM-DD)" value={from} onChangeText={setFrom} /></View><View style={s.cell}><TextField label="To (YYYY-MM-DD)" value={to} onChangeText={setTo} /></View></> : null}
         <Button title="Show" onPress={load} loading={busy === 'load'} disabled={!scope} testID="cl-show" />
-        {tab === 'ledger' && scope ? <Button title="Excel" variant="outline" onPress={() => run('xlsx', async () => { saveBlob(await receiptsApi.ledgerXlsx(filter), 'opexa-client-ledger.xlsx'); })} loading={busy === 'xlsx'} testID="cl-excel" /> : null}
+        {tab === 'ledger' && scope ? <Button title="Excel" variant="outline" onPress={() => run('xlsx', async () => { saveBlob(await receiptsApi.ledgerXlsx(filter), brandFile('client-ledger.xlsx')); })} loading={busy === 'xlsx'} testID="cl-excel" /> : null}
       </View>
       {tab === 'ledger' && ledger ? (
         <View style={s.list} testID="cl-ledger">

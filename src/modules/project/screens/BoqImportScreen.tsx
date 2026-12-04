@@ -12,6 +12,7 @@ import { ErrorBanner } from '../../../shared/ui/Banner';
 import { colors, radius, spacing } from '../../../shared/designSystem';
 import { projectApi } from '../api/projectApi';
 import type { ImportResult, ImportRow } from '../types';
+import { brandFile } from '../../../shared/brand';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'BoqImport'>;
 type Picked = DocumentPicker.DocumentPickerAsset;
@@ -74,7 +75,7 @@ export function BoqImportScreen({ navigation, route }: Props) {
     setBusy('template');
     try {
       const blob = await projectApi.template(split ? 'supply_installation' : 'sitc');
-      if (!saveBlob(blob, split ? 'opexa-boq-template-supply-installation.xlsx' : 'opexa-boq-template.xlsx')) setError('Download the template from the web app on a computer.');
+      if (!saveBlob(blob, split ? brandFile('boq-template-supply-installation.xlsx') : brandFile('boq-template.xlsx'))) setError('Download the template from the web app on a computer.');
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Download failed');
     } finally {

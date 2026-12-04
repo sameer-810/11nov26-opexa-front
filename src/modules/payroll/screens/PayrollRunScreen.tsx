@@ -14,6 +14,7 @@ import { ErrorBanner } from '../../../shared/ui/Banner';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { colors, radius, spacing } from '../../../shared/designSystem';
 import { hours, payrollApi, type Line, type Run } from '../payrollApi';
+import { BRAND } from '../../../shared/brand';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PayrollRun'>;
 const COLS = [['Name', 170], ['Days', 50], ['Hours', 60], ['OT h', 50], ['Basic', 90], ['OT', 70], ['Allow.', 70], ['Adj.', 70], ['Gross', 90], ['Advance', 80], ['Other', 70], ['Net', 90]] as const;
@@ -66,7 +67,7 @@ export function PayrollRunScreen({ navigation, route }: Props) {
   });
   const download = (kind: 'excel' | 'tally') => act(kind, async () => {
     const blob = kind === 'excel' ? await payrollApi.excel(id) : await payrollApi.tally(id);
-    saveBlob(blob, kind === 'excel' ? `opexa-payroll-${run!.month}.xlsx` : `opexa-tally-salary-${run!.month}.xml`);
+    saveBlob(blob, kind === 'excel' ? `${BRAND.filePrefix}-payroll-${run!.month}.xlsx` : `${BRAND.filePrefix}-tally-salary-${run!.month}.xml`);
   });
 
   if (!run) return <AppScreen title="Payroll" onBack={() => navigation.navigate('Payroll')}>{loadError ? <ErrorState message={loadError} onRetry={load} /> : <ActivityIndicator />}</AppScreen>;
