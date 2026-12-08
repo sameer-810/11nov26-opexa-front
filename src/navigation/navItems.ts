@@ -43,6 +43,8 @@ export const NAV_ITEMS: NavItem[] = [
   { route: 'Overview', label: 'Analytics', icon: 'chart', show: (u) => can(u, PERMS.PROJECT_MANAGE) && can(u, PERMS.COMMERCIAL_VIEW) },
   { route: 'ActivityLog', label: 'Activity log', icon: 'shield', show: canSeeActivityLog },
   { route: 'Team', label: 'Team', icon: 'users', show: (u) => can(u, PERMS.TEAM_MANAGE) || can(u, PERMS.TEAM_VIEW), also: ['AddMember', 'MemberDetail'] },
+  { route: 'Units', label: 'Unit conversion', icon: 'layers', show: always },
+  { route: 'Settings', label: 'Settings', icon: 'sliders', show: (u) => can(u, PERMS.SETTINGS_MANAGE) },
 ];
 
 export const activeItem = (route: string | undefined) =>

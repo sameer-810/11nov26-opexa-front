@@ -15,7 +15,7 @@ export type User = {
   lastLoginAt?: string | null;
   createdAt?: string | null;
 };
-export type Organization = { id: string; name: string; phone: string | null };
+export type Organization = { id: string; name: string; phone: string | null; features?: { payroll: boolean } };
 
 export type AuthResponse = { accessToken: string; refreshToken: string; user: User; organization: Organization };
 

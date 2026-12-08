@@ -1,4 +1,4 @@
-import type { User } from '../modules/auth/types';
+import type { Organization, User } from '../modules/auth/types';
 
 export const PERMS = {
   TEAM_MANAGE: 'team.manage',
@@ -30,6 +30,9 @@ export const PERMS = {
 } as const;
 
 export const can = (user: User | null | undefined, permission: string) => Boolean(user?.permissions?.includes(permission));
+
+// Optional modules switched on in Settings (the server refuses switched-off modules too). Missing = on, for sessions saved before the flag existed.
+export const hasPayroll = (org: Organization | null | undefined) => org?.features?.payroll !== false;
 
 // Approvals screen: approvers, approval admins, purchasers (first level of the default chain, Q10) and
 // accounts (last level of the default expense chain, Q12).

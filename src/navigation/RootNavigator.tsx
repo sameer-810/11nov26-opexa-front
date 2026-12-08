@@ -116,6 +116,9 @@ import { SupplierLedgerScreen } from '../modules/supplierPayment/screens/Supplie
 import { VendorDetailScreen } from '../modules/vendor/screens/VendorDetailScreen';
 import { VendorRankingScreen } from '../modules/vendor/screens/VendorRankingScreen';
 import { pageTitle } from '../shared/brand';
+import { hasPayroll } from '../shared/permissions';
+import { SettingsScreen } from '../modules/settings/screens/SettingsScreen';
+import { UnitsScreen } from '../modules/settings/screens/UnitsScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const screenOptions = { headerShown: false, contentStyle: { backgroundColor: colors.surface } };
@@ -125,7 +128,7 @@ const glassOptions = { headerShown: false, contentStyle: { backgroundColor: 'tra
 // Signed in with a temporary password: only "Set your password".
 // Signed in: the app; screens the user has no permission for are not registered at all.
 export function RootNavigator({ showLanding = Platform.OS === 'web', transparent = false }: { showLanding?: boolean; transparent?: boolean }) {
-  const { isSignedIn, user } = useAuth();
+  const { isSignedIn, user, organization } = useAuth();
 
   if (isSignedIn && user?.mustChangePassword) {
     return (
@@ -139,6 +142,7 @@ export function RootNavigator({ showLanding = Platform.OS === 'web', transparent
     const manageTeam = can(user, PERMS.TEAM_MANAGE);
     const manageProjects = can(user, PERMS.PROJECT_MANAGE);
     const editBoq = canEditBoq(user);
+    const payroll = can(user, PERMS.PAYROLL_MANAGE) && hasPayroll(organization);
     return (
       <Stack.Navigator initialRouteName="Dashboard" screenOptions={transparent ? glassOptions : screenOptions}>
         <Stack.Screen name="Dashboard" component={DashboardScreen} options={{ title: pageTitle('Dashboard') }} />
@@ -197,10 +201,10 @@ export function RootNavigator({ showLanding = Platform.OS === 'web', transparent
         {can(user, PERMS.SALES_MANAGE) && <Stack.Screen name="NewLead" component={NewLeadScreen} options={{ title: pageTitle('New enquiry') }} />}
         {can(user, PERMS.SALES_MANAGE) && <Stack.Screen name="LeadDetail" component={LeadDetailScreen} options={{ title: pageTitle('Enquiry') }} />}
         {can(user, PERMS.SALES_MANAGE) && <Stack.Screen name="QuoteForm" component={QuoteFormScreen} options={{ title: pageTitle('Quotation') }} />}
-        <Stack.Screen name="Payslips" component={MyPayslipsScreen} options={{ title: pageTitle('My payslips') }} />
-        {can(user, PERMS.PAYROLL_MANAGE) && <Stack.Screen name="Payroll" component={PayrollScreen} options={{ title: pageTitle('Payroll') }} />}
-        {can(user, PERMS.PAYROLL_MANAGE) && <Stack.Screen name="PayrollRun" component={PayrollRunScreen} options={{ title: pageTitle('Payroll') }} />}
-        {can(user, PERMS.PAYROLL_MANAGE) && <Stack.Screen name="PayrollPeople" component={PayrollPeopleScreen} options={{ title: pageTitle('Pay rates') }} />}
+        {hasPayroll(organization) && <Stack.Screen name="Payslips" component={MyPayslipsScreen} options={{ title: pageTitle('My payslips') }} />}
+        {payroll && <Stack.Screen name="Payroll" component={PayrollScreen} options={{ title: pageTitle('Payroll') }} />}
+        {payroll && <Stack.Screen name="PayrollRun" component={PayrollRunScreen} options={{ title: pageTitle('Payroll') }} />}
+        {payroll && <Stack.Screen name="PayrollPeople" component={PayrollPeopleScreen} options={{ title: pageTitle('Pay rates') }} />}
         {can(user, PERMS.ATTENDANCE_VIEW) && <Stack.Screen name="TeamAttendance" component={TeamAttendanceScreen} options={{ title: pageTitle('Team attendance') }} />}
         {can(user, PERMS.ATTENDANCE_VIEW) && <Stack.Screen name="AttendanceReport" component={AttendanceReportScreen} options={{ title: pageTitle('Attendance report') }} />}
         <Stack.Screen name="ProjectMilestones" component={ProjectMilestonesScreen} options={{ title: pageTitle('Schedule') }} />
@@ -237,6 +241,8 @@ export function RootNavigator({ showLanding = Platform.OS === 'web', transparent
         <Stack.Screen name="ExpenseForm" component={ExpenseFormScreen} options={{ title: pageTitle('Expense') }} />
         {canPayExpenses(user) && <Stack.Screen name="ExpensesToPay" component={ExpensesToPayScreen} options={{ title: pageTitle('Expenses to pay') }} />}
         {canSeeExpenseReport(user) && <Stack.Screen name="ExpenseReport" component={ExpenseReportScreen} options={{ title: pageTitle('Expense report') }} />}
+        {can(user, PERMS.SETTINGS_MANAGE) && <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: pageTitle('Settings') }} />}
+        <Stack.Screen name="Units" component={UnitsScreen} options={{ title: pageTitle('Unit conversion') }} />
         {can(user, PERMS.SETTINGS_MANAGE) && <Stack.Screen name="ExpenseCategories" component={ExpenseCategoriesScreen} options={{ title: pageTitle('Expense categories') }} />}
         <Stack.Screen name="ProjectDocuments" component={ProjectDocumentsScreen} options={{ title: pageTitle('Project documents') }} />
         <Stack.Screen name="ProjectQuantities" component={QuantityViewScreen} options={{ title: pageTitle('Quantities') }} />

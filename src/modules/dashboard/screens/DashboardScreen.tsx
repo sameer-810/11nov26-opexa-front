@@ -11,7 +11,7 @@ import { hm, type Today } from '../../attendance/types';
 import type { RootStackParamList } from '../../../navigation/types';
 import { routeForLink } from '../../../navigation/routeForLink';
 import { useAuth } from '../../../shared/store/useAuthStore';
-import { can, canSeeApprovals, PERMS, canSeeCosting, canSeeReceivables } from '../../../shared/permissions';
+import { can, canSeeApprovals, PERMS, canSeeCosting, canSeeReceivables, hasPayroll } from '../../../shared/permissions';
 import { lit, Backdrop } from '../../../shared/ui/Glass';
 import { Icon, type IconName } from '../../../shared/ui/Icon';
 import { formatShortMoney as short } from '../../../shared/format';
@@ -81,7 +81,7 @@ function FullDashboard({ navigation }: Props) {
   };
   const userLine = `${user?.name ?? ''} · ${user ? ROLE_LABEL[user.role] ?? user.role : ''}`;
 
-  const tiles = quickTiles(navigation, user, { unread, openRequests, overBoq, att, toReceive, returnsWaiting, buyer, manager, site, invoices });
+  const tiles = quickTiles(navigation, user, { unread, openRequests, overBoq, att, toReceive, returnsWaiting, buyer, manager, site, invoices, payroll: hasPayroll(organization) });
 
   return (
     <View style={styles.root}>
@@ -296,7 +296,7 @@ function ManagerPanels({ ov, navigation, invoices, user }: { ov: Overview; navig
 // Every module the user may open, as quick-access tiles (test IDs are used by the app tests).
 function quickTiles(navigation: Nav, user: ReturnType<typeof useAuth>['user'], s: {
   unread: number; openRequests: number | null; overBoq: number | null; att: Today | null; toReceive: LotToReceive[] | null; returnsWaiting: number | null;
-  buyer: boolean; manager: boolean; site: boolean; invoices: boolean;
+  buyer: boolean; manager: boolean; site: boolean; invoices: boolean; payroll: boolean;
 }): TileDef[] {
   const { buyer, manager, site, toReceive, att } = s;
   const go = (name: keyof RootStackParamList) => () => (navigation.navigate as (n: string) => void)(name);
@@ -331,9 +331,9 @@ function quickTiles(navigation: Nav, user: ReturnType<typeof useAuth>['user'], s
       ? { show: true, title: 'Service & warranty', body: 'Complaints, technician visits, AMC and warranty dates', icon: 'tool', tint: glass.sky, onPress: go('Service'), testID: 'tile-service' }
       : { show: can(user, PERMS.ATTENDANCE_SELF), title: 'My service jobs', body: 'Complaints given to you', icon: 'tool', tint: glass.sky, onPress: go('Service'), testID: 'tile-service' },
     { show: canSeeCosting(user), title: 'Project costing', body: 'Billed vs material, labour and site costs', icon: 'pie', tint: glass.indigo, onPress: go('Costing'), testID: 'tile-costing' },
-    { show: can(user, PERMS.PAYROLL_MANAGE), title: 'Payroll', body: 'Monthly pay from attendance, advances, Tally', icon: 'wallet', tint: glass.green, onPress: go('Payroll'), testID: 'tile-payroll' },
+    { show: s.payroll && can(user, PERMS.PAYROLL_MANAGE), title: 'Payroll', body: 'Monthly pay from attendance, advances, Tally', icon: 'wallet', tint: glass.green, onPress: go('Payroll'), testID: 'tile-payroll' },
     { show: true, title: 'My expenses', body: 'Claim expenses with the receipt; see approval and payment', icon: 'wallet', tint: glass.amber, onPress: go('MyExpenses'), testID: 'tile-expenses' },
-    { show: can(user, PERMS.ATTENDANCE_SELF), title: 'My payslips', body: 'Your monthly pay', icon: 'rupee', tint: glass.violet, onPress: go('Payslips'), testID: 'tile-payslips' },
+    { show: s.payroll && can(user, PERMS.ATTENDANCE_SELF), title: 'My payslips', body: 'Your monthly pay', icon: 'rupee', tint: glass.violet, onPress: go('Payslips'), testID: 'tile-payslips' },
     { show: can(user, PERMS.ATTENDANCE_VIEW), title: 'Team attendance', body: 'Who is at which site today', icon: 'users', tint: glass.sky, onPress: go('TeamAttendance'), testID: 'tile-team-attendance' },
     { show: manager, title: 'Business overview', body: 'Money, material and what needs attention across all projects', icon: 'chart', tint: glass.indigo, onPress: go('Overview'), testID: 'tile-overview' },
     // Store staff confirm store returns into their warehouse (1E).
