@@ -24,12 +24,16 @@ import { challanApi } from '../../deliveryChallan/api/challanApi';
 import { ChallanList } from '../../deliveryChallan/components/ChallanList';
 import type { DeliveryChallan } from '../../deliveryChallan/types';
 import { StockAvailabilityPanel } from '../../stockPlan/StockAvailabilityPanel';
+import { useIsSimple } from '../../../shared/uiMode';
+import { BigButton } from '../../../shared/ui/simple';
+import { SimpleRequestLines, SimpleRequestStatus } from '../simple/RequestStatus';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'RequisitionDetail'>;
 
 export function RequisitionDetailScreen({ navigation, route }: Props) {
   const { id, justCreated, draftSaved, attachFailed } = route.params;
   const { user } = useAuth();
+  const simple = useIsSimple();
   const [req, setReq] = useState<Requisition | null>(null);
   const [challans, setChallans] = useState<DeliveryChallan[]>([]);
   const [loadError, setLoadError] = useState('');
@@ -118,6 +122,7 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
           <Text style={styles.okText}>Draft saved. It is not sent yet: finish it and send it when ready.</Text>
         </View>
       ) : null}
+      {simple ? <SimpleRequestStatus req={req} /> : null}
       {req.status === 'draft' && mine ? (
         <View style={styles.backBox} testID="req-draft-box">
           <Text style={styles.backText}>Draft: not sent for approval, and only you can see it. It holds no BOQ balance until it is sent.</Text>
@@ -156,13 +161,14 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
       ) : null}
       {req.status === 'cancelled' ? <Text style={styles.cancelled}>Cancelled: {req.cancelReason}</Text> : null}
       {req.closedAt ? <Text style={styles.closed} testID="req-closed">Closed on {formatDate(req.closedAt)}{req.closeReason ? `: ${req.closeReason}` : ' (all material received)'}</Text> : null}
-      {req.lines.some((l) => l.variationId) ? (
+      {!simple && req.lines.some((l) => l.variationId) ? (
         <View style={styles.backBox} testID="req-variation-note">
           <Text style={styles.backText}>Part of this request goes beyond the BOQ. It was sent as a BOQ variation; the request can be approved only once the variation is approved (or the quantity is reduced).</Text>
           <Button title="See BOQ variations" variant="outline" onPress={() => navigation.navigate('ProjectVariations', { id: req.projectId })} testID="req-variations" style={styles.self} />
         </View>
       ) : null}
 
+      {simple ? <SimpleRequestLines req={req} /> : (
       <ScrollView horizontal>
         <View style={styles.table}>
           <View style={[styles.tr, styles.head]}>
@@ -203,6 +209,7 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
           ))}
         </View>
       </ScrollView>
+      )}
       {seesStock ? <StockAvailabilityPanel requisitionId={req.id} onChanged={load} /> : null}
       {can(user, PERMS.PURCHASE_MANAGE) && req.status === 'open' && req.lines.some((l) => (l.toOrder ?? 0) > 0) ? (
         <View style={styles.actions}>
@@ -212,7 +219,8 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
       ) : null}
 
       <View style={styles.actions}>
-        {canReceive ? <Button title="Material received" onPress={() => navigation.navigate('MaterialReceived', { requisitionId: req.id })} testID="req-material-received" /> : null}
+        {canReceive && simple ? <BigButton title="Material arrived: record it" icon="truck" onPress={() => navigation.navigate('MaterialReceived', { requisitionId: req.id })} testID="req-material-received" /> : null}
+        {canReceive && !simple ? <Button title="Material received" onPress={() => navigation.navigate('MaterialReceived', { requisitionId: req.id })} testID="req-material-received" /> : null}
         {req.status !== 'draft' ? <Button title="Print MR" variant="outline" onPress={print} testID="req-print" /> : null}
       </View>
       {canClose ? <CloseRequest req={req} onClosed={setReq} /> : null}

@@ -18,11 +18,21 @@ import type { PickedFile } from '../../requisition/api/requisitionApi';
 import { projectApi } from '../../project/api/projectApi';
 import { SitePicker } from '../../project/components/SitePicker';
 import { AttachmentPicker } from '../../requisition/components/Attachments';
+import { useIsSimple } from '../../../shared/uiMode';
+import { BigButton, ChoiceCard } from '../../../shared/ui/simple';
+
+const TYPES: { value: ReturnType; label: string; detail: string }[] = [
+  { value: 'store', label: 'Back to store', detail: 'Not needed at this site any more' },
+  { value: 'vendor', label: 'Back to the supplier', detail: 'Wrong or damaged material' },
+  { value: 'transfer', label: 'To another project', detail: 'Needed at another site' },
+];
 
 type Props = NativeStackScreenProps<RootStackParamList, 'NewReturn'>;
 
 export function NewReturnScreen({ navigation, route }: Props) {
   const { id } = route.params;
+  const simple = useIsSimple();
+  const [more, setMore] = useState(false);
   const [items, setItems] = useState<PickItem[] | null>(null);
   const [type, setType] = useState<ReturnType>(route.params.type ?? 'store');
   const [vendors, setVendors] = useState<{ id: string; name: string }[]>([]);
@@ -115,8 +125,15 @@ export function NewReturnScreen({ navigation, route }: Props) {
   return (
     <AppScreen title="Send material back" subtitle={type === 'store' ? 'A request: the purchaser chooses the main store; stock leaves the site when it is dispatched' : "It leaves this site's stock now; the manager or buyer confirms when it reaches"} onBack={back} testID="new-return-screen">
       <SitePicker projectId={id} value={siteId} onChange={setSiteId} label="From site" testID="rt-site" />
-      <ChoiceChips label="Where is it going?" value={type} onChange={(v) => setType(v as ReturnType)} testID="rt-type"
-        options={[{ value: 'store', label: 'Back to store' }, { value: 'vendor', label: 'Back to vendor' }, { value: 'transfer', label: 'Another project' }]} />
+      {simple ? (
+        <>
+          <Text style={styles.ask}>Where is it going?</Text>
+          {TYPES.map((t) => <ChoiceCard key={t.value} title={t.label} detail={t.detail} selected={type === t.value} onPress={() => setType(t.value)} testID={`rt-type-${t.value}`} />)}
+        </>
+      ) : (
+        <ChoiceChips label="Where is it going?" value={type} onChange={(v) => setType(v as ReturnType)} testID="rt-type"
+          options={[{ value: 'store', label: 'Back to store' }, { value: 'vendor', label: 'Back to vendor' }, { value: 'transfer', label: 'Another project' }]} />
+      )}
       {type === 'vendor' ? (
         vendors.length ? <ChoiceChips label="Vendor" value={vendorId} onChange={setVendorId} testID="rt-vendor" options={vendors.map((v) => ({ value: v.id, label: v.name }))} />
           : <Text style={styles.muted}>No vendors yet. Ask the buyer to add one.</Text>
@@ -128,7 +145,7 @@ export function NewReturnScreen({ navigation, route }: Props) {
       ) : null}
       {errors.toProjectId ? <Text style={styles.err}>{errors.toProjectId}</Text> : null}
       {type === 'transfer' && toProjectId ? <SitePicker projectId={toProjectId} value={toSiteId} onChange={setToSiteId} label="To site" testID="rt-to-site" /> : null}
-      {type === 'store' && warehouses.length ? (
+      {type === 'store' && warehouses.length && !simple ? (
         <ChoiceChips label="Suggested store (optional - the purchaser decides)" value={warehouseId} onChange={setWarehouseId} error={errors.warehouseId} testID="rt-warehouse" options={warehouses.map((w) => ({ value: w.id, label: w.name }))} />
       ) : null}
       {type === 'store' ? (
@@ -149,17 +166,20 @@ export function NewReturnScreen({ navigation, route }: Props) {
           );
         } : undefined} />
       <TextField label="Reason" value={reason} onChangeText={setReason} error={errors.reason} placeholder="e.g. extra, wrong model, not needed here" testID="rt-reason" />
-      {type === 'store' ? <TextField label="Vehicle no." value={vehicleNo} onChangeText={setVehicleNo} autoCapitalize="characters" testID="rt-vehicle" /> : null}
-      <TextField label={type === 'store' ? 'Reference no. (optional; the gate pass number is given automatically)' : 'Challan / gate pass no. (optional)'} value={challanNo} onChangeText={setChallanNo} testID="rt-challan" />
+      {simple ? <BigButton title={more ? 'Hide more details' : 'Add vehicle or reference no. (optional)'} variant="quiet" onPress={() => setMore((m) => !m)} testID="rt-more" /> : null}
+      {type === 'store' && (!simple || more) ? <TextField label="Vehicle no." value={vehicleNo} onChangeText={setVehicleNo} autoCapitalize="characters" testID="rt-vehicle" /> : null}
+      {!simple || more ? <TextField label={type === 'store' ? 'Reference no. (optional; the gate pass number is given automatically)' : 'Challan / gate pass no. (optional)'} value={challanNo} onChangeText={setChallanNo} testID="rt-challan" /> : null}
       <AttachmentPicker picked={picked} onPick={setPicked} />
       {error ? <ErrorBanner message={error} testID="rt-error" /> : null}
-      <Button title="Send back" onPress={save} loading={busy} testID="rt-save" style={styles.self} />
+      {simple ? <BigButton title="Send back" icon="undo" onPress={save} loading={busy} testID="rt-save" />
+        : <Button title="Send back" onPress={save} loading={busy} testID="rt-save" style={styles.self} />}
     </AppScreen>
   );
 }
 
 const styles = StyleSheet.create({
   self: { alignSelf: 'flex-start' },
+  ask: { fontSize: 20, fontWeight: '700', color: colors.text },
   muted: { fontSize: 13, color: colors.textMuted },
   err: { fontSize: 13, color: colors.danger, marginTop: -spacing.xs },
   link: { color: colors.primary },

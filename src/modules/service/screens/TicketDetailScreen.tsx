@@ -16,6 +16,8 @@ import { ErrorBanner } from '../../../shared/ui/Banner';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { colors, radius, spacing } from '../../../shared/designSystem';
 import { openPrint } from '../../invoice/invoiceApi';
+import { useIsSimple } from '../../../shared/uiMode';
+import { BigButton, ChoiceCard } from '../../../shared/ui/simple';
 import { COVERAGE_TONE, PRIORITY_LABEL, serviceApi, STATUS_LABEL, STATUS_TONE, type Coverage, type Ticket } from '../api/serviceApi';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'TicketDetail'>;
@@ -28,6 +30,7 @@ export function TicketDetailScreen({ navigation, route }: Props) {
   const { id } = route.params;
   const { user } = useAuth();
   const manager = can(user, PERMS.SERVICE_MANAGE);
+  const simple = useIsSimple();
   const [t, setT] = useState<Ticket | null>(null);
   const [techs, setTechs] = useState<{ id: string; name: string }[]>([]);
   const [assignee, setAssignee] = useState('');
@@ -97,7 +100,9 @@ export function TicketDetailScreen({ navigation, route }: Props) {
       <View style={styles.box}>
         {t.asset ? <Text style={styles.text}>Unit: {[t.asset.name, t.asset.brand, t.asset.model].filter(Boolean).join(' ')} · S/N {t.asset.serialNo || '-'}{t.asset.location ? ` · ${t.asset.location}` : ''} · warranty till {formatDate(t.asset.warrantyEnd)}</Text> : <Text style={styles.muted}>No specific unit</Text>}
         {t.description ? <Text style={styles.text}>{t.description}</Text> : null}
-        {t.contactPhone ? (
+        {t.contactPhone && simple ? (
+          <BigButton title={`Call ${t.contactName || 'the client'}`} icon="bell" variant="secondary" onPress={() => Linking.openURL(`tel:${t.contactPhone.replace(/\s/g, '')}`)} testID="tk-call" />
+        ) : t.contactPhone ? (
           <Text style={styles.link} onPress={() => Linking.openURL(`tel:${t.contactPhone.replace(/\s/g, '')}`)} testID="tk-call">Call {t.contactName || 'client'}: {t.contactPhone}</Text>
         ) : null}
         <Text style={styles.muted}>{SOURCE[t.source]} on {formatDateTime(t.createdAt)} · {t.assignedTo ? `Technician: ${t.assignedTo.name}` : 'Not assigned yet'}</Text>
@@ -125,8 +130,17 @@ export function TicketDetailScreen({ navigation, route }: Props) {
           <TextField label="What did you find and do?" value={note} onChangeText={setNote} multiline testID="tk-note" />
           <TextField label="Parts used (optional)" value={parts} onChangeText={setParts} testID="tk-parts" />
           {mayCharge ? <TextField label="Charge to client (₹, optional)" value={charge} onChangeText={setCharge} keyboardType="decimal-pad" testID="tk-charge" /> : <Text style={styles.muted}>{coverage === 'amc' ? 'Covered by the AMC' : 'Under warranty'} - no charge to the client.</Text>}
+          {simple ? (
+            <>
+              <Text style={styles.title}>Is the problem solved?</Text>
+              <ChoiceCard title="Still working on it" selected={vStatus === 'in-progress'} onPress={() => setVStatus('in-progress')} testID="tk-vstatus-in-progress" />
+              <ChoiceCard title="Problem solved" icon="check" selected={vStatus === 'resolved'} onPress={() => setVStatus('resolved')} testID="tk-vstatus-resolved" />
+            </>
+          ) : (
           <ChoiceChips label="Status after this visit" options={[{ value: 'in-progress', label: 'Still working' }, { value: 'resolved', label: 'Problem solved' }]} value={vStatus} onChange={(v) => setVStatus(v as typeof vStatus)} testID="tk-vstatus" />
-          <Button title="Save visit" onPress={saveVisit} loading={busy === 'visit'} testID="tk-save-visit" style={styles.self} />
+          )}
+          {simple ? <BigButton title="Save visit" icon="check" onPress={saveVisit} loading={busy === 'visit'} testID="tk-save-visit" />
+            : <Button title="Save visit" onPress={saveVisit} loading={busy === 'visit'} testID="tk-save-visit" style={styles.self} />}
         </View>
       ) : null}
 

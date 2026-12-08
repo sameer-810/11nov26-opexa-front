@@ -16,6 +16,9 @@ import type { PickedFile } from '../../requisition/api/requisitionApi';
 import { errText, s } from '../../inventory/ui';
 import { expenseApi, STATUS_LABEL, statusTone, type Expense, type ExpenseCategory } from '../expenseApi';
 import { pickReceiptPhoto, ReceiptError } from '../receipts';
+import { useIsSimple } from '../../../shared/uiMode';
+import { BigButton, Field } from '../../../shared/ui/simple';
+import { dateIn } from '../../requisition/simple/simpleLines';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'NewExpense' | 'ExpenseForm'>;
 type Form = { categoryId: string; amount: string; date: string; projectId: string; note: string; billNo: string };
@@ -25,6 +28,7 @@ const EDITABLE = ['draft', 'sent_back'];
 // New expense voucher, a draft / sent-back voucher to edit and (re)submit, or any voucher to read (Q12).
 export function ExpenseFormScreen({ navigation, route }: Props) {
   const id = (route.params as { id?: string } | undefined)?.id;
+  const simple = useIsSimple();
   const [voucher, setVoucher] = useState<Expense | null>(null);
   const [cats, setCats] = useState<ExpenseCategory[] | null>(null);
   const [projects, setProjects] = useState<{ id: string; code: string; name: string }[]>([]);
@@ -103,25 +107,49 @@ export function ExpenseFormScreen({ navigation, route }: Props) {
       {editable ? (
         <View style={s.form}>
           <ChoiceChips label="Category" value={form.categoryId} onChange={set('categoryId')} options={cats.map((c) => ({ value: c.id, label: c.name, hint: c.receiptRequired ? undefined : 'no receipt needed' }))} testID="exp-category" />
+          {simple ? (
+            <>
+              <Field label="How much did you spend? (₹)" value={form.amount} onChangeText={set('amount')} keyboardType="decimal-pad" testID="exp-amount" />
+              <ChoiceChips label="When?" value={form.date === dateIn(0) ? 'today' : form.date === dateIn(-1) ? 'yesterday' : ''} onChange={(v) => set('date')(dateIn(v === 'today' ? 0 : -1))}
+                options={[{ value: 'today', label: 'Today' }, { value: 'yesterday', label: 'Yesterday' }]} testID="exp-when" />
+              <TextField label="Or another date (year-month-day)" value={form.date} onChangeText={set('date')} testID="exp-date" />
+            </>
+          ) : (
           <View style={s.row}>
             <View style={s.cell}><TextField label="Amount ₹" value={form.amount} onChangeText={set('amount')} keyboardType="decimal-pad" testID="exp-amount" /></View>
             <View style={s.cell}><TextField label="Date (YYYY-MM-DD)" value={form.date} onChangeText={set('date')} testID="exp-date" /></View>
             <View style={s.cell}><TextField label="Bill no. (optional)" value={form.billNo} onChangeText={set('billNo')} maxLength={60} testID="exp-bill" /></View>
           </View>
+          )}
           <ChoiceChips label="For" value={form.projectId} onChange={set('projectId')} options={[{ value: OFFICE, label: 'Office (no project)' }, ...projects.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }))]} testID="exp-project" />
-          <TextField label="Description" value={form.note} onChangeText={set('note')} maxLength={500} testID="exp-note" />
+          <TextField label={simple ? 'What was it for?' : 'Description'} value={form.note} onChangeText={set('note')} maxLength={500} testID="exp-note" />
           <AttachmentPicker picked={picked} onPick={setPicked} existing={voucher?.attachments ?? []} onRemoveExisting={(a) => void removeExisting(a.id)} />
+          {simple ? (
+            <>
+              <BigButton title="Take a photo of the bill" icon="upload" variant="secondary" onPress={() => void addPhoto('camera')} testID="exp-camera" />
+              <BigButton title="Choose a photo" variant="quiet" onPress={() => void addPhoto('gallery')} testID="exp-gallery" />
+            </>
+          ) : (
           <View style={s.row}>
             <Button title="Take photo" variant="outline" onPress={() => void addPhoto('camera')} testID="exp-camera" />
             <Button title="From gallery" variant="outline" onPress={() => void addPhoto('gallery')} testID="exp-gallery" />
           </View>
+          )}
           {category && !category.receiptRequired ? <Text style={s.muted}>No receipt needed for {category.name}.</Text> : null}
           {error ? <ErrorBanner message={error} testID="exp-error" /> : null}
+          {simple ? (
+            <>
+              <BigButton title={voucher?.status === 'sent_back' ? 'Send again' : 'Send for approval'} icon="check" onPress={() => void save(true)} loading={busy === 'submit'} disabled={!!busy} testID="exp-submit" />
+              <BigButton title="Save and finish later" variant="secondary" onPress={() => void save(false)} loading={busy === 'save'} disabled={!!busy} testID="exp-save" />
+              {!voucher || voucher.status === 'draft' ? <BigButton title="Delete" variant="quiet" onPress={() => void discard()} loading={busy === 'discard'} disabled={!!busy} testID="exp-discard" /> : null}
+            </>
+          ) : (
           <View style={s.row}>
             <Button title={voucher?.status === 'sent_back' ? 'Resubmit' : 'Submit'} onPress={() => void save(true)} loading={busy === 'submit'} testID="exp-submit" />
             <Button title="Save draft" variant="outline" onPress={() => void save(false)} loading={busy === 'save'} testID="exp-save" />
             {!voucher || voucher.status === 'draft' ? <Button title="Discard" variant="ghost" onPress={() => void discard()} loading={busy === 'discard'} testID="exp-discard" /> : null}
           </View>
+          )}
         </View>
       ) : voucher ? (
         <View style={s.card} testID="exp-readonly">

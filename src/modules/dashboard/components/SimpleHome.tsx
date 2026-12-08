@@ -14,6 +14,8 @@ import type { Today } from '../../attendance/types';
 import { IssuesAwaitingMe } from '../../inventory/components/IssuesAwaitingMe';
 import { notificationApi } from '../../notification/api/notificationApi';
 import { receivingApi, type LotToReceive } from '../../receiving/api/receivingApi';
+import { canRecordAtSite } from '../../receiving/canRecord';
+import { projectApi } from '../../project/api/projectApi';
 
 type Nav = NativeStackNavigationProp<RootStackParamList, 'Dashboard'>;
 type Action = { show: boolean; title: string; detail: string; icon: IconName; onPress: () => void; testID: string };
@@ -24,6 +26,7 @@ export function SimpleHome({ navigation }: { navigation: Nav }) {
   const [unread, setUnread] = useState(0);
   const [att, setAtt] = useState<Today | null>(null);
   const [toReceive, setToReceive] = useState<LotToReceive[] | null>(null);
+  const [siteProjects, setSiteProjects] = useState<string[]>([]); // open projects where this person records site material
   const attendance = can(user, PERMS.ATTENDANCE_SELF);
   const receiving = can(user, PERMS.RECEIVING_RECORD);
 
@@ -32,15 +35,18 @@ export function SimpleHome({ navigation }: { navigation: Nav }) {
       notificationApi.list().then((r) => setUnread(r.unread)).catch(() => undefined);
       if (attendance) attendanceApi.today().then(setAtt).catch(() => undefined);
       if (receiving) receivingApi.toReceive().then(setToReceive).catch(() => undefined);
-    }, [attendance, receiving]),
+      if (receiving) projectApi.list().then((ps) => setSiteProjects(ps.filter((p) => p.status !== 'closed' && canRecordAtSite(user, p.memberIds)).map((p) => p.id))).catch(() => undefined);
+    }, [attendance, receiving, user]),
   );
 
   const go = (name: keyof RootStackParamList) => () => (navigation.navigate as (n: string) => void)(name);
   const deliveries = () => {
     const projects = [...new Set((toReceive ?? []).map((l) => l.projectId))];
     if (projects.length === 1) navigation.navigate('ProjectLots', { id: projects[0] });
-    else navigation.navigate('Projects');
+    else if (projects.length) navigation.navigate('Projects');
+    else navigation.navigate('Requisitions'); // nothing on the way: arrivals are recorded on the request
   };
+  const sendBack = () => (siteProjects.length === 1 ? navigation.navigate('NewReturn', { id: siteProjects[0] }) : navigation.navigate('Projects'));
 
   const actions: Action[] = [
     { show: can(user, PERMS.REQUISITION_CREATE), title: 'Request materials', detail: 'Ask for material for your site', icon: 'clipboard', onPress: go('RequestMaterials'), testID: 'simple-home-request' },
@@ -48,9 +54,10 @@ export function SimpleHome({ navigation }: { navigation: Nav }) {
     {
       show: receiving,
       title: 'Receive a delivery',
-      detail: toReceive?.length ? `${toReceive.length} on the way to your site` : 'Check in material that arrived at site',
+      detail: toReceive?.length ? `${toReceive.length} on the way to your site` : 'Record material that arrived at site',
       icon: 'truck', onPress: deliveries, testID: 'simple-home-receive',
     },
+    { show: receiving && siteProjects.length > 0, title: 'Send material back', detail: 'Return extra or wrong material', icon: 'undo', onPress: sendBack, testID: 'simple-home-return' },
     {
       show: attendance,
       title: att?.open ? 'Check out' : 'Check in',

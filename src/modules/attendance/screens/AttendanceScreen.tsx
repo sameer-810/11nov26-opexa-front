@@ -11,6 +11,8 @@ import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { colors, radius, spacing } from '../../../shared/designSystem';
+import { useIsSimple } from '../../../shared/uiMode';
+import { BigButton, ChoiceCard } from '../../../shared/ui/simple';
 import { attendanceApi } from '../api/attendanceApi';
 import { projectApi } from '../../project/api/projectApi';
 import type { ProjectSite } from '../../project/types';
@@ -21,6 +23,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Attendance'>;
 const minutesSince = (iso: string) => Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
 
 export function AttendanceScreen({ navigation }: Props) {
+  const simple = useIsSimple();
   const [today, setToday] = useState<Today | null>(null);
   const [mine, setMine] = useState<Mine | null>(null);
   const [placeKey, setPlaceKey] = useState('');
@@ -99,6 +102,7 @@ export function AttendanceScreen({ navigation }: Props) {
   const shift = today.shiftHours * 60;
   const worked = open ? minutesSince(open.checkIn.at) : 0;
   const busy = Boolean(step);
+  const canCheckIn = !!placeKey && !!today.places.find((p) => (p.projectId ?? 'office') === placeKey)?.hasLocation;
   return (
     <AppScreen title="Attendance" subtitle={`Today, ${formatDate(today.date)}`} onBack={() => navigation.navigate('Dashboard')} testID="attendance-screen">
       {message ? <Text style={styles.ok} testID="att-message">{message}</Text> : null}
@@ -108,19 +112,32 @@ export function AttendanceScreen({ navigation }: Props) {
           <Text style={styles.text}>Checked in at {open.checkIn.time} · {open.project ? open.project.name : 'Office'}</Text>
           <View style={styles.bar}><View style={[styles.fill, { width: `${Math.min(100, (worked / shift) * 100)}%` }, worked >= shift && styles.done]} /></View>
           <Text style={styles.muted}>{worked >= shift ? `${today.shiftHours} hours done. Check out when you leave.` : `${hm(shift - worked)} left of the ${today.shiftHours}-hour day`}</Text>
-          <Button title="Check out" onPress={() => run('out')} loading={busy} testID="att-check-out" style={styles.self} />
+          {simple ? <BigButton title="Check out" icon="logout" onPress={() => run('out')} loading={busy} testID="att-check-out" />
+            : <Button title="Check out" onPress={() => run('out')} loading={busy} testID="att-check-out" style={styles.self} />}
         </View>
       ) : (
         <View style={styles.card}>
           {today.places.length === 0 ? (
             <Text style={styles.text} testID="att-no-places">You are not on any site yet. Ask your manager to add you to a project.</Text>
+          ) : simple ? (
+            <>
+              <Text style={styles.h2}>Where are you working today?</Text>
+              {today.places.map((p) => (
+                <ChoiceCard key={p.projectId ?? 'office'} title={p.name} detail={p.hasLocation ? undefined : 'No location set: ask your manager'} icon="pin"
+                  selected={placeKey === (p.projectId ?? 'office')} onPress={() => setPlaceKey(p.projectId ?? 'office')} testID={`att-place-${p.projectId ?? 'office'}`} />
+              ))}
+            </>
           ) : (
             <ChoiceChips label="Where are you working today?" value={placeKey} onChange={setPlaceKey} testID="att-place"
               options={today.places.map((p) => ({ value: p.projectId ?? 'office', label: p.hasLocation ? p.name : `${p.name} (no location set)` }))} />
           )}
           <Text style={styles.muted}>You must be at the site. Your GPS position and a selfie are saved with the check-in.</Text>
-          {sites.length > 1 ? <ChoiceChips label="Which site?" value={siteId} onChange={setSiteId} testID="att-site" options={sites.map((x) => ({ value: x.id, label: x.name }))} /> : null}
-          <Button title="Check in" onPress={() => run('in')} loading={busy} disabled={!placeKey || !today.places.find((p) => (p.projectId ?? 'office') === placeKey)?.hasLocation} testID="att-check-in" style={styles.self} />
+          {sites.length > 1 && simple ? sites.map((x) => (
+            <ChoiceCard key={x.id} title={x.name} selected={siteId === x.id} onPress={() => setSiteId(x.id)} testID={`att-site-${x.id}`} />
+          )) : null}
+          {sites.length > 1 && !simple ? <ChoiceChips label="Which site?" value={siteId} onChange={setSiteId} testID="att-site" options={sites.map((x) => ({ value: x.id, label: x.name }))} /> : null}
+          {simple ? <BigButton title="Check in" icon="clock" onPress={() => run('in')} loading={busy} disabled={!canCheckIn} testID="att-check-in" />
+            : <Button title="Check in" onPress={() => run('in')} loading={busy} disabled={!canCheckIn} testID="att-check-in" style={styles.self} />}
         </View>
       )}
       {step ? <Text style={styles.muted} testID="att-step">{step}</Text> : null}
@@ -130,7 +147,7 @@ export function AttendanceScreen({ navigation }: Props) {
         <>
           <Text style={styles.h2}>This month</Text>
           <Text style={styles.text} testID="att-month">{mine.daysPresent} day{mine.daysPresent === 1 ? '' : 's'} present · {hm(mine.totalMinutes)} worked</Text>
-          {mine.records.map((r) => (
+          {simple ? null : mine.records.map((r) => (
             <View key={r.id} style={styles.row} testID={`att-rec-${r.id}`}>
               <Text style={styles.text}>{formatDate(r.date)} · {r.checkIn.time} – {r.checkOut?.time ?? 'now'} · {hm(r.workedMinutes)}</Text>
               <Text style={styles.muted}>{r.project ? r.project.name : 'Office'}{r.flags.length ? ` · ${r.flags.map((f) => FLAG_LABEL[f] ?? f).join(', ')}` : ''}</Text>

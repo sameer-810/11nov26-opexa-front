@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import type { User } from '../modules/auth/types';
 import { kvStore } from './offline/kvStore';
+import { useAuth } from './store/useAuthStore';
 
 // Simple Mode: a guided, one-task-at-a-time app for site staff. Advanced Mode: the full screens.
 // The mode only changes what the app shows first; every action is still checked by the server's permissions.
@@ -57,3 +58,6 @@ export function useUiMode(user: User | null | undefined): UiMode {
   }, [userId]);
   return snapshot.userId === userId && snapshot.mode ? snapshot.mode : defaultUiMode(user);
 }
+
+// True when the signed-in user sees Simple Mode: screens shared by both modes use it to show the simpler layout.
+export const useIsSimple = () => useUiMode(useAuth().user) === 'simple';

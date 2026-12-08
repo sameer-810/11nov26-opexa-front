@@ -15,6 +15,8 @@ import { requisitionApi, type PickedFile } from '../../requisition/api/requisiti
 import { AttachmentPicker } from '../../requisition/components/Attachments';
 import type { Requisition, RequisitionLine } from '../../requisition/types';
 import { challanApi } from '../api/challanApi';
+import { useIsSimple } from '../../../shared/uiMode';
+import { BigButton, Notice, QtyStepper } from '../../../shared/ui/simple';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'MaterialReceived'>;
 type Vendor = { id: string; name: string };
@@ -25,6 +27,8 @@ const receivable = (l: RequisitionLine) => l.receivable ?? Math.max(0, (l.qtyApp
 export function MaterialReceivedScreen({ navigation, route }: Props) {
   const { requisitionId } = route.params;
   const { user } = useAuth();
+  const simple = useIsSimple();
+  const [details, setDetails] = useState(false);
   const [req, setReq] = useState<Requisition | null>(null);
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [qty, setQty] = useState<Record<string, string>>({});
@@ -109,7 +113,7 @@ export function MaterialReceivedScreen({ navigation, route }: Props) {
 
   if (confirming) {
     return (
-      <AppScreen title="Check and create the challan" subtitle={`${req.number} · ${req.projectCode} ${req.projectName}`} onBack={() => setConfirming(false)} testID="material-received-confirm">
+      <AppScreen title={simple ? "Check and save" : "Check and create the challan"} subtitle={`${req.number} · ${req.projectCode} ${req.projectName}`} onBack={() => setConfirming(false)} testID="material-received-confirm">
         {entered.map(({ l, q }) => (
           <View key={l.id} style={styles.card} testID={`mr-confirm-${l.serialNo}`}>
             <Text style={styles.title}>{l.serialNo}. {l.description}</Text>
@@ -118,10 +122,62 @@ export function MaterialReceivedScreen({ navigation, route }: Props) {
         ))}
         <Text style={styles.muted}>{[supplierName || vendors.find((v) => v.id === vendorId)?.name, vendorChallanNo && `supplier challan ${vendorChallanNo}`, vehicleNo && `vehicle ${vehicleNo}`, picked.length ? `${picked.length} attachment(s)` : null].filter(Boolean).join(' · ')}</Text>
         {error ? <ErrorBanner message={error} testID="mr-recv-error" /> : null}
-        <View style={styles.row}>
-          <Button title="Create challan" onPress={create} loading={busy} testID="mr-recv-create" />
-          <Button title="Change" variant="ghost" onPress={() => setConfirming(false)} />
-        </View>
+        {simple ? (
+          <>
+            <Notice tone="info">The store or your manager will check and confirm it. Stock is added only after they confirm.</Notice>
+            <BigButton title="Save" icon="check" onPress={create} loading={busy} testID="mr-recv-create" />
+            <BigButton title="Change" variant="quiet" onPress={() => setConfirming(false)} disabled={busy} />
+          </>
+        ) : (
+          <View style={styles.row}>
+            <Button title="Create challan" onPress={create} loading={busy} testID="mr-recv-create" />
+            <Button title="Change" variant="ghost" onPress={() => setConfirming(false)} />
+          </View>
+        )}
+      </AppScreen>
+    );
+  }
+
+  const deliveryDetails = (
+    <>
+      {vendors.length ? (
+        <ChoiceChips label="Supplier (optional)" value={vendorId} onChange={(v) => setVendorId(v === vendorId ? '' : v)} testID="mr-recv-vendor" options={vendors.map((v) => ({ value: v.id, label: v.name }))} />
+      ) : null}
+      <TextField label="Supplier name (if not in the list, or our store)" value={supplierName} onChangeText={setSupplierName} testID="mr-recv-supplier" />
+      <TextField label="Supplier challan no. (reference)" value={vendorChallanNo} onChangeText={setVendorChallanNo} testID="mr-recv-vendor-challan" />
+      <TextField label="Vehicle no." value={vehicleNo} onChangeText={setVehicleNo} autoCapitalize="characters" testID="mr-recv-vehicle" />
+      <TextField label="Received by" value={receivedByName} onChangeText={setReceivedByName} testID="mr-recv-received-by" />
+      <TextField label="Remarks" value={remarks} onChangeText={setRemarks} multiline testID="mr-recv-remarks" />
+    </>
+  );
+
+  // Simple Mode: how much came of each item, with "All came" for the usual case; delivery details are optional.
+  if (simple) {
+    return (
+      <AppScreen title="Material arrived" subtitle={`${req.number} · ${req.projectName ?? ''}`} onBack={back} testID="material-received-screen">
+        <Text style={styles.ask}>How much came today?</Text>
+        {lines.map((l) => {
+          const max = receivable(l);
+          return (
+            <View key={l.id} style={styles.card} testID={`mr-recv-line-${l.serialNo}`}>
+              <Text style={styles.big}>{l.description}</Text>
+              <Text style={styles.text}>{max > 0 ? `Still to come: ${formatNumber(max)} ${l.unit}` : 'Nothing more to receive here'}</Text>
+              {(l.awaitingConfirmation ?? 0) > 0 ? <Text style={styles.muted}>{formatNumber(l.awaitingConfirmation ?? 0)} {l.unit} already recorded, waiting for confirmation.</Text> : null}
+              {max > 0 ? (
+                <>
+                  <QtyStepper value={qty[l.id] ?? ''} onChange={(v) => setQty((q) => ({ ...q, [l.id]: v }))} unit={l.unit} testID={`mr-recv-qty-${l.serialNo}`} />
+                  <BigButton title={`All ${formatNumber(max)} came`} variant="secondary" onPress={() => setQty((q) => ({ ...q, [l.id]: String(max) }))} testID={`mr-recv-all-${l.serialNo}`} />
+                </>
+              ) : null}
+              {lineErrors[l.id] ? <Text style={styles.err}>{lineErrors[l.id]}</Text> : null}
+            </View>
+          );
+        })}
+        <BigButton title={details ? 'Hide delivery details' : 'Add supplier, vehicle or note (optional)'} variant="quiet" onPress={() => setDetails((d) => !d)} testID="mr-recv-more" />
+        {details ? deliveryDetails : null}
+        <AttachmentPicker picked={picked} onPick={setPicked} />
+        {error ? <ErrorBanner message={error} testID="mr-recv-error" /> : null}
+        <BigButton title="Next" onPress={check} testID="mr-recv-ok" />
       </AppScreen>
     );
   }
@@ -146,14 +202,7 @@ export function MaterialReceivedScreen({ navigation, route }: Props) {
           {lineErrors[l.id] ? <Text style={styles.err}>{lineErrors[l.id]}</Text> : null}
         </View>
       ))}
-      {vendors.length ? (
-        <ChoiceChips label="Supplier (optional)" value={vendorId} onChange={(v) => setVendorId(v === vendorId ? '' : v)} testID="mr-recv-vendor" options={vendors.map((v) => ({ value: v.id, label: v.name }))} />
-      ) : null}
-      <TextField label="Supplier name (if not in the list, or our store)" value={supplierName} onChangeText={setSupplierName} testID="mr-recv-supplier" />
-      <TextField label="Supplier challan no. (reference)" value={vendorChallanNo} onChangeText={setVendorChallanNo} testID="mr-recv-vendor-challan" />
-      <TextField label="Vehicle no." value={vehicleNo} onChangeText={setVehicleNo} autoCapitalize="characters" testID="mr-recv-vehicle" />
-      <TextField label="Received by" value={receivedByName} onChangeText={setReceivedByName} testID="mr-recv-received-by" />
-      <TextField label="Remarks" value={remarks} onChangeText={setRemarks} multiline testID="mr-recv-remarks" />
+      {deliveryDetails}
       <AttachmentPicker picked={picked} onPick={setPicked} />
       {error ? <ErrorBanner message={error} testID="mr-recv-error" /> : null}
       <Button title="OK" onPress={check} testID="mr-recv-ok" style={styles.self} />
@@ -163,6 +212,8 @@ export function MaterialReceivedScreen({ navigation, route }: Props) {
 
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.md, gap: 6 },
+  ask: { fontSize: 20, fontWeight: '700', color: colors.text },
+  big: { fontSize: 18, fontWeight: '700', color: colors.text },
   title: { fontSize: 15, fontWeight: '700', color: colors.text },
   text: { fontSize: 14, color: colors.text },
   muted: { fontSize: 13, color: colors.textMuted, flexShrink: 1 },
