@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useNavigation, type NavigationProp } from '@react-navigation/native';
 import type { RootStackParamList } from '../../../navigation/types';
-import { formatMoney, formatNumber } from '../../../shared/format';
+import { formatMoney, formatMoneyOpt, formatNumber } from '../../../shared/format';
 import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { StatusChip } from '../../../shared/ui/StatusChip';
@@ -21,21 +21,26 @@ const VIEWS = [{ value: '', label: 'All locations' }, { value: 'warehouse', labe
 export function StockTab() {
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const [view, setView] = useState('');
+  const [store, setStore] = useState('');
   const [acting, setActing] = useState('');
   const { user } = useAuth();
   const storeStaff = can(user, PERMS.STORE_MANAGE) || can(user, PERMS.SETTINGS_MANAGE);
   const fetcher = useCallback(async () => {
-    const [rows, val, rec] = await Promise.all([inventoryApi.stock(view === 'low' ? { low: 'true' } : { kind: view || undefined }), inventoryApi.valuation(), inventoryApi.reconciliation().catch(() => null)]);
+    const [rows, val, rec] = await Promise.all([inventoryApi.stock(view === 'low' ? { low: 'true' } : store ? { kind: 'warehouse', locationId: store } : { kind: view || undefined }), inventoryApi.valuation(), inventoryApi.reconciliation().catch(() => null)]);
     return { rows, val, rec };
-  }, [view]);
+  }, [view, store]);
+  const pickView = (v: string) => { setView(v); setStore(''); };
   const { data, error, reload } = useData(fetcher);
   return (
     <View style={s.list} testID="stock-tab">
-      <ChoiceChips label="Show" options={VIEWS} value={view} onChange={setView} testID="stock-view" />
+      <ChoiceChips label="Show" options={VIEWS} value={view} onChange={pickView} testID="stock-view" />
       {error ? <ErrorState message={error} onRetry={reload} /> : null}
       {can(user, PERMS.SETTINGS_MANAGE) ? <ReceiptSettings /> : null}
       {data ? (
         <>
+          {['', 'warehouse'].includes(view) && data.val.locations.some((l) => l.location.kind === 'warehouse') ? (
+            <ChoiceChips label="Store" value={store} onChange={setStore} testID="stock-store" options={[{ value: '', label: 'All stores', hint: formatMoney(data.val.locations.filter((l) => l.location.kind === 'warehouse').reduce((a, l) => a + l.value, 0)) }, ...data.val.locations.filter((l) => l.location.kind === 'warehouse').map((l) => ({ value: l.location.id, label: l.location.name, hint: `${l.items} items · ${formatMoney(l.value)}` }))]} />
+          ) : null}
           <View style={s.row}>
             <Text style={s.title} testID="stock-total">Stock value {formatMoney(data.val.total)}</Text>
             {data.rec ? <StatusChip label={data.rec.ok ? 'Ledger reconciled' : `${data.rec.mismatches.length} ledger mismatch(es)`} tone={data.rec.ok ? 'success' : 'danger'} /> : null}
@@ -46,7 +51,7 @@ export function StockTab() {
             return (
               <View key={key} style={s.card} testID={`stock-${r.code}-${r.location.kind}`}>
                 <View style={s.row}><Text style={s.title}>{r.name}</Text><Button title="History" variant="ghost" onPress={() => navigation.navigate('MaterialHistory', { id: r.materialId })} testID={`history-${r.code}-${r.location.kind}`} />{r.low ? <StatusChip label={`Below minimum ${formatNumber(r.minStock)}${r.reorderQty ? ` · reorder ${formatNumber(r.reorderQty)}` : ''}`} tone="danger" /> : null}</View>
-                <Text style={s.muted}>{r.location.name} · on hand {formatNumber(r.onHand)} {r.unit}{r.reserved ? ` · reserved ${formatNumber(r.reserved)} · available ${formatNumber(r.available)}` : ''}{r.damaged ? ` · damaged ${formatNumber(r.damaged)}` : ''} · {formatMoney(r.value)} (avg {formatMoney(r.avgRate)})</Text>
+                <Text style={s.muted}>{r.location.name} · on hand {formatNumber(r.onHand)} {r.unit}{r.reserved ? ` · reserved ${formatNumber(r.reserved)} · available ${formatNumber(r.available)}` : ''}{r.damaged ? ` · damaged ${formatNumber(r.damaged)}` : ''} · {formatMoneyOpt(r.value)} (avg {formatMoneyOpt(r.avgRate)})</Text>
                 {storeStaff && r.location.kind === 'warehouse' ? (
                   <Button title={acting === key ? 'Close' : 'Damaged stock'} variant="ghost" onPress={() => setActing(acting === key ? '' : key)} testID={`damaged-open-${r.code}`} style={s.self} />
                 ) : null}

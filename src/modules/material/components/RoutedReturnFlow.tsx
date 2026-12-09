@@ -25,6 +25,7 @@ export function RoutedReturnFlow({ r, onChange }: Props) {
   const [stores, setStores] = useState<WarehouseChoice[]>([]);
   const [store, setStore] = useState(r.warehouseId ?? '');
   const [qty, setQty] = useState<Record<string, string>>({});
+  const [dmg, setDmg] = useState<Record<string, string>>({});
   const [act, setAct] = useState<Record<string, Action>>({});
   const [note, setNote] = useState('');
   const [vehicle, setVehicle] = useState(r.vehicleNo ?? '');
@@ -89,14 +90,16 @@ export function RoutedReturnFlow({ r, onChange }: Props) {
       {r.status === 'dispatched' ? (storeTeam ? (
         <View style={styles.box} testID="return-receive">
           <Text style={styles.h}>Confirm what arrived at {r.warehouseName}</Text>
+          <Text style={styles.muted}>Second box: how many of those arrived damaged (they wait in the damaged area, not on the shelf).</Text>
           {r.lines.map((l) => (
             <View key={l.id} style={styles.row}>
               <Text style={[styles.text, styles.flex]}>{l.serialNo}. {l.description}: {formatNumber(l.qtyDispatched ?? 0)} {l.unit} sent</Text>
               <TextInput value={qty[l.id] ?? ''} onChangeText={(v) => setQty((q) => ({ ...q, [l.id]: v }))} placeholder={formatNumber(l.qtyDispatched ?? 0)} keyboardType="decimal-pad" inputMode="decimal" style={styles.input} accessibilityLabel={`Quantity received of ${l.description}`} testID={`return-got-${l.serialNo}`} />
+              <TextInput value={dmg[l.id] ?? ''} onChangeText={(v) => setDmg((q) => ({ ...q, [l.id]: v }))} placeholder="damaged 0" keyboardType="decimal-pad" inputMode="decimal" style={styles.input} accessibilityLabel={`Of which damaged, ${l.description}`} testID={`return-damaged-${l.serialNo}`} />
             </View>
           ))}
           <TextField label="Note (optional)" value={note} onChangeText={setNote} testID="return-receive-note" />
-          <Button title="Confirm receipt" onPress={() => void run('receive', () => materialApi.receiveReturn(r.id, { note: note || undefined, lines: lines((l) => l.qtyDispatched ?? 0).map((x) => ({ lineId: x.lineId, qtyReceived: x.value })) }))} loading={busy === 'receive'} testID="return-receive-save" style={styles.self} />
+          <Button title="Confirm receipt" onPress={() => void run('receive', () => materialApi.receiveReturn(r.id, { note: note || undefined, lines: lines((l) => l.qtyDispatched ?? 0).map((x) => ({ lineId: x.lineId, qtyReceived: x.value, qtyDamaged: (dmg[x.lineId] ?? '').trim() === '' ? undefined : parseNumber(dmg[x.lineId]) ?? -1 })) }))} loading={busy === 'receive'} testID="return-receive-save" style={styles.self} />
         </View>
       ) : <Text style={styles.muted} testID="return-waiting">On the way; {r.warehouseName}'s store team confirms what arrives.</Text>) : null}
 

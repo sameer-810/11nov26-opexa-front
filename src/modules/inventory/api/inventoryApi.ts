@@ -1,5 +1,5 @@
 import { api, apiBlob } from '../../../shared/api/apiClient';
-import type { Adjustment, MaterialHistory, DamagedInput, Issue, LedgerRow, Material, MaterialInput, Party, Receiver, Resolution, StockCount, StockLevel, StockRow, Tool, ToolHistory, ToolMaintenance, Transfer, Warehouse, WarehouseInput } from '../types';
+import type { Adjustment, AgeingRow, MaterialHistory, DamagedInput, Issue, LedgerRow, Material, MaterialInput, Party, Receiver, Resolution, StockCount, StockLevel, StockRow, Tool, ToolHistory, ToolMaintenance, Transfer, Warehouse, WarehouseInput } from '../types';
 
 const qs = (q: Record<string, string | undefined>) => {
   const p = new URLSearchParams(Object.entries(q).filter(([, v]) => v) as [string, string][]).toString();
@@ -21,6 +21,7 @@ export const inventoryApi = {
   updateWarehouse: (id: string, body: Partial<WarehouseInput>) => api<Warehouse>(`/inventory/warehouses/${id}`, { method: 'PATCH', body }),
   stock: (q: { kind?: string; locationId?: string; low?: string } = {}) => api<StockRow[]>(`/inventory/stock${qs(q)}`),
   movements: (q: Record<string, string | undefined> = {}) => api<LedgerRow[]>(`/inventory/movements${qs(q)}`),
+  ageing: (warehouseId?: string) => api<AgeingRow[]>(`/inventory/reports/ageing${warehouseId ? `?warehouseId=${warehouseId}` : ''}`),
   materialHistory: (id: string) => api<MaterialHistory>(`/inventory/materials/${id}/history`),
   valuation: () => api<{ locations: { location: { kind: string; id: string; name: string }; items: number; value: number }[]; total: number }>('/inventory/reports/valuation'),
   reconciliation: () => api<{ ok: boolean; checked: number; mismatches: unknown[]; negatives: unknown[] }>('/inventory/reconciliation'),

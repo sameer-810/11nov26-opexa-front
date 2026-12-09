@@ -16,7 +16,7 @@ export type MaterialReturn = {
   flow?: 'routed' | null; siteName?: string | null;
   routedBy?: Person; routedAt?: string | null; dispatchedBy?: Person; dispatchedAt?: string | null; receivedBy?: Person; receivedAt?: string | null; resolvedBy?: Person; resolvedAt?: string | null;
   history?: { action: string; by: Person; at: string; note: string }[];
-  lines: { id: string; workOrderItemId: string; serialNo: string; description: string; unit: string; qty: number; qtyReceived?: number | null; qtyDispatched?: number | null; qtyBack?: number | null; resolution?: 'found' | 'shortage' | 'back_to_site' | null; toWorkOrderItemId: string | null; toSerialNo: string | null }[];
+  lines: { id: string; workOrderItemId: string; serialNo: string; description: string; unit: string; qty: number; qtyReceived?: number | null; qtyDispatched?: number | null; qtyBack?: number | null; qtyDamaged?: number; resolution?: 'found' | 'shortage' | 'back_to_site' | null; toWorkOrderItemId: string | null; toSerialNo: string | null }[];
 };
 export type NewReturn = {
   type: ReturnType; vendorId?: string; toProjectId?: string; reason: string; challanNo?: string;

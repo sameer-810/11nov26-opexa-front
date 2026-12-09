@@ -6,9 +6,10 @@ export type WarehouseInput = { name: string; locationName: string; code?: string
 // siteId: which site of the project, for site stock (Phase 3).
 export type Location = { kind: 'warehouse' | 'site' | 'transit' | 'custody' | 'damaged'; id: string; siteId?: string | null; name: string };
 // damaged: quantity in the warehouse's damaged holding area (Q16); never part of on hand or available.
-export type StockRow = { materialId: string; code: string; name: string; unit: string; location: Location; onHand: number; reserved: number; available: number; damaged?: number; value: number; avgRate: number; minStock: number; reorderQty?: number; low: boolean };
+export type StockRow = { materialId: string; code: string; name: string; unit: string; location: Location; onHand: number; reserved: number; available: number; damaged?: number; value?: number; avgRate?: number; minStock: number; reorderQty?: number; low: boolean };
 export type DamagedInput = { warehouseId: string; materialId: string; qty: number; reason: string; purchaseOrderId?: string };
-export type LedgerRow = { id: string; txnNo: string; date: string; type: string; material: string | null; unit: string; qty: number; rate: number; value: number; location: Location; refType: string; refNo: string; note: string };
+export type LedgerRow = { id: string; txnNo: string; date: string; type: string; material: string | null; unit: string; qty: number; rate?: number; value?: number; location: Location; refType: string; refNo: string; note: string };
+export type AgeingRow = { materialId: string; warehouseId: string; material?: string; unit?: string; qty: number; d0_30: number; d31_90: number; d91_180: number; d180plus: number };
 export type TransferLine = { id: string; materialId: string; name: string; unit: string; workOrderItemId: string | null; billable: boolean; qty: number; qtyDispatched: number; qtyReceived: number; qtyShort: number; qtyDamaged: number; qtyDisputed: number; qtyReturned: number; resolution: '' | Resolution; inTransit: number };
 export type Resolution = 'site' | 'store' | 'write_off';
 export type Receiver = { id: string; name: string; role: string; siteEngineer: boolean };

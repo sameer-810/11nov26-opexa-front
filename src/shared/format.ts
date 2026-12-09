@@ -2,6 +2,9 @@
 export const formatNumber = (n: number, maxDecimals = 3) =>
   new Intl.NumberFormat('en-IN', { maximumFractionDigits: maxDecimals }).format(n);
 
+// Cost fields are left out by the API for people without cost rights: show a dash, never NaN.
+export const formatMoneyOpt = (n: number | undefined | null) => (typeof n === 'number' ? formatMoney(n) : '—');
+
 export const formatMoney = (n: number) =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(n);
 
