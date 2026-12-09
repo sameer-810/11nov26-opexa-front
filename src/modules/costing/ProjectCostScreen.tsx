@@ -70,9 +70,10 @@ export function ProjectCostScreen({ navigation, route }: Props) {
       <View style={styles.kpis}>
         <Kpi label="Contract value (BOQ)" value={formatMoney(c.contractValue)} />
         <Kpi label="Billed (before GST)" value={formatMoney(c.billed)} testID="pc-billed" />
-        <Kpi label="Total cost so far" value={formatMoney(c.totalCost)} testID="pc-cost" />
+        <Kpi label="Actual cost so far" value={formatMoney(c.totalCost)} testID="pc-cost" />
         <Kpi label={`Margin on billed${c.billed ? ` (${c.marginOnBilledPct}%)` : ''}`} value={formatMoney(c.marginOnBilled)} tone={c.marginOnBilled < 0 ? 'bad' : 'good'} testID="pc-margin" />
       </View>
+      <Button title="Cost statement (all rows, Excel, print)" variant="outline" onPress={() => navigation.navigate('ProjectCostLedger', { id })} testID="pc-ledger" style={styles.self} />
       <Text style={styles.muted}>Material {formatMoney(c.materialCost)} · Labour {formatMoney(c.labourCost)} (estimated) · Other {formatMoney(c.otherCost)} · Work done at BOQ rates {formatMoney(c.installedValue)}</Text>
       {c.lossItems ? <Text style={styles.warn} testID="pc-loss">{c.lossItems} item{c.lossItems === 1 ? ' was' : 's were'} bought above the BOQ rate - every unit loses money.</Text> : null}
       {c.peopleWithoutRate ? <Text style={styles.warn}>{c.peopleWithoutRate} person/people worked here without pay details, so their labour cost shows as ₹0. Set it in Payroll → People & pay rates.</Text> : null}

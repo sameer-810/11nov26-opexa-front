@@ -94,6 +94,7 @@ import { InvoiceFormScreen } from '../modules/invoice/screens/InvoiceFormScreen'
 import { InvoiceDetailScreen } from '../modules/invoice/screens/InvoiceDetailScreen';
 import { CostingScreen } from '../modules/costing/CostingScreen';
 import { ProjectCostScreen } from '../modules/costing/ProjectCostScreen';
+import { CostLedgerScreen } from '../modules/costing/CostLedgerScreen';
 import { ServiceScreen } from '../modules/service/screens/ServiceScreen';
 import { NewTicketScreen } from '../modules/service/screens/NewTicketScreen';
 import { TicketDetailScreen } from '../modules/service/screens/TicketDetailScreen';
@@ -193,6 +194,7 @@ export function RootNavigator({ showLanding = Platform.OS === 'web', transparent
         {(can(user, PERMS.INVOICE_CREATE) || can(user, PERMS.INVOICE_EDIT)) && <Stack.Screen name="InvoiceDetail" component={InvoiceDetailScreen} options={{ title: pageTitle('Invoice') }} />}
         {canSeeCosting(user) && <Stack.Screen name="Costing" component={CostingScreen} options={{ title: pageTitle('Project costing') }} />}
         {canSeeCosting(user) && <Stack.Screen name="ProjectCost" component={ProjectCostScreen} options={{ title: pageTitle('Costing') }} />}
+        {canSeeCosting(user) && <Stack.Screen name="ProjectCostLedger" component={CostLedgerScreen} options={{ title: pageTitle('Cost statement') }} />}
         <Stack.Screen name="Service" component={ServiceScreen} options={{ title: pageTitle('Service') }} />
         <Stack.Screen name="TicketDetail" component={TicketDetailScreen} options={{ title: pageTitle('Service job') }} />
         {can(user, PERMS.SERVICE_MANAGE) && <Stack.Screen name="NewTicket" component={NewTicketScreen} options={{ title: pageTitle('New complaint') }} />}

@@ -74,6 +74,7 @@ export const linking: LinkingOptions<RootStackParamList> = {
       InvoiceDetail: 'app/invoices/:id',
       Costing: 'app/costing',
       ProjectCost: 'app/projects/:id/costing',
+      ProjectCostLedger: 'app/projects/:id/costing/ledger',
       Service: 'app/service',
       NewTicket: 'app/service/new',
       ServiceAssets: 'app/service/equipment',
