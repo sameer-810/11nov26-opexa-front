@@ -5,6 +5,7 @@ import type { RootStackParamList } from '../../../navigation/types';
 import { colors, radius, spacing } from '../../../shared/designSystem';
 import { formatDate, formatMoney, formatNumber } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
+import { Button } from '../../../shared/ui/Button';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { LP_STATUS, type LpStatus } from '../../localPurchase/types';
@@ -34,6 +35,7 @@ export function MaterialHistoryScreen({ navigation, route }: Props) {
 
   return (
     <AppScreen title={m.name} subtitle={`${m.code} · ${m.unit}${m.category ? ` · ${m.category}` : ''}`} onBack={back} testID="material-history" crumbs={[{ label: 'Store', onPress: back }, { label: m.name }]}>
+      <Button title="Traceability (project-wise, with origin)" variant="outline" onPress={() => navigation.navigate('MaterialTrace', { id })} testID="mh-trace" style={s.self} />
       {m.boqItems.length ? <Text style={s.muted}>BOQ lines: {m.boqItems.map((b) => `${b.project} #${b.serialNo}`).join(' · ')}</Text> : null}
       <View style={st.tiles}>
         {tiles.map(([label, v, key]) => (

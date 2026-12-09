@@ -1,5 +1,5 @@
 import { api, apiBlob } from '../../../shared/api/apiClient';
-import type { Adjustment, AgeingRow, MaterialHistory, DamagedInput, Issue, LedgerRow, Material, MaterialInput, Party, Receiver, Resolution, StockCount, StockLevel, StockRow, Tool, ToolHistory, ToolMaintenance, Transfer, Warehouse, WarehouseInput } from '../types';
+import type { Adjustment, AgeingRow, MaterialHistory, MaterialTrace, DamagedInput, Issue, LedgerRow, Material, MaterialInput, Party, Receiver, Resolution, StockCount, StockLevel, StockRow, Tool, ToolHistory, ToolMaintenance, Transfer, Warehouse, WarehouseInput } from '../types';
 
 const qs = (q: Record<string, string | undefined>) => {
   const p = new URLSearchParams(Object.entries(q).filter(([, v]) => v) as [string, string][]).toString();
@@ -22,6 +22,7 @@ export const inventoryApi = {
   stock: (q: { kind?: string; locationId?: string; low?: string } = {}) => api<StockRow[]>(`/inventory/stock${qs(q)}`),
   movements: (q: Record<string, string | undefined> = {}) => api<LedgerRow[]>(`/inventory/movements${qs(q)}`),
   ageing: (warehouseId?: string) => api<AgeingRow[]>(`/inventory/reports/ageing${warehouseId ? `?warehouseId=${warehouseId}` : ''}`),
+  trace: (id: string, q: { projectId?: string; kind?: string; locationId?: string } = {}) => api<MaterialTrace>(`/inventory/materials/${id}/trace${qs(q)}`),
   materialHistory: (id: string) => api<MaterialHistory>(`/inventory/materials/${id}/history`),
   valuation: () => api<{ locations: { location: { kind: string; id: string; name: string }; items: number; value: number }[]; total: number }>('/inventory/reports/valuation'),
   reconciliation: () => api<{ ok: boolean; checked: number; mismatches: unknown[]; negatives: unknown[] }>('/inventory/reconciliation'),

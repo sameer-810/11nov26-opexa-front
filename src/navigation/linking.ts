@@ -95,6 +95,7 @@ export const linking: LinkingOptions<RootStackParamList> = {
       SupplierInvoiceDetail: 'app/supplier-invoices/:id',
       Store: 'app/store',
       MaterialHistory: 'app/store/materials/:id',
+      MaterialTrace: 'app/store/materials/:id/trace',
       ProjectFinance: 'app/projects/:id/finance',
       Subcontract: 'app/subcontract',
       ProjectBilling: 'app/projects/:id/billing',

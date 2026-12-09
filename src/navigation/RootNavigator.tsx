@@ -43,6 +43,7 @@ import { SupplierInvoicesScreen } from '../modules/procurement/screens/SupplierI
 import { SupplierInvoiceDetailScreen } from '../modules/procurement/screens/SupplierInvoiceDetailScreen';
 import { StoreScreen } from '../modules/inventory/screens/StoreScreen';
 import { MaterialHistoryScreen } from '../modules/inventory/screens/MaterialHistoryScreen';
+import { MaterialTraceScreen } from '../modules/inventory/screens/MaterialTraceScreen';
 import { ProjectFinanceScreen } from '../modules/projectFinance/ProjectFinanceScreen';
 import { SubcontractScreen } from '../modules/subcontract/SubcontractScreen';
 import { ProjectBillingScreen } from '../modules/billing/ProjectBillingScreen';
@@ -252,6 +253,7 @@ export function RootNavigator({ showLanding = Platform.OS === 'web', transparent
         {(can(user, PERMS.PROJECT_MANAGE) || can(user, PERMS.REPORTS_VIEW)) && <Stack.Screen name="ProjectFinance" component={ProjectFinanceScreen} options={{ title: pageTitle('Estimate & profit') }} />}
         {(can(user, PERMS.STORE_MANAGE) || can(user, PERMS.PURCHASE_MANAGE) || can(user, PERMS.PROJECT_MANAGE)) && <Stack.Screen name="Store" component={StoreScreen} options={{ title: pageTitle('Store') }} />}
         {(can(user, PERMS.STORE_MANAGE) || can(user, PERMS.PURCHASE_MANAGE) || can(user, PERMS.PROJECT_MANAGE)) && <Stack.Screen name="MaterialHistory" component={MaterialHistoryScreen} options={{ title: pageTitle('Product history') }} />}
+        {(can(user, PERMS.STORE_MANAGE) || can(user, PERMS.PURCHASE_MANAGE) || can(user, PERMS.PROJECT_MANAGE)) && <Stack.Screen name="MaterialTrace" component={MaterialTraceScreen} options={{ title: pageTitle('Traceability') }} />}
         {(can(user, PERMS.PURCHASE_MANAGE) || can(user, PERMS.SUPPLIER_INVOICE_VERIFY)) && <Stack.Screen name="SupplierInvoiceDetail" component={SupplierInvoiceDetailScreen} options={{ title: pageTitle('Supplier invoice') }} />}
       </Stack.Navigator>
     );
