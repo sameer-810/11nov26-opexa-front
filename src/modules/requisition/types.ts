@@ -71,7 +71,7 @@ export type Requisition = {
   purchaseStatus?: 'to-order' | 'partly-ordered' | 'ordered' | 'received' | 'cancelled' | 'closed';
 };
 
-export type Attachment = { id: string; name: string; contentType: string; size: number; uploadedAt?: string };
+export type Attachment = { id: string; label?: string | null; name: string; contentType: string; size: number; uploadedAt?: string };
 
 // A line is a BOQ item, package material against a BOQ item (billable: false), or a non-BOQ material (materialId only).
 export type NewRequisitionLine = { workOrderItemId?: string; materialId?: string; billable?: boolean; qty: number; reason?: string; specification?: string; make?: string; remark?: string; extraWorkItemId?: string };

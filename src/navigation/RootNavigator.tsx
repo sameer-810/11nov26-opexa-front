@@ -46,6 +46,9 @@ import { MaterialHistoryScreen } from '../modules/inventory/screens/MaterialHist
 import { MaterialTraceScreen } from '../modules/inventory/screens/MaterialTraceScreen';
 import { ProjectFinanceScreen } from '../modules/projectFinance/ProjectFinanceScreen';
 import { SubcontractScreen } from '../modules/subcontract/SubcontractScreen';
+import { SubcontractorDetailScreen } from '../modules/subcontract/screens/SubcontractorDetailScreen';
+import { WorkOrderDetailScreen } from '../modules/subcontract/screens/WorkOrderDetailScreen';
+import { CertificateDetailScreen } from '../modules/subcontract/screens/CertificateDetailScreen';
 import { ProjectBillingScreen } from '../modules/billing/ProjectBillingScreen';
 import { CommitmentsScreen } from '../modules/commitments/CommitmentsScreen';
 import { ProjectDocumentsScreen } from '../modules/documents/ProjectDocumentsScreen';
@@ -235,6 +238,13 @@ export function RootNavigator({ showLanding = Platform.OS === 'web', transparent
         {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="FollowUps" component={FollowUpsScreen} options={{ title: pageTitle('Pending deliveries') }} />}
         {(can(user, PERMS.PURCHASE_MANAGE) || can(user, PERMS.SUPPLIER_INVOICE_VERIFY)) && <Stack.Screen name="SupplierInvoices" component={SupplierInvoicesScreen} options={{ title: pageTitle('Supplier invoices') }} />}
         {[PERMS.PROJECT_MANAGE, PERMS.PURCHASE_MANAGE, PERMS.SUPPLIER_INVOICE_VERIFY, PERMS.RECEIVING_RECORD, PERMS.REPORTS_VIEW].some((p) => can(user, p)) && <Stack.Screen name="Subcontract" component={SubcontractScreen} options={{ title: pageTitle('Subcontractors') }} />}
+        {[PERMS.PROJECT_MANAGE, PERMS.PURCHASE_MANAGE, PERMS.SUPPLIER_INVOICE_VERIFY, PERMS.RECEIVING_RECORD, PERMS.REPORTS_VIEW].some((p) => can(user, p)) && (
+          <>
+            <Stack.Screen name="SubcontractorDetail" component={SubcontractorDetailScreen} options={{ title: pageTitle('Subcontractor') }} />
+            <Stack.Screen name="SubcontractWorkOrder" component={WorkOrderDetailScreen} options={{ title: pageTitle('Work order') }} />
+            <Stack.Screen name="SubcontractCertificate" component={CertificateDetailScreen} options={{ title: pageTitle('Certificate') }} />
+          </>
+        )}
         {(can(user, PERMS.INVOICE_EDIT) || can(user, PERMS.SUPPLIER_INVOICE_VERIFY)) && <Stack.Screen name="Tally" component={TallyScreen} options={{ title: pageTitle('Tally export') }} />}
         {[PERMS.INVOICE_CREATE, PERMS.INVOICE_EDIT, PERMS.SUPPLIER_INVOICE_VERIFY, PERMS.REPORTS_VIEW].some((p) => can(user, p)) && <Stack.Screen name="Notes" component={NotesScreen} options={{ title: pageTitle('Credit & debit notes') }} />}
         {canSeeReceivables(user) && <Stack.Screen name="ClientReceipts" component={ClientReceiptsScreen} options={{ title: pageTitle('Client receipts') }} />}

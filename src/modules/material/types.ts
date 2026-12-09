@@ -29,7 +29,7 @@ export type Usage = {
   id: string; date: string; area: string; note: string; createdBy: Person; createdAt: string;
   lines: { workOrderItemId: string; serialNo: string; description: string; unit: string; qty: number }[];
 };
-export type NewUsage = { date: string; area?: string; note?: string; lines: { workOrderItemId: string; qty: number }[] };
+export type NewUsage = { date: string; area?: string; note?: string; workOrderId?: string; lines: { workOrderItemId: string; qty: number }[] };
 
 export type StockCount = {
   id: string; number: string; countedAt: string; note: string; varianceValue?: number; adjustmentId: string | null; createdBy: Person; createdAt: string;

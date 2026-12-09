@@ -5,8 +5,9 @@ import type { ApproverOption, Attachment, BalanceRow, NewRequisition, Requisitio
 export type PickedFile = { name: string; file: Blob | { uri: string; name: string; type: string } };
 
 // Multipart body with one picked file under "file".
-export function attachmentForm(picked: PickedFile): FormData {
+export function attachmentForm(picked: PickedFile, label?: string): FormData {
   const f = new FormData();
+  if (label) f.append('label', label);
   if (typeof Blob !== 'undefined' && picked.file instanceof Blob) f.append('file', picked.file, picked.name);
   // React Native's FormData takes { uri, name, type } for a file on the phone.
   else f.append('file', picked.file as unknown as Blob);

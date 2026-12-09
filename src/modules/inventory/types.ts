@@ -25,7 +25,7 @@ export const ISSUE_STATUS = {
   rejected: { label: 'Rejected - held', tone: 'danger' },
   closed: { label: 'Closed', tone: 'neutral' },
 } as const;
-export type Issue = { id: string; number: string; status: IssueStatus; from: { kind: string; id: string }; projectId: string | null; issuedTo: { kind: string; name: string; refId?: string | null }; purpose: string; createdAt: string; rejectReason?: string; resolution?: string; lines: { id: string; name: string; unit: string; qty: number; qtyReturned: number; qtyConsumed: number; withHolder: number }[] };
+export type Issue = { id: string; number: string; status: IssueStatus; from: { kind: string; id: string }; projectId: string | null; issuedTo: { kind: string; name: string; refId?: string | null; workOrderId?: string | null }; purpose: string; createdAt: string; rejectReason?: string; resolution?: string; lines: { id: string; name: string; unit: string; qty: number; qtyReturned: number; qtyConsumed: number; withHolder: number }[] };
 export type Adjustment = { id: string; number: string; status: 'pending' | 'approved' | 'rejected'; location: { kind: string; id: string }; reason: string; createdAt: string; lines: { id: string; name: string; unit: string; bookQty: number; physicalQty: number; qty: number }[] };
 export type ToolCondition = 'good' | 'fair' | 'needs_repair' | 'damaged' | 'missing' | 'scrapped';
 export type Party = { kind: 'employee' | 'subcontractor' | 'other'; name: string; refId?: string };

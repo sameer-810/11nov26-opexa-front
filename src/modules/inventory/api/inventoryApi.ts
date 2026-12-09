@@ -38,7 +38,7 @@ export const inventoryApi = {
   acceptIssue: (id: string) => api<Issue>(`/inventory/issues/${id}/accept`, { method: 'POST' }),
   rejectIssue: (id: string, reason: string) => api<Issue>(`/inventory/issues/${id}/reject`, { method: 'POST', body: { reason } }),
   resolveIssue: (id: string, note: string) => api<Issue>(`/inventory/issues/${id}/resolve`, { method: 'POST', body: { note } }),
-  createIssue: (body: { from: Loc; issuedTo: { kind: 'subcontractor' | 'employee' | 'other'; name: string; refId?: string | null }; purpose?: string; lines: LineIn[] }) => api<Issue>('/inventory/issues', { method: 'POST', body }),
+  createIssue: (body: { from: Loc; issuedTo: { kind: 'subcontractor' | 'employee' | 'other'; name: string; refId?: string | null; workOrderId?: string }; purpose?: string; lines: LineIn[] }) => api<Issue>('/inventory/issues', { method: 'POST', body }),
   settleIssue: (id: string, action: 'return' | 'consume', lines: { lineId: string; qty: number }[]) => api<Issue>(`/inventory/issues/${id}/settle`, { method: 'POST', body: { action, lines } }),
   adjustments: (q: { status?: string } = {}) => api<Adjustment[]>(`/inventory/adjustments${qs(q)}`),
   createAdjustment: (body: { location: Loc; reason: string; lines: (Omit<LineIn, 'qty'> & { physicalQty: number })[] }) => api<Adjustment>('/inventory/adjustments', { method: 'POST', body }),

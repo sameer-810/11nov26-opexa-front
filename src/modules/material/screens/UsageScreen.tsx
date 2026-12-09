@@ -6,6 +6,7 @@ import type { RootStackParamList } from '../../../navigation/types';
 import { ApiError } from '../../../shared/api/apiClient';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { formatDate, formatNumber, parseNumber, todayLocal } from '../../../shared/format';
+import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { Button } from '../../../shared/ui/Button';
 import { TextField } from '../../../shared/ui/TextField';
@@ -13,6 +14,7 @@ import { ErrorBanner } from '../../../shared/ui/Banner';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { colors, radius, spacing } from '../../../shared/designSystem';
+import { subcontractApi } from '../../subcontract/subcontractApi';
 import { projectApi } from '../../project/api/projectApi';
 import { receivingApi } from '../../receiving/api/receivingApi';
 import { canRecordAtSite } from '../../receiving/canRecord';
@@ -42,6 +44,8 @@ export function UsageScreen({ navigation, route }: Props) {
   const [loadError, setLoadError] = useState('');
   // Phase 3: installed from this site's own stock.
   const [siteId, setSiteId] = useState('');
+  const [workOrderId, setWorkOrderId] = useState(''); // P4: work done by a subcontractor is logged against their work order
+  const [workOrders, setWorkOrders] = useState<{ id: string; number: string; subcontractorId: string }[]>([]);
   const [siteAvail, setSiteAvail] = useState<Map<string, number>>(new Map());
   useEffect(() => {
     if (!siteId) return;
@@ -58,6 +62,7 @@ export function UsageScreen({ navigation, route }: Props) {
       setRows(u);
       setItems(m.items.filter((r) => r.atSite > 0).map((r) => ({ id: r.workOrderItemId, serialNo: r.serialNo, description: r.description, unit: r.unit, available: r.atSite })));
       setMayAdd(p.status !== 'closed' && canRecordAtSite(user, p.memberIds));
+      subcontractApi.workOrders().then((w) => setWorkOrders(w.filter((x) => x.projectId === id && x.status === 'approved').map((x) => ({ id: x.id, number: x.number, subcontractorId: x.subcontractorId })))).catch(() => setWorkOrders([]));
     } catch (e) {
       setLoadError(e instanceof ApiError ? e.message : 'Could not load');
     }
@@ -80,7 +85,7 @@ export function UsageScreen({ navigation, route }: Props) {
     if (Object.keys(errs).length) return setError('Check the quantities');
     setBusy(true);
     try {
-      const r = await submitOrQueue('Installation ' + date + (area.trim() ? ` (${area.trim()})` : ''), 'POST', `/projects/${id}/usage`, { date, ...(siteId ? { siteId } : {}), area: area.trim() || undefined, note: note.trim() || undefined, lines: body });
+      const r = await submitOrQueue('Installation ' + date + (area.trim() ? ` (${area.trim()})` : ''), 'POST', `/projects/${id}/usage`, { date, ...(siteId ? { siteId } : {}), ...(workOrderId ? { workOrderId } : {}), area: area.trim() || undefined, note: note.trim() || undefined, lines: body });
       setMessage(r.queued ? 'No network. Saved on this phone - it will be sent when you are back online.' : 'Installation saved.');
       setAdding(false);
       setLines([]);
@@ -105,6 +110,7 @@ export function UsageScreen({ navigation, route }: Props) {
       {adding ? (
         <View style={styles.box}>
           <SitePicker projectId={id} value={siteId} onChange={setSiteId} label="Installed at site" testID="usage-site" />
+          {workOrders.length ? <ChoiceChips label="Done by subcontractor (work order)" options={[{ value: '', label: 'Own team' }, ...workOrders.map((w) => ({ value: w.id, label: w.number }))]} value={workOrderId} onChange={setWorkOrderId} testID="usage-wo" /> : null}
           <View style={styles.two}>
             <View style={styles.half}><TextField label="Date (YYYY-MM-DD)" value={date} onChangeText={setDate} testID="usage-date" /></View>
             <View style={styles.half}><TextField label="Area / floor (optional)" value={area} onChangeText={setArea} placeholder="e.g. Floor 3, east wing" testID="usage-area" /></View>

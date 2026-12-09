@@ -7,6 +7,7 @@ import { ErrorBanner } from '../../../shared/ui/Banner';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { TextField } from '../../../shared/ui/TextField';
+import { subcontractApi } from '../../subcontract/subcontractApi';
 import { projectApi } from '../../project/api/projectApi';
 import { inventoryApi } from '../api/inventoryApi';
 import { s, useAction, useData } from '../ui';
@@ -20,8 +21,8 @@ import { ISSUE_STATUS } from '../types';
 // then returned or confirmed as consumed.
 export function IssuesTab() {
   const fetcher = useCallback(async () => {
-    const [issues, warehouses, stock, projects, people] = await Promise.all([inventoryApi.issues(), inventoryApi.warehouses(), inventoryApi.stock(), projectApi.list().catch(() => []), approvalApi.people().catch(() => [])]);
-    return { issues, warehouses, stock, projects, people };
+    const [issues, warehouses, stock, projects, people, subs, wos] = await Promise.all([inventoryApi.issues(), inventoryApi.warehouses(), inventoryApi.stock(), projectApi.list().catch(() => []), approvalApi.people().catch(() => []), subcontractApi.subcontractors().catch(() => []), subcontractApi.workOrders().catch(() => [])]);
+    return { issues, warehouses, stock, projects, people, subs, wos };
   }, []);
   const { data, error, reload } = useData(fetcher);
   const { busy, problem, run } = useAction(() => void reload());
@@ -36,6 +37,8 @@ export function IssuesTab() {
   const { user } = useAuth();
   const storeManager = can(user, PERMS.STORE_MANAGE);
   const [personId, setPersonId] = useState('');
+  const [subId, setSubId] = useState(''); // P4: a subcontractor from the master, and the work order the material is for
+  const [woId, setWoId] = useState('');
   const [notes, setNotes] = useState<Record<string, string>>({});
   if (error) return <ErrorState message={error} onRetry={reload} />;
   if (!data) return null;
@@ -52,9 +55,11 @@ export function IssuesTab() {
         {fromKind === 'site' && from ? <SitePicker projectId={from} value={fromSite} onChange={setFromSite} label="From site" testID="issue-from-site" /> : null}
         <ChoiceChips label="Issue to" options={[{ value: 'subcontractor', label: 'Subcontractor' }, { value: 'employee', label: 'Employee' }, { value: 'other', label: 'Other' }]} value={kind} onChange={(v) => setKind(v as typeof kind)} />
         {kind === 'employee' && storeManager ? <ChoiceChips label="Engineer (must accept it in the app)" options={[{ value: '', label: 'Not in the app' }, ...data.people.map((p) => ({ value: p.id, label: p.name }))]} value={personId} onChange={setPersonId} testID="issue-person" /> : null}
-        {kind !== 'employee' || !personId ? <TextField label="Name" value={who} onChangeText={setWho} testID="issue-who" /> : null}
+        {kind === 'subcontractor' ? <ChoiceChips label="Subcontractor" options={[{ value: '', label: 'Not in the master' }, ...data.subs.filter((x) => x.isActive).map((x) => ({ value: x.id, label: x.name }))]} value={subId} onChange={(v) => { setSubId(v); setWoId(''); }} testID="issue-sub" /> : null}
+        {kind === 'subcontractor' && subId ? <ChoiceChips label="For work order" options={[{ value: '', label: 'None' }, ...data.wos.filter((w) => w.subcontractorId === subId && w.status === 'approved' && (fromKind !== 'site' || w.projectId === from)).map((w) => ({ value: w.id, label: w.number }))]} value={woId} onChange={setWoId} testID="issue-wo" /> : null}
+        {(kind !== 'employee' || !personId) && !(kind === 'subcontractor' && subId) ? <TextField label="Name" value={who} onChangeText={setWho} testID="issue-who" /> : null}
         {avail.map((r) => <View key={r.materialId} style={s.row}><Text style={[s.muted, s.cell]}>{r.name}: {formatNumber(r.available)} {r.unit}</Text><TextField label="Qty" value={qtys[r.materialId] ?? ''} onChangeText={(v) => setQtys((q) => ({ ...q, [r.materialId]: v }))} keyboardType="decimal-pad" /></View>)}
-        <Button title="Issue" onPress={() => run('issue', async () => { await inventoryApi.createIssue({ from: { kind: fromKind, id: from, ...(fromKind === 'site' && fromSite ? { siteId: fromSite } : {}) }, issuedTo: kind === 'employee' && personId ? { kind, refId: personId, name: data.people.find((p) => p.id === personId)?.name ?? who } : { kind, name: who }, lines: avail.map((r) => ({ materialId: r.materialId, qty: parseNumber(qtys[r.materialId] ?? '') ?? 0, ...(fromKind === 'site' ? { billable: false } : {}) })).filter((l) => l.qty > 0) }); setQtys({}); })} loading={busy === 'issue'} testID="issue-save" />
+        <Button title="Issue" onPress={() => run('issue', async () => { await inventoryApi.createIssue({ from: { kind: fromKind, id: from, ...(fromKind === 'site' && fromSite ? { siteId: fromSite } : {}) }, issuedTo: kind === 'employee' && personId ? { kind, refId: personId, name: data.people.find((p) => p.id === personId)?.name ?? who } : kind === 'subcontractor' && subId ? { kind, refId: subId, name: data.subs.find((x) => x.id === subId)?.name ?? who, ...(woId ? { workOrderId: woId } : {}) } : { kind, name: who }, lines: avail.map((r) => ({ materialId: r.materialId, qty: parseNumber(qtys[r.materialId] ?? '') ?? 0, ...(fromKind === 'site' ? { billable: false } : {}) })).filter((l) => l.qty > 0) }); setQtys({}); })} loading={busy === 'issue'} testID="issue-save" />
       </View>
       {data.issues.map((i) => (
         <View key={i.id} style={s.card} testID={`issue-${i.number}`}>

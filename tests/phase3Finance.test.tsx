@@ -129,7 +129,7 @@ test('3G - retention release request and payment register', async () => {
     if (path.endsWith('/retention')) return { agreementId: 'a1', dlpEndsOn: '2026-11-01', held: 1200, released: 0, available: 1200 };
     return {};
   });
-  await render(<RetentionTab agreements={[{ id: 'a1', number: 'SCA-0001', subcontractorId: 's1', projectId: 'p1', title: 'Piping', retentionPct: 5, advanceRecoveryPct: 0, status: 'active', revision: 0 }]} subs={[{ id: 's1', code: 'SC-0001', name: 'Cool Fitters', phone: '', gstin: null, categories: [], isActive: true }]} pm finance />);
+  await render(<RetentionTab agreements={[{ id: 'a1', number: 'SCA-0001', subcontractorId: 's1', projectId: 'p1', title: 'Piping', retentionPct: 5, advanceRecoveryPct: 0, status: 'active', revision: 0 }]} subs={[{ id: 's1', code: 'SC-0001', name: 'Cool Fitters', phone: '', gstin: null, categories: [], isActive: true, type: 'labour', contacts: [] }]} pm finance />);
   expect(await screen.findByTestId('reg-row-0')).toHaveTextContent(/Certificate PC-0001 · gross ₹24,000.00 − deductions ₹0.00 − retention ₹1,200.00 − advance ₹0.00 = ₹22,800.00 · balance ₹22,800.00/);
   expect(screen.getByTestId('reg-totals')).toHaveTextContent(/Payable ₹22,800.00 · paid ₹20,000.00 · balance ₹2,800.00/);
   await fireEvent.press(screen.getByTestId('ret-agreement-a1'));
