@@ -12,7 +12,17 @@ export type Expense = {
   employee: { id: string | null; name: string | null } | null; attachments: Attachment[]; reviewComment: string; approvalRequestId: string | null;
   submittedAt: string | null; payment: { mode: PaymentMode; reference: string; paidDate: string } | null;
   voided: { reason: string; at: string; tallyReversedAt: string | null } | null; createdAt: string;
+  kind: VoucherKind; entryType: EntryType; side: 'debit' | 'credit'; payee: string; remarks: string; paymentStatus: 'paid' | 'unpaid' | null; allocatedFromId: string | null;
 };
+// P5 voucher ledger.
+export type VoucherKind = 'project' | 'general';
+export type EntryType = 'expense' | 'advance' | 'recovery' | 'allocation';
+export type EntryInput = { entryType: Exclude<EntryType, 'allocation'>; date: string; amount: number; categoryId?: string; payee: string; note?: string; billNo?: string; projectId?: string | null; mode: PaymentMode; reference?: string };
+export type LedgerFilters = { scope: string; from?: string; to?: string; q?: string; entryType?: EntryType };
+export type LedgerLine = { sr: number; id: string; number: string | null; date: string; entryType: EntryType; status: ExpenseStatus; paymentStatus: 'paid' | 'unpaid' | null; particular: string; projectCode: string | null; dr: number | null; cr: number | null; balance: number | null; mode: string; reference: string };
+export type VoucherLedger = { scope: { id: string; code?: string; label: string }; rows: LedgerLine[]; totals: { dr: number; cr: number; balance: number; advances: number; recoveries: number; advancesOutstanding: number; unpaid: number } };
+export const ENTRY_LABEL: Record<EntryType, string> = { expense: 'Expense', advance: 'Advance', recovery: 'Advance recovery', allocation: 'Allocated to project' };
+export const canEnterVouchers = (u: User | null | undefined) => canPayExpenses(u) || can(u, PERMS.PROJECT_MANAGE);
 export type ExpenseCategory = { id: string; name: string; receiptRequired: boolean; tallyLedger: string; isActive: boolean };
 export type ExpenseInput = { categoryId: string; amount: number; date: string; projectId: string | null; note: string; billNo?: string };
 export type ReportFilters = { from?: string; to?: string; employeeId?: string; projectId?: string; category?: string; status?: ExpenseStatus };
@@ -29,7 +39,7 @@ export const statusTone = (s: ExpenseStatus): 'success' | 'info' | 'warning' | '
 export const canPayExpenses = (u: User | null | undefined) => can(u, PERMS.INVOICE_EDIT) || can(u, PERMS.SUPPLIER_INVOICE_VERIFY);
 export const canSeeExpenseReport = (u: User | null | undefined) => canPayExpenses(u) || can(u, PERMS.REPORTS_VIEW);
 
-const qs = (f: ReportFilters) => {
+const qs = (f: ReportFilters | LedgerFilters) => {
   const q = Object.entries(f).filter(([, v]) => v).map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&');
   return q ? `?${q}` : '';
 };
@@ -51,4 +61,9 @@ export const expenseApi = {
   downloadAttachment: (id: string, a: Pick<Attachment, 'id'>) => apiBlob(`/expenses/${id}/attachments/${a.id}`),
   report: (f: ReportFilters) => api<ExpenseReport>(`/expenses/report${qs(f)}`),
   reportExcel: (f: ReportFilters) => apiBlob(`/expenses/report.xlsx${qs(f)}`),
+  ledger: (f: LedgerFilters) => api<VoucherLedger>(`/expenses/ledger${qs(f)}`),
+  ledgerExcel: (f: LedgerFilters) => apiBlob(`/expenses/ledger.xlsx${qs(f)}`),
+  ledgerPrintLink: (f: LedgerFilters) => api<{ url: string }>(`/expenses/ledger/print-link${qs(f)}`),
+  addEntry: (body: EntryInput) => api<Expense>('/expenses/entries', { method: 'POST', body }),
+  allocate: (id: string, body: { projectId: string; amount: number; date?: string; note?: string }) => api<Expense>(`/expenses/${id}/allocate`, { method: 'POST', body }),
 };

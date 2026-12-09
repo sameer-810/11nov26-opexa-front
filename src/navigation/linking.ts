@@ -116,6 +116,7 @@ export const linking: LinkingOptions<RootStackParamList> = {
       ExpensesToPay: 'app/expenses/to-pay',
       ExpenseReport: 'app/expenses/report',
       ExpenseCategories: 'app/expenses/categories',
+      Vouchers: 'app/vouchers',
       ExpenseForm: 'app/expenses/:id',
       ProjectMilestones: 'app/projects/:id/milestones',
       ProjectActivity: 'app/projects/:id/activity',

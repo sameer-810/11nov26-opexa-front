@@ -52,7 +52,7 @@ describe('1G - Expense vouchers', () => {
 
   test('a sent-back voucher shows the approver comment and is resubmitted after editing', async () => {
     const { exp } = setup();
-    exp.vouchers.push({ id: 'e9', number: 'EXP-0009', status: 'sent_back', direct: false, date: '2026-11-20', amount: 900, category: 'Conveyance', categoryId: 'c2', note: 'Auto', billNo: '', projectId: null, projectName: null, projectCode: null, employee: { id: 'u2', name: 'Ravi Kumar' }, attachments: [], reviewComment: 'Amount is 700', approvalRequestId: 'r1', submittedAt: null, payment: null, voided: null, createdAt: '2026-11-20T10:00:00Z' });
+    exp.vouchers.push({ id: 'e9', number: 'EXP-0009', status: 'sent_back', direct: false, date: '2026-11-20', amount: 900, category: 'Conveyance', categoryId: 'c2', note: 'Auto', billNo: '', projectId: null, projectName: null, projectCode: null, employee: { id: 'u2', name: 'Ravi Kumar' }, attachments: [], reviewComment: 'Amount is 700', approvalRequestId: 'r1', submittedAt: null, payment: null, voided: null, createdAt: '2026-11-20T10:00:00Z', kind: 'general', entryType: 'expense', side: 'debit', payee: '', remarks: '', paymentStatus: 'unpaid', allocatedFromId: null });
     await signIn('ravi@airtech.in', 'Ravi12345');
     await fireEvent.press(await screen.findByTestId('tile-expenses'));
     expect(await screen.findByTestId('exp-EXP-0009')).toHaveTextContent(/Sent back: Amount is 700/);
@@ -67,7 +67,7 @@ describe('1G - Expense vouchers', () => {
 
   test('accounts mark an approved voucher paid; bank transfer needs a reference', async () => {
     const { exp } = setup();
-    exp.vouchers.push({ id: 'e1', number: 'EXP-0001', status: 'approved', direct: false, date: '2026-11-20', amount: 1250, category: 'Travel', categoryId: 'c1', note: 'Train', billNo: '', projectId: 'p1', projectName: 'Worli', projectCode: 'P-001', employee: { id: 'u2', name: 'Ravi Kumar' }, attachments: [{ id: 'a1', name: 'ticket.pdf', contentType: 'application/pdf', size: 4096 }], reviewComment: '', approvalRequestId: 'r1', submittedAt: null, payment: null, voided: null, createdAt: '2026-11-20T10:00:00Z' });
+    exp.vouchers.push({ id: 'e1', number: 'EXP-0001', status: 'approved', direct: false, date: '2026-11-20', amount: 1250, category: 'Travel', categoryId: 'c1', note: 'Train', billNo: '', projectId: 'p1', projectName: 'Worli', projectCode: 'P-001', employee: { id: 'u2', name: 'Ravi Kumar' }, attachments: [{ id: 'a1', name: 'ticket.pdf', contentType: 'application/pdf', size: 4096 }], reviewComment: '', approvalRequestId: 'r1', submittedAt: null, payment: null, voided: null, createdAt: '2026-11-20T10:00:00Z', kind: 'project', entryType: 'expense', side: 'debit', payee: '', remarks: '', paymentStatus: 'unpaid', allocatedFromId: null });
     await signIn('meena@airtech.in', 'Meena12345');
     await fireEvent.press(await screen.findByTestId('tile-expenses'));
     await fireEvent.press(await screen.findByTestId('open-expenses-to-pay'));

@@ -34,7 +34,7 @@ export type CostEntry = CostEntryInput & { id: string; number: string; amount: n
 export type LedgerQuery = { category?: string; from?: string; to?: string; q?: string };
 const qs = (q: LedgerQuery) => { const p = new URLSearchParams(Object.entries(q).filter(([, v]) => v) as [string, string][]).toString(); return p ? `?${p}` : ''; };
 export const LEDGER_CATEGORY: Record<LedgerCategory, string> = { material: 'Material', labour: 'Labour', subcontract: 'Subcontract', installation: 'Installation', transport: 'Transport', equipment: 'Equipment', other: 'Other' };
-export const SOURCE_LABEL: Record<string, string> = { boq_material: 'Material (BOQ line)', non_boq_material: 'Material (non-BOQ)', attendance: 'Attendance', expense_voucher: 'Expense voucher', direct_expense: 'Direct expense', tool_maintenance: 'Tool maintenance', payment_certificate: 'Payment certificate', po_freight: 'PO freight', manual: 'Manual entry' };
+export const SOURCE_LABEL: Record<string, string> = { boq_material: 'Material (BOQ line)', non_boq_material: 'Material (non-BOQ)', attendance: 'Attendance', expense_voucher: 'Expense voucher', direct_expense: 'Direct expense', voucher_allocation: 'Allocated voucher', tool_maintenance: 'Tool maintenance', payment_certificate: 'Payment certificate', po_freight: 'PO freight', manual: 'Manual entry' };
 export const ledgerApi = {
   statement: (id: string, q: LedgerQuery = {}) => api<Ledger>(`/costing/projects/${id}/ledger${qs(q)}`),
   excel: (id: string, q: LedgerQuery = {}) => apiBlob(`/costing/projects/${id}/ledger.xlsx${qs(q)}`),

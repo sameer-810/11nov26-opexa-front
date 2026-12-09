@@ -68,7 +68,8 @@ import { ActivityLogScreen } from '../modules/activity/ActivityLogScreen';
 import { canSeeActivityLog } from '../modules/activity/activityApi';
 import { AttendanceReportScreen } from '../modules/attendance/screens/AttendanceReportScreen';
 import { ExpenseCategoriesScreen } from '../modules/expense/screens/ExpenseCategoriesScreen';
-import { canPayExpenses, canSeeExpenseReport } from '../modules/expense/expenseApi';
+import { canEnterVouchers, canPayExpenses, canSeeExpenseReport } from '../modules/expense/expenseApi';
+import { VoucherLedgerScreen } from '../modules/expense/screens/VoucherLedgerScreen';
 import { NewPurchaseOrderScreen } from '../modules/purchaseOrder/screens/NewPurchaseOrderScreen';
 import { PurchaseOrderDetailScreen } from '../modules/purchaseOrder/screens/PurchaseOrderDetailScreen';
 import { ProjectLotsScreen } from '../modules/purchaseOrder/screens/ProjectLotsScreen';
@@ -254,6 +255,7 @@ export function RootNavigator({ showLanding = Platform.OS === 'web', transparent
         <Stack.Screen name="ExpenseForm" component={ExpenseFormScreen} options={{ title: pageTitle('Expense') }} />
         {canPayExpenses(user) && <Stack.Screen name="ExpensesToPay" component={ExpensesToPayScreen} options={{ title: pageTitle('Expenses to pay') }} />}
         {canSeeExpenseReport(user) && <Stack.Screen name="ExpenseReport" component={ExpenseReportScreen} options={{ title: pageTitle('Expense report') }} />}
+        {(canSeeExpenseReport(user) || canEnterVouchers(user)) && <Stack.Screen name="Vouchers" component={VoucherLedgerScreen} options={{ title: pageTitle('Vouchers') }} />}
         {can(user, PERMS.SETTINGS_MANAGE) && <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: pageTitle('Settings') }} />}
         <Stack.Screen name="Units" component={UnitsScreen} options={{ title: pageTitle('Unit conversion') }} />
         {can(user, PERMS.SETTINGS_MANAGE) && <Stack.Screen name="ExpenseCategories" component={ExpenseCategoriesScreen} options={{ title: pageTitle('Expense categories') }} />}

@@ -12,7 +12,7 @@ import { EmptyState } from '../../../shared/ui/EmptyState';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { s, useData } from '../../inventory/ui';
-import { canPayExpenses, canSeeExpenseReport, expenseApi, STATUS_LABEL, statusTone } from '../expenseApi';
+import { canEnterVouchers, canPayExpenses, canSeeExpenseReport, expenseApi, STATUS_LABEL, statusTone } from '../expenseApi';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'MyExpenses'>;
 
@@ -30,6 +30,7 @@ export function MyExpensesScreen({ navigation }: Props) {
       right={
         <View style={s.row}>
           {canPayExpenses(user) ? <Button title="To pay" variant="ghost" onPress={() => navigation.navigate('ExpensesToPay')} testID="open-expenses-to-pay" /> : null}
+          {canSeeExpenseReport(user) || canEnterVouchers(user) ? <Button title="Vouchers" variant="ghost" onPress={() => navigation.navigate('Vouchers')} testID="open-vouchers" /> : null}
           {canSeeExpenseReport(user) ? <Button title="Report" variant="ghost" onPress={() => navigation.navigate('ExpenseReport')} testID="open-expense-report" /> : null}
           {can(user, PERMS.SETTINGS_MANAGE) ? <Button title="Categories" variant="ghost" onPress={() => navigation.navigate('ExpenseCategories')} testID="open-expense-categories" /> : null}
         </View>
