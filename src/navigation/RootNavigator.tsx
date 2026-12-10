@@ -67,6 +67,7 @@ import { ProjectActivityScreen } from '../modules/activity/ProjectActivityScreen
 import { ActivityLogScreen } from '../modules/activity/ActivityLogScreen';
 import { canSeeActivityLog } from '../modules/activity/activityApi';
 import { AttendanceReportScreen } from '../modules/attendance/screens/AttendanceReportScreen';
+import { AttendanceCalendarScreen } from '../modules/attendance/screens/AttendanceCalendarScreen';
 import { ExpenseCategoriesScreen } from '../modules/expense/screens/ExpenseCategoriesScreen';
 import { canEnterVouchers, canPayExpenses, canSeeExpenseReport } from '../modules/expense/expenseApi';
 import { VoucherLedgerScreen } from '../modules/expense/screens/VoucherLedgerScreen';
@@ -213,6 +214,7 @@ export function RootNavigator({ showLanding = Platform.OS === 'web', transparent
         {payroll && <Stack.Screen name="PayrollRun" component={PayrollRunScreen} options={{ title: pageTitle('Payroll') }} />}
         {payroll && <Stack.Screen name="PayrollPeople" component={PayrollPeopleScreen} options={{ title: pageTitle('Pay rates') }} />}
         {can(user, PERMS.ATTENDANCE_VIEW) && <Stack.Screen name="TeamAttendance" component={TeamAttendanceScreen} options={{ title: pageTitle('Team attendance') }} />}
+        <Stack.Screen name="AttendanceCalendar" component={AttendanceCalendarScreen} options={{ title: pageTitle('Attendance calendar') }} />
         {can(user, PERMS.ATTENDANCE_VIEW) && <Stack.Screen name="AttendanceReport" component={AttendanceReportScreen} options={{ title: pageTitle('Attendance report') }} />}
         <Stack.Screen name="ProjectMilestones" component={ProjectMilestonesScreen} options={{ title: pageTitle('Schedule') }} />
         <Stack.Screen name="ProjectActivity" component={ProjectActivityScreen} options={{ title: pageTitle('Project activity') }} />

@@ -11,6 +11,7 @@ export type User = {
   isActive: boolean;
   mustChangePassword: boolean;
   departmentId?: string | null;
+  employee?: { designation: string; joiningDate: string | null; address: string; reportingManagerId: string | null };
   emailNotifications?: boolean;
   lastLoginAt?: string | null;
   createdAt?: string | null;

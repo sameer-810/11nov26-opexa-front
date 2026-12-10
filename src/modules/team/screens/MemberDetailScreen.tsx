@@ -17,7 +17,10 @@ import { teamApi } from '../api/teamApi';
 import { PermissionEditor } from '../components/PermissionEditor';
 import { useTeamMeta } from '../hooks/useTeamMeta';
 import { generateTempPassword } from '../team.validation';
-import { ROLE_HINT, ROLE_LABEL, type TeamMember } from '../types';
+import { ROLE_HINT, ROLE_LABEL, type EmployeeDoc, type TeamMember } from '../types';
+import { pickAttachment } from '../../requisition/components/Attachments';
+import { saveBlob } from '../../../shared/download';
+import { formatDate } from '../../../shared/format';
 import type { Role } from '../../auth/types';
 import { DepartmentPicker } from '../../department/DepartmentPicker';
 import { ProjectAssignments } from '../components/ProjectAssignments';
@@ -42,18 +45,27 @@ export function MemberDetailScreen({ navigation, route }: Props) {
   const [confirmDeactivate, setConfirmDeactivate] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [pwError, setPwError] = useState('');
+  const emptyEmp = { designation: '', joiningDate: '', address: '', reportingManagerId: '' };
+  const [emp, setEmp] = useState(emptyEmp);
+  const [docs, setDocs] = useState<EmployeeDoc[]>([]);
+  const [docLabel, setDocLabel] = useState('');
+  const [docMsg, setDocMsg] = useState('');
+  const [team, setTeam] = useState<TeamMember[]>([]);
 
   const apply = (m: TeamMember) => {
     setMember(m);
     setRole(m.role);
     setPerms(m.permissions);
     setDepartmentId(m.departmentId ?? null);
+    setEmp({ designation: m.employee?.designation ?? '', joiningDate: m.employee?.joiningDate ?? '', address: m.employee?.address ?? '', reportingManagerId: m.employee?.reportingManagerId ?? '' });
   };
 
   const load = useCallback(async () => {
     setLoadError('');
     try {
       apply(await teamApi.get(id));
+      teamApi.documents(id).then(setDocs).catch(() => undefined);
+      teamApi.list().then(setTeam).catch(() => undefined);
     } catch (e) {
       setLoadError(e instanceof ApiError ? e.message : 'Could not load');
     }
@@ -83,7 +95,10 @@ export function MemberDetailScreen({ navigation, route }: Props) {
   const isOwner = member.role === 'owner';
   const isSelf = member.id === me?.id;
   const deptChanged = departmentId !== (member.departmentId ?? null);
-  const changed = deptChanged || role !== member.role || !sameSet(perms, member.permissions);
+  const empNow = { designation: member.employee?.designation ?? '', joiningDate: member.employee?.joiningDate ?? '', address: member.employee?.address ?? '', reportingManagerId: member.employee?.reportingManagerId ?? '' };
+  const empChanged = JSON.stringify(emp) !== JSON.stringify(empNow);
+  const changed = deptChanged || empChanged || role !== member.role || !sameSet(perms, member.permissions);
+  const canManage = can(me, PERMS.TEAM_MANAGE);
 
   const onRoleChange = (r: string) => {
     setRole(r as Role);
@@ -91,7 +106,20 @@ export function MemberDetailScreen({ navigation, route }: Props) {
   };
 
   const save = () =>
-    run('save', () => teamApi.update(member.id, { ...(role !== member.role ? { role: role as Role } : {}), ...(isOwner ? {} : { permissions: perms }), ...(deptChanged ? { departmentId } : {}) }), 'Changes saved');
+    run('save', () => teamApi.update(member.id, { ...(role !== member.role ? { role: role as Role } : {}), ...(isOwner ? {} : { permissions: perms }), ...(deptChanged ? { departmentId } : {}), ...(empChanged ? { employee: { designation: emp.designation.trim(), joiningDate: emp.joiningDate.trim() || null, address: emp.address.trim(), reportingManagerId: emp.reportingManagerId || null } } : {}) }), 'Changes saved');
+
+  const uploadDoc = async () => {
+    setDocMsg('');
+    try {
+      const picked = await pickAttachment();
+      if (!picked) return;
+      setDocs(await teamApi.uploadDocument(member.id, picked, docLabel.trim()));
+      setDocLabel('');
+      setDocMsg('Document uploaded.');
+    } catch (e) {
+      setDocMsg(e instanceof ApiError ? e.message : 'Could not upload');
+    }
+  };
 
   const toggleActive = () =>
     run('active', () => teamApi.update(member.id, { isActive: !member.isActive }), member.isActive ? 'Member deactivated and signed out' : 'Member re-activated').then(() =>
@@ -129,7 +157,7 @@ export function MemberDetailScreen({ navigation, route }: Props) {
       {isOwner ? (
         <>
           <Text style={styles.muted}>The owner always has full access. Their role and access cannot be changed.</Text>
-          <Button title="Save department" onPress={save} loading={busy === 'save'} disabled={!deptChanged} testID="save-member-department" />
+          <Button title="Save department" onPress={save} loading={busy === 'save'} disabled={!deptChanged && !empChanged} testID="save-member-department" />
         </>
       ) : (
         <>
@@ -146,6 +174,34 @@ export function MemberDetailScreen({ navigation, route }: Props) {
           <Button title="Save changes" onPress={save} loading={busy === 'save'} disabled={!changed} testID="save-member" />
         </>
       )}
+
+      <View style={styles.card} testID="member-employee">
+        <Text style={styles.section}>Employee details</Text>
+        <View style={styles.row}>
+          <View style={styles.half}><TextField label="Designation" value={emp.designation} onChangeText={(v) => setEmp({ ...emp, designation: v })} editable={canManage} testID="emp-designation" /></View>
+          <View style={styles.half}><TextField label="Joining date (YYYY-MM-DD)" value={emp.joiningDate} onChangeText={(v) => setEmp({ ...emp, joiningDate: v })} editable={canManage} testID="emp-joining" /></View>
+        </View>
+        <TextField label="Address" value={emp.address} onChangeText={(v) => setEmp({ ...emp, address: v })} editable={canManage} testID="emp-address" />
+        {canManage ? <ChoiceChips label="Reports to" value={emp.reportingManagerId} onChange={(v) => setEmp({ ...emp, reportingManagerId: v })} testID="emp-manager"
+          options={[{ value: '', label: 'Nobody' }, ...team.filter((t) => t.id !== member.id && t.isActive).map((t) => ({ value: t.id, label: t.name }))]} />
+          : <Text style={styles.muted}>Reports to: {team.find((t) => t.id === emp.reportingManagerId)?.name ?? '—'}</Text>}
+        {canManage && empChanged ? <Button title="Save employee details" onPress={save} loading={busy === 'save'} testID="emp-save" /> : null}
+        <Text style={styles.section}>Documents</Text>
+        {docs.length === 0 ? <Text style={styles.muted}>No documents yet.</Text> : null}
+        {docs.map((d) => (
+          <View key={d.id} style={styles.row}>
+            <Text style={styles.muted} testID={`emp-doc-${d.id}`}>{d.label ? `${d.label} · ` : ''}{d.name}{d.uploadedAt ? ` · ${formatDate(d.uploadedAt.slice(0, 10))}` : ''}</Text>
+            <Button title="Download" variant="ghost" onPress={() => teamApi.downloadDocument(member.id, d.id).then((b) => saveBlob(b, d.name)).catch(() => setDocMsg('Could not download'))} />
+          </View>
+        ))}
+        {canManage ? (
+          <View style={styles.row}>
+            <View style={styles.half}><TextField label="Label (ID proof, contract…)" value={docLabel} onChangeText={setDocLabel} testID="emp-doc-label" /></View>
+            <Button title="Upload document" variant="outline" onPress={uploadDoc} testID="emp-doc-upload" />
+          </View>
+        ) : null}
+        {docMsg ? <Text style={styles.muted} testID="emp-doc-msg">{docMsg}</Text> : null}
+      </View>
 
       {!isOwner ? <ProjectAssignments userId={member.id} canEdit={can(me, PERMS.TEAM_MANAGE)} /> : null}
 
@@ -190,7 +246,8 @@ const styles = StyleSheet.create({
   section: { fontSize: 18, fontWeight: '700', color: colors.text, marginTop: spacing.sm },
   muted: { fontSize: 14, color: colors.textMuted },
   card: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm, marginTop: spacing.md },
-  row: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
+  row: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap', alignItems: 'flex-end' },
+  half: { flex: 1, minWidth: 160 },
   notice: { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0', borderWidth: 1, borderRadius: radius.md, padding: spacing.md },
   noticeText: { color: '#065F46', fontSize: 14, fontWeight: '600' },
   danger: { backgroundColor: colors.danger },

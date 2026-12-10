@@ -17,7 +17,8 @@ import { attendanceApi } from '../api/attendanceApi';
 import { projectApi } from '../../project/api/projectApi';
 import type { ProjectSite } from '../../project/types';
 import { CaptureError, currentPosition, takeSelfie } from '../capture';
-import { FLAG_LABEL, hm, type Mine, type Today } from '../types';
+import { FLAG_LABEL, hm, type Correction, type Mine, type Today } from '../types';
+import { TextField } from '../../../shared/ui/TextField';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Attendance'>;
 const minutesSince = (iso: string) => Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
@@ -48,6 +49,9 @@ export function AttendanceScreen({ navigation }: Props) {
   const [loadError, setLoadError] = useState('');
   const [message, setMessage] = useState('');
   const [, tick] = useState(0);
+  const [corrections, setCorrections] = useState<Correction[]>([]);
+  const [fix, setFix] = useState<{ id: string; in: string; out: string; reason: string } | null>(null);
+  const [fixError, setFixError] = useState('');
 
   const load = useCallback(async () => {
     setLoadError('');
@@ -55,6 +59,7 @@ export function AttendanceScreen({ navigation }: Props) {
       const [t, m] = await Promise.all([attendanceApi.today(), attendanceApi.mine()]);
       setToday(t);
       setMine(m);
+      attendanceApi.corrections().then(setCorrections).catch(() => undefined);
       const usable = t.places.filter((p) => p.hasLocation);
       if (usable.length === 1) setPlaceKey(usable[0].projectId ?? 'office');
     } catch (e) {
@@ -94,6 +99,20 @@ export function AttendanceScreen({ navigation }: Props) {
       setError(e instanceof ApiError || e instanceof CaptureError ? e.message : 'Something went wrong. Check GPS and network and try again.');
     }
     setStep('');
+  };
+
+  const askCorrection = async () => {
+    if (!fix) return;
+    setFixError('');
+    if (fix.reason.trim().length < 3) return setFixError('Give a reason');
+    try {
+      await attendanceApi.requestCorrection({ attendanceId: fix.id, checkIn: fix.in, checkOut: fix.out, reason: fix.reason.trim() });
+      setFix(null);
+      setMessage('Correction request sent for approval.');
+      await load();
+    } catch (e) {
+      setFixError(e instanceof ApiError ? [e.message, ...e.details.map((d) => d.message)].join(' - ') : 'Something went wrong');
+    }
   };
 
   if (!today) return <AppScreen title="Attendance" onBack={() => navigation.navigate('Dashboard')}>{loadError ? <ErrorState message={loadError} onRetry={load} /> : <ActivityIndicator />}</AppScreen>;
@@ -145,13 +164,30 @@ export function AttendanceScreen({ navigation }: Props) {
 
       {mine ? (
         <>
-          <Text style={styles.h2}>This month</Text>
+          <View style={styles.between}><Text style={styles.h2}>This month</Text><Button title="Calendar" variant="ghost" onPress={() => navigation.navigate('AttendanceCalendar')} testID="att-open-calendar" /></View>
           <Text style={styles.text} testID="att-month">{mine.daysPresent} day{mine.daysPresent === 1 ? '' : 's'} present · {hm(mine.totalMinutes)} worked</Text>
-          {simple ? null : mine.records.map((r) => (
+          {mine.records.map((r) => (
             <View key={r.id} style={styles.row} testID={`att-rec-${r.id}`}>
               <Text style={styles.text}>{formatDate(r.date)} · {r.checkIn.time} – {r.checkOut?.time ?? 'now'} · {hm(r.workedMinutes)}</Text>
               <Text style={styles.muted}>{r.project ? r.project.name : 'Office'}{r.flags.length ? ` · ${r.flags.map((f) => FLAG_LABEL[f] ?? f).join(', ')}` : ''}</Text>
+              {r.history?.map((h, i) => <Text key={i} style={styles.muted}>Was {h.checkIn} – {h.checkOut ?? '—'} · changed {formatDate(h.at.slice(0, 10))}: {h.reason}</Text>)}
+              {r.status !== 'open' && !corrections.some((c) => c.attendanceId === r.id && c.status === 'pending') ? <Button title="Ask to correct" variant="ghost" onPress={() => { setFix({ id: r.id, in: r.checkIn.time, out: r.checkOut?.time ?? '18:00', reason: '' }); setFixError(''); }} testID={`att-fix-${r.id}`} /> : null}
+              {fix?.id === r.id ? (
+                <View style={styles.card} testID="att-fix">
+                  <View style={styles.between}>
+                    <View style={styles.half}><TextField label="In (HH:MM)" value={fix.in} onChangeText={(v) => setFix({ ...fix, in: v })} testID="att-fix-in" /></View>
+                    <View style={styles.half}><TextField label="Out (HH:MM)" value={fix.out} onChangeText={(v) => setFix({ ...fix, out: v })} testID="att-fix-out" /></View>
+                  </View>
+                  <TextField label="Why" value={fix.reason} onChangeText={(v) => setFix({ ...fix, reason: v })} placeholder="e.g. forgot to check out, left at 6" testID="att-fix-reason" />
+                  {fixError ? <ErrorBanner message={fixError} testID="att-fix-error" /> : null}
+                  <View style={styles.between}><Button title="Send for approval" onPress={askCorrection} testID="att-fix-send" /><Button title="Cancel" variant="ghost" onPress={() => setFix(null)} /></View>
+                </View>
+              ) : null}
             </View>
+          ))}
+          {corrections.length ? <Text style={styles.h2}>Correction requests</Text> : null}
+          {corrections.map((c) => (
+            <Text key={c.id} style={styles.muted} testID={`att-corr-${c.number}`}>{c.number} · {formatDate(c.date)} · {c.proposed.checkIn} – {c.proposed.checkOut} · {c.status}{c.reviewComment ? ` (${c.reviewComment})` : ''}</Text>
           ))}
         </>
       ) : null}
@@ -171,4 +207,6 @@ const styles = StyleSheet.create({
   fill: { height: 8, backgroundColor: colors.primary },
   done: { backgroundColor: colors.success },
   self: { alignSelf: 'flex-start' },
+  between: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center', flexWrap: 'wrap' },
+  half: { flex: 1, minWidth: 120 },
 });

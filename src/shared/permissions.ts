@@ -36,7 +36,7 @@ export const hasPayroll = (org: Organization | null | undefined) => org?.feature
 
 // Approvals screen: approvers, approval admins, purchasers (first level of the default chain, Q10) and
 // accounts (last level of the default expense chain, Q12).
-export const canSeeApprovals = (user: User | null | undefined) => [PERMS.APPROVAL_ACT, PERMS.APPROVAL_MANAGE, PERMS.PURCHASE_MANAGE].some((p) => can(user, p)) || user?.role === 'accounts';
+export const canSeeApprovals = (user: User | null | undefined) => [PERMS.APPROVAL_ACT, PERMS.APPROVAL_MANAGE, PERMS.PURCHASE_MANAGE].some((p) => can(user, p)) || user?.role === 'accounts' || user?.role === 'hr';
 
 export const canEditBoq = (user: User | null | undefined) => can(user, PERMS.BOQ_EDIT) || can(user, PERMS.PROJECT_MANAGE);
 

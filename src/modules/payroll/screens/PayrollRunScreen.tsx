@@ -13,15 +13,17 @@ import { StatusChip } from '../../../shared/ui/StatusChip';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { colors, radius, spacing } from '../../../shared/designSystem';
-import { hours, payrollApi, type Line, type Run } from '../payrollApi';
+import { hours, payrollApi, type Allocation, type Line, type Run } from '../payrollApi';
 import { BRAND } from '../../../shared/brand';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PayrollRun'>;
-const COLS = [['Name', 170], ['Days', 50], ['Hours', 60], ['OT h', 50], ['Basic', 90], ['OT', 70], ['Allow.', 70], ['Adj.', 70], ['Gross', 90], ['Advance', 80], ['Other', 70], ['Net', 90]] as const;
+const COLS = [['Name', 170], ['Days', 50], ['Leave', 50], ['Hours', 60], ['OT h', 50], ['Basic', 90], ['OT', 70], ['Allow.', 70], ['Earnings', 80], ['Adj.', 70], ['Gross', 90], ['Advance', 80], ['Deductions', 90], ['Other', 70], ['Net', 90]] as const;
+const NET = COLS.length - 1;
 
 export function PayrollRunScreen({ navigation, route }: Props) {
   const { id } = route.params;
   const [run, setRun] = useState<Run | null>(null);
+  const [allocations, setAllocations] = useState<Allocation[]>([]);
   const [edit, setEdit] = useState<Line | null>(null);
   const [form, setForm] = useState({ adjustment: '0', advanceDeduction: '0', otherDeduction: '0', note: '' });
   const [reason, setReason] = useState('');
@@ -32,7 +34,9 @@ export function PayrollRunScreen({ navigation, route }: Props) {
   const load = useCallback(async () => {
     setLoadError('');
     try {
-      setRun(await payrollApi.run(id));
+      const r = await payrollApi.run(id);
+      setRun(r);
+      setAllocations(r.status === 'finalized' ? await payrollApi.allocations(id) : []);
     } catch (e) {
       setLoadError(e instanceof ApiError ? e.message : 'Could not load');
     }
@@ -44,7 +48,7 @@ export function PayrollRunScreen({ navigation, route }: Props) {
     setBusy(key);
     try {
       const r = await fn();
-      if (r) setRun(r);
+      if (r) { setRun(r); setAllocations(r.status === 'finalized' ? await payrollApi.allocations(id) : []); }
     } catch (e) {
       setError(e instanceof ApiError ? [e.message, ...e.details.map((d) => d.message)].join(' - ') : 'Something went wrong');
     }
@@ -88,10 +92,10 @@ export function PayrollRunScreen({ navigation, route }: Props) {
         <View>
           <View style={[styles.tr, styles.head]}>{COLS.map(([h, w]) => <Text key={h} style={[styles.th, { width: w }]}>{h}</Text>)}</View>
           {run.lines.map((l) => {
-            const v = [l.name, l.daysPresent, hours(l.workedMinutes), hours(l.otMinutes), formatMoney(l.basePay), formatMoney(l.otPay), formatMoney(l.allowance), formatMoney(l.adjustment), formatMoney(l.gross), formatMoney(l.advanceDeduction), formatMoney(l.otherDeduction), formatMoney(l.net)];
+            const v = [l.name, l.daysPresent, l.leaveDays ?? 0, hours(l.netMinutes ?? l.workedMinutes), hours(l.otMinutes), formatMoney(l.basePay), formatMoney(l.otPay), formatMoney(l.allowance), formatMoney(l.headEarnings ?? 0), formatMoney(l.adjustment), formatMoney(l.gross), formatMoney(l.advanceDeduction), formatMoney(l.headDeductions ?? 0), formatMoney(l.otherDeduction), formatMoney(l.net)];
             return (
               <Pressable key={l.id} onPress={() => draft && openEdit(l)} style={[styles.tr, edit?.id === l.id && styles.sel]} testID={`payroll-line-${l.name}`}>
-                {v.map((x, i) => <Text key={COLS[i][0]} style={[styles.td, { width: COLS[i][1] }, i > 0 && styles.num, i === 11 && styles.bold]}>{x}</Text>)}
+                {v.map((x, i) => <Text key={COLS[i][0]} style={[styles.td, { width: COLS[i][1] }, i > 0 && styles.num, i === NET && styles.bold]}>{x}</Text>)}
               </Pressable>
             );
           })}
@@ -102,7 +106,7 @@ export function PayrollRunScreen({ navigation, route }: Props) {
       {edit ? (
         <View style={styles.box} testID="payroll-edit">
           <Text style={styles.title}>{edit.name}</Text>
-          <Text style={styles.muted}>Advance outstanding {formatMoney(edit.advanceOutstanding)}</Text>
+          <Text style={styles.muted}>Advance outstanding {formatMoney(edit.advanceOutstanding)}{edit.heads?.length ? ` · ${edit.heads.map((h) => `${h.name} ${h.kind === 'deduction' ? '−' : '+'}${formatMoney(h.amount)}`).join(', ')}` : ''}</Text>
           <View style={styles.row}>
             <View style={styles.cell}><TextField label="Adjustment ₹ (+ bonus / − other)" value={form.adjustment} onChangeText={(v) => setForm({ ...form, adjustment: v })} testID="pl-adjustment" /></View>
             <View style={styles.cell}><TextField label="Advance to recover ₹" value={form.advanceDeduction} onChangeText={(v) => setForm({ ...form, advanceDeduction: v })} testID="pl-advance" /></View>
@@ -123,6 +127,13 @@ export function PayrollRunScreen({ navigation, route }: Props) {
         <Button title="Download Excel" variant="outline" onPress={() => download('excel')} loading={busy === 'excel'} testID="payroll-excel" />
         {!draft ? <Button title="Download for Tally (XML)" variant="outline" onPress={() => download('tally')} loading={busy === 'tally'} testID="payroll-tally" /> : null}
       </View>
+      {!draft ? (
+        <View style={styles.box} testID="payroll-allocations">
+          <Text style={styles.title}>Salary charged to projects</Text>
+          {allocations.length === 0 ? <Text style={styles.muted}>Nothing charged: no project attendance or split this month (manual allocation).</Text> : null}
+          {allocations.map((a) => <Text key={a.id} style={styles.muted} testID={`payroll-alloc-${a.project?.code ?? 'none'}`}>{a.project ? `${a.project.code} ${a.project.name}` : '—'} · {a.description} · {formatMoney(a.amount)}</Text>)}
+        </View>
+      ) : null}
       {!draft ? (
         <View style={styles.box}>
           <Text style={styles.muted}>Finalized payrolls are locked; staff can see their payslips. To change something, reopen it with a reason.</Text>

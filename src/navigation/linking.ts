@@ -65,6 +65,7 @@ export const linking: LinkingOptions<RootStackParamList> = {
       Attendance: 'app/attendance',
       TeamAttendance: 'app/attendance/team',
       AttendanceReport: 'app/attendance/report',
+      AttendanceCalendar: 'app/attendance/calendar',
       Payroll: 'app/payroll',
       PayrollRun: 'app/payroll/:id',
       PayrollPeople: 'app/payroll-people',

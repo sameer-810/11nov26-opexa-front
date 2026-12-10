@@ -16,16 +16,19 @@ import { approvalApi } from '../../approval/api/approvalApi';
 import { departmentApi } from '../../department/departmentApi';
 import { attendanceApi } from '../api/attendanceApi';
 import { hm, type AttendanceReport, type MusterCode, type ReportFilters } from '../types';
+import { openPrint } from '../../invoice/invoiceApi';
 import { BRAND } from '../../../shared/brand';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'AttendanceReport'>;
 type Option = { value: string; label: string };
 const ALL = '';
-const CODE_COLOR: Record<MusterCode, string> = { P: '#166534', L: '#B45309', A: colors.danger, W: colors.textMuted };
+const CODE_COLOR: Record<MusterCode, string> = { P: '#166534', L: '#B45309', A: colors.danger, W: colors.textMuted, H: colors.primary, LV: '#6D28D9', '': colors.textMuted };
+const monthStart = () => `${todayLocal().slice(0, 8)}01`;
+const lastMonth = () => { const d = new Date(`${monthStart()}T12:00:00`); d.setMonth(d.getMonth() - 1); const m = d.toISOString().slice(0, 7); const end = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); return { from: `${m}-01`, to: `${m}-${String(end).padStart(2, '0')}` }; };
 
 // 1H: attendance by date range, employee, site and department, with the daily muster and an Excel download.
 export function AttendanceReportScreen({ navigation }: Props) {
-  const [f, setF] = useState({ from: `${todayLocal().slice(0, 8)}01`, to: todayLocal(), projectId: ALL, departmentId: ALL, userId: ALL, lateAfter: '09:30' });
+  const [f, setF] = useState({ from: `${todayLocal().slice(0, 8)}01`, to: todayLocal(), projectId: ALL, departmentId: ALL, userId: ALL, designation: '', lateAfter: '09:30' });
   const [applied, setApplied] = useState(f);
   const [options, setOptions] = useState<{ projects: Option[]; departments: Option[]; people: Option[] }>({ projects: [], departments: [], people: [] });
   const [data, setData] = useState<AttendanceReport | null>(null);
@@ -37,7 +40,7 @@ export function AttendanceReportScreen({ navigation }: Props) {
       .then(([p, d, u]) => setOptions({ projects: p.map((x) => ({ value: x.id, label: x.code })), departments: d.map((x) => ({ value: x.id, label: x.name })), people: u.map((x) => ({ value: x.id, label: x.name })) }))
       .catch((e: unknown) => setProblem(errText(e)));
   }, []);
-  const filters = useCallback((): ReportFilters => ({ from: applied.from, to: applied.to, projectId: applied.projectId || undefined, departmentId: applied.departmentId || undefined, userId: applied.userId || undefined, lateAfter: applied.lateAfter || undefined }), [applied]);
+  const filters = useCallback((): ReportFilters => ({ from: applied.from, to: applied.to, projectId: applied.projectId || undefined, departmentId: applied.departmentId || undefined, userId: applied.userId || undefined, designation: applied.designation.trim() || undefined, lateAfter: applied.lateAfter || undefined }), [applied]);
   const load = useCallback(async () => {
     setProblem(''); setBusy('load');
     try { setData(await attendanceApi.report(filters())); } catch (e) { setProblem(errText(e)); } finally { setBusy(''); }
@@ -47,16 +50,25 @@ export function AttendanceReportScreen({ navigation }: Props) {
     setBusy('xlsx');
     try { if (!saveBlob(await attendanceApi.reportExcel(filters()), `${BRAND.filePrefix}-attendance-${applied.from}-to-${applied.to}.xlsx`)) setProblem('Open this on the web to download the Excel file.'); } catch (e) { setProblem(errText(e)); } finally { setBusy(''); }
   };
+  const print = async () => {
+    setBusy('print');
+    try { await openPrint((await attendanceApi.reportPrintLink(filters())).url); } catch (e) { setProblem(errText(e)); } finally { setBusy(''); }
+  };
   const set = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
   const all = (label: string, rest: Option[]) => [{ value: ALL, label }, ...rest];
 
   return (
-    <AppScreen title="Attendance report" onBack={() => navigation.navigate('TeamAttendance')} right={<Button title="Excel" variant="outline" onPress={() => void download()} loading={busy === 'xlsx'} testID="ar-excel" />} testID="attendance-report-screen">
+    <AppScreen title="Attendance report" onBack={() => navigation.navigate('TeamAttendance')} right={<View style={s.row}><Button title="Print / PDF" variant="outline" onPress={() => void print()} loading={busy === 'print'} testID="ar-print" /><Button title="Excel" variant="outline" onPress={() => void download()} loading={busy === 'xlsx'} testID="ar-excel" /></View>} testID="attendance-report-screen">
       <View style={s.form}>
         <View style={s.row}>
           <View style={s.cell}><TextField label="From (YYYY-MM-DD)" value={f.from} onChangeText={set('from')} testID="ar-from" /></View>
           <View style={s.cell}><TextField label="To (YYYY-MM-DD)" value={f.to} onChangeText={set('to')} testID="ar-to" /></View>
           <View style={s.cell}><TextField label="Late after (HH:MM)" value={f.lateAfter} onChangeText={set('lateAfter')} testID="ar-late" /></View>
+          <View style={s.cell}><TextField label="Designation" value={f.designation} onChangeText={set('designation')} placeholder="Any" testID="ar-designation" /></View>
+        </View>
+        <View style={s.row}>
+          <Button title="This month" variant="ghost" onPress={() => setF((x) => ({ ...x, from: monthStart(), to: todayLocal() }))} testID="ar-this-month" />
+          <Button title="Last month" variant="ghost" onPress={() => setF((x) => ({ ...x, ...lastMonth() }))} testID="ar-last-month" />
         </View>
         <ChoiceChips label="Site" value={f.projectId} onChange={set('projectId')} options={all('All', [{ value: 'office', label: 'Office' }, ...options.projects])} testID="ar-project" />
         <ChoiceChips label="Department" value={f.departmentId} onChange={set('departmentId')} options={all('All', options.departments)} testID="ar-department" />
@@ -73,14 +85,14 @@ export function AttendanceReportScreen({ navigation }: Props) {
           <View style={s.list}>
             {data.rows.map((r) => (
               <View key={r.user.id} style={s.card} testID={`ar-row-${r.user.id}`}>
-                <Text style={s.title}>{r.user.name}{r.user.department ? ` · ${r.user.department}` : ''}</Text>
+                <Text style={s.title}>{r.user.name}{r.user.designation ? ` · ${r.user.designation}` : ''}{r.user.department ? ` · ${r.user.department}` : ''}</Text>
                 <Text style={s.muted}>
-                  Present {r.daysPresent} · Absent {r.daysAbsent} · Late {r.lateDays} · {hm(r.totalMinutes)} · Outside-area check-ins {r.outsideAttempts} · Left before check-out {r.checkoutOutside} · Corrections {r.corrections}
+                  Present {r.daysPresent} · Leave {r.leaveDays ?? 0} · Absent {r.daysAbsent} · Late {r.lateDays} · {hm(r.totalMinutes)} · Outside-area check-ins {r.outsideAttempts} · Left before check-out {r.checkoutOutside} · Corrections {r.corrections}
                 </Text>
               </View>
             ))}
           </View>
-          <Text style={s.title}>Daily muster (P present, L late, A absent, W weekly off)</Text>
+          <Text style={s.title}>Daily muster (P present, L late, A absent, W weekly off, H holiday, LV leave)</Text>
           <ScrollView horizontal testID="ar-muster">
             <View>
               <View style={styles.line}>
@@ -90,7 +102,7 @@ export function AttendanceReportScreen({ navigation }: Props) {
               {data.muster.map((m) => (
                 <View key={m.userId} style={styles.line} testID={`ar-muster-${m.userId}`}>
                   <Text style={styles.name}>{m.name}</Text>
-                  {m.cells.map((c) => <Text key={c.date} style={[styles.cell, { color: CODE_COLOR[c.code] }]}>{c.code}</Text>)}
+                  {m.cells.map((c) => <Text key={c.date} style={[styles.cell, { color: CODE_COLOR[c.code] }]}>{c.code || '·'}</Text>)}
                 </View>
               ))}
             </View>

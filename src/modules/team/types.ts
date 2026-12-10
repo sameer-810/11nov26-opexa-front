@@ -5,7 +5,8 @@ export type PermissionInfo = { key: string; group: string; label: string };
 export type TeamMeta = { roles: Exclude<Role, 'owner'>[]; roleDefaults: Record<Role, string[]>; permissions: PermissionInfo[] };
 
 export type NewMemberInput = { name: string; email: string; phone: string; role: Exclude<Role, 'owner'> | ''; password: string; subcontractorId?: string };
-export type MemberUpdate = Partial<{ name: string; phone: string; role: Role; permissions: string[]; isActive: boolean; departmentId: string | null; subcontractorId: string | null }>;
+export type MemberUpdate = Partial<{ name: string; phone: string; role: Role; permissions: string[]; isActive: boolean; departmentId: string | null; subcontractorId: string | null; employee: { designation?: string; joiningDate?: string | null; address?: string; reportingManagerId?: string | null } }>;
+export type EmployeeDoc = { id: string; label: string | null; name: string; contentType: string; size: number; uploadedAt: string };
 
 // Phase 2 access: the projects and sites a person works on.
 export type AssignmentSite = { id: string; code: string; name: string };

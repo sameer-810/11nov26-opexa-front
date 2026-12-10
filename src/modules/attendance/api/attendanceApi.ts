@@ -1,5 +1,5 @@
 import { api, apiBlob } from '../../../shared/api/apiClient';
-import type { AttendanceRecord, AttendanceReport, Mine, Office, ReportFilters, TeamDay, TeamMonth, Today } from '../types';
+import type { AttendanceRecord, AttendanceReport, Calendar, Correction, CorrectionInput, Leave, LeaveType, Mine, Office, ReportFilters, TeamDay, TeamMonth, Today } from '../types';
 
 export type PunchInput = { place: 'project' | 'office'; projectId?: string | null; siteId?: string | null; lat: number; lng: number; accuracy: number; mocked: boolean };
 
@@ -31,6 +31,13 @@ export const attendanceApi = {
   teamMonth: (month: string) => api<TeamMonth>(`/attendance/team?month=${month}`),
   correct: (id: string, body: { checkIn: string; checkOut: string; reason: string }) => api<AttendanceRecord>(`/attendance/${id}/correct`, { method: 'POST', body }),
   manual: (body: { userId: string; place: 'project' | 'office'; projectId?: string; date: string; checkIn: string; checkOut: string; reason: string }) => api<AttendanceRecord>('/attendance/manual', { method: 'POST', body }),
+  reportPrintLink: (f: ReportFilters) => api<{ url: string }>(`/attendance/report/print-link${reportQs(f)}`),
+  corrections: (q: { status?: string; userId?: string; month?: string } = {}) => api<Correction[]>(`/attendance/corrections${reportQs(q as ReportFilters)}`),
+  requestCorrection: (body: CorrectionInput) => api<Correction>('/attendance/corrections', { method: 'POST', body }),
+  leave: (q: { userId?: string; month?: string } = {}) => api<Leave[]>(`/attendance/leave${reportQs(q as ReportFilters)}`),
+  addLeave: (body: { userId: string; from: string; to: string; type: LeaveType; reason?: string }) => api<Leave>('/attendance/leave', { method: 'POST', body }),
+  cancelLeave: (id: string) => api<Leave>(`/attendance/leave/${id}/cancel`, { method: 'POST' }),
+  calendar: (month: string, userId?: string) => api<Calendar>(`/attendance/calendar?month=${month}${userId ? `&userId=${userId}` : ''}`),
   office: () => api<Office>('/attendance/office'),
   setOffice: (body: { name: string; lat: number; lng: number; radiusM: number }) => api<Office>('/attendance/office', { method: 'PUT', body }),
 };

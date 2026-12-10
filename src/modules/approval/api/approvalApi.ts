@@ -21,7 +21,9 @@ export type LineDecision = { lineId: string; qtyApproved?: number; reject?: bool
 export type ApprovalDetail = PendingApproval & {
   history: HistoryEntry[];
   details: null | {
-    kind: 'requisition' | 'supplier_selection' | 'po_revision' | 'expense' | 'over_receipt' | 'supplier_payment' | 'early_billing' | 'credit_note' | 'local_purchase' | 'closure_exception' | 'boq_variation';
+    kind: 'requisition' | 'supplier_selection' | 'po_revision' | 'expense' | 'over_receipt' | 'supplier_payment' | 'early_billing' | 'credit_note' | 'local_purchase' | 'closure_exception' | 'boq_variation' | 'attendance_correction';
+    // Attendance correction (P6): the times asked for against what was recorded.
+    user?: { id: string; name?: string }; original?: { checkIn: string; checkOut: string | null } | null; proposed?: { checkIn: string; checkOut: string; place: string | null };
     expenseId?: string; number?: string | null; amount?: number; category?: string; date?: string; billNo?: string;
     projectName?: string | null; projectCode?: string | null; employee?: { id: string | null; name: string | null } | null;
     priority?: string; department?: string | null; note?: string; lines?: ApprovalLine[];

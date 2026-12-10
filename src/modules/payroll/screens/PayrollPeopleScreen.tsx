@@ -13,13 +13,17 @@ import { ErrorBanner } from '../../../shared/ui/Banner';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { colors, radius, spacing } from '../../../shared/designSystem';
 import { PAY_TYPE_LABEL, payrollApi, type Employee, type PayType } from '../payrollApi';
+import { projectApi } from '../../project/api/projectApi';
+import type { Project } from '../../project/types';
+import { formatDate } from '../../../shared/format';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PayrollPeople'>;
-const empty = { payType: 'daily' as PayType, rate: '', otRatePerHour: '0', fixedAllowance: '0', employeeCode: '', tallyLedger: '' };
+const empty = { payType: 'daily' as PayType, rate: '', otRatePerHour: '0', fixedAllowance: '0', employeeCode: '', tallyLedger: '', effectiveFrom: '', allocation: '' };
 const today = () => todayLocal();
 
 export function PayrollPeopleScreen({ navigation }: Props) {
   const [rows, setRows] = useState<Employee[] | null>(null);
+  const [projects, setProjects] = useState<Project[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [form, setForm] = useState(empty);
   const [adv, setAdv] = useState({ amount: '', date: today(), note: '' });
@@ -32,6 +36,7 @@ export function PayrollPeopleScreen({ navigation }: Props) {
     setLoadError('');
     try {
       setRows(await payrollApi.employees());
+      projectApi.list().then(setProjects).catch(() => undefined);
     } catch (e) {
       setLoadError(e instanceof ApiError ? e.message : 'Could not load');
     }
@@ -40,7 +45,7 @@ export function PayrollPeopleScreen({ navigation }: Props) {
 
   const open = (e: Employee) => {
     setOpenId(openId === e.user.id ? null : e.user.id);
-    setForm(e.profile ? { payType: e.profile.payType, rate: String(e.profile.rate), otRatePerHour: String(e.profile.otRatePerHour), fixedAllowance: String(e.profile.fixedAllowance), employeeCode: e.profile.employeeCode, tallyLedger: e.profile.tallyLedger } : empty);
+    setForm(e.profile ? { payType: e.profile.payType, rate: String(e.profile.rate), otRatePerHour: String(e.profile.otRatePerHour), fixedAllowance: String(e.profile.fixedAllowance), employeeCode: e.profile.employeeCode, tallyLedger: e.profile.tallyLedger, effectiveFrom: e.profile.effectiveFrom ?? '', allocation: e.profile.allocation.map((a) => `${projects.find((p) => p.id === a.projectId)?.code ?? a.projectId}:${a.pct}`).join(', ') } : empty);
     setAdv({ amount: '', date: today(), note: '' });
     setError('');
     setMessage('');
@@ -53,9 +58,19 @@ export function PayrollPeopleScreen({ navigation }: Props) {
     const allow = parseNumber(form.fixedAllowance);
     if (rate === null || rate < 0) return setError('Enter the pay rate');
     if (ot === null || allow === null) return setError('Enter 0 if there is no overtime rate or allowance');
+    // Allocation is typed as "P-001:60, P-002:40" (project code or id, then the percentage).
+    const allocation: { projectId: string; pct: number }[] = [];
+    for (const part of form.allocation.split(',').map((x) => x.trim()).filter(Boolean)) {
+      const [code, pctText] = part.split(':').map((x) => x.trim());
+      const project = projects.find((p) => p.code === code || p.id === code);
+      const pct = parseNumber(pctText ?? '');
+      if (!project || pct === null) return setError(`Allocation "${part}" should be like P-001:60`);
+      allocation.push({ projectId: project.id, pct });
+    }
+    if (allocation.reduce((s, a) => s + a.pct, 0) > 100) return setError('Allocation adds up to more than 100%');
     setBusy('save');
     try {
-      await payrollApi.setProfile(userId, { payType: form.payType, rate, otRatePerHour: ot, fixedAllowance: allow, employeeCode: form.employeeCode.trim() || undefined, tallyLedger: form.tallyLedger.trim() || undefined });
+      await payrollApi.setProfile(userId, { payType: form.payType, rate, otRatePerHour: ot, fixedAllowance: allow, employeeCode: form.employeeCode.trim() || undefined, tallyLedger: form.tallyLedger.trim() || undefined, effectiveFrom: form.effectiveFrom.trim() || undefined, allocation });
       setMessage('Pay details saved.');
       await load();
     } catch (e) {
@@ -107,7 +122,17 @@ export function PayrollPeopleScreen({ navigation }: Props) {
                 <View style={styles.cell}><TextField label="Employee code (optional)" value={form.employeeCode} onChangeText={(v) => setForm({ ...form, employeeCode: v })} testID="pp-code" /></View>
                 <View style={styles.cell}><TextField label="Tally ledger name (optional)" value={form.tallyLedger} onChangeText={(v) => setForm({ ...form, tallyLedger: v })} placeholder={e.user.name} testID="pp-ledger" /></View>
               </View>
+              <View style={styles.row}>
+                <View style={styles.cell}><TextField label="Effective from (YYYY-MM-DD, blank = today)" value={form.effectiveFrom} onChangeText={(v) => setForm({ ...form, effectiveFrom: v })} testID="pp-effective" /></View>
+                <View style={styles.cell}><TextField label="Salary split by project, e.g. P-001:60, P-002:40" value={form.allocation} onChangeText={(v) => setForm({ ...form, allocation: v })} placeholder="Blank = by attendance" testID="pp-allocation" /></View>
+              </View>
               <Button title="Save pay details" onPress={() => save(e.user.id)} loading={busy === 'save'} testID="pp-save" style={styles.self} />
+              {e.profile?.history.length ? (
+                <View testID="pp-history">
+                  <Text style={styles.sub}>Salary versions</Text>
+                  {[...e.profile.history].reverse().map((h, i) => <Text key={i} style={styles.muted}>From {formatDate(h.effectiveFrom)}: {PAY_TYPE_LABEL[h.payType]} {formatMoney(h.rate)}{h.otRatePerHour ? ` · OT ${formatMoney(h.otRatePerHour)}/h` : ''}{h.fixedAllowance ? ` · allowance ${formatMoney(h.fixedAllowance)}` : ''}</Text>)}
+                </View>
+              ) : null}
               <Text style={styles.sub}>Give an advance</Text>
               <View style={styles.row}>
                 <View style={styles.cell}><TextField label="Amount ₹" value={adv.amount} onChangeText={(v) => setAdv({ ...adv, amount: v })} testID="pp-adv-amount" /></View>
