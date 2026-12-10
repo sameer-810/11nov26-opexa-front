@@ -46,7 +46,7 @@ describe('Phase 3 - Projects (owner)', () => {
     await fireEvent.changeText(screen.getByTestId('bi-rate'), '52,000');
     await fireEvent.press(screen.getByTestId('bi-save'));
     expect(await screen.findByTestId('boq-row-1')).toBeTruthy();
-    expect(screen.getByTestId('boq-total')).toHaveTextContent(/4,16,000/);
+    expect(screen.getByTestId('boq-total-amount')).toHaveTextContent(/4,16,000/);
   });
 
   test('BOQ item form validates and shows a duplicate S.No error', async () => {

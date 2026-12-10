@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
@@ -12,13 +12,31 @@ import { TextField } from '../../../shared/ui/TextField';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { ErrorState } from '../../../shared/ui/ErrorState';
+import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { colors, radius, spacing } from '../../../shared/designSystem';
 import { hours, payrollApi, type Allocation, type Line, type Run } from '../payrollApi';
 import { BRAND } from '../../../shared/brand';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PayrollRun'>;
-const COLS = [['Name', 170], ['Days', 50], ['Leave', 50], ['Hours', 60], ['OT h', 50], ['Basic', 90], ['OT', 70], ['Allow.', 70], ['Earnings', 80], ['Adj.', 70], ['Gross', 90], ['Advance', 80], ['Deductions', 90], ['Other', 70], ['Net', 90]] as const;
-const NET = COLS.length - 1;
+const money = (f: (l: Line) => number): Pick<Column<Line>, 'align' | 'render' | 'sort' | 'total'> => ({ align: 'right', render: (l) => formatMoney(f(l)), sort: f, total: (rows) => formatMoney(rows.reduce((a, l) => a + f(l), 0)) });
+const num = (f: (l: Line) => number): Pick<Column<Line>, 'align' | 'render' | 'sort'> => ({ align: 'right', render: (l) => String(f(l)), sort: f });
+const LINE_COLS: Column<Line>[] = [
+  { key: 'name', label: 'Name', width: 170, render: (l) => l.name, sort: (l) => l.name, search: (l) => l.name },
+  { key: 'days', label: 'Days', width: 60, ...num((l) => l.daysPresent) },
+  { key: 'leave', label: 'Leave', width: 60, ...num((l) => l.leaveDays ?? 0) },
+  { key: 'hours', label: 'Hours', width: 70, ...num((l) => hours(l.netMinutes ?? l.workedMinutes)) },
+  { key: 'ot', label: 'OT h', width: 60, ...num((l) => hours(l.otMinutes)) },
+  { key: 'basic', label: 'Basic', width: 100, ...money((l) => l.basePay) },
+  { key: 'otPay', label: 'OT', width: 80, ...money((l) => l.otPay) },
+  { key: 'allowance', label: 'Allow.', width: 80, ...money((l) => l.allowance) },
+  { key: 'earnings', label: 'Earnings', width: 90, ...money((l) => l.headEarnings ?? 0) },
+  { key: 'adj', label: 'Adj.', width: 80, ...money((l) => l.adjustment) },
+  { key: 'gross', label: 'Gross', width: 100, ...money((l) => l.gross) },
+  { key: 'advance', label: 'Advance', width: 90, ...money((l) => l.advanceDeduction) },
+  { key: 'deductions', label: 'Deductions', width: 100, ...money((l) => l.headDeductions ?? 0) },
+  { key: 'other', label: 'Other', width: 80, ...money((l) => l.otherDeduction) },
+  { key: 'net', label: 'Net', width: 100, ...money((l) => l.net), textStyle: () => styles.bold },
+];
 
 export function PayrollRunScreen({ navigation, route }: Props) {
   const { id } = route.params;
@@ -88,19 +106,16 @@ export function PayrollRunScreen({ navigation, route }: Props) {
       {run.reopenReason && draft ? <Text style={styles.warn}>Reopened: {run.reopenReason}</Text> : null}
       {flagged.length ? <Text style={styles.warn} testID="payroll-flagged">Check attendance first: {flagged.map((l) => `${l.name} (${l.flaggedDays} day${l.flaggedDays === 1 ? '' : 's'})`).join(', ')} had missed check-outs or corrections.</Text> : null}
 
-      <ScrollView horizontal>
-        <View>
-          <View style={[styles.tr, styles.head]}>{COLS.map(([h, w]) => <Text key={h} style={[styles.th, { width: w }]}>{h}</Text>)}</View>
-          {run.lines.map((l) => {
-            const v = [l.name, l.daysPresent, l.leaveDays ?? 0, hours(l.netMinutes ?? l.workedMinutes), hours(l.otMinutes), formatMoney(l.basePay), formatMoney(l.otPay), formatMoney(l.allowance), formatMoney(l.headEarnings ?? 0), formatMoney(l.adjustment), formatMoney(l.gross), formatMoney(l.advanceDeduction), formatMoney(l.headDeductions ?? 0), formatMoney(l.otherDeduction), formatMoney(l.net)];
-            return (
-              <Pressable key={l.id} onPress={() => draft && openEdit(l)} style={[styles.tr, edit?.id === l.id && styles.sel]} testID={`payroll-line-${l.name}`}>
-                {v.map((x, i) => <Text key={COLS[i][0]} style={[styles.td, { width: COLS[i][1] }, i > 0 && styles.num, i === NET && styles.bold]}>{x}</Text>)}
-              </Pressable>
-            );
-          })}
-        </View>
-      </ScrollView>
+      <DataTable
+        columns={LINE_COLS}
+        rows={run.lines}
+        keyOf={(l) => l.id}
+        testID="payroll-lines"
+        serial
+        rowTestID={(l) => `payroll-line-${l.name}`}
+        onRowPress={draft ? openEdit : undefined}
+        rowStyle={(l) => (edit?.id === l.id ? styles.sel : undefined)}
+      />
       {draft ? <Text style={styles.muted}>Tap a person to add a bonus/adjustment or change deductions.</Text> : null}
 
       {edit ? (
@@ -153,12 +168,7 @@ const styles = StyleSheet.create({
   warn: { fontSize: 13, color: '#B45309', fontWeight: '600' },
   box: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
   title: { fontSize: 16, fontWeight: '700', color: colors.text },
-  tr: { flexDirection: 'row', borderBottomWidth: 1, borderColor: colors.border },
   sel: { backgroundColor: '#EEF4FF' },
-  head: { backgroundColor: colors.surfaceAlt },
-  th: { padding: 8, fontSize: 12, fontWeight: '700', color: colors.textMuted },
-  td: { padding: 8, fontSize: 14, color: colors.text },
-  num: { textAlign: 'right' },
   bold: { fontWeight: '800' },
   self: { alignSelf: 'flex-start' },
 });

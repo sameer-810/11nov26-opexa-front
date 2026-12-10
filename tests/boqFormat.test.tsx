@@ -61,7 +61,7 @@ describe('Q18 - BOQ format choice', () => {
     expect(boqMock.itemBodies[0]).toMatchObject({ supplyRate: 40000, installationRate: 2500 });
     expect(boqMock.itemBodies[0]).not.toHaveProperty('rate');
     expect(headers()).toEqual(expect.arrayContaining(['boq-col-supplyRate', 'boq-col-installationRate', 'boq-col-supplyAmount']));
-    expect(screen.getByTestId('boq-total')).toHaveTextContent(/4,25,000/);
+    expect(screen.getByTestId('boq-total-amount')).toHaveTextContent(/4,25,000/);
     expect(screen.getByTestId('boq-total-supplyAmount')).toHaveTextContent(/4,00,000/);
     expect(screen.getByTestId('boq-total-installationAmount')).toHaveTextContent(/25,000/);
   });
@@ -140,13 +140,13 @@ describe('Q19 - BOQ columns', () => {
     ];
     await render(<BoqTable columns={columns} lines={[{ id: 'a', projectId: 'p', serialNo: '1', description: 'AHU', unit: 'Nos', quantity: 2, rate: 160000, amount: 320000, supplyAmount: 300000, installationAmount: 20000, overBoq: true, overBoqQty: 1, approvedQty: 3 }]} />);
     expect(screen.getByTestId('boq-cards')).toBeTruthy();
-    expect(screen.queryByTestId('boq-table')).toBeNull();
+    expect(screen.queryByTestId('boq')).toBeNull();
     const card = within(screen.getByTestId('boq-row-1'));
     expect(card.getByText('AHU')).toBeTruthy();
     expect(card.getByText('Install amt')).toBeTruthy();
     expect(card.queryByText('UOM')).toBeNull();
     expect(screen.getByTestId('boq-over-1')).toHaveTextContent('Over BOQ by 1 Nos');
-    expect(screen.getByTestId('boq-total')).toHaveTextContent(/3,20,000/);
+    expect(screen.getByTestId('boq-total-amount')).toHaveTextContent(/3,20,000/);
     RN.Dimensions.set({ window: wide, screen: wide });
   });
 });

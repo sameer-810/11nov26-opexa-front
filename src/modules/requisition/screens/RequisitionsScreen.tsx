@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
@@ -12,17 +12,35 @@ import { Button } from '../../../shared/ui/Button';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { EmptyState } from '../../../shared/ui/EmptyState';
-import { colors, radius, spacing } from '../../../shared/designSystem';
+import { TextField } from '../../../shared/ui/TextField';
+import { DataTable, type Column } from '../../../shared/ui/DataTable';
+import { colors, spacing } from '../../../shared/designSystem';
 import { requisitionApi } from '../api/requisitionApi';
 import { REQ_STATUS_LABEL, type Requisition } from '../types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Requisitions'>;
+
+const tone = (r: Requisition) => (r.status === 'open' ? 'info' : r.status === 'pending_approval' ? 'warning' : r.status === 'cancelled' || r.status === 'draft' ? 'neutral' : 'danger');
+const overLines = (r: Requisition) => (
+  <View>{r.lines.filter((l) => l.overBy > 0).map((l) => <Text key={l.id} style={styles.overLine}>S.No {l.serialNo} {l.description}: +{l.overBy} {l.unit}. {l.overrideReason}</Text>)}</View>
+);
+const COLS: Column<Requisition>[] = [
+  { key: 'number', label: 'MR', width: 110, render: (r) => r.number, sort: (r) => r.number, search: (r) => r.number },
+  { key: 'date', label: 'Raised', width: 150, render: (r) => formatDateTime(r.createdAt), sort: (r) => r.createdAt },
+  { key: 'project', label: 'Project', width: 200, render: (r) => `${r.projectCode} � ${r.projectName}`, sort: (r) => r.projectCode, search: (r) => `${r.projectCode} ${r.projectName}` },
+  { key: 'by', label: 'Raised by', width: 140, render: (r) => r.raisedBy.name, sort: (r) => r.raisedBy.name, search: (r) => r.raisedBy.name },
+  { key: 'items', label: 'Items', width: 70, align: 'right', render: (r) => String(r.lines.length), sort: (r) => r.lines.length },
+  { key: 'flags', label: 'Flags', width: 170, render: (r) => <View style={styles.chips}>{r.parentId ? <StatusChip label="Additional" tone="info" /> : null}{r.overBoq ? <StatusChip label="Over BOQ" tone="danger" /> : null}</View> },
+  { key: 'status', label: 'Status', width: 150, render: (r) => <StatusChip label={REQ_STATUS_LABEL[r.status] ?? r.status} tone={tone(r)} />, sort: (r) => r.status },
+  { key: 'over', label: 'Over BOQ lines', width: 320, render: (r) => (r.overBoq ? overLines(r) : '') },
+];
 
 export function RequisitionsScreen({ navigation, route }: Props) {
   const projectId = route.params?.projectId;
   const overBoq = route.params?.overBoq === 'true' || (route.params?.overBoq as unknown) === true;
   const { user } = useAuth();
   const [rows, setRows] = useState<Requisition[] | null>(null);
+  const [q, setQ] = useState('');
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
@@ -59,42 +77,14 @@ export function RequisitionsScreen({ navigation, route }: Props) {
       {error ? <ErrorState message={error} onRetry={load} /> : null}
       {!rows && !error ? <ActivityIndicator /> : null}
       {rows && rows.length === 0 ? <EmptyState title={overBoq ? 'Nothing over the BOQ' : 'No material requests yet'} /> : null}
-      <View style={styles.list}>
-        {rows?.map((r) => {
-          const over = r.lines.filter((l) => l.overBy > 0);
-          return (
-            <Pressable key={r.id} onPress={() => navigation.navigate('RequisitionDetail', { id: r.id })} style={({ pressed }) => [styles.card, pressed && styles.pressed]} testID={`req-${r.number}`}>
-              <View style={styles.top}>
-                <Text style={styles.number}>{r.number}</Text>
-                <View style={styles.chips}>
-                  {r.parentId ? <StatusChip label="Additional" tone="info" /> : null}
-                  {r.overBoq ? <StatusChip label="Over BOQ" tone="danger" /> : null}
-                  <StatusChip label={REQ_STATUS_LABEL[r.status] ?? r.status} tone={r.status === 'open' ? 'info' : r.status === 'pending_approval' ? 'warning' : r.status === 'cancelled' || r.status === 'draft' ? 'neutral' : 'danger'} />
-                </View>
-              </View>
-              <Text style={styles.title}>{r.projectCode} · {r.projectName}</Text>
-              <Text style={styles.muted}>{r.lines.length} item{r.lines.length === 1 ? '' : 's'} · {r.raisedBy.name} · {formatDateTime(r.createdAt)}</Text>
-              {overBoq
-                ? over.map((l) => (
-                    <Text key={l.id} style={styles.overLine}>S.No {l.serialNo} {l.description}: +{l.overBy} {l.unit}. {l.overrideReason}</Text>
-                  ))
-                : null}
-            </Pressable>
-          );
-        })}
-      </View>
+      {rows?.length ? <DataTable columns={COLS} rows={rows} keyOf={(r) => r.id} testID="reqs" serial search={q} rowTestID={(r) => `req-${r.number}`} onRowPress={(r) => navigation.navigate('RequisitionDetail', { id: r.id })}
+        cardExtra={overBoq ? overLines : undefined}
+        toolbar={<TextField label="Search" value={q} onChangeText={setQ} placeholder="MR number, project, raised by" testID="reqs-search" />} /> : null}
     </AppScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  list: { gap: spacing.sm },
-  card: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: 4 },
-  pressed: { backgroundColor: colors.surfaceAlt },
-  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   chips: { flexDirection: 'row', gap: spacing.sm },
-  number: { fontSize: 15, fontWeight: '800', color: colors.primary },
-  title: { fontSize: 16, fontWeight: '700', color: colors.text },
-  muted: { fontSize: 13, color: colors.textMuted },
   overLine: { fontSize: 13, color: colors.danger },
 });

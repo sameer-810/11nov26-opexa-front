@@ -9,13 +9,14 @@ import { Button } from '../../../shared/ui/Button';
 import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { TextField } from '../../../shared/ui/TextField';
+import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { colors, spacing } from '../../../shared/designSystem';
 import { errText, s } from '../../inventory/ui';
 import { projectApi } from '../../project/api/projectApi';
 import { approvalApi } from '../../approval/api/approvalApi';
 import { departmentApi } from '../../department/departmentApi';
 import { attendanceApi } from '../api/attendanceApi';
-import { hm, type AttendanceReport, type MusterCode, type ReportFilters } from '../types';
+import { hm, type AttendanceReport, type MusterCode, type ReportFilters, type ReportRow } from '../types';
 import { openPrint } from '../../invoice/invoiceApi';
 import { BRAND } from '../../../shared/brand';
 
@@ -27,8 +28,19 @@ const monthStart = () => `${todayLocal().slice(0, 8)}01`;
 const lastMonth = () => { const d = new Date(`${monthStart()}T12:00:00`); d.setMonth(d.getMonth() - 1); const m = d.toISOString().slice(0, 7); const end = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); return { from: `${m}-01`, to: `${m}-${String(end).padStart(2, '0')}` }; };
 
 // 1H: attendance by date range, employee, site and department, with the daily muster and an Excel download.
+const n = (label: string, f: (r: ReportRow) => number, width = 70): Column<ReportRow> => ({ key: label, label, width, align: 'right', render: (r) => String(f(r)), sort: f, total: (rows) => String(rows.reduce((a, r) => a + f(r), 0)) });
+const ROW_COLS: Column<ReportRow>[] = [
+  { key: 'name', label: 'Employee', width: 180, render: (r) => r.user.name, sort: (r) => r.user.name, search: (r) => `${r.user.name} ${r.user.designation ?? ''} ${r.user.department ?? ''}` },
+  { key: 'designation', label: 'Designation', width: 130, render: (r) => r.user.designation ?? '�', sort: (r) => r.user.designation ?? '' },
+  { key: 'department', label: 'Department', width: 130, render: (r) => r.user.department ?? '�', sort: (r) => r.user.department ?? '' },
+  n('Present', (r) => r.daysPresent), n('Leave', (r) => r.leaveDays ?? 0), n('Absent', (r) => r.daysAbsent), n('Late', (r) => r.lateDays),
+  { key: 'hours', label: 'Hours', width: 90, align: 'right', render: (r) => hm(r.totalMinutes), sort: (r) => r.totalMinutes, total: (rows) => hm(rows.reduce((a, r) => a + r.totalMinutes, 0)) },
+  n('Outside-area check-ins', (r) => r.outsideAttempts, 120), n('Left before check-out', (r) => r.checkoutOutside, 120), n('Corrections', (r) => r.corrections, 100), n('Missed check-outs', (r) => r.missedCheckouts, 110),
+];
+
 export function AttendanceReportScreen({ navigation }: Props) {
   const [f, setF] = useState({ from: `${todayLocal().slice(0, 8)}01`, to: todayLocal(), projectId: ALL, departmentId: ALL, userId: ALL, designation: '', lateAfter: '09:30' });
+  const [q, setQ] = useState('');
   const [applied, setApplied] = useState(f);
   const [options, setOptions] = useState<{ projects: Option[]; departments: Option[]; people: Option[] }>({ projects: [], departments: [], people: [] });
   const [data, setData] = useState<AttendanceReport | null>(null);
@@ -82,16 +94,8 @@ export function AttendanceReportScreen({ navigation }: Props) {
           <Text style={s.title} testID="ar-totals">
             {data.totals.people} people · {data.totals.daysPresent} days present · {data.totals.lateDays} late · {data.totals.hours} h · {data.totals.outsideAttempts} refused outside the area · {data.totals.corrections} corrected
           </Text>
-          <View style={s.list}>
-            {data.rows.map((r) => (
-              <View key={r.user.id} style={s.card} testID={`ar-row-${r.user.id}`}>
-                <Text style={s.title}>{r.user.name}{r.user.designation ? ` · ${r.user.designation}` : ''}{r.user.department ? ` · ${r.user.department}` : ''}</Text>
-                <Text style={s.muted}>
-                  Present {r.daysPresent} · Leave {r.leaveDays ?? 0} · Absent {r.daysAbsent} · Late {r.lateDays} · {hm(r.totalMinutes)} · Outside-area check-ins {r.outsideAttempts} · Left before check-out {r.checkoutOutside} · Corrections {r.corrections}
-                </Text>
-              </View>
-            ))}
-          </View>
+          <DataTable columns={ROW_COLS} rows={data.rows} keyOf={(r) => r.user.id} testID="ar-rows" serial search={q} rowTestID={(r) => `ar-row-${r.user.id}`}
+            toolbar={<TextField label="Search" value={q} onChangeText={setQ} placeholder="Name, designation, department" testID="ar-search" />} />
           <Text style={s.title}>Daily muster (P present, L late, A absent, W weekly off, H holiday, LV leave)</Text>
           <ScrollView horizontal testID="ar-muster">
             <View>

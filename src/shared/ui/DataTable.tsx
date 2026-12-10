@@ -1,46 +1,147 @@
-import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useMemo, useState, type ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type TextStyle, type ViewStyle } from 'react-native';
 import { colors, radius, spacing } from '../designSystem';
+import { Button } from './Button';
 
-export type Column<T> = { key: string; label: string; width?: number; align?: 'left' | 'right'; render: (row: T) => ReactNode; total?: (rows: T[]) => ReactNode };
-type Props<T> = { columns: Column<T>[]; rows: T[]; keyOf: (row: T) => string; testID?: string; empty?: string; compactBelow?: number };
+export type Column<T> = {
+  key: string;
+  label: string;
+  width?: number;
+  align?: 'left' | 'right';
+  hidden?: boolean;
+  render: (row: T) => ReactNode;
+  // Header tap sorts on this value; omit for an unsortable column.
+  sort?: (row: T) => string | number | null | undefined;
+  // Text matched by the search box; omit for a column that never matches.
+  search?: (row: T) => string | null | undefined;
+  textStyle?: (row: T) => TextStyle | undefined;
+  total?: (rows: T[]) => ReactNode;
+};
+type Props<T> = {
+  columns: Column<T>[];
+  rows: T[];
+  keyOf: (row: T) => string;
+  testID?: string;
+  empty?: string;
+  compactBelow?: number;
+  // S.No column.
+  serial?: boolean;
+  search?: string;
+  toolbar?: ReactNode;
+  onRowPress?: (row: T) => void;
+  rowStyle?: (row: T) => ViewStyle | undefined;
+  rowTestID?: (row: T) => string;
+  footLabel?: string;
+  hasMore?: boolean;
+  onLoadMore?: () => void;
+  loadingMore?: boolean;
+  // Narrow-screen cards: their container testID (defaults to testID) and an extra line per card.
+  cardTestID?: string;
+  cardExtra?: (row: T) => ReactNode;
+};
 
-const text = (v: ReactNode, align?: 'left' | 'right', bold = false) => (typeof v === 'string' || typeof v === 'number' ? <Text style={[st.text, align === 'right' && st.right, bold && st.bold]} numberOfLines={2}>{v}</Text> : v);
+const W = 120;
+const text = (v: ReactNode, align?: 'left' | 'right', bold = false, extra?: TextStyle) =>
+  typeof v === 'string' || typeof v === 'number' ? <Text style={[st.text, align === 'right' && st.right, bold && st.bold, extra]} numberOfLines={2}>{v}</Text> : v;
 
-// Excel-style grid: header row, zebra rows, optional totals; one card per row on narrow screens.
-export function DataTable<T>({ columns, rows, keyOf, testID, empty = 'Nothing to show.', compactBelow = 700 }: Props<T>) {
+// Excel-style grid: header row (tap to sort), zebra rows, optional S.No, search, totals and Load more; one card per
+// row on narrow screens. Screens in Simple Mode should not render it.
+// ponytail: client-side sort and search over the loaded page; server sort when a list outgrows a few pages.
+export function DataTable<T>(p: Props<T>) {
+  const { columns, rows, keyOf, testID, empty = 'Nothing to show.', compactBelow = 700, serial, search, toolbar, onRowPress, rowStyle, rowTestID, footLabel, hasMore, onLoadMore, loadingMore, cardTestID, cardExtra } = p;
   const { width } = useWindowDimensions();
-  if (!rows.length) return <Text style={st.empty} testID={testID ? `${testID}-empty` : undefined}>{empty}</Text>;
+  const [sortKey, setSortKey] = useState('');
+  const [desc, setDesc] = useState(false);
+  const cols = useMemo(() => {
+    const visible = columns.filter((c) => !c.hidden);
+    return serial ? [{ key: '__sno', label: 'S.No', width: 56, render: () => '' } as Column<T>, ...visible] : visible;
+  }, [columns, serial]);
+  const shown = useMemo(() => {
+    const q = search?.trim().toLowerCase();
+    let out = q ? rows.filter((r) => cols.some((c) => (c.search ? c.search(r) ?? '' : typeof c.render(r) === 'string' || typeof c.render(r) === 'number' ? String(c.render(r)) : '').toLowerCase().includes(q))) : rows;
+    const sc = cols.find((c) => c.key === sortKey && c.sort);
+    if (sc && sc.sort) {
+      const f = sc.sort;
+      out = [...out].sort((a, b) => {
+        const x = f(a) ?? '';
+        const y = f(b) ?? '';
+        const r = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y));
+        return desc ? -r : r;
+      });
+    }
+    return out;
+  }, [rows, cols, search, sortKey, desc]);
+  const tap = (c: Column<T>) => {
+    if (!c.sort) return;
+    if (sortKey === c.key) setDesc((d) => !d);
+    else { setSortKey(c.key); setDesc(false); }
+  };
+  const id = (s: string) => (testID ? `${testID}-${s}` : undefined);
+  const rid = (r: T) => (rowTestID ? rowTestID(r) : id(`row-${keyOf(r)}`));
+  const cell = (c: Column<T>, r: T, i: number) => (c.key === '__sno' ? String(i + 1) : c.render(r));
+  const more = hasMore && onLoadMore ? <Button title="Load more" variant="ghost" onPress={onLoadMore} loading={loadingMore} testID={id('more')} /> : null;
+
+  if (!rows.length) return <View style={st.gapCol}>{toolbar}<Text style={st.empty} testID={id('empty')}>{empty}</Text></View>;
+  const totals = cols.some((c) => c.total);
   if (width < compactBelow) {
-    const [first, ...rest] = columns;
+    const [first, ...rest] = cols.filter((c) => c.key !== '__sno');
     return (
-      <View style={st.cards} testID={testID}>
-        {rows.map((r) => (
-          <View key={keyOf(r)} style={st.card} testID={testID ? `${testID}-row-${keyOf(r)}` : undefined}>
-            {text(first.render(r), 'left', true)}
-            {rest.map((c) => <View key={c.key} style={st.pair}><Text style={st.label}>{c.label}</Text>{text(c.render(r), 'right')}</View>)}
-          </View>
-        ))}
+      <View style={st.gapCol}>
+        {toolbar}
+        <View style={st.cards} testID={cardTestID ?? testID}>
+          {shown.map((r) => (
+            <Pressable key={keyOf(r)} onPress={onRowPress ? () => onRowPress(r) : undefined} disabled={!onRowPress} style={[st.card, rowStyle?.(r)]} testID={rid(r)}>
+              {text(first.render(r), 'left', true, first.textStyle?.(r))}
+              {rest.map((c) => <View key={c.key} style={st.pair}><Text style={st.label}>{c.label}</Text>{text(c.render(r), 'right', false, c.textStyle?.(r))}</View>)}
+              {cardExtra?.(r)}
+            </Pressable>
+          ))}
+          {totals ? (
+            <View style={[st.card, st.foot]}>
+              <Text style={st.bold}>{footLabel ?? `Total (${shown.length})`}</Text>
+              {cols.filter((c) => c.total).map((c) => <View key={c.key} style={st.pair} testID={id(`total-${c.key}`)}><Text style={st.label}>{c.label}</Text>{text(c.total ? c.total(shown) : '', 'right', true)}</View>)}
+            </View>
+          ) : null}
+        </View>
+        {more}
       </View>
     );
   }
-  const totals = columns.some((c) => c.total);
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={st.grid} testID={testID}>
-      <View>
-        <View style={[st.row, st.head]}>{columns.map((c) => <View key={c.key} style={[st.cell, { width: c.width ?? 120 }]}><Text style={[st.headText, c.align === 'right' && st.right]}>{c.label}</Text></View>)}</View>
-        {rows.map((r, i) => (
-          <View key={keyOf(r)} style={[st.row, i % 2 ? st.zebra : null]} testID={testID ? `${testID}-row-${keyOf(r)}` : undefined}>
-            {columns.map((c) => <View key={c.key} style={[st.cell, { width: c.width ?? 120 }]}>{text(c.render(r), c.align)}</View>)}
+    <View style={st.gapCol}>
+      {toolbar}
+      <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={st.grid} testID={testID}>
+        <View>
+          <View style={[st.row, st.head]}>
+            {cols.map((c) => (
+              <Pressable key={c.key} onPress={() => tap(c)} disabled={!c.sort} style={[st.cell, { width: c.width ?? W }]} testID={id(`col-${c.key}`)}>
+                <Text style={[st.headText, c.align === 'right' && st.right]}>{c.label}{sortKey === c.key ? (desc ? ' ↓' : ' ↑') : ''}</Text>
+              </Pressable>
+            ))}
           </View>
-        ))}
-        {totals ? <View style={[st.row, st.foot]}>{columns.map((c) => <View key={c.key} style={[st.cell, { width: c.width ?? 120 }]}>{text(c.total ? c.total(rows) : '', c.align, true)}</View>)}</View> : null}
-      </View>
-    </ScrollView>
+          {shown.map((r, i) => (
+            <Pressable key={keyOf(r)} onPress={onRowPress ? () => onRowPress(r) : undefined} disabled={!onRowPress} style={[st.row, i % 2 ? st.zebra : null, rowStyle?.(r)]} testID={rid(r)}>
+              {cols.map((c) => <View key={c.key} style={[st.cell, { width: c.width ?? W }]}>{text(cell(c, r, i), c.align, false, c.textStyle?.(r))}</View>)}
+            </Pressable>
+          ))}
+          {totals ? (
+            <View style={[st.row, st.foot]}>
+              {cols.map((c, i) => (
+                <View key={c.key} style={[st.cell, { width: c.width ?? W }]} testID={c.total ? id(`total-${c.key}`) : undefined}>
+                  {text(c.total ? c.total(shown) : i === 0 ? footLabel ?? `Total (${shown.length})` : '', c.align, true)}
+                </View>
+              ))}
+            </View>
+          ) : null}
+        </View>
+      </ScrollView>
+      {more}
+    </View>
   );
 }
 
 const st = StyleSheet.create({
+  gapCol: { gap: spacing.sm },
   grid: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, overflow: 'hidden' },
   row: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.border },
   head: { backgroundColor: colors.surfaceAlt },
