@@ -23,6 +23,7 @@ import { BoqItemForm } from '../components/BoqItemForm';
 import { BoqColumnsSheet } from '../components/BoqColumnsSheet';
 import { ProjectSitesPanel } from '../components/ProjectSitesPanel';
 import { ProjectQuickLinks } from '../components/ProjectQuickLinks';
+import { FinanceSummary } from '../components/FinanceSummary';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { BOQ_FORMAT_LABEL, DEFAULT_BOQ_COLUMNS, STATUS_LABEL, type BoqItem, type BoqView, type Project } from '../types';
 
@@ -148,6 +149,7 @@ export function ProjectDetailScreen({ navigation, route }: Props) {
         ) : null}
       </View>
       <ProjectSitesPanel projectId={id} canCreate={manage && project.status !== 'closed'} onCreate={() => navigation.navigate('ProjectSites', { id })} onOpen={(siteId) => navigation.navigate('SiteDetail', { projectId: id, siteId })} />
+      <FinanceSummary navigation={navigation} user={user} projectId={id} />
       <ProjectQuickLinks navigation={navigation} user={user} projectId={id} canRequest={can(user, PERMS.REQUISITION_CREATE) && project.status !== 'closed' && items.length > 0} />
 
       <View style={styles.sectionHead}>

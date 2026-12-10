@@ -21,7 +21,7 @@ test('sidebar shows each role only what it can use', () => {
   expect(menu('supervisor')).not.toContain('Service & AMC');
   expect(menu('store_incharge')).toEqual(expect.arrayContaining(['Store', 'Material requests', 'BOQ']));
   expect(menu('store_incharge')).not.toContain('Service & AMC');
-  expect(menu('hr')).toEqual(['Dashboard', 'Projects', 'Approvals', 'My expenses', 'Team', 'Unit conversion']); // P6: HR approves attendance corrections
+  expect(menu('hr')).toEqual(['Dashboard', 'Projects', 'Approvals', 'My expenses', 'Attendance', 'Payroll', 'Team', 'Unit conversion']); // P6-P7: HR approves corrections; attendance and payroll in the menu
   // Unit conversion is open to everyone; Settings only to settings.manage.
   expect(menu('contractor')).toEqual(['Dashboard', 'Projects', 'Unit conversion']);
   expect(menu('hr')).not.toContain('Settings');

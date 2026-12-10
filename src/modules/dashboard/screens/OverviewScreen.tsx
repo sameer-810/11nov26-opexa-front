@@ -10,7 +10,9 @@ import { formatDateTime, formatShortMoney } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { colors, radius, spacing } from '../../../shared/designSystem';
-import { overviewApi, type Overview } from '../api/overviewApi';
+import { overviewApi, type Company, type CompanyMonth, type Overview } from '../api/overviewApi';
+import { AreaChart, BarList } from '../components/charts';
+import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Overview'>;
 
@@ -19,11 +21,14 @@ const short = formatShortMoney;
 export function OverviewScreen({ navigation }: Props) {
   const { user } = useAuth();
   const [data, setData] = useState<Overview | null>(null);
+  const [company, setCompany] = useState<Company | null>(null);
+  const [series, setSeries] = useState<keyof Omit<CompanyMonth, 'month'>>('revenue');
   const [error, setError] = useState('');
   const load = useCallback(async () => {
     setError('');
     try {
       setData(await overviewApi.get());
+      overviewApi.company().then(setCompany).catch(() => setCompany(null));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Could not load');
     }
@@ -39,6 +44,7 @@ export function OverviewScreen({ navigation }: Props) {
     <AppScreen title="Business overview" subtitle={data ? `Updated ${formatDateTime(data.asOf)}` : undefined} onBack={() => navigation.navigate('Dashboard')} testID="overview-screen">
       {error ? <ErrorState message={error} onRetry={load} /> : null}
       {!data && !error ? <ActivityIndicator /> : null}
+      {company ? <CompanyBlock c={company} series={series} onSeries={setSeries} onProject={(id) => navigation.navigate('ProjectDetail', { id })} /> : null}
       {data ? (
         <>
           <View style={styles.tiles}>
@@ -94,6 +100,45 @@ export function OverviewScreen({ navigation }: Props) {
   );
 }
 
+const SERIES: { value: keyof Omit<CompanyMonth, 'month'>; label: string }[] = [
+  { value: 'revenue', label: 'Revenue' }, { value: 'expenses', label: 'Expenses' }, { value: 'purchases', label: 'Purchases' },
+  { value: 'subcontract', label: 'Subcontractor cost' }, { value: 'employee', label: 'Employee cost' }, { value: 'stockIn', label: 'Stock in' }, { value: 'stockOut', label: 'Stock out' },
+];
+const mon = (m: string) => new Date(`${m}-01T12:00:00`).toLocaleDateString('en-IN', { month: 'short' });
+
+// P7: company cards, one graph per series and the estimate vs actual bars per project.
+function CompanyBlock({ c, series, onSeries, onProject }: { c: Company; series: keyof Omit<CompanyMonth, 'month'>; onSeries: (v: keyof Omit<CompanyMonth, 'month'>) => void; onProject: (id: string) => void }) {
+  const k = c.cards;
+  const rvsx = c.months.map((m) => ({ label: mon(m.month), value: m.revenue - m.expenses - m.purchases - m.subcontract - m.employee }));
+  return (
+    <View style={styles.block} testID="company-block">
+      <View style={styles.tiles}>
+        <Kpi label="Projects" value={String(k.projects.total)} sub={`${k.projects.active} active · ${k.projects.closed} closed`} testID="co-projects" />
+        <Kpi label="Clients" value={String(k.clients)} testID="co-clients" />
+        {k.employees != null ? <Kpi label="Employees" value={String(k.employees)} testID="co-employees" /> : null}
+        {k.subcontractors != null ? <Kpi label="Subcontractors" value={String(k.subcontractors)} sub={`${k.pendingSubBills.count} bills pending · ${short(k.pendingSubBills.amount)}`} testID="co-subcontractors" /> : null}
+        <Kpi label="Revenue (billed)" value={short(k.revenue)} testID="co-revenue" />
+        <Kpi label="Project cost" value={short(k.cost)} sub={`expenses ${short(k.projectExpenses)}`} testID="co-cost" />
+        {k.companyExpenses != null ? <Kpi label="Office expenses" value={short(k.companyExpenses)} testID="co-office" /> : null}
+        <Kpi label={k.profit >= 0 ? 'Profit' : 'Loss'} value={short(Math.abs(k.profit))} warn={k.profit < 0} testID="co-profit" />
+      </View>
+      <ChoiceChips label="Last six months" value={series} onChange={(v) => onSeries(v as keyof Omit<CompanyMonth, 'month'>)} options={SERIES} testID="co-series" />
+      <AreaChart points={c.months.map((m) => ({ label: mon(m.month), value: m[series] }))} format={short} testID="co-chart" />
+      <Text style={styles.muted}>Revenue less expenses, purchases, subcontractor and employee cost by month: {rvsx.map((p) => `${p.label} ${p.value < 0 ? '−' : ''}${short(Math.abs(p.value))}`).join(' · ')}</Text>
+      {c.costComparison.length ? (
+        <>
+          <Text style={styles.h2}>Estimate vs actual cost</Text>
+          <BarList testID="co-compare" rows={c.costComparison.flatMap((p) => [
+            { label: `${p.code} estimate`, value: p.estimate, display: short(p.estimate), icon: 'pie' as const, color: colors.textMuted },
+            { label: `${p.code} actual`, value: p.actual, display: short(p.actual), icon: 'rupee' as const, color: p.overrun ? colors.danger : colors.success },
+          ])} />
+          <View style={styles.tiles}>{c.costComparison.map((p) => <Pressable key={p.id} onPress={() => onProject(p.id)} testID={`co-project-${p.code}`}><Text style={styles.link}>{p.code} {p.name} ›</Text></Pressable>)}</View>
+        </>
+      ) : null}
+    </View>
+  );
+}
+
 const COLS = [['Project', 220], ['BOQ', 90], ['Supplied', 90], ['Installed', 120], ['Open requests', 90], ['On the way', 100], ['Over BOQ items', 90], ['Local buy', 90]] as const;
 
 function Kpi({ label, value, sub, warn, small, testID }: { label: string; value: string; sub?: string; warn?: boolean; small?: boolean; testID: string }) {
@@ -107,6 +152,7 @@ function Kpi({ label, value, sub, warn, small, testID }: { label: string; value:
 }
 
 const styles = StyleSheet.create({
+  block: { gap: spacing.sm, marginBottom: spacing.md },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   kpi: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, minWidth: 160, flexGrow: 1, gap: 2 },
   kpiSmall: { minWidth: 140, padding: spacing.sm },

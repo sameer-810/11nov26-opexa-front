@@ -1,12 +1,12 @@
-import type { User } from '../modules/auth/types';
-import { can, canSeeApprovals, PERMS, canSeeCosting, canSeeReceivables } from '../shared/permissions';
+import type { Organization, User } from '../modules/auth/types';
+import { can, canSeeApprovals, PERMS, canSeeCosting, canSeeReceivables, hasPayroll } from '../shared/permissions';
 import type { IconName } from '../shared/ui/Icon';
 import type { RootStackParamList } from './types';
-import { canPayExpenses, canSeeExpenseReport } from '../modules/expense/expenseApi';
+import { canEnterVouchers, canPayExpenses, canSeeExpenseReport } from '../modules/expense/expenseApi';
 import { canSeeActivityLog } from '../modules/activity/activityApi';
 import { canSeePayables } from '../modules/supplierPayment/supplierPaymentApi';
 
-export type NavItem = { route: keyof RootStackParamList; label: string; icon: IconName; show: (u: User | null) => boolean; also?: (keyof RootStackParamList)[] };
+export type NavItem = { route: keyof RootStackParamList; label: string; icon: IconName; show: (u: User | null, org?: Organization | null) => boolean; also?: (keyof RootStackParamList)[] };
 
 const any = (u: User | null, perms: string[]) => perms.some((p) => can(u, p));
 const always = () => true;
@@ -39,6 +39,10 @@ export const NAV_ITEMS: NavItem[] = [
   { route: 'Payables', label: 'Supplier payables', icon: 'rupee', show: canSeePayables, also: ['SupplierPayments', 'SupplierPaymentForm', 'SupplierPaymentDetail', 'SupplierLedger'] },
   { route: 'ExpensesToPay', label: 'Expenses to pay', icon: 'rupee', show: canPayExpenses },
   { route: 'ExpenseReport', label: 'Expense report', icon: 'funnel', show: canSeeExpenseReport },
+  // P7: HR and money screens get their own entries (must match RootNavigator).
+  { route: 'Vouchers', label: 'Vouchers', icon: 'wallet', show: (u) => canSeeExpenseReport(u) || canEnterVouchers(u) },
+  { route: 'Attendance', label: 'Attendance', icon: 'clock', show: (u) => can(u, PERMS.ATTENDANCE_SELF), also: ['TeamAttendance', 'AttendanceReport', 'AttendanceCalendar'] },
+  { route: 'Payroll', label: 'Payroll', icon: 'rupee', show: (u, org) => can(u, PERMS.PAYROLL_MANAGE) && hasPayroll(org), also: ['PayrollRun', 'PayrollPeople'] },
   { route: 'Costing', label: 'Costing', icon: 'pie', show: (u) => canSeeCosting(u), also: ['ProjectCost'] },
   { route: 'Overview', label: 'Analytics', icon: 'chart', show: (u) => can(u, PERMS.PROJECT_MANAGE) && can(u, PERMS.COMMERCIAL_VIEW) },
   { route: 'ActivityLog', label: 'Activity log', icon: 'shield', show: canSeeActivityLog },

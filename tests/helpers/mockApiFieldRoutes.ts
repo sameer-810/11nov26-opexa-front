@@ -94,6 +94,10 @@ export function fieldRoutes(st: FieldState, path: string, method: string, body: 
     attendance.records.push(done);
     return ok(done);
   }
+  if (path === '/dashboard/company') {
+    if (!perms(me).includes('project.manage')) return fail(403, 'FORBIDDEN', 'You do not have access to this');
+    return overview.company ? ok(overview.company) : fail(404, 'NOT_FOUND', 'Not mocked');
+  }
   if (path === '/dashboard/overview') {
     if (!perms(me).includes('project.manage')) return fail(403, 'FORBIDDEN', 'You do not have access to this');
     return ok(overview);

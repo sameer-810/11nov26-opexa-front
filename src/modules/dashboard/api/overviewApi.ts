@@ -20,4 +20,13 @@ export type Overview = {
   attention: { kind: string; title: string; link: string }[];
 };
 
-export const overviewApi = { get: () => api<Overview>('/dashboard/overview') };
+// P7: company cards and six-month series (limited to the person's projects when they do not see every project).
+export type CompanyMonth = { month: string; expenses: number; purchases: number; revenue: number; subcontract: number; employee: number; stockIn: number; stockOut: number };
+export type Company = {
+  asOf: string; scope: 'company' | 'my-projects';
+  cards: { projects: { total: number; active: number; closed: number }; clients: number; employees: number | null; subcontractors: number | null; pendingSubBills: { count: number; amount: number }; companyExpenses: number | null; projectExpenses: number; revenue: number; cost: number; profit: number };
+  months: CompanyMonth[];
+  costComparison: { id: string; code: string; name: string; estimate: number; actual: number; contract: number; billed: number; overrun: boolean }[];
+};
+
+export const overviewApi = { get: () => api<Overview>('/dashboard/overview'), company: () => api<Company>('/dashboard/company') };
