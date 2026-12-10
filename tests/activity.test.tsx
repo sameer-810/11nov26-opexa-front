@@ -104,7 +104,7 @@ describe('1H - Attendance report', () => {
     await fireEvent.press(await screen.findByTestId('open-attendance-report'));
     expect(await screen.findByTestId('ar-totals')).toHaveTextContent('1 people · 2 days present · 1 late · 16 h · 1 refused outside the area · 1 corrected');
     expect(screen.getByTestId('ar-row-u2')).toHaveTextContent(/Installation/);
-    expect(screen.getByTestId('ar-row-u2')).toHaveTextContent(/Present 2 · Absent 1 · Late 1 · 16h 00m · Outside-area check-ins 1/);
+    expect(screen.getByTestId('ar-row-u2')).toHaveTextContent(/Present 2 · Leave 0 · Absent 1 · Late 1 · 16h 00m · Outside-area check-ins 1/);
     expect(screen.getByTestId('ar-muster-u2')).toHaveTextContent('Ravi KumarPLA');
 
     await fireEvent.changeText(screen.getByTestId('ar-from'), '2026-11-01');

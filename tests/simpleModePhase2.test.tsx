@@ -76,7 +76,7 @@ test('status sentence covers each state', () => {
   expect(statusSentence({ ...base, closedAt: '2026-12-01' }).text).toMatch(/^Closed/);
 });
 
-test('check in and out with big buttons; the month list is not shown', async () => {
+test('check in and out with big buttons; the month list offers a correction request', async () => {
   const api = installMockApi();
   api.addUser({ email: 'owner@airtech.in', password: 'Owner12345' });
   const tech = api.addUser({ email: 'raju@airtech.in', password: 'Raju123456', role: 'staff', name: 'Raju' });
@@ -87,7 +87,7 @@ test('check in and out with big buttons; the month list is not shown', async () 
 
   await fireEvent.press(screen.getByTestId('simple-home-attendance'));
   await waitFor(() => expect(screen.getByTestId('att-place-p1').props.accessibilityState.selected).toBe(true));
-  expect(screen.queryByTestId('att-rec-old')).toBeNull();
+  expect(screen.getByTestId('att-fix-old')).toBeTruthy(); // P6: site staff ask to correct a punch from here
   await fireEvent.press(screen.getByTestId('att-check-in'));
   expect(await screen.findByTestId('att-message')).toHaveTextContent(/Checked in at 09:05/);
   await fireEvent.press(screen.getByTestId('att-check-out'));
