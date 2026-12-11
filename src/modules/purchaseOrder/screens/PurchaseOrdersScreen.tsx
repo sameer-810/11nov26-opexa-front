@@ -20,7 +20,7 @@ const tone = (po: PurchaseOrder) => (po.deliveryStatus === 'dispatched' ? 'succe
 const COLS: Column<PurchaseOrder>[] = [
   { key: 'number', label: 'PO', width: 110, render: (po) => po.number, sort: (po) => po.number, search: (po) => po.number },
   { key: 'date', label: 'Date', width: 110, render: (po) => formatDate(po.createdAt), sort: (po) => po.createdAt },
-  { key: 'vendor', label: 'Vendor', width: 180, render: (po) => po.vendor?.name ?? '—', sort: (po) => po.vendor?.name ?? '', search: (po) => po.vendor?.name ?? '' },
+  { key: 'vendor', label: 'Vendor', width: 180, render: (po) => po.vendor?.name ?? 'â€”', sort: (po) => po.vendor?.name ?? '', search: (po) => po.vendor?.name ?? '' },
   { key: 'project', label: 'Project', width: 200, render: (po) => `${po.projectCode} ${po.projectName}`, sort: (po) => po.projectCode, search: (po) => `${po.projectCode} ${po.projectName}` },
   { key: 'items', label: 'Items', width: 70, align: 'right', render: (po) => String(po.lines.length), sort: (po) => po.lines.length },
   { key: 'total', label: 'Value', width: 120, align: 'right', render: (po) => formatMoney(po.total), sort: (po) => po.total, total: (rows) => formatMoney(rows.reduce((s, po) => s + po.total, 0)) },

@@ -31,8 +31,8 @@ const lastMonth = () => { const d = new Date(`${monthStart()}T12:00:00`); d.setM
 const n = (label: string, f: (r: ReportRow) => number, width = 70): Column<ReportRow> => ({ key: label, label, width, align: 'right', render: (r) => String(f(r)), sort: f, total: (rows) => String(rows.reduce((a, r) => a + f(r), 0)) });
 const ROW_COLS: Column<ReportRow>[] = [
   { key: 'name', label: 'Employee', width: 180, render: (r) => r.user.name, sort: (r) => r.user.name, search: (r) => `${r.user.name} ${r.user.designation ?? ''} ${r.user.department ?? ''}` },
-  { key: 'designation', label: 'Designation', width: 130, render: (r) => r.user.designation ?? '—', sort: (r) => r.user.designation ?? '' },
-  { key: 'department', label: 'Department', width: 130, render: (r) => r.user.department ?? '—', sort: (r) => r.user.department ?? '' },
+  { key: 'designation', label: 'Designation', width: 130, render: (r) => r.user.designation ?? 'â€”', sort: (r) => r.user.designation ?? '' },
+  { key: 'department', label: 'Department', width: 130, render: (r) => r.user.department ?? 'â€”', sort: (r) => r.user.department ?? '' },
   n('Present', (r) => r.daysPresent), n('Leave', (r) => r.leaveDays ?? 0), n('Absent', (r) => r.daysAbsent), n('Late', (r) => r.lateDays),
   { key: 'hours', label: 'Hours', width: 90, align: 'right', render: (r) => hm(r.totalMinutes), sort: (r) => r.totalMinutes, total: (rows) => hm(rows.reduce((a, r) => a + r.totalMinutes, 0)) },
   n('Outside-area check-ins', (r) => r.outsideAttempts, 120), n('Left before check-out', (r) => r.checkoutOutside, 120), n('Corrections', (r) => r.corrections, 100), n('Missed check-outs', (r) => r.missedCheckouts, 110),

@@ -27,7 +27,7 @@ const overLines = (r: Requisition) => (
 const COLS: Column<Requisition>[] = [
   { key: 'number', label: 'MR', width: 110, render: (r) => r.number, sort: (r) => r.number, search: (r) => r.number },
   { key: 'date', label: 'Raised', width: 150, render: (r) => formatDateTime(r.createdAt), sort: (r) => r.createdAt },
-  { key: 'project', label: 'Project', width: 200, render: (r) => `${r.projectCode} · ${r.projectName}`, sort: (r) => r.projectCode, search: (r) => `${r.projectCode} ${r.projectName}` },
+  { key: 'project', label: 'Project', width: 200, render: (r) => `${r.projectCode} Â· ${r.projectName}`, sort: (r) => r.projectCode, search: (r) => `${r.projectCode} ${r.projectName}` },
   { key: 'by', label: 'Raised by', width: 140, render: (r) => r.raisedBy.name, sort: (r) => r.raisedBy.name, search: (r) => r.raisedBy.name },
   { key: 'items', label: 'Items', width: 70, align: 'right', render: (r) => String(r.lines.length), sort: (r) => r.lines.length },
   { key: 'flags', label: 'Flags', width: 170, render: (r) => <View style={styles.chips}>{r.parentId ? <StatusChip label="Additional" tone="info" /> : null}{r.overBoq ? <StatusChip label="Over BOQ" tone="danger" /> : null}</View> },
