@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
@@ -12,7 +12,7 @@ import { StatusChip } from '../../../shared/ui/StatusChip';
 import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { EmptyState } from '../../../shared/ui/EmptyState';
-import { colors, radius, spacing } from '../../../shared/designSystem';
+import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { projectApi } from '../../project/api/projectApi';
 import { canRecordAtSite } from '../../receiving/canRecord';
 import { can, PERMS } from '../../../shared/permissions';
@@ -20,6 +20,17 @@ import { materialApi } from '../api/materialApi';
 import { RETURN_STATUS_LABEL, RETURN_TONE, RETURN_TYPE_LABEL, type MaterialReturn } from '../types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Returns' | 'ProjectReturns'>;
+
+const COLS: Column<MaterialReturn>[] = [
+  { key: 'number', label: 'Return', width: 110, render: (r) => r.number, sort: (r) => r.number },
+  { key: 'type', label: 'Type', width: 130, render: (r) => RETURN_TYPE_LABEL[r.type], sort: (r) => r.type },
+  { key: 'date', label: 'Date', width: 100, render: (r) => formatDate(r.createdAt), sort: (r) => r.createdAt },
+  { key: 'from', label: 'From', width: 200, render: (r) => r.projectName, sort: (r) => r.projectName },
+  { key: 'to', label: 'To', width: 180, render: (r) => r.toProject?.name ?? r.vendor?.name ?? 'Store' },
+  { key: 'by', label: 'By', width: 130, render: (r) => r.createdBy?.name ?? '—' },
+  { key: 'lines', label: 'Items', width: 320, render: (r) => r.lines.map((l) => `${l.serialNo}. ${l.description}: ${formatNumber(l.qty)} ${l.unit}`).join(' · ') },
+  { key: 'status', label: 'Status', width: 170, render: (r) => <StatusChip label={RETURN_STATUS_LABEL[r.status]} tone={RETURN_TONE[r.status]} />, sort: (r) => r.status },
+];
 
 // Used two ways: all returns (managers/buyers confirm them here) or one project's returns.
 export function ReturnsScreen({ navigation, route }: Props) {
@@ -60,31 +71,9 @@ export function ReturnsScreen({ navigation, route }: Props) {
       {error ? <ErrorState message={error} onRetry={load} /> : null}
       {!rows && !error ? <ActivityIndicator /> : null}
       {rows && shown.length === 0 ? <EmptyState title={filter === 'open' ? 'Nothing waiting' : 'No returns'} /> : null}
-      <View style={styles.list}>
-        {shown.map((r) => (
-          <Pressable key={r.id} onPress={() => navigation.navigate('ReturnDetail', { id: r.id })} style={({ pressed }) => [styles.card, pressed && styles.pressed]} testID={`return-${r.number}`}>
-            <View style={styles.top}>
-              <Text style={styles.title}>{r.number} · {RETURN_TYPE_LABEL[r.type]}</Text>
-              <StatusChip label={RETURN_STATUS_LABEL[r.status]} tone={RETURN_TONE[r.status]} />
-            </View>
-            <Text style={styles.muted}>
-              From {r.projectName}{r.toProject ? ` to ${r.toProject.name}` : ''}{r.vendor ? ` to ${r.vendor.name}` : ''} · {formatDate(r.createdAt)} · by {r.createdBy?.name ?? '—'}
-            </Text>
-            <Text style={styles.line}>{r.lines.map((l) => `${l.serialNo}. ${l.description}: ${formatNumber(l.qty)} ${l.unit}`).join(' · ')}</Text>
-          </Pressable>
-        ))}
-      </View>
+      {shown.length ? <DataTable columns={COLS} rows={shown} keyOf={(r) => r.id} testID="returns" serial rowTestID={(r) => `return-${r.number}`} onRowPress={(r) => navigation.navigate('ReturnDetail', { id: r.id })} /> : null}
     </AppScreen>
   );
 }
 
-const styles = StyleSheet.create({
-  self: { alignSelf: 'flex-start' },
-  list: { gap: spacing.sm },
-  card: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: 4 },
-  pressed: { backgroundColor: colors.surfaceAlt },
-  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
-  title: { fontSize: 16, fontWeight: '700', color: colors.text },
-  muted: { fontSize: 13, color: colors.textMuted },
-  line: { fontSize: 14, color: colors.text },
-});
+const styles = StyleSheet.create({ self: { alignSelf: 'flex-start' } });
