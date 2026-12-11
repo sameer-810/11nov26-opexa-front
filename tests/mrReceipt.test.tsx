@@ -52,17 +52,17 @@ test('make and remark: typed per BOQ line once a quantity is entered; only fille
 test('quote comparison shows what we paid before for the item (D3)', async () => {
   const cmp: Comparison = {
     rfq: { id: 'q1', number: 'RFQ-0001', status: 'sent', deadline: '2026-12-10T00:00:00Z', evaluationRemarks: '' },
-    suppliers: [], missingQuotations: [], selections: [], lowestTotalVendorId: null,
+    suppliers: [], missingQuotations: [], selections: [], lowestTotalVendorId: null, supplierMatrix: [],
     lines: [
-      { requisitionLineId: 'l1', serialNo: '1', description: 'Copper pipe 5/8"', unit: 'Rmt', qty: 600, offers: [], lowestVendorId: null, priceHistory: [{ poNumber: 'PO-0001', supplier: 'Supplier 2', rate: 480, qty: 400, date: '2026-11-20T10:00:00Z' }] },
-      { requisitionLineId: 'l2', serialNo: '2', description: 'Split AC 2 TR', unit: 'Nos', qty: 10, offers: [], lowestVendorId: null, priceHistory: [] },
+      { requisitionLineId: 'l1', serialNo: '1', description: 'Copper pipe 5/8"', unit: 'Rmt', qty: 600, offers: [], lowestVendorId: null, priceHistory: [{ kind: 'po', vendorId: 'v2', vendorName: 'Supplier 2', date: '2026-11-20T10:00:00Z', docNo: 'PO-0001', docId: 'po1', docType: 'purchaseOrder', qty: 400, rate: 480, taxPercent: 18, perUnit: 480, perUnitWithGst: 566.4, match: 'exact' }], priceSummary: { latest: null, previous: null, lowest: null, difference: null, differencePct: null, basis: 'per unit, before GST', message: 'Last bought at ₹480.00/Rmt from Supplier 2 (PO-0001, 20 Nov 2026).' } },
+      { requisitionLineId: 'l2', serialNo: '2', description: 'Split AC 2 TR', unit: 'Nos', qty: 10, offers: [], lowestVendorId: null, priceHistory: [], priceSummary: { latest: null, previous: null, lowest: null, difference: null, differencePct: null, basis: 'per unit, before GST', message: 'No previous purchase history available for this material.' } },
     ],
   };
   (procurementApi.comparison as jest.Mock).mockResolvedValue(cmp);
   const props = { navigation: { navigate: jest.fn() }, route: { params: { id: 'q1' } } } as unknown as Parameters<typeof RfqComparisonScreen>[0];
   await render(<NavigationContainer><RfqComparisonScreen {...props} /></NavigationContainer>);
-  expect(await screen.findByTestId('price-history-1')).toHaveTextContent(/Bought before:.*Supplier 2 · ₹\s?480(\.00)?\/Rmt · 400 Rmt · PO-0001/);
-  expect(screen.getByTestId('price-history-2')).toHaveTextContent('Not bought before.');
+  expect(await screen.findByTestId('price-history-1')).toHaveTextContent(/Last bought at ₹480.00\/Rmt from Supplier 2.*PO.*Supplier 2 · ₹\s?480(\.00)?\/Rmt \(\+GST 18%\) · 400 Rmt · PO-0001/);
+  expect(screen.getByTestId('price-history-2')).toHaveTextContent('No previous purchase history available for this material.');
 });
 
 test('D2: material issued to me - accept, or reject with a reason', async () => {

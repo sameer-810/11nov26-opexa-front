@@ -11,6 +11,7 @@ import { ErrorBanner } from '../../../shared/ui/Banner';
 import { colors } from '../../../shared/designSystem';
 import { procurementApi } from '../api/procurementApi';
 import { label } from '../types';
+import { PriceRows } from '../components/PriceRows';
 import { Loading, Section, errorText, printDoc, styles, useLoad } from '../ui';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'RfqComparison'>;
@@ -21,6 +22,7 @@ export function RfqComparisonScreen({ navigation, route }: Props) {
   const fetcher = useCallback(() => procurementApi.comparison(id), [id]);
   const { data: cmp, error, reload } = useLoad(fetcher);
   const [alloc, setAlloc] = useState<Record<string, string>>({});
+  const [neg, setNeg] = useState<Record<string, string>>({});
   const [justification, setJustification] = useState('');
   const [remarks, setRemarks] = useState('');
   const [problem, setProblem] = useState('');
@@ -29,7 +31,7 @@ export function RfqComparisonScreen({ navigation, route }: Props) {
 
   const select = async () => {
     setProblem('');
-    const allocations = Object.entries(alloc).map(([k, v]) => { const [requisitionLineId, quoteId] = k.split(':'); return { requisitionLineId, quoteId, qty: parseNumber(v) ?? 0 }; }).filter((a) => a.qty > 0);
+    const allocations = Object.entries(alloc).map(([k, v]) => { const [requisitionLineId, quoteId] = k.split(':'); const negotiatedRate = parseNumber(neg[k] ?? ''); return { requisitionLineId, quoteId, qty: parseNumber(v) ?? 0, ...(negotiatedRate != null && negotiatedRate >= 0 ? { negotiatedRate } : {}) }; }).filter((a) => a.qty > 0);
     if (!allocations.length) return setProblem('Enter the quantity to buy from at least one supplier');
     if (justification.trim().length < 10) return setProblem('Explain why these suppliers were chosen (price, quality, delivery, terms)');
     setBusy('select');
@@ -60,8 +62,8 @@ export function RfqComparisonScreen({ navigation, route }: Props) {
             <Section key={l.requisitionLineId} title={`S.No ${l.serialNo} ${l.description} — ${formatNumber(l.qty)} ${l.unit}`}>
               {l.offers.length === 0 ? <Text style={styles.muted}>Nobody quoted this item.</Text> : null}
               <View testID={`price-history-${l.serialNo}`}>
-                <Text style={styles.muted}>{l.priceHistory?.length ? 'Bought before:' : 'Not bought before.'}</Text>
-                {(l.priceHistory ?? []).map((h) => <Text key={`${h.poNumber}-${h.rate}`} style={styles.muted}>{formatDate(h.date)} · {h.supplier} · {formatMoney(h.rate)}/{l.unit} · {formatNumber(h.qty)} {l.unit} · {h.poNumber}</Text>)}
+                <Text style={styles.muted}>{l.priceSummary.message}</Text>
+                <PriceRows rows={l.priceHistory} unit={l.unit} testID={`price-rows-${l.serialNo}`} />
               </View>
               {l.offers.map((o) => (
                 <View key={o.quoteId} style={[styles.row, o.lowest && { backgroundColor: '#E7F6EC' }]} testID={`offer-${l.serialNo}-${o.vendorName}`}>
@@ -69,11 +71,26 @@ export function RfqComparisonScreen({ navigation, route }: Props) {
                     <Text style={styles.title}>{o.vendorName}{o.lowest ? ' · lowest' : ''}{o.expired ? ' · expired' : ''}</Text>
                     <Text style={styles.muted}>{formatNumber(o.qty)} @ {formatMoney(o.rate)} · disc {formatMoney(o.discount)} · GST {o.taxPercent}% · landed {formatMoney(o.landed)} ({formatMoney(o.landedPerUnit)}/{l.unit})</Text>
                   </Pressable>
+                  {cmp.rfq.status !== 'cancelled' && !o.expired ? <TextField label="Negotiated ₹" value={neg[key(l.requisitionLineId, o.quoteId)] ?? ''} onChangeText={(v) => setNeg((a) => ({ ...a, [key(l.requisitionLineId, o.quoteId)]: v }))} keyboardType="decimal-pad" testID={`neg-${l.serialNo}-${o.vendorName}`} /> : null}
                   {cmp.rfq.status !== 'cancelled' && !o.expired ? <TextField label="Buy qty" value={alloc[key(l.requisitionLineId, o.quoteId)] ?? ''} onChangeText={(v) => setAlloc((a) => ({ ...a, [key(l.requisitionLineId, o.quoteId)]: v }))} keyboardType="decimal-pad" testID={`alloc-${l.serialNo}-${o.vendorName}`} /> : null}
                 </View>
               ))}
             </Section>
           ))}
+          {cmp.supplierMatrix.length ? (
+            <Section title="Supplier-wise comparison (per unit, before GST)">
+              <View testID="supplier-matrix">
+                {cmp.supplierMatrix.map((s) => (
+                  <View key={s.vendorId} style={styles.card} testID={`matrix-${s.vendorName}`}>
+                    <Text style={styles.title}>{s.vendorName}</Text>
+                    {s.cells.map((c) => { const l = cmp.lines.find((x) => x.requisitionLineId === c.requisitionLineId); return (
+                      <Text key={c.requisitionLineId} style={styles.muted}>S.No {l?.serialNo}: quoted {c.quoted != null ? formatMoney(c.quoted) : '—'}{c.landedPerUnit != null ? ` (landed ${formatMoney(c.landedPerUnit)})` : ''}{c.lowest ? ' · lowest' : ''} · last PO {c.lastPo != null ? formatMoney(c.lastPo) : '—'} · last invoiced {c.lastInvoiced != null ? formatMoney(c.lastInvoiced) : '—'}</Text>
+                    ); })}
+                  </View>
+                ))}
+              </View>
+            </Section>
+          ) : null}
           <Section title="Evaluation remarks">
             <TextField label="Technical / commercial evaluation" value={remarks} onChangeText={setRemarks} multiline />
             <Button title="Save remarks" variant="outline" onPress={saveRemarks} loading={busy === 'remarks'} />

@@ -19,19 +19,24 @@ export type NewRfq = { requisitionId: string; vendorIds: string[]; deadline: str
 export type NewQuote = { vendorId: string; number: string; validUntil?: string; deliveryDays?: number; paymentTerms?: string; freight?: number; other?: number; remarks?: string; lines: { requisitionLineId: string; qty: number; rate: number; discount?: number; taxPercent?: number }[] };
 
 export type Offer = { vendorId: string; vendorName: string | null; quoteId: string; qty: number; rate: number; discount: number; taxPercent: number; gst: number; taxable: number; charges: number; landed: number; landedPerUnit: number; fullQty: boolean; expired: boolean; lowest: boolean };
-// D3: what the company paid before for the same material (newest first).
-export type PastPrice = { poNumber: string; supplier: string; rate: number; qty: number; date: string };
+// P11: dated price rows read from quotations, POs and supplier invoices, keyed by material; per unit, before GST.
+export type PriceKind = 'quoted' | 'po' | 'landed' | 'invoiced';
+export type PriceRow = { kind: PriceKind; vendorId: string; vendorName: string | null; date: string; docNo: string; docId: string; docType: 'purchaseOrder' | 'supplierInvoice' | 'rfq'; qty: number; rate: number; taxPercent: number; perUnit: number; perUnitWithGst: number; make?: string; model?: string; match: 'exact' | 'similar'; materialId?: string; materialName?: string };
+export type PriceSummary = { latest: PriceRow | null; previous: PriceRow | null; lowest: PriceRow | null; difference: number | null; differencePct: number | null; basis: string; message: string };
+export type MatrixCell = { requisitionLineId: string; quoted: number | null; landedPerUnit: number | null; lowest: boolean; lastPo: number | null; lastInvoiced: number | null };
+export const PRICE_KIND_LABEL: Record<PriceKind, string> = { quoted: 'Quoted', po: 'PO', landed: 'Landed', invoiced: 'Invoiced' };
 
 export type Comparison = {
   rfq: { id: string; number: string; status: RfqStatus; deadline: string; evaluationRemarks: string };
   suppliers: { vendorId: string; vendorName: string | null; status: string; declineReason: string | null; quote: null | { id: string; number: string; version: number; validUntil: string | null; expired: boolean; deliveryDays: number | null; paymentTerms: string; remarks: string; taxable: number; gst: number; freight: number; other: number; total: number; coversAll: boolean } }[];
-  lines: { requisitionLineId: string; serialNo: string; description: string; unit: string; qty: number; offers: Offer[]; lowestVendorId: string | null; priceHistory?: PastPrice[] }[];
+  lines: { requisitionLineId: string; serialNo: string; description: string; unit: string; qty: number; offers: Offer[]; lowestVendorId: string | null; priceHistory: PriceRow[]; priceSummary: PriceSummary }[];
+  supplierMatrix: { vendorId: string; vendorName: string | null; cells: MatrixCell[] }[];
   lowestTotalVendorId: string | null;
   missingQuotations: string[];
   selections: { id: string; number: string; status: string; amount: number; justification: string; createdAt: string }[];
 };
 
-export type Allocation = { requisitionLineId: string; serialNo: string | null; description: string | null; unit: string | null; vendorId: string; vendorName: string | null; quoteId: string; quoteNumber: string | null; qty: number; rate: number; discount: number; taxPercent: number; amount: number; lowest: boolean };
+export type Allocation = { requisitionLineId: string; serialNo: string | null; description: string | null; unit: string | null; vendorId: string; vendorName: string | null; quoteId: string; quoteNumber: string | null; qty: number; rate: number; quotedRate?: number; negotiatedRate?: number | null; discount: number; taxPercent: number; amount: number; lowest: boolean };
 export type Selection = { id: string; number: string; status: 'pending_approval' | 'approved' | 'rejected' | 'sent_back' | 'ordered' | 'cancelled'; rfqId: string; rfqNumber: string | null; requisitionId: string; requisitionNumber: string | null; justification: string; amount: number; createdAt: string; purchaseOrderIds: string[]; allocations: Allocation[]; history?: HistoryEntry[] };
 
 export type Delivery = { ordered: number; sent: number; inTransit: number; accepted: number; damaged: number; short: number; pending: number };
@@ -54,7 +59,8 @@ export type PendingRow = { requisitionId: string; requisitionNumber: string; req
 export type PendingGroup = { key: string; lines: number; approved: number; ordered: number; accepted: number; pending: number; toOrder: number };
 export type PendingQuantities = { rows: PendingRow[]; byProject: PendingGroup[]; byDepartment: PendingGroup[]; byMaterial: PendingGroup[]; bySupplier: PendingGroup[]; byExpectedDate: PendingGroup[] };
 
-export type Dashboard = { sections: Record<string, number>; kpis: Record<string, number>; generatedAt: string };
+export type PriceVariance = { poId: string; poNumber: string; date: string; vendorName: string | null; description: string; unit: string; qty: number; perUnit: number; previousPerUnit: number; previousPoNumber: string; previousVendorName: string | null; difference: number; differencePct: number | null };
+export type Dashboard = { sections: Record<string, number>; kpis: Record<string, number>; priceVariance: PriceVariance[]; generatedAt: string };
 
 export type InvoiceStatus = 'draft' | 'submitted' | 'under_verification' | 'matched' | 'mismatch' | 'rejected' | 'approved' | 'cancelled';
 export type SupplierInvoice = {

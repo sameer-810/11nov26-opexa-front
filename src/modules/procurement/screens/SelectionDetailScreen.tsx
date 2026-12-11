@@ -36,7 +36,7 @@ export function SelectionDetailScreen({ navigation, route }: Props) {
           {s.status === 'approved' ? <Button title="Generate purchase orders" onPress={generate} loading={busy} testID="sel-generate" /> : null}
           <Section title={`Allocations · ${formatMoney(s.amount)}`}>
             {s.allocations.map((a) => (
-              <Text key={`${a.requisitionLineId}-${a.quoteId}`} style={styles.muted}>S.No {a.serialNo} {a.description}: {formatNumber(a.qty)} {a.unit} from {a.vendorName} ({a.quoteNumber}) @ {formatMoney(a.rate)}, GST {a.taxPercent}% = {formatMoney(a.amount)}{a.lowest ? ' · lowest' : ' · not the lowest'}</Text>
+              <Text key={`${a.requisitionLineId}-${a.quoteId}`} style={styles.muted} testID={`sel-alloc-${a.serialNo}`}>S.No {a.serialNo} {a.description}: {formatNumber(a.qty)} {a.unit} from {a.vendorName} ({a.quoteNumber}) @ {formatMoney(a.rate)}{a.negotiatedRate != null && a.quotedRate != null ? ` (negotiated down from ${formatMoney(a.quotedRate)})` : ''}, GST {a.taxPercent}% = {formatMoney(a.amount)}{a.lowest ? ' · lowest' : ' · not the lowest'}</Text>
             ))}
           </Section>
           <Section title="Justification"><Text style={styles.muted}>{s.justification}</Text></Section>

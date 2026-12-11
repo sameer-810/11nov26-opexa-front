@@ -28,7 +28,7 @@ export const procurementApi = {
 
   selections: (q: { status?: string; rfqId?: string } = {}) => api<Selection[]>(`/procurement/selections${qs(q)}`),
   selection: (id: string) => api<Selection>(`/procurement/selections/${id}`),
-  select: (rfqId: string, body: { justification: string; allocations: { requisitionLineId: string; quoteId: string; qty: number }[] }) => api<Selection>(`/procurement/rfqs/${rfqId}/selections`, { method: 'POST', body }),
+  select: (rfqId: string, body: { justification: string; allocations: { requisitionLineId: string; quoteId: string; qty: number; negotiatedRate?: number }[] }) => api<Selection>(`/procurement/rfqs/${rfqId}/selections`, { method: 'POST', body }),
   generatePos: (id: string) => api<Selection>(`/procurement/selections/${id}/purchase-orders`, { method: 'POST', body: {} }),
   cancelSelection: (id: string, reason: string) => api<Selection>(`/procurement/selections/${id}/cancel`, { method: 'POST', body: { reason } }),
 

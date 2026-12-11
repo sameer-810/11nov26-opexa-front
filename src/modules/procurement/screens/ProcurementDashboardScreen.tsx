@@ -1,8 +1,10 @@
 import { useCallback, useState } from 'react';
-import { View } from 'react-native';
+import { Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
-import { formatMoney, formatNumber } from '../../../shared/format';
+import { formatDate, formatMoney, formatNumber } from '../../../shared/format';
+import { DataTable, type Column } from '../../../shared/ui/DataTable';
+import type { PriceVariance } from '../types';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { Button } from '../../../shared/ui/Button';
@@ -10,6 +12,16 @@ import { procurementApi } from '../api/procurementApi';
 import { Loading, Section, Stat, styles, useLoad } from '../ui';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Procurement'>;
+const VAR_COLS: Column<PriceVariance>[] = [
+  { key: 'material', label: 'Material', width: 220, render: (r) => r.description, sort: (r) => r.description, search: (r) => r.description },
+  { key: 'po', label: 'PO', width: 110, render: (r) => r.poNumber, sort: (r) => r.poNumber },
+  { key: 'date', label: 'Date', width: 100, render: (r) => formatDate(r.date), sort: (r) => r.date },
+  { key: 'vendor', label: 'Supplier', width: 160, render: (r) => r.vendorName ?? '—', sort: (r) => r.vendorName ?? '' },
+  { key: 'now', label: 'Rate/unit', width: 110, align: 'right', render: (r) => formatMoney(r.perUnit), sort: (r) => r.perUnit },
+  { key: 'prev', label: 'Previous', width: 110, align: 'right', render: (r) => formatMoney(r.previousPerUnit), sort: (r) => r.previousPerUnit },
+  { key: 'prevPo', label: 'Previous PO', width: 200, render: (r) => `${r.previousPoNumber} · ${r.previousVendorName ?? '—'}` },
+  { key: 'pct', label: 'Change', width: 100, align: 'right', render: (r) => (r.differencePct == null ? '—' : `${r.differencePct > 0 ? '+' : ''}${r.differencePct}%`), sort: (r) => r.differencePct ?? 0, textStyle: (r) => ({ color: r.difference > 0 ? '#B45309' : '#15803D', fontWeight: '700' }) },
+];
 const RANGES = [{ value: '', label: 'All time' }, { value: '30', label: 'Last 30 days' }, { value: '90', label: 'Last 90 days' }, { value: '365', label: 'Last 12 months' }];
 
 export function ProcurementDashboardScreen({ navigation }: Props) {
@@ -58,6 +70,11 @@ export function ProcurementDashboardScreen({ navigation }: Props) {
             <Stat label="Supplier invoices pending" value={s.pendingSupplierInvoices} onPress={go('SupplierInvoices')} />
             <Stat label="Invoice mismatches" value={s.invoiceMismatches} onPress={go('SupplierInvoices')} tone={s.invoiceMismatches ? 'danger' : undefined} />
           </View>
+        </Section>
+      ) : null}
+      {data ? (
+        <Section title="Price variance against the previous PO (per unit, before GST)">
+          {data.priceVariance.length ? <DataTable columns={VAR_COLS} rows={data.priceVariance} keyOf={(r) => `${r.poId}-${r.description}`} testID="price-variance" serial onRowPress={(r) => navigation.navigate('PurchaseOrderDetail', { id: r.poId })} /> : <Text style={styles.muted} testID="price-variance-empty">No price changes against earlier purchase orders in this period.</Text>}
         </Section>
       ) : null}
     </AppScreen>

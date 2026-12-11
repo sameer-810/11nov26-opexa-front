@@ -12,6 +12,7 @@ import { LP_STATUS, type LpStatus } from '../../localPurchase/types';
 import { inventoryApi } from '../api/inventoryApi';
 import { HistoryLedger } from '../components/HistoryLedger';
 import { s, useData } from '../ui';
+import { PriceRows } from '../../procurement/components/PriceRows';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'MaterialHistory'>;
 
@@ -21,6 +22,8 @@ export function MaterialHistoryScreen({ navigation, route }: Props) {
   const { id } = route.params;
   const fetcher = useCallback(() => inventoryApi.materialHistory(id), [id]);
   const { data: h, error, reload } = useData(fetcher);
+  const priceFetcher = useCallback(() => inventoryApi.materialPrices(id), [id]);
+  const { data: prices } = useData(priceFetcher);
   const back = () => navigation.navigate('Store');
   if (!h) return <AppScreen title="Product history" onBack={back}>{error ? <ErrorState message={error} onRetry={reload} /> : <ActivityIndicator />}</AppScreen>;
   const { material: m, totals: t } = h;
@@ -46,6 +49,16 @@ export function MaterialHistoryScreen({ navigation, route }: Props) {
         ))}
       </View>
 
+      <Section title="Prices (per unit, before GST)" empty={!prices} testID="mh-prices">
+        {prices ? (
+          <>
+            <Text style={s.muted} testID="mh-price-summary">{prices.summary.message}</Text>
+            <PriceRows rows={prices.rows} unit={m.unit} testID="mh-price-rows" />
+            {prices.similar.length ? <Text style={s.muted}>Similar materials (not merged):</Text> : null}
+            <PriceRows rows={prices.similar} unit={m.unit} testID="mh-price-similar" />
+          </>
+        ) : null}
+      </Section>
       <Section title="Stock now" empty={!h.stock.length} testID="mh-stock">
         {h.stock.map((r) => (
           <Text key={`${r.location.kind}-${r.location.id}-${r.location.siteId ?? ''}`} style={s.muted}>
