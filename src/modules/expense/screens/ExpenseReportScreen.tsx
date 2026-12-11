@@ -50,7 +50,7 @@ export function ExpenseReportScreen({ navigation }: Props) {
   const all = (label: string, rest: Option[]) => [{ value: ALL, label }, ...rest];
 
   return (
-    <AppScreen title="Expense report" onBack={() => navigation.navigate('MyExpenses')} right={<Button title="Excel" variant="outline" onPress={() => void download()} loading={busy === 'xlsx'} testID="exp-report-excel" />} testID="expense-report-screen">
+    <AppScreen title="Expense report" onBack={() => navigation.navigate('Vouchers')} right={<Button title="Excel" variant="outline" onPress={() => void download()} loading={busy === 'xlsx'} testID="exp-report-excel" />} testID="expense-report-screen">
       <View style={s.form}>
         <View style={s.row}>
           <View style={s.cell}><TextField label="From (YYYY-MM-DD)" value={f.from} onChangeText={set('from')} testID="exp-report-from" /></View>

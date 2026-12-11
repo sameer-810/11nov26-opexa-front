@@ -6,6 +6,7 @@ import type { RootStackParamList } from '../../navigation/types';
 import { ApiError } from '../../shared/api/apiClient';
 import { formatMoney } from '../../shared/format';
 import { AppScreen } from '../../shared/ui/AppScreen';
+import { CreateNew } from '../project/components/CreateNew';
 import { ErrorState } from '../../shared/ui/ErrorState';
 import { colors, spacing } from '../../shared/designSystem';
 import { costingApi, type Cost } from './costingApi';
@@ -28,6 +29,7 @@ export function CostingScreen({ navigation }: Props) {
 
   return (
     <AppScreen title="Project costing" subtitle="What each project earned against what it cost" onBack={() => navigation.navigate('Dashboard')} testID="costing-screen">
+      <CreateNew title="+ Add cost entry" testID="create-cost" onGo={({ project }) => navigation.navigate('ProjectCost', { id: project.id })} />
       {error ? <ErrorState message={error} onRetry={load} /> : null}
       {!rows && !error ? <ActivityIndicator /> : null}
       {rows ? (

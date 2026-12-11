@@ -74,13 +74,13 @@ export function ExpenseFormScreen({ navigation, route }: Props) {
       setPicked([]);
       if (andSubmit) v = await expenseApi.submit(v.id);
       setVoucher(v);
-      if (andSubmit) navigation.navigate('MyExpenses');
+      if (andSubmit) navigation.navigate('Vouchers', { view: 'mine' });
     } catch (e) { setError(errText(e)); } finally { setBusy(''); }
   };
   const discard = async () => {
     if (!voucher) return navigation.goBack();
     setBusy('discard');
-    try { await expenseApi.discard(voucher.id); navigation.navigate('MyExpenses'); } catch (e) { setError(errText(e)); setBusy(''); }
+    try { await expenseApi.discard(voucher.id); navigation.navigate('Vouchers', { view: 'mine' }); } catch (e) { setError(errText(e)); setBusy(''); }
   };
   const removeExisting = async (docId: string) => {
     if (!voucher) return;
@@ -93,7 +93,7 @@ export function ExpenseFormScreen({ navigation, route }: Props) {
   const editable = !voucher || EDITABLE.includes(voucher.status);
 
   return (
-    <AppScreen title={title} subtitle="Manager, then Accounts approve; Accounts pay" onBack={() => navigation.navigate('MyExpenses')} testID="expense-form-screen">
+    <AppScreen title={title} subtitle="Manager, then Accounts approve; Accounts pay" onBack={() => navigation.navigate('Vouchers')} testID="expense-form-screen">
       {voucher ? (
         <View style={s.row}>
           <StatusChip label={STATUS_LABEL[voucher.status]} tone={statusTone(voucher.status)} testID="exp-status" />

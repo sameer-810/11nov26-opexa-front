@@ -1,9 +1,11 @@
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
-import { colors, radius, spacing } from '../../../shared/designSystem';
+import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { AppScreen } from '../../../shared/ui/AppScreen';
+import { useAuth } from '../../../shared/store/useAuthStore';
+import { can, PERMS } from '../../../shared/permissions';
+import { CreateNew } from '../components/CreateNew';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { TextField } from '../../../shared/ui/TextField';
@@ -13,50 +15,48 @@ import type { SiteRow } from '../types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Sites'>;
 
-const COLS: [string, number, (s: SiteRow) => string][] = [
-  ['Project', 230, (s) => `${s.projectCode} · ${s.projectName}`],
-  ['Site', 180, (s) => `${s.code} · ${s.name}`],
-  ['Site engineer', 150, (s) => s.engineer?.name ?? 'Not assigned'],
-  ['Address', 240, (s) => s.address || '—'],
-  ['Status', 100, (s) => (s.isMain ? 'Main site' : s.isActive ? 'Open' : 'Closed')],
-  ['Open requests', 110, (s) => String(s.openRequests)],
+const v = {
+  project: (s: SiteRow) => `${s.projectCode} · ${s.projectName}`,
+  site: (s: SiteRow) => `${s.code} · ${s.name}`,
+  engineer: (s: SiteRow) => s.engineer?.name ?? 'Not assigned',
+  status: (s: SiteRow) => (s.isMain ? 'Main site' : s.isActive ? 'Open' : 'Closed'),
+};
+const COLS: Column<SiteRow>[] = [
+  { key: 'project', label: 'Project', width: 230, render: v.project, sort: v.project, search: v.project },
+  { key: 'site', label: 'Site', width: 180, render: v.site, sort: v.site, search: v.site },
+  { key: 'engineer', label: 'Site engineer', width: 150, render: v.engineer, sort: v.engineer, search: v.engineer },
+  { key: 'address', label: 'Address', width: 240, render: (s) => s.address || '—', search: (s) => s.address },
+  { key: 'status', label: 'Status', width: 100, render: v.status, sort: v.status },
+  { key: 'open', label: 'Open requests', width: 110, align: 'right', render: (s) => String(s.openRequests), sort: (s) => s.openRequests },
 ];
 
 // Every site the person may reach, across projects; tap one to open its details.
 export function SitesScreen({ navigation }: Props) {
+  const { user } = useAuth();
   const fetcher = useCallback(() => projectApi.allSites(), []);
   const { data, error, reload } = useData(fetcher);
   const [q, setQ] = useState('');
-  const term = q.trim().toLowerCase();
-  const rows = (data ?? []).filter((s) => !term || COLS.some(([, , v]) => v(s).toLowerCase().includes(term)));
 
   return (
     <AppScreen title="Sites" subtitle="All sites of your projects" onBack={() => navigation.navigate('Dashboard')} testID="sites-screen">
+      {can(user, PERMS.PROJECT_MANAGE) ? <CreateNew title="+ Create site" testID="create-site" onGo={({ project }) => navigation.navigate('ProjectSites', { id: project.id })} /> : null}
       {error ? <ErrorState message={error} onRetry={reload} /> : null}
-      <TextField label="Search" value={q} onChangeText={setQ} placeholder="Project, site, engineer or address" testID="sites-search" />
-      {data && !rows.length ? <EmptyState title={data.length ? 'No site matches' : 'No sites yet'} /> : null}
-      {rows.length ? (
-        <ScrollView horizontal>
-          <View style={styles.table}>
-            <View style={[styles.row, styles.head]}>{COLS.map(([label, w]) => <Text key={label} style={[styles.th, { width: w }]}>{label}</Text>)}</View>
-            {rows.map((s) => (
-              <Pressable key={s.id} onPress={() => navigation.navigate('SiteDetail', { projectId: s.projectId, siteId: s.id })} style={({ pressed }) => [styles.row, pressed && styles.pressed]} accessibilityRole="button" testID={`sites-row-${s.projectCode}-${s.code}`}>
-                {COLS.map(([label, w, v]) => <Text key={label} style={[styles.td, { width: w }, label === 'Site' && styles.link]} numberOfLines={2}>{v(s)}</Text>)}
-              </Pressable>
-            ))}
-          </View>
-        </ScrollView>
+      {data && !data.length ? <EmptyState title="No sites yet" /> : null}
+      {data?.length ? (
+        <DataTable
+          exportName="Sites"
+          testID="sites"
+          columns={COLS}
+          rows={data}
+          keyOf={(s) => s.id}
+          serial
+          search={q}
+          empty="No site matches"
+          toolbar={<TextField label="Search" value={q} onChangeText={setQ} placeholder="Project, site, engineer or address" testID="sites-search" />}
+          rowTestID={(s) => `sites-row-${s.projectCode}-${s.code}`}
+          onRowPress={(s) => navigation.navigate('SiteDetail', { projectId: s.projectId, siteId: s.id })}
+        />
       ) : null}
     </AppScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  table: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface, overflow: 'hidden' },
-  row: { flexDirection: 'row', borderBottomWidth: 1, borderColor: colors.border },
-  head: { backgroundColor: colors.surfaceAlt },
-  th: { padding: spacing.sm + 2, fontSize: 13, fontWeight: '700', color: colors.text },
-  td: { padding: spacing.sm + 2, fontSize: 14, color: colors.text },
-  link: { color: colors.primary, fontWeight: '700' },
-  pressed: { backgroundColor: colors.surfaceAlt },
-});

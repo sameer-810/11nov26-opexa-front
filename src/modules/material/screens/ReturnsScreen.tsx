@@ -6,6 +6,7 @@ import type { RootStackParamList } from '../../../navigation/types';
 import { ApiError } from '../../../shared/api/apiClient';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { formatDate, formatNumber } from '../../../shared/format';
+import { CreateNew } from '../../project/components/CreateNew';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { Button } from '../../../shared/ui/Button';
 import { StatusChip } from '../../../shared/ui/StatusChip';
@@ -66,12 +67,13 @@ export function ReturnsScreen({ navigation, route }: Props) {
       onBack={() => (projectId ? navigation.navigate('ProjectDetail', { id: projectId }) : navigation.navigate('Dashboard'))}
       testID="returns-screen"
     >
-      {mayAdd && projectId ? <Button title="Send material back" onPress={() => navigation.navigate('NewReturn', { id: projectId })} testID="return-new" style={styles.self} /> : null}
+      {mayAdd && projectId ? <Button title="+ Create return" onPress={() => navigation.navigate('NewReturn', { id: projectId })} testID="return-new" style={styles.self} /> : null}
+      {!projectId && [PERMS.RECEIVING_RECORD, PERMS.PURCHASE_MANAGE, PERMS.PROJECT_MANAGE].some((x) => can(user, x)) ? <CreateNew title="+ Create return" testID="create-return" onGo={({ project }) => navigation.navigate('NewReturn', { id: project.id })} /> : null}
       <ChoiceChips label="Show" value={filter} onChange={setFilter} testID="returns-filter" options={[{ value: 'open', label: `Waiting (${pending})` }, { value: 'accepted', label: 'Confirmed' }, { value: 'rejected', label: 'Rejected' }, { value: 'all', label: 'All' }]} />
       {error ? <ErrorState message={error} onRetry={load} /> : null}
       {!rows && !error ? <ActivityIndicator /> : null}
       {rows && shown.length === 0 ? <EmptyState title={filter === 'open' ? 'Nothing waiting' : 'No returns'} /> : null}
-      {shown.length ? <DataTable columns={COLS} rows={shown} keyOf={(r) => r.id} testID="returns" serial rowTestID={(r) => `return-${r.number}`} onRowPress={(r) => navigation.navigate('ReturnDetail', { id: r.id })} /> : null}
+      {shown.length ? <DataTable exportName="Material returns" columns={COLS} rows={shown} keyOf={(r) => r.id} testID="returns" serial rowTestID={(r) => `return-${r.number}`} onRowPress={(r) => navigation.navigate('ReturnDetail', { id: r.id })} /> : null}
     </AppScreen>
   );
 }

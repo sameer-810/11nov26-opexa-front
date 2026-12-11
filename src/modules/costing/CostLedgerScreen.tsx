@@ -98,7 +98,7 @@ export function CostLedgerScreen({ navigation, route }: Props) {
             </View>
           ) : null}
           <Text style={s.title} testID="cl-count">{data.rows.length} row(s) · shown total {formatMoney(data.shownTotal)}</Text>
-          <DataTable columns={columns} rows={data.rows} keyOf={(r) => r.id} testID="cl" empty="No cost rows match." />
+          <DataTable exportName="Cost ledger" columns={columns} rows={data.rows} keyOf={(r) => r.id} testID="cl" empty="No cost rows match." />
           <Text style={s.muted}>Material is at purchase cost per BOQ line, net of returns. Labour comes from attendance and pay rates. Draft and submitted manual entries are shown but not counted until approved by someone other than the person who entered them.</Text>
         </View>
       ) : null}

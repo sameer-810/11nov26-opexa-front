@@ -106,7 +106,7 @@ export function PayrollRunScreen({ navigation, route }: Props) {
       {run.reopenReason && draft ? <Text style={styles.warn}>Reopened: {run.reopenReason}</Text> : null}
       {flagged.length ? <Text style={styles.warn} testID="payroll-flagged">Check attendance first: {flagged.map((l) => `${l.name} (${l.flaggedDays} day${l.flaggedDays === 1 ? '' : 's'})`).join(', ')} had missed check-outs or corrections.</Text> : null}
 
-      <DataTable
+      <DataTable exportName="Payroll"
         columns={LINE_COLS}
         rows={run.lines}
         keyOf={(l) => l.id}

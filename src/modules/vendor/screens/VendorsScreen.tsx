@@ -49,8 +49,8 @@ export function VendorsScreen({ navigation }: Props) {
     { key: 'category', label: 'Category', width: 130, render: (v) => v.category ?? '—', sort: (v) => v.category ?? '' },
     { key: 'terms', label: 'Terms', width: 120, render: (v) => v.paymentTerms ?? '—' },
     { key: 'materials', label: 'Supplies', width: 240, render: (v) => v.materials.join(', ') || '—' },
-    { key: 'status', label: 'Status', width: 90, render: (v) => (v.isActive ? 'Active' : <StatusChip label="Inactive" tone="neutral" />), sort: (v) => (v.isActive ? 0 : 1) },
-    { key: 'action', label: '', width: 120, render: (v) => <Button title={v.isActive ? 'Deactivate' : 'Activate'} variant="ghost" onPress={() => toggle(v)} /> },
+    { key: 'status', label: 'Status', width: 90, csv: (v) => (v.isActive ? 'Active' : 'Inactive'), render: (v) => (v.isActive ? 'Active' : <StatusChip label="Inactive" tone="neutral" />), sort: (v) => (v.isActive ? 0 : 1) },
+    { key: 'action', label: '', width: 120, noExport: true, render: (v) => <Button title={v.isActive ? 'Deactivate' : 'Activate'} variant="ghost" onPress={() => toggle(v)} /> },
   ];
 
   return (
@@ -60,7 +60,7 @@ export function VendorsScreen({ navigation }: Props) {
       {error ? <ErrorState message={error} onRetry={load} /> : null}
       {!vendors && !error ? <ActivityIndicator /> : null}
       {vendors && vendors.length === 0 && !adding ? <EmptyState title="No vendors yet" body="Add the suppliers you buy material from." /> : null}
-      {vendors?.length ? <DataTable columns={cols} rows={vendors} keyOf={(v) => v.id} testID="vendors" serial rowTestID={(v) => `vendor-${v.name}`} rowStyle={(v) => (!v.isActive ? styles.off : undefined)} onRowPress={(v) => navigation.navigate('VendorDetail', { id: v.id })} /> : null}
+      {vendors?.length ? <DataTable exportName="Vendors" columns={cols} rows={vendors} keyOf={(v) => v.id} testID="vendors" serial rowTestID={(v) => `vendor-${v.name}`} rowStyle={(v) => (!v.isActive ? styles.off : undefined)} onRowPress={(v) => navigation.navigate('VendorDetail', { id: v.id })} /> : null}
     </AppScreen>
   );
 }

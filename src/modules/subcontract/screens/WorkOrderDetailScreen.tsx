@@ -64,7 +64,7 @@ export function WorkOrderDetailScreen({ navigation, route }: Props) {
             <Button title="Print / PDF" variant="outline" onPress={print} loading={busy === 'print'} testID="wo-print" />
           </View>
           {data.description ? <Text style={s.muted}>{data.description}</Text> : null}
-          <DataTable columns={columns} rows={data.lines} keyOf={(l) => l.id} testID="wo-lines" />
+          <DataTable exportName="Work order lines" columns={columns} rows={data.lines} keyOf={(l) => l.id} testID="wo-lines" />
           {draft && pm ? (
             <View style={s.form} testID="wo-negotiate">
               <Text style={s.title}>Negotiation round</Text>

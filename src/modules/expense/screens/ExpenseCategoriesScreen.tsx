@@ -23,9 +23,9 @@ export function ExpenseCategoriesScreen({ navigation }: Props) {
   const update = (c: ExpenseCategory, patch: Partial<Omit<ExpenseCategory, 'id'>>) => run(`u-${c.id}`, () => expenseApi.updateCategory(c.id, patch));
   const add = () => (name.trim().length < 2 ? setProblem('Enter a category name') : run('add', async () => { await expenseApi.addCategory({ name: name.trim() }); setName(''); }));
 
-  if (error) return <AppScreen title="Expense categories" onBack={() => navigation.navigate('MyExpenses')}><ErrorState message={error} onRetry={reload} /></AppScreen>;
+  if (error) return <AppScreen title="Expense categories" onBack={() => navigation.navigate('Vouchers')}><ErrorState message={error} onRetry={reload} /></AppScreen>;
   return (
-    <AppScreen title="Expense categories" subtitle="Tally ledger defaults to the category name" onBack={() => navigation.navigate('MyExpenses')} testID="expense-categories-screen">
+    <AppScreen title="Expense categories" subtitle="Tally ledger defaults to the category name" onBack={() => navigation.navigate('Vouchers')} testID="expense-categories-screen">
       {problem ? <ErrorBanner message={problem} testID="cat-problem" /> : null}
       {!data ? <ActivityIndicator /> : null}
       <View style={s.list}>

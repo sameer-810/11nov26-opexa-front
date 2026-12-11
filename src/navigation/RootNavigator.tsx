@@ -69,7 +69,7 @@ import { canSeeActivityLog } from '../modules/activity/activityApi';
 import { AttendanceReportScreen } from '../modules/attendance/screens/AttendanceReportScreen';
 import { AttendanceCalendarScreen } from '../modules/attendance/screens/AttendanceCalendarScreen';
 import { ExpenseCategoriesScreen } from '../modules/expense/screens/ExpenseCategoriesScreen';
-import { canEnterVouchers, canPayExpenses, canSeeExpenseReport } from '../modules/expense/expenseApi';
+import { canPayExpenses, canSeeExpenseReport } from '../modules/expense/expenseApi';
 import { VoucherLedgerScreen } from '../modules/expense/screens/VoucherLedgerScreen';
 import { NewPurchaseOrderScreen } from '../modules/purchaseOrder/screens/NewPurchaseOrderScreen';
 import { PurchaseOrderDetailScreen } from '../modules/purchaseOrder/screens/PurchaseOrderDetailScreen';
@@ -231,7 +231,7 @@ export function RootNavigator({ showLanding = Platform.OS === 'web', transparent
         {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="PurchaseOrders" component={PurchaseOrdersScreen} options={{ title: pageTitle('Purchase orders') }} />}
         {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="NewPurchaseOrder" component={NewPurchaseOrderScreen} options={{ title: pageTitle('New purchase order') }} />}
         {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="PurchaseOrderDetail" component={PurchaseOrderDetailScreen} options={{ title: pageTitle('Purchase order') }} />}
-        {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="Procurement" component={ProcurementDashboardScreen} options={{ title: pageTitle('Procurement') }} />}
+        {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="Procurement" component={ProcurementDashboardScreen} options={{ title: pageTitle('Purchase') }} />}
         {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="PendingQuantities" component={PendingQuantitiesScreen} options={{ title: pageTitle('Pending quantities') }} />}
         {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="Rfqs" component={RfqsScreen} options={{ title: pageTitle('RFQs') }} />}
         {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="NewRfq" component={NewRfqScreen} options={{ title: pageTitle('Request quotations') }} />}
@@ -257,7 +257,7 @@ export function RootNavigator({ showLanding = Platform.OS === 'web', transparent
         <Stack.Screen name="ExpenseForm" component={ExpenseFormScreen} options={{ title: pageTitle('Expense') }} />
         {canPayExpenses(user) && <Stack.Screen name="ExpensesToPay" component={ExpensesToPayScreen} options={{ title: pageTitle('Expenses to pay') }} />}
         {canSeeExpenseReport(user) && <Stack.Screen name="ExpenseReport" component={ExpenseReportScreen} options={{ title: pageTitle('Expense report') }} />}
-        {(canSeeExpenseReport(user) || canEnterVouchers(user)) && <Stack.Screen name="Vouchers" component={VoucherLedgerScreen} options={{ title: pageTitle('Vouchers') }} />}
+        <Stack.Screen name="Vouchers" component={VoucherLedgerScreen} options={{ title: pageTitle('Vouchers') }} />
         {can(user, PERMS.SETTINGS_MANAGE) && <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: pageTitle('Settings') }} />}
         <Stack.Screen name="Units" component={UnitsScreen} options={{ title: pageTitle('Unit conversion') }} />
         {can(user, PERMS.SETTINGS_MANAGE) && <Stack.Screen name="ExpenseCategories" component={ExpenseCategoriesScreen} options={{ title: pageTitle('Expense categories') }} />}

@@ -7,6 +7,7 @@ import { ApiError } from '../../../shared/api/apiClient';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { can, PERMS } from '../../../shared/permissions';
 import { formatDateTime } from '../../../shared/format';
+import { CreateNew } from '../../project/components/CreateNew';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { Button } from '../../../shared/ui/Button';
 import { StatusChip } from '../../../shared/ui/StatusChip';
@@ -69,7 +70,9 @@ export function RequisitionsScreen({ navigation, route }: Props) {
       onBack={() => (projectId ? navigation.navigate('ProjectDetail', { id: projectId }) : navigation.navigate('Dashboard'))}
       right={
         projectId && can(user, PERMS.REQUISITION_CREATE) ? (
-          <Button title="New request" onPress={() => navigation.navigate('NewRequisition', { projectId })} testID="new-requisition" />
+          <Button title="+ Create MR" onPress={() => navigation.navigate('NewRequisition', { projectId })} testID="new-requisition" />
+        ) : can(user, PERMS.REQUISITION_CREATE) ? (
+          <CreateNew title="+ Create MR" testID="create-mr" onGo={({ project }) => navigation.navigate('NewRequisition', { projectId: project.id })} />
         ) : null
       }
       testID="requisitions-screen"
@@ -77,7 +80,7 @@ export function RequisitionsScreen({ navigation, route }: Props) {
       {error ? <ErrorState message={error} onRetry={load} /> : null}
       {!rows && !error ? <ActivityIndicator /> : null}
       {rows && rows.length === 0 ? <EmptyState title={overBoq ? 'Nothing over the BOQ' : 'No material requests yet'} /> : null}
-      {rows?.length ? <DataTable columns={COLS} rows={rows} keyOf={(r) => r.id} testID="reqs" serial search={q} rowTestID={(r) => `req-${r.number}`} onRowPress={(r) => navigation.navigate('RequisitionDetail', { id: r.id })}
+      {rows?.length ? <DataTable exportName="Material requests" columns={COLS} rows={rows} keyOf={(r) => r.id} testID="reqs" serial search={q} rowTestID={(r) => `req-${r.number}`} onRowPress={(r) => navigation.navigate('RequisitionDetail', { id: r.id })}
         cardExtra={overBoq ? overLines : undefined}
         toolbar={<TextField label="Search" value={q} onChangeText={setQ} placeholder="MR number, project, raised by" testID="reqs-search" />} /> : null}
     </AppScreen>

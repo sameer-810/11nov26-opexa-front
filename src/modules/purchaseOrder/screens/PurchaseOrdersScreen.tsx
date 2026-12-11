@@ -6,6 +6,9 @@ import type { RootStackParamList } from '../../../navigation/types';
 import { ApiError } from '../../../shared/api/apiClient';
 import { formatDate, formatMoney } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
+import { useAuth } from '../../../shared/store/useAuthStore';
+import { can, PERMS } from '../../../shared/permissions';
+import { CreateNew } from '../../project/components/CreateNew';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { EmptyState } from '../../../shared/ui/EmptyState';
@@ -30,6 +33,7 @@ const COLS: Column<PurchaseOrder>[] = [
 ];
 
 export function PurchaseOrdersScreen({ navigation }: Props) {
+  const { user } = useAuth();
   const [rows, setRows] = useState<PurchaseOrder[] | null>(null);
   const [q, setQ] = useState('');
   const [error, setError] = useState('');
@@ -45,10 +49,11 @@ export function PurchaseOrdersScreen({ navigation }: Props) {
 
   return (
     <AppScreen title="Purchase orders" subtitle="Raise POs from material requests; record each delivery as a lot" onBack={() => navigation.navigate('Dashboard')} testID="pos-screen">
+      {can(user, PERMS.PURCHASE_MANAGE) ? <CreateNew title="+ Create purchase order" testID="create-po" pickRequest onGo={({ requisitionId }) => requisitionId && navigation.navigate('NewPurchaseOrder', { requisitionId })} /> : null}
       {error ? <ErrorState message={error} onRetry={load} /> : null}
       {!rows && !error ? <ActivityIndicator /> : null}
       {rows && rows.length === 0 ? <EmptyState title="No purchase orders yet" body="Open a material request and choose 'Create purchase order'." /> : null}
-      {rows?.length ? <DataTable columns={COLS} rows={rows} keyOf={(po) => po.id} testID="pos" serial search={q} rowTestID={(po) => `po-${po.number}`} onRowPress={(po) => navigation.navigate('PurchaseOrderDetail', { id: po.id })}
+      {rows?.length ? <DataTable exportName="Purchase orders" columns={COLS} rows={rows} keyOf={(po) => po.id} testID="pos" serial search={q} rowTestID={(po) => `po-${po.number}`} onRowPress={(po) => navigation.navigate('PurchaseOrderDetail', { id: po.id })}
         toolbar={<TextField label="Search" value={q} onChangeText={setQ} placeholder="PO number, vendor, project" testID="pos-search" />} /> : null}
     </AppScreen>
   );

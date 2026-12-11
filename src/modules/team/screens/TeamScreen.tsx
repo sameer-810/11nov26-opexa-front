@@ -55,7 +55,7 @@ export function TeamScreen({ navigation }: Props) {
       title="Team"
       subtitle="People who can sign in to your company account"
       onBack={() => navigation.navigate('Dashboard')}
-      right={manage ? <Button title="Add member" onPress={() => navigation.navigate('AddMember')} testID="add-member" /> : undefined}
+      right={manage ? <Button title="+ Create employee" onPress={() => navigation.navigate('AddMember')} testID="add-member" /> : undefined}
       testID="team-screen"
     >
       {error ? <ErrorState message={error} onRetry={load} /> : null}
@@ -63,7 +63,7 @@ export function TeamScreen({ navigation }: Props) {
       {members && members.length <= 1 ? (
         <EmptyState title="Only you so far" body="Add your purchaser, engineers and supervisors so they can use the app." />
       ) : null}
-      {members?.length ? <DataTable columns={COLS} rows={members} keyOf={(m) => m.id} testID="team" serial search={q} rowTestID={(m) => `member-${m.email}`} onRowPress={manage ? (m) => navigation.navigate('MemberDetail', { id: m.id }) : undefined}
+      {members?.length ? <DataTable exportName="Employees" columns={COLS} rows={members} keyOf={(m) => m.id} testID="team" serial search={q} rowTestID={(m) => `member-${m.email}`} onRowPress={manage ? (m) => navigation.navigate('MemberDetail', { id: m.id }) : undefined}
         toolbar={<View><TextField label="Search" value={q} onChangeText={setQ} placeholder="Name, email, designation, role" testID="team-search" /></View>} /> : null}
     </AppScreen>
   );

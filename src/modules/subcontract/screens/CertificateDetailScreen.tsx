@@ -59,7 +59,7 @@ export function CertificateDetailScreen({ navigation, route }: Props) {
             <Text style={s.muted} testID="cert-cum">Contract {formatMoney(data.contractValue)} · previous bills {formatMoney(data.previousGross)} · with this bill {formatMoney(data.cumulativeGross)}</Text>
             <Button title="Print / PDF" variant="outline" onPress={print} loading={busy === 'print'} testID="cert-print" />
           </View>
-          <DataTable columns={columns} rows={data.lines} keyOf={(l) => l.lineId} testID="cert-lines" empty="No measured work on this bill." />
+          <DataTable exportName="Certificate lines" columns={columns} rows={data.lines} keyOf={(l) => l.lineId} testID="cert-lines" empty="No measured work on this bill." />
           {data.extraLines.map((x, i) => <Text key={i} style={s.muted} testID={`cert-extra-${i}`}>{x.description} (lump sum): {formatMoney(x.amount)}</Text>)}
           <View style={s.card} testID="cert-totals">
             <Text style={s.title}>Gross (before GST) {formatMoney(data.gross)}</Text>

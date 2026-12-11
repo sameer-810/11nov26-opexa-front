@@ -50,9 +50,9 @@ export function LedgerTab() {
       {data ? (
         <>
           <Text style={s.title} testID="ledger-count">Movements ({data.rows.length})</Text>
-          <DataTable columns={LEDGER} rows={data.rows} keyOf={(r) => r.id} testID="ledger" empty="No stock movements here yet." />
+          <DataTable exportName="Stock ledger" columns={LEDGER} rows={data.rows} keyOf={(r) => r.id} testID="ledger" empty="No stock movements here yet." />
           <Text style={s.title}>Stock ageing{store ? '' : ' (all stores)'}</Text>
-          <DataTable columns={AGEING} rows={data.ageing} keyOf={(r) => `${r.materialId}-${r.warehouseId}`} testID="ageing" empty="Nothing on the shelves." />
+          <DataTable exportName="Stock ageing" columns={AGEING} rows={data.ageing} keyOf={(r) => `${r.materialId}-${r.warehouseId}`} testID="ageing" empty="Nothing on the shelves." />
         </>
       ) : null}
     </View>

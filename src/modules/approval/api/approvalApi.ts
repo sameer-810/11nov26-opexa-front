@@ -9,6 +9,9 @@ export type HistoryEntry = {
 export type PendingApproval = {
   id: string; transactionNumber: string; transactionType: string; amount: number; status: string; currentSequence: number; submittedAt: string;
   history?: HistoryEntry[];
+  // List rows (approvals table): project, who asked and who holds the current level.
+  projectId?: string | null; projectCode?: string | null; projectName?: string | null; requesterName?: string | null;
+  currentLevel?: { sequence: number; role: string | null; approverName: string | null } | null;
 };
 export type ApprovalLine = {
   id: string; serialNo: string; description: string; unit: string; qtyRequested: number; qtyApproved: number; overBy: number;

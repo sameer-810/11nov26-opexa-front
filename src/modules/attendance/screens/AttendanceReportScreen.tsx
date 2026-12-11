@@ -94,7 +94,7 @@ export function AttendanceReportScreen({ navigation }: Props) {
           <Text style={s.title} testID="ar-totals">
             {data.totals.people} people · {data.totals.daysPresent} days present · {data.totals.lateDays} late · {data.totals.hours} h · {data.totals.outsideAttempts} refused outside the area · {data.totals.corrections} corrected
           </Text>
-          <DataTable columns={ROW_COLS} rows={data.rows} keyOf={(r) => r.user.id} testID="ar-rows" serial search={q} rowTestID={(r) => `ar-row-${r.user.id}`}
+          <DataTable exportName="Attendance report" columns={ROW_COLS} rows={data.rows} keyOf={(r) => r.user.id} testID="ar-rows" serial search={q} rowTestID={(r) => `ar-row-${r.user.id}`}
             toolbar={<TextField label="Search" value={q} onChangeText={setQ} placeholder="Name, designation, department" testID="ar-search" />} />
           <Text style={s.title}>Daily muster (P present, L late, A absent, W weekly off, H holiday, LV leave)</Text>
           <ScrollView horizontal testID="ar-muster">

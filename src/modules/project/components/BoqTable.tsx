@@ -40,7 +40,7 @@ export function BoqTable({ columns, lines, onPressItem }: Props) {
   return (
     <View style={styles.gap}>
       {over ? <Text style={styles.overText} testID="boq-over-summary">{over} line{over === 1 ? '' : 's'} executed or approved beyond the BOQ quantity</Text> : null}
-      <DataTable
+      <DataTable exportName="BOQ"
         columns={cols}
         rows={lines}
         keyOf={(l) => l.id}

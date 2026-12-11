@@ -104,7 +104,7 @@ export type RootStackParamList = {
   ExpensesToPay: undefined;
   ExpenseReport: undefined;
   ExpenseCategories: undefined;
-  Vouchers: { scope?: string } | undefined;
+  Vouchers: { scope?: string; view?: 'office' | 'project' | 'all' | 'mine' } | undefined;
   Settings: undefined;
   Units: undefined;
   ProjectMilestones: { id: string };

@@ -15,13 +15,13 @@ const menu = (role: Role) => {
 };
 
 test('sidebar shows each role only what it can use', () => {
-  expect(menu('engineer')).toEqual(expect.arrayContaining(['Projects', 'BOQ', 'Sites', 'Material requests', 'Service & AMC', 'My expenses']));
+  expect(menu('engineer')).toEqual(expect.arrayContaining(['Projects', 'BOQ', 'Sites', 'Material requests', 'Service & AMC', 'Vouchers']));
   expect(menu('engineer')).not.toEqual(expect.arrayContaining(['Store']));
   expect(menu('supervisor')).toEqual(expect.arrayContaining(['BOQ', 'Sites', 'Material requests']));
   expect(menu('supervisor')).not.toContain('Service & AMC');
   expect(menu('store_incharge')).toEqual(expect.arrayContaining(['Store', 'Material requests', 'BOQ']));
   expect(menu('store_incharge')).not.toContain('Service & AMC');
-  expect(menu('hr')).toEqual(['Dashboard', 'Projects', 'Approvals', 'My expenses', 'Attendance', 'Payroll', 'Team', 'Unit conversion']); // P6-P7: HR approves corrections; attendance and payroll in the menu
+  expect(menu('hr')).toEqual(['Dashboard', 'Projects', 'Approvals', 'Vouchers', 'Attendance', 'Payroll', 'Team', 'Unit conversion']); // P6-P7: HR approves corrections; attendance and payroll in the menu
   // Unit conversion is open to everyone; Settings only to settings.manage.
   expect(menu('contractor')).toEqual(['Dashboard', 'Projects', 'Unit conversion']);
   expect(menu('hr')).not.toContain('Settings');

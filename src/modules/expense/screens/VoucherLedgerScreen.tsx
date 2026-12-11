@@ -15,21 +15,32 @@ import { TextField } from '../../../shared/ui/TextField';
 import { openPrint } from '../../invoice/invoiceApi';
 import { projectApi } from '../../project/api/projectApi';
 import { errText, s, useAction, useData } from '../../inventory/ui';
-import { canEnterVouchers, ENTRY_LABEL, expenseApi, type EntryInput, type EntryType, type ExpenseCategory, type LedgerLine, type PaymentMode } from '../expenseApi';
+import { can, PERMS } from '../../../shared/permissions';
+import { canEnterVouchers, canPayExpenses, canSeeExpenseReport, ENTRY_LABEL, expenseApi, type EntryInput, type EntryType, type ExpenseCategory, type LedgerLine, type PaymentMode } from '../expenseApi';
+import { MyVouchersTable } from '../components/MyVouchersTable';
+import { AllVouchersTable } from '../components/AllVouchersTable';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Vouchers'>;
 type Option = { value: string; label: string };
 const OFFICE = 'office';
+type View_ = 'office' | 'project' | 'all' | 'mine';
 const MODES: PaymentMode[] = ['cash', 'bank', 'upi'];
 const TYPES: EntryInput['entryType'][] = ['expense', 'advance', 'recovery'];
 const blank = { entryType: 'expense' as EntryInput['entryType'], date: todayLocal(), amount: '', categoryId: '', payee: '', note: '', billNo: '', mode: 'cash' as PaymentMode, reference: '' };
 
-// P5: the voucher ledger of the office or of one project - SR / Date / Particular / Dr / Cr / Balance - with
-// accounts entries (paid vouchers, advances, recoveries) and allocation of a general voucher to a project.
+// One Vouchers page: the office / general and project ledgers (SR / Date / Particular / Dr / Cr / Balance, with accounts
+// entries and allocation of a general voucher to a project), every voucher, and the employee's own submitted vouchers.
 export function VoucherLedgerScreen({ navigation, route }: Props) {
   const { user } = useAuth();
   const mayEnter = canEnterVouchers(user);
-  const [scope, setScope] = useState(route.params?.scope ?? OFFICE);
+  const ledgerUser = canSeeExpenseReport(user) || mayEnter;
+  const startScope = route.params?.scope ?? OFFICE;
+  const [view, setView] = useState<View_>(route.params?.view ?? (!ledgerUser ? 'mine' : startScope === OFFICE ? 'office' : 'project'));
+  const [scope, setScope] = useState(startScope);
+  const isLedger = ledgerUser && (view === 'office' || view === 'project');
+  const views = ledgerUser
+    ? [{ value: 'office', label: 'Office / general voucher' }, { value: 'project', label: 'Project voucher' }, ...(canSeeExpenseReport(user) ? [{ value: 'all', label: 'All vouchers' }] : []), { value: 'mine', label: 'My submitted vouchers' }]
+    : [{ value: 'mine', label: 'My submitted vouchers' }];
   const [f, setF] = useState({ from: '', to: '', q: '', entryType: '' });
   const [applied, setApplied] = useState(f);
   const [projects, setProjects] = useState<Option[]>([]);
@@ -38,12 +49,18 @@ export function VoucherLedgerScreen({ navigation, route }: Props) {
   const [entry, setEntry] = useState(blank);
   const [alloc, setAlloc] = useState<{ row: LedgerLine; projectId: string; amount: string } | null>(null);
   const filters = useCallback(() => ({ scope, from: applied.from || undefined, to: applied.to || undefined, q: applied.q.trim() || undefined, entryType: (applied.entryType || undefined) as EntryType | undefined }), [scope, applied]);
-  const fetcher = useCallback(() => expenseApi.ledger(filters()), [filters]);
+  const fetcher = useCallback(() => (isLedger && (view === 'office' || scope !== OFFICE) ? expenseApi.ledger(filters()) : Promise.resolve(null)), [filters, isLedger, view, scope]);
   const { data, error, reload } = useData(fetcher);
   const { busy, problem, run, setProblem } = useAction(() => { reload(); setAdding(false); setEntry(blank); setAlloc(null); });
   useEffect(() => {
+    if (!ledgerUser) return;
     void Promise.all([projectApi.list(), expenseApi.categories()]).then(([p, c]) => { setProjects(p.map((x) => ({ value: x.id, label: x.code }))); setCats(c); }).catch((e: unknown) => setProblem(errText(e)));
-  }, [setProblem]);
+  }, [setProblem, ledgerUser]);
+  const pickView = (v: string) => {
+    setView(v as View_); setAdding(false); setAlloc(null);
+    if (v === 'office') setScope(OFFICE);
+    if (v === 'project' && scope === OFFICE && projects[0]) setScope(projects[0].value);
+  };
 
   const set = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
   const setE = (k: keyof typeof entry) => (v: string) => setEntry((x) => ({ ...x, [k]: v }));
@@ -62,12 +79,31 @@ export function VoucherLedgerScreen({ navigation, route }: Props) {
     void run('allocate', () => expenseApi.allocate(alloc.row.id, { projectId: alloc.projectId, amount }));
   };
   const T = data?.totals;
-  const back = () => navigation.navigate('MyExpenses');
+  const create = () => (isLedger && mayEnter ? setAdding(true) : navigation.navigate('NewExpense'));
 
   return (
-    <AppScreen title="Vouchers" subtitle={data?.scope.label} onBack={back} testID="voucher-ledger" crumbs={[{ label: 'Expenses', onPress: back }, { label: 'Vouchers' }]}>
+    <AppScreen
+      title="Vouchers"
+      subtitle={isLedger ? data?.scope.label ?? 'Office / general and project ledgers, expenses, advances and recoveries' : 'Claim what you spent for the company, with the receipt'}
+      onBack={() => navigation.navigate('Dashboard')}
+      testID="voucher-ledger"
+      crumbs={[{ label: 'Dashboard', onPress: () => navigation.navigate('Dashboard') }, { label: 'Vouchers' }]}
+      right={
+        <View style={s.row}>
+          <Button title="+ Create voucher" onPress={create} testID={isLedger && mayEnter ? 'vl-add' : 'exp-new'} />
+          {isLedger || view === 'all' ? <Button title="Submit my expense" variant="ghost" onPress={() => navigation.navigate('NewExpense')} testID="vl-new-expense" /> : null}
+          {canPayExpenses(user) ? <Button title="To pay" variant="ghost" onPress={() => navigation.navigate('ExpensesToPay')} testID="open-expenses-to-pay" /> : null}
+          {canSeeExpenseReport(user) ? <Button title="Report" variant="ghost" onPress={() => navigation.navigate('ExpenseReport')} testID="open-expense-report" /> : null}
+          {can(user, PERMS.SETTINGS_MANAGE) ? <Button title="Categories" variant="ghost" onPress={() => navigation.navigate('ExpenseCategories')} testID="open-expense-categories" /> : null}
+        </View>
+      }
+    >
+      {views.length > 1 ? <ChoiceChips label="Show" value={view} onChange={pickView} options={views} testID="vl-view" /> : null}
+      {view === 'mine' ? <MyVouchersTable /> : null}
+      {view === 'all' && canSeeExpenseReport(user) ? <AllVouchersTable projects={projects} /> : null}
+      {isLedger ? (<>
       <View style={s.form}>
-        <ChoiceChips label="Ledger of" value={scope} onChange={(v) => { setScope(v); setAlloc(null); }} options={[{ value: OFFICE, label: 'Office / general' }, ...projects]} testID="vl-scope" />
+        {view === 'project' ? <ChoiceChips label="Project" value={scope} onChange={(v) => { setScope(v); setAlloc(null); }} options={projects} testID="vl-scope" /> : null}
         <ChoiceChips label="Type" value={f.entryType} onChange={set('entryType')} options={[{ value: '', label: 'All' }, ...Object.entries(ENTRY_LABEL).map(([value, label]) => ({ value, label }))]} testID="vl-type" />
         <View style={s.row}>
           <View style={s.cell}><TextField label="From (YYYY-MM-DD)" value={f.from} onChangeText={set('from')} testID="vl-from" /></View>
@@ -78,7 +114,6 @@ export function VoucherLedgerScreen({ navigation, route }: Props) {
           <Button title="Show" onPress={() => setApplied(f)} testID="vl-show" />
           <Button title="Excel" variant="outline" onPress={excel} loading={busy === 'excel'} testID="vl-excel" />
           <Button title="Print / PDF" variant="outline" onPress={print} loading={busy === 'print'} testID="vl-print" />
-          {mayEnter ? <Button title="Add voucher" onPress={() => setAdding(true)} testID="vl-add" /> : null}
         </View>
       </View>
       {problem ? <ErrorBanner message={problem} testID="vl-problem" /> : null}
@@ -143,6 +178,8 @@ export function VoucherLedgerScreen({ navigation, route }: Props) {
           <Text style={s.muted}>Expenses, advances and allocations are debits; recoveries are credits. On the office ledger a voucher allocated to a project shows as a credit, and the project ledger carries it as a cost.</Text>
         </View>
       ) : null}
+      {view === 'project' && scope === OFFICE ? <Text style={s.muted} testID="vl-pick-project">{projects.length ? 'Choose a project to see its vouchers.' : 'No projects yet.'}</Text> : null}
+      </>) : null}
     </AppScreen>
   );
 }

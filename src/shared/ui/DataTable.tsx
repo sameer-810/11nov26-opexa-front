@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type TextStyle, type ViewStyle } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type TextStyle, type ViewStyle } from 'react-native';
+import { downloadCsv, printGrid } from '../tableExport';
 import { colors, radius, spacing } from '../designSystem';
 import { Button } from './Button';
 
@@ -16,6 +17,9 @@ export type Column<T> = {
   search?: (row: T) => string | null | undefined;
   textStyle?: (row: T) => TextStyle | undefined;
   total?: (rows: T[]) => ReactNode;
+  // Excel / print text when the cell is not plain text; `noExport` leaves an action column out.
+  csv?: (row: T) => string | number | null | undefined;
+  noExport?: boolean;
 };
 type Props<T> = {
   columns: Column<T>[];
@@ -38,6 +42,8 @@ type Props<T> = {
   // Narrow-screen cards: their container testID (defaults to testID) and an extra line per card.
   cardTestID?: string;
   cardExtra?: (row: T) => ReactNode;
+  // Shows Excel and Print / PDF buttons (web) for the rows on screen; the name titles the file and the print.
+  exportName?: string;
 };
 
 const W = 120;
@@ -48,7 +54,7 @@ const text = (v: ReactNode, align?: 'left' | 'right', bold = false, extra?: Text
 // row on narrow screens. Screens in Simple Mode should not render it.
 // ponytail: client-side sort and search over the loaded page; server sort when a list outgrows a few pages.
 export function DataTable<T>(p: Props<T>) {
-  const { columns, rows, keyOf, testID, empty = 'Nothing to show.', compactBelow = 700, serial, search, toolbar, onRowPress, rowStyle, rowTestID, footLabel, hasMore, onLoadMore, loadingMore, cardTestID, cardExtra } = p;
+  const { columns, rows, keyOf, testID, empty = 'Nothing to show.', compactBelow = 700, serial, search, toolbar, onRowPress, rowStyle, rowTestID, footLabel, hasMore, onLoadMore, loadingMore, cardTestID, cardExtra, exportName } = p;
   const { width } = useWindowDimensions();
   const [sortKey, setSortKey] = useState('');
   const [desc, setDesc] = useState(false);
@@ -79,6 +85,21 @@ export function DataTable<T>(p: Props<T>) {
   const id = (s: string) => (testID ? `${testID}-${s}` : undefined);
   const rid = (r: T) => (rowTestID ? rowTestID(r) : id(`row-${keyOf(r)}`));
   const cell = (c: Column<T>, r: T, i: number) => (c.key === '__sno' ? String(i + 1) : c.render(r));
+  const grid = () => {
+    const ex = cols.filter((c) => !c.noExport);
+    const val = (c: Column<T>, r: T, i: number) => {
+      if (c.key === '__sno') return i + 1;
+      const v = c.csv?.(r) ?? c.render(r);
+      return typeof v === 'string' || typeof v === 'number' ? v : c.sort?.(r) ?? '';
+    };
+    return { title: exportName ?? '', head: ex.map((c) => c.label), rows: shown.map((r, i) => ex.map((c) => val(c, r, i))) };
+  };
+  const exportBar = exportName && Platform.OS === 'web' ? (
+    <View style={st.bar}>
+      <Button title="Excel" variant="outline" onPress={() => downloadCsv(`${exportName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.csv`, grid())} testID={id('excel')} />
+      <Button title="Print / PDF" variant="outline" onPress={() => printGrid(grid())} testID={id('print')} />
+    </View>
+  ) : null;
   const more = hasMore && onLoadMore ? <Button title="Load more" variant="ghost" onPress={onLoadMore} loading={loadingMore} testID={id('more')} /> : null;
 
   if (!rows.length) return <View style={st.gapCol}>{toolbar}<Text style={st.empty} testID={id('empty')}>{empty}</Text></View>;
@@ -88,6 +109,7 @@ export function DataTable<T>(p: Props<T>) {
     return (
       <View style={st.gapCol}>
         {toolbar}
+        {exportBar}
         <View style={st.cards} testID={cardTestID ?? testID}>
           {shown.map((r) => (
             <Pressable key={keyOf(r)} onPress={onRowPress ? () => onRowPress(r) : undefined} disabled={!onRowPress} style={[st.card, rowStyle?.(r)]} testID={rid(r)}>
@@ -110,6 +132,7 @@ export function DataTable<T>(p: Props<T>) {
   return (
     <View style={st.gapCol}>
       {toolbar}
+      {exportBar}
       <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={st.grid} testID={testID}>
         <View>
           <View style={[st.row, st.head]}>
@@ -142,6 +165,7 @@ export function DataTable<T>(p: Props<T>) {
 
 const st = StyleSheet.create({
   gapCol: { gap: spacing.sm },
+  bar: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   grid: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, overflow: 'hidden' },
   row: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.border },
   head: { backgroundColor: colors.surfaceAlt },

@@ -32,9 +32,9 @@ export function ExpensesToPayScreen({ navigation }: Props) {
     return run(`pay-${id}`, () => expenseApi.pay(id, { mode: d.mode, reference: d.reference.trim() || undefined, paidDate: d.paidDate }));
   };
 
-  if (error) return <AppScreen title="Expenses to pay" onBack={() => navigation.navigate('MyExpenses')}><ErrorState message={error} onRetry={reload} /></AppScreen>;
+  if (error) return <AppScreen title="Expenses to pay" onBack={() => navigation.navigate('Vouchers')}><ErrorState message={error} onRetry={reload} /></AppScreen>;
   return (
-    <AppScreen title="Expenses to pay" subtitle={data ? `${data.total.count} approved · ${formatMoney(data.total.amount)}` : undefined} onBack={() => navigation.navigate('MyExpenses')} testID="expenses-to-pay-screen">
+    <AppScreen title="Expenses to pay" subtitle={data ? `${data.total.count} approved · ${formatMoney(data.total.amount)}` : undefined} onBack={() => navigation.navigate('Vouchers')} testID="expenses-to-pay-screen">
       {problem ? <ErrorBanner message={problem} testID="pay-problem" /> : null}
       {!data ? <ActivityIndicator /> : null}
       {data?.rows.length === 0 ? <EmptyState title="Nothing waiting for payment" /> : null}

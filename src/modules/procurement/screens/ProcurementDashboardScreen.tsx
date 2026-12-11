@@ -6,6 +6,7 @@ import { formatDate, formatMoney, formatNumber } from '../../../shared/format';
 import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import type { PriceVariance } from '../types';
 import { AppScreen } from '../../../shared/ui/AppScreen';
+import { CreateNew } from '../../project/components/CreateNew';
 import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { Button } from '../../../shared/ui/Button';
 import { procurementApi } from '../api/procurementApi';
@@ -33,8 +34,9 @@ export function ProcurementDashboardScreen({ navigation }: Props) {
   const go = (name: 'Rfqs' | 'FollowUps' | 'SupplierInvoices' | 'PendingQuantities' | 'Approvals' | 'PurchaseOrders' | 'Requisitions') => () => navigation.navigate(name);
 
   return (
-    <AppScreen title="Procurement" subtitle="Requests to RFQ, quotations, POs, deliveries and supplier invoices" onBack={() => navigation.navigate('Dashboard')} testID="procurement-screen"
+    <AppScreen title="Purchase" subtitle="Requests to RFQ, quotations, POs, deliveries and supplier invoices" onBack={() => navigation.navigate('Dashboard')} testID="procurement-screen"
       right={<Button title="Pending quantities" variant="outline" onPress={go('PendingQuantities')} testID="go-pending" />}>
+      <CreateNew title="+ Create purchase order" testID="create-po" pickRequest onGo={({ requisitionId }) => requisitionId && navigation.navigate('NewPurchaseOrder', { requisitionId })} />
       <ChoiceChips label="Period (PO date)" options={RANGES} value={range} onChange={setRange} testID="proc-range" />
       <Loading error={error} onRetry={reload} loaded={Boolean(data)} />
       {k ? (
@@ -74,7 +76,7 @@ export function ProcurementDashboardScreen({ navigation }: Props) {
       ) : null}
       {data ? (
         <Section title="Price variance against the previous PO (per unit, before GST)">
-          {data.priceVariance.length ? <DataTable columns={VAR_COLS} rows={data.priceVariance} keyOf={(r) => `${r.poId}-${r.description}`} testID="price-variance" serial onRowPress={(r) => navigation.navigate('PurchaseOrderDetail', { id: r.poId })} /> : <Text style={styles.muted} testID="price-variance-empty">No price changes against earlier purchase orders in this period.</Text>}
+          {data.priceVariance.length ? <DataTable exportName="Price variance" columns={VAR_COLS} rows={data.priceVariance} keyOf={(r) => `${r.poId}-${r.description}`} testID="price-variance" serial onRowPress={(r) => navigation.navigate('PurchaseOrderDetail', { id: r.poId })} /> : <Text style={styles.muted} testID="price-variance-empty">No price changes against earlier purchase orders in this period.</Text>}
         </Section>
       ) : null}
     </AppScreen>

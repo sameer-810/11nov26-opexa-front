@@ -2,7 +2,6 @@ import type { Organization, User } from '../modules/auth/types';
 import { can, canSeeApprovals, PERMS, canSeeCosting, canSeeReceivables, hasPayroll } from '../shared/permissions';
 import type { IconName } from '../shared/ui/Icon';
 import type { RootStackParamList } from './types';
-import { canEnterVouchers, canPayExpenses, canSeeExpenseReport } from '../modules/expense/expenseApi';
 import { canSeeActivityLog } from '../modules/activity/activityApi';
 import { canSeePayables } from '../modules/supplierPayment/supplierPaymentApi';
 
@@ -26,7 +25,7 @@ export const NAV_ITEMS: NavItem[] = [
   { route: 'Requisitions', label: 'Material requests', icon: 'clipboard', show: (u) => any(u, MATERIAL_USERS), also: ['NewRequisition', 'RequisitionDetail', 'MaterialReceived'] },
   { route: 'Challans', label: 'Delivery challans', icon: 'receipt', show: (u) => any(u, CHALLAN_VIEWERS), also: ['ChallanDetail'] },
   { route: 'Approvals', label: 'Approvals', icon: 'check', show: canSeeApprovals, also: ['ApprovalSettings', 'Delegations'] },
-  { route: 'Procurement', label: 'Procurement', icon: 'cart', show: (u) => can(u, PERMS.PURCHASE_MANAGE), also: ['Rfqs', 'NewRfq', 'RfqDetail', 'RfqComparison', 'SelectionDetail', 'FollowUps', 'PendingQuantities', 'PurchaseOrders', 'PurchaseOrderDetail', 'NewPurchaseOrder', 'Vendors', 'VendorDetail', 'VendorRanking'] },
+  { route: 'Procurement', label: 'Purchase', icon: 'cart', show: (u) => can(u, PERMS.PURCHASE_MANAGE), also: ['Rfqs', 'NewRfq', 'RfqDetail', 'RfqComparison', 'SelectionDetail', 'FollowUps', 'PendingQuantities', 'PurchaseOrders', 'PurchaseOrderDetail', 'NewPurchaseOrder', 'Vendors', 'VendorDetail', 'VendorRanking'] },
   { route: 'Store', label: 'Store', icon: 'box', show: (u) => any(u, [PERMS.STORE_MANAGE, PERMS.PURCHASE_MANAGE, PERMS.PROJECT_MANAGE]) },
   // Phase 5: local purchases to approve, receive, pay and check (purchasers, managers, accounts).
   { route: 'AllLocalPurchases', label: 'Local purchases', icon: 'receipt', show: (u) => any(u, [PERMS.PURCHASE_MANAGE, PERMS.PROJECT_MANAGE, PERMS.INVOICE_CREATE, PERMS.INVOICE_EDIT, PERMS.SUPPLIER_INVOICE_VERIFY]) },
@@ -34,13 +33,11 @@ export const NAV_ITEMS: NavItem[] = [
   { route: 'Subcontract', label: 'Subcontractors', icon: 'hardhat', show: (u) => any(u, [PERMS.PROJECT_MANAGE, PERMS.PURCHASE_MANAGE, PERMS.SUPPLIER_INVOICE_VERIFY, PERMS.RECEIVING_RECORD, PERMS.REPORTS_VIEW]) },
   { route: 'Service', label: 'Service & AMC', icon: 'tool', show: (u) => any(u, SERVICE_USERS), also: ['TicketDetail', 'NewTicket', 'ServiceAssets', 'HandoverAmc', 'Customers'] },
   { route: 'Sales', label: 'Sales', icon: 'trend', show: (u) => can(u, PERMS.SALES_MANAGE), also: ['NewLead', 'LeadDetail', 'QuoteForm'] },
-  { route: 'MyExpenses', label: 'My expenses', icon: 'wallet', show: (u) => Boolean(u) && u?.role !== 'contractor', also: ['NewExpense', 'ExpenseForm', 'ExpenseCategories'] },
   { route: 'ClientReceipts', label: 'Receivables', icon: 'rupee', show: (u) => canSeeReceivables(u), also: ['ClientLedger', 'Notes'] },
   { route: 'Payables', label: 'Supplier payables', icon: 'rupee', show: canSeePayables, also: ['SupplierPayments', 'SupplierPaymentForm', 'SupplierPaymentDetail', 'SupplierLedger'] },
-  { route: 'ExpensesToPay', label: 'Expenses to pay', icon: 'rupee', show: canPayExpenses },
-  { route: 'ExpenseReport', label: 'Expense report', icon: 'funnel', show: canSeeExpenseReport },
   // P7: HR and money screens get their own entries (must match RootNavigator).
-  { route: 'Vouchers', label: 'Vouchers', icon: 'wallet', show: (u) => canSeeExpenseReport(u) || canEnterVouchers(u) },
+  // My expenses, expenses to pay and the expense report open from the one Vouchers page.
+  { route: 'Vouchers', label: 'Vouchers', icon: 'wallet', show: (u) => Boolean(u) && u?.role !== 'contractor', also: ['MyExpenses', 'NewExpense', 'ExpenseForm', 'ExpenseCategories', 'ExpensesToPay', 'ExpenseReport'] },
   { route: 'Attendance', label: 'Attendance', icon: 'clock', show: (u) => can(u, PERMS.ATTENDANCE_SELF), also: ['TeamAttendance', 'AttendanceReport', 'AttendanceCalendar'] },
   { route: 'Payroll', label: 'Payroll', icon: 'rupee', show: (u, org) => can(u, PERMS.PAYROLL_MANAGE) && hasPayroll(org), also: ['PayrollRun', 'PayrollPeople'] },
   { route: 'Costing', label: 'Costing', icon: 'pie', show: (u) => canSeeCosting(u), also: ['ProjectCost'] },

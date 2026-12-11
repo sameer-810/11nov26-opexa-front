@@ -16,5 +16,5 @@ export function ChallanList({ items, onOpen, showRequest = false, testID = 'dc-l
     { key: 'lines', label: 'Items', width: 260, render: (dc) => dc.lines.map((l) => `${l.serialNo} × ${formatNumber(l.qty)} ${l.unit}`).join(', ') },
     { key: 'status', label: 'Status', width: 190, render: (dc) => <StatusChip label={CHALLAN_STATUS[dc.status].label} tone={CHALLAN_STATUS[dc.status].tone} testID={`dc-status-${dc.number}`} />, sort: (dc) => dc.status },
   ];
-  return <DataTable columns={cols} rows={items} keyOf={(dc) => dc.id} testID={testID} serial rowTestID={(dc) => `dc-${dc.number}`} onRowPress={onOpen} />;
+  return <DataTable exportName="Delivery challans" columns={cols} rows={items} keyOf={(dc) => dc.id} testID={testID} serial rowTestID={(dc) => `dc-${dc.number}`} onRowPress={onOpen} />;
 }

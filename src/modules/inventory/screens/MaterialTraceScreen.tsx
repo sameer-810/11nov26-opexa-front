@@ -44,7 +44,7 @@ export function MaterialTraceScreen({ navigation, route }: Props) {
           <ChoiceChips label="Project" options={[{ value: '', label: 'All (company balance)' }, ...data.projects.map((p) => ({ value: p.id, label: p.name }))]} value={project} onChange={setProject} testID="trace-project" />
           <Text style={s.muted}>Balance is the running quantity of the chosen view: the whole company, or one project's sites. Origin follows the stock first-in first-out through returns, stores and transfers.</Text>
           <Text style={s.title} testID="trace-count">{data.rows.length} movement(s)</Text>
-          <DataTable columns={columns} rows={data.rows} keyOf={(r) => r.id} testID="trace" empty="No movements for this product yet." />
+          <DataTable exportName="Material trace" columns={columns} rows={data.rows} keyOf={(r) => r.id} testID="trace" empty="No movements for this product yet." />
         </View>
       ) : null}
     </AppScreen>

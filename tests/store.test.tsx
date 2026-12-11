@@ -20,7 +20,7 @@ describe('Phase 4 - Store (store in-charge)', () => {
     api.inventory.stock.push({ materialId: 'm1', code: 'MAT-00001', name: 'Copper pipe', unit: 'Rmt', location: { kind: 'warehouse', id: 'w1', name: 'Central Store' }, onHand: 40, reserved: 10, available: 30, value: 20000, avgRate: 500, minStock: 100, low: true });
     await signIn('store@airtech.in', 'Store12345', 'tile-store');
     await fireEvent.press(screen.getByTestId('tile-store'));
-    expect(await screen.findByTestId('stock-MAT-00001-warehouse')).toHaveTextContent(/Below minimum 100.*on hand 40 Rmt · reserved 10 · available 30/);
+    expect(await screen.findByTestId('stock-MAT-00001-warehouse')).toHaveTextContent(/Central Store.*Copper pipe.*MAT-00001.*Rmt.*30.*10.*40.*Below minimum 100/); // main store table: available, reserved, on hand
     expect(screen.getByTestId('stock-total')).toHaveTextContent(/20,000/);
 
     await fireEvent.press(screen.getByText('Tools'));

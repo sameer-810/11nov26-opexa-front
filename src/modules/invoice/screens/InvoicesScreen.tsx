@@ -65,7 +65,7 @@ export function InvoicesScreen({ navigation }: Props) {
       <View style={styles.box}>
         <Text style={styles.title}>New invoice</Text>
         {projects.length ? <ChoiceChips label="Project" value={newFor} onChange={setNewFor} testID="inv-new-project" options={projects.map((p) => ({ value: p.id, label: `${p.code} ${p.name}` }))} /> : <Text style={styles.muted}>No open projects.</Text>}
-        <Button title="Start" onPress={() => newFor && navigation.navigate('InvoiceForm', { projectId: newFor })} disabled={!newFor} testID="inv-new" style={styles.self} />
+        <Button title="+ Create invoice" onPress={() => newFor && navigation.navigate('InvoiceForm', { projectId: newFor })} disabled={!newFor} testID="inv-new" style={styles.self} />
       </View>
       <Button title="Company billing details" variant="ghost" onPress={() => setShowBilling((x) => !x)} testID="inv-billing-toggle" style={styles.self} />
       {showBilling && billing ? (

@@ -65,6 +65,7 @@ describe('1F.2 - Delegation and approval history', () => {
     await openApprovals();
     expect(await screen.findByText('No approvals waiting')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('approvals-tab-completed'));
+    await fireEvent.press(await screen.findByTestId('view-a5')); // the table row opens the request and its history
     expect(await screen.findByTestId('history-a5-2')).toHaveTextContent(/Approved · level 2 \(Project Manager\)/);
     expect(screen.getByTestId('history-a5-2')).toHaveTextContent(/Meera, Head of Department · on behalf of Kiran/);
     expect(screen.getByTestId('history-a5-2')).toHaveTextContent(/For Kiran on leave/);

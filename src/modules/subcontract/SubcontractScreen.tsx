@@ -40,6 +40,13 @@ export function SubcontractScreen({ navigation }: Props) {
 
   return (
     <AppScreen title="Subcontractors" subtitle="Work orders, verified progress and payment certificates — pay only for approved work" onBack={() => navigation.navigate('Dashboard')} testID="subcontract-screen">
+      {pm ? (
+        <View style={s.row} testID="sc-create">
+          <Button title="+ Create work order" onPress={() => setTab('work')} testID="sc-create-wo" />
+          <Button title="+ Create bill" variant="outline" onPress={() => setTab('pay')} testID="sc-create-bill" />
+          <Button title="+ Create subcontractor" variant="outline" onPress={() => setTab('setup')} testID="sc-create-sub" />
+        </View>
+      ) : null}
       <ChoiceChips label="Section" options={[{ value: 'work', label: 'Work orders' }, { value: 'progress', label: `Progress${data?.progress.length ? ` (${data.progress.length})` : ''}` }, { value: 'pay', label: 'Certificates' }, { value: 'retention', label: 'Retention & register' }, { value: 'setup', label: 'Subcontractors' }]} value={tab} onChange={setTab} testID="sc-tab" />
       {problem ? <ErrorBanner message={problem} testID="sc-problem" /> : null}
       {data && tab === 'work' ? (

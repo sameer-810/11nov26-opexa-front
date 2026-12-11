@@ -5,6 +5,9 @@ import type { RootStackParamList } from '../../../navigation/types';
 import { colors, radius, spacing } from '../../../shared/designSystem';
 import { formatMoney } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
+import { useAuth } from '../../../shared/store/useAuthStore';
+import { canEditBoq } from '../../../shared/permissions';
+import { CreateNew } from '../components/CreateNew';
 import { Button } from '../../../shared/ui/Button';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { ErrorBanner } from '../../../shared/ui/Banner';
@@ -20,6 +23,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Boqs'>;
 
 // Every project's BOQ in one place: tap a project to open its BOQ table; several can be open at once.
 export function BoqsScreen({ navigation }: Props) {
+  const { user } = useAuth();
   const fetcher = useCallback(() => projectApi.list(), []);
   const { data, error, reload } = useData(fetcher);
   const [q, setQ] = useState('');
@@ -35,6 +39,7 @@ export function BoqsScreen({ navigation }: Props) {
 
   return (
     <AppScreen title="BOQ" subtitle="Every project's work order; open as many as you need" onBack={() => navigation.navigate('Dashboard')} testID="boqs-screen">
+      {canEditBoq(user) ? <CreateNew title="+ Create BOQ" testID="create-boq" onGo={({ project }) => navigation.navigate('BoqImport', { id: project.id, format: project.boqFormat })} /> : null}
       {error ? <ErrorState message={error} onRetry={reload} /> : null}
       <View style={styles.tools}>
         <View style={styles.flex}><TextField label="Search projects" value={q} onChangeText={setQ} placeholder="Code, project or client" testID="boqs-search" /></View>

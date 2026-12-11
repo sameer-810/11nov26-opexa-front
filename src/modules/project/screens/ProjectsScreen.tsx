@@ -56,7 +56,7 @@ export function ProjectsScreen({ navigation }: Props) {
       title="Projects"
       subtitle={manage ? 'All company projects' : 'Projects you are assigned to'}
       onBack={() => navigation.navigate('Dashboard')}
-      right={manage ? <Button title="New project" onPress={() => navigation.navigate('NewProject')} testID="new-project" /> : null}
+      right={manage ? <Button title="+ Create project" onPress={() => navigation.navigate('NewProject')} testID="new-project" /> : null}
       testID="projects-screen"
     >
       {error ? <ErrorState message={error} onRetry={load} /> : null}
@@ -67,7 +67,7 @@ export function ProjectsScreen({ navigation }: Props) {
           body={manage ? 'Create a project and load its client work order (BOQ).' : 'You have not been assigned to a project yet.'}
         />
       ) : null}
-      {!simple && projects?.length ? <DataTable columns={COLS} rows={projects} keyOf={(p) => p.id} testID="projects" serial search={q} rowTestID={(p) => `project-${p.code}`} onRowPress={(p) => navigation.navigate('ProjectDetail', { id: p.id })}
+      {!simple && projects?.length ? <DataTable exportName="Projects" columns={COLS} rows={projects} keyOf={(p) => p.id} testID="projects" serial search={q} rowTestID={(p) => `project-${p.code}`} onRowPress={(p) => navigation.navigate('ProjectDetail', { id: p.id })}
         toolbar={<TextField label="Search" value={q} onChangeText={setQ} placeholder="Code, name, client" testID="projects-search" />} /> : null}
       <View style={styles.list}>
         {simple ? projects?.map((p) => (
