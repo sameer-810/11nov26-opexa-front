@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
@@ -13,10 +13,32 @@ import { TextField } from '../../../shared/ui/TextField';
 import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { ErrorState } from '../../../shared/ui/ErrorState';
+import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { colors, radius, spacing } from '../../../shared/designSystem';
 import { attendanceApi } from '../api/attendanceApi';
 import { currentPosition } from '../capture';
-import { FLAG_LABEL, hm, type Office, type TeamDay, type TeamMonth } from '../types';
+import { FLAG_LABEL, hm, type AttendanceRecord, type Office, type TeamDay, type TeamMonth } from '../types';
+
+type Absent = TeamDay['absent'][number];
+type MonthRow = TeamMonth['people'][number];
+const flags = (r: AttendanceRecord) => `${r.flags.map((f) => FLAG_LABEL[f] ?? f).join(' · ')}${r.correctionReason ? ` - ${r.correctionReason}` : ''}`;
+const DAY_COLS: Column<AttendanceRecord>[] = [
+  { key: 'photo', label: 'Selfie', width: 70, noExport: true, render: (r) => (r.checkIn.photoUrl ? <Image source={{ uri: env.apiUrl + r.checkIn.photoUrl }} style={{ width: 40, height: 40, borderRadius: 20 }} accessibilityLabel={`Selfie of ${r.user.name}`} /> : '') },
+  { key: 'name', label: 'Name', width: 170, render: (r) => r.user.name ?? '', sort: (r) => r.user.name },
+  { key: 'in', label: 'In', width: 80, render: (r) => r.checkIn.time, sort: (r) => r.checkIn.time },
+  { key: 'out', label: 'Out', width: 80, render: (r) => r.checkOut?.time ?? 'still in' },
+  { key: 'worked', label: 'Worked', width: 90, align: 'right', render: (r) => hm(r.workedMinutes), csv: (r) => r.workedMinutes, sort: (r) => r.workedMinutes, total: (rs) => hm(rs.reduce((t, r) => t + r.workedMinutes, 0)) },
+  { key: 'where', label: 'Project', width: 200, render: (r) => (r.project ? `${r.project.code} ${r.project.name}` : 'Office'), sort: (r) => r.project?.code ?? '' },
+  { key: 'dist', label: 'From centre', width: 110, align: 'right', render: (r) => (r.checkIn.distanceM != null ? `${r.checkIn.distanceM} m` : '—'), csv: (r) => r.checkIn.distanceM, sort: (r) => r.checkIn.distanceM },
+  { key: 'flags', label: 'Flags', width: 220, render: flags, textStyle: () => ({ color: '#B45309', fontWeight: '600' }) },
+];
+const MONTH_COLS: Column<MonthRow>[] = [
+  { key: 'name', label: 'Name', width: 180, render: (p) => p.user.name, sort: (p) => p.user.name },
+  { key: 'role', label: 'Role', width: 140, render: (p) => p.user.role, sort: (p) => p.user.role },
+  { key: 'days', label: 'Days present', width: 120, align: 'right', render: (p) => p.daysPresent, sort: (p) => p.daysPresent, total: (rs) => rs.reduce((t, p) => t + p.daysPresent, 0) },
+  { key: 'hours', label: 'Hours', width: 100, align: 'right', render: (p) => hm(p.totalMinutes), csv: (p) => p.totalMinutes, sort: (p) => p.totalMinutes, total: (rs) => hm(rs.reduce((t, p) => t + p.totalMinutes, 0)) },
+  { key: 'flagged', label: 'To check', width: 100, align: 'right', render: (p) => p.flagged || '—', csv: (p) => p.flagged, sort: (p) => p.flagged },
+];
 
 type Props = NativeStackScreenProps<RootStackParamList, 'TeamAttendance'>;
 const ist = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
@@ -110,46 +132,26 @@ export function TeamAttendanceScreen({ navigation, route }: Props) {
       {mode === 'day' && day ? (
         <>
           <Text style={styles.muted}>{day.records.length} present · {day.absent.length} not checked in</Text>
-          {day.records.map((r) => (
-            <View key={r.id} style={styles.card} testID={`att-team-${r.user.name}`}>
-              <View style={styles.rowTop}>
-                {r.checkIn.photoUrl ? <Image source={{ uri: env.apiUrl + r.checkIn.photoUrl }} style={styles.photo} accessibilityLabel={`Selfie of ${r.user.name}`} /> : <View style={[styles.photo, styles.noPhoto]} />}
-                <View style={styles.flex}>
-                  <Text style={styles.title}>{r.user.name}</Text>
-                  <Text style={styles.text}>{r.checkIn.time} – {r.checkOut?.time ?? 'still in'} · {hm(r.workedMinutes)}</Text>
-                  <Text style={styles.muted}>{r.project ? `${r.project.code} ${r.project.name}` : 'Office'}{r.checkIn.distanceM != null ? ` · ${r.checkIn.distanceM} m from centre` : ''}</Text>
-                  {r.flags.length ? <Text style={styles.flag}>{r.flags.map((f) => FLAG_LABEL[f] ?? f).join(' · ')}{r.correctionReason ? ` - ${r.correctionReason}` : ''}</Text> : null}
-                </View>
-              </View>
-              <Pressable onPress={() => { setEdit({ kind: 'correct', id: r.id }); setForm({ in: r.checkIn.time, out: r.checkOut?.time ?? '18:00', reason: '', place: 'office' }); setError(''); }} testID={`att-correct-${r.user.name}`}>
-                <Text style={styles.link}>Correct times</Text>
-              </Pressable>
-              {edit?.kind === 'correct' && edit.id === r.id ? editor : null}
-            </View>
-          ))}
+          {edit ? editor : null}
+          <DataTable
+            columns={[...DAY_COLS, { key: 'act', label: '', width: 140, noExport: true, render: (r) => <Button title="Correct times" variant="ghost" onPress={() => { setEdit({ kind: 'correct', id: r.id }); setForm({ in: r.checkIn.time, out: r.checkOut?.time ?? '18:00', reason: '', place: 'office' }); setError(''); }} testID={`att-correct-${r.user.name}`} /> }]}
+            rows={day.records} keyOf={(r) => r.id} serial testID="att-team-table" rowTestID={(r) => `att-team-${r.user.name}`} empty="Nobody checked in." exportName={`Team attendance ${date}`} footLabel="Total"
+          />
           {day.absent.length ? <Text style={styles.h2}>Not checked in</Text> : null}
-          {day.absent.map((u) => (
-            <View key={u.id} style={styles.absent} testID={`att-absent-${u.name}`}>
-              <Text style={styles.text}>{u.name}</Text>
-              <Pressable onPress={() => { setEdit({ kind: 'manual', userId: u.id, name: u.name }); setForm({ in: '09:00', out: '18:00', reason: '', place: 'office' }); setError(''); }} testID={`att-add-${u.name}`}>
-                <Text style={styles.link}>Add missed day</Text>
-              </Pressable>
-              {edit?.kind === 'manual' && edit.userId === u.id ? editor : null}
-            </View>
-          ))}
+          {day.absent.length ? (
+            <DataTable<Absent>
+              columns={[
+                { key: 'name', label: 'Name', width: 200, render: (u) => u.name, sort: (u) => u.name },
+                { key: 'role', label: 'Role', width: 160, render: (u) => u.role, sort: (u) => u.role },
+                { key: 'act', label: '', width: 160, noExport: true, render: (u) => <Button title="Add missed day" variant="ghost" onPress={() => { setEdit({ kind: 'manual', userId: u.id, name: u.name }); setForm({ in: '09:00', out: '18:00', reason: '', place: 'office' }); setError(''); }} testID={`att-add-${u.name}`} /> },
+              ]}
+              rows={day.absent} keyOf={(u) => u.id} serial testID="att-absent-table" rowTestID={(u) => `att-absent-${u.name}`} exportName={`Not checked in ${date}`}
+            />
+          ) : null}
         </>
       ) : null}
 
-      {mode === 'month' && month ? (
-        <View testID="att-month-table">
-          {month.people.map((p) => (
-            <View key={p.user.id} style={styles.absent} testID={`att-month-${p.user.name}`}>
-              <Text style={styles.title}>{p.user.name}</Text>
-              <Text style={styles.text}>{p.daysPresent} days · {hm(p.totalMinutes)}{p.flagged ? ` · ${p.flagged} to check` : ''}</Text>
-            </View>
-          ))}
-        </View>
-      ) : null}
+      {mode === 'month' && month ? <DataTable columns={MONTH_COLS} rows={month.people} keyOf={(p) => p.user.id} serial testID="att-month-table" rowTestID={(p) => `att-month-${p.user.name}`} empty="No attendance this month." exportName={`Attendance ${month.month}`} footLabel="Total" /> : null}
 
       {canSettings && office ? (
         <View style={styles.box} testID="att-office">
@@ -165,19 +167,10 @@ export function TeamAttendanceScreen({ navigation, route }: Props) {
 
 const styles = StyleSheet.create({
   nav: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  card: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
   box: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm, backgroundColor: colors.surfaceAlt },
-  rowTop: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' },
-  photo: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.surfaceAlt },
-  noPhoto: { borderWidth: 1, borderColor: colors.border },
-  flex: { flex: 1, gap: 2 },
   title: { fontSize: 16, fontWeight: '700', color: colors.text },
-  text: { fontSize: 14, color: colors.text },
   muted: { fontSize: 13, color: colors.textMuted },
-  flag: { fontSize: 13, color: '#B45309', fontWeight: '600' },
-  link: { fontSize: 13, color: colors.primary, fontWeight: '700' },
   h2: { fontSize: 17, fontWeight: '700', color: colors.text, marginTop: spacing.md },
-  absent: { borderBottomWidth: 1, borderColor: colors.border, paddingVertical: spacing.sm, gap: 4 },
   two: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
   half: { flex: 1, minWidth: 120 },
   self: { alignSelf: 'flex-start' },

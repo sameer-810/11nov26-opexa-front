@@ -112,7 +112,7 @@ export function DataTable<T>(p: Props<T>) {
         {exportBar}
         <View style={st.cards} testID={cardTestID ?? testID}>
           {shown.map((r) => (
-            <Pressable key={keyOf(r)} onPress={onRowPress ? () => onRowPress(r) : undefined} disabled={!onRowPress} style={[st.card, rowStyle?.(r)]} testID={rid(r)}>
+            <Pressable key={keyOf(r)} onPress={onRowPress ? () => onRowPress(r) : undefined} style={[st.card, rowStyle?.(r)]} testID={rid(r)}>
               {text(first.render(r), 'left', true, first.textStyle?.(r))}
               {rest.map((c) => <View key={c.key} style={st.pair}><Text style={st.label}>{c.label}</Text>{text(c.render(r), 'right', false, c.textStyle?.(r))}</View>)}
               {cardExtra?.(r)}
@@ -143,7 +143,7 @@ export function DataTable<T>(p: Props<T>) {
             ))}
           </View>
           {shown.map((r, i) => (
-            <Pressable key={keyOf(r)} onPress={onRowPress ? () => onRowPress(r) : undefined} disabled={!onRowPress} style={[st.row, i % 2 ? st.zebra : null, rowStyle?.(r)]} testID={rid(r)}>
+            <Pressable key={keyOf(r)} onPress={onRowPress ? () => onRowPress(r) : undefined} style={[st.row, i % 2 ? st.zebra : null, rowStyle?.(r)]} testID={rid(r)}>
               {cols.map((c) => <View key={c.key} style={[st.cell, { width: c.width ?? W }]}>{text(cell(c, r, i), c.align, false, c.textStyle?.(r))}</View>)}
             </Pressable>
           ))}
