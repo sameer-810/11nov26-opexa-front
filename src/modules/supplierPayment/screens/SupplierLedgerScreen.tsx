@@ -6,15 +6,26 @@ import { saveBlob } from '../../../shared/download';
 import { formatDate, formatMoney } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { Button } from '../../../shared/ui/Button';
-import { EmptyState } from '../../../shared/ui/EmptyState';
+import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { TextField } from '../../../shared/ui/TextField';
 import { errText, s, useData } from '../../inventory/ui';
-import { supplierPaymentApi } from '../supplierPaymentApi';
+import { supplierPaymentApi, type LedgerRow } from '../supplierPaymentApi';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SupplierLedger'>;
 const ymd = /^\d{4}-\d{2}-\d{2}$/;
+const TYPE: Record<LedgerRow['type'], string> = { invoice: 'Invoice', payment: 'Payment', tds: 'TDS' };
+const amt = (key: 'credit' | 'debit', label: string): Column<LedgerRow> => ({ key, label, width: 130, align: 'right', render: (r) => (r[key] ? formatMoney(r[key]) : '—'), csv: (r) => r[key], total: (rs) => formatMoney(rs.reduce((t, r) => t + r[key], 0)) });
+const COLS: Column<LedgerRow>[] = [
+  { key: 'date', label: 'Date', width: 110, render: (r) => formatDate(r.date), csv: (r) => r.date },
+  { key: 'type', label: 'Type', width: 100, render: (r) => TYPE[r.type], search: (r) => TYPE[r.type] },
+  { key: 'ref', label: 'Ref.', width: 140, render: (r) => r.ref },
+  { key: 'narration', label: 'Narration', width: 300, render: (r) => r.narration },
+  amt('credit', 'Credit (invoiced)'),
+  amt('debit', 'Debit (paid / TDS)'),
+  { key: 'balance', label: 'Balance payable', width: 140, align: 'right', render: (r) => formatMoney(r.balance), csv: (r) => r.balance, textStyle: () => ({ fontWeight: '700' }) },
+];
 
 // Supplier statement: invoices, payments and TDS with a running balance payable; Excel download.
 export function SupplierLedgerScreen({ navigation, route }: Props) {
@@ -24,6 +35,7 @@ export function SupplierLedgerScreen({ navigation, route }: Props) {
   const [applied, setApplied] = useState<{ from?: string; to?: string }>({});
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
+  const [q, setQ] = useState('');
   const fetcher = useCallback(() => supplierPaymentApi.ledger(vendorId, applied), [vendorId, applied]);
   const { data, error, reload } = useData(fetcher);
 
@@ -48,16 +60,11 @@ export function SupplierLedgerScreen({ navigation, route }: Props) {
       </View>
       {!data ? <ActivityIndicator /> : null}
       {data ? <Text style={s.muted}>Opening balance {formatMoney(data.opening)}</Text> : null}
-      {data?.rows.length === 0 ? <EmptyState title="No entries in this period" /> : null}
-      <View style={s.list}>
-        {data?.rows.map((r) => (
-          <View key={`${r.type}-${r.id}`} style={s.card} testID={`ledger-${r.type}-${r.ref}`}>
-            <Text style={s.title}>{formatDate(r.date)} · {r.type === 'invoice' ? 'Invoice' : r.type === 'tds' ? 'TDS' : 'Payment'} {r.ref}</Text>
-            <Text style={s.muted}>{r.narration}</Text>
-            <Text style={r.credit ? s.title : s.muted}>{r.credit ? `Credit ${formatMoney(r.credit)}` : `Debit ${formatMoney(r.debit)}`} · balance {formatMoney(r.balance)}</Text>
-          </View>
-        ))}
-      </View>
+      {data ? (
+        <DataTable columns={COLS} rows={data.rows} keyOf={(r) => `${r.type}-${r.id}`} serial testID="ledger-table" rowTestID={(r) => `ledger-${r.type}-${r.ref}`}
+          search={q} toolbar={<TextField label="Search" value={q} onChangeText={setQ} placeholder="Ref., narration, type" testID="ledger-search" />}
+          empty="No entries in this period." footLabel="Total" />
+      ) : null}
       {data ? <Text style={s.number} testID="ledger-closing">Closing balance payable {formatMoney(data.closing)}</Text> : null}
       {data && data.advanceUnadjusted > 0 ? <Text style={s.warn}>Advance not adjusted {formatMoney(data.advanceUnadjusted)}</Text> : null}
     </AppScreen>
