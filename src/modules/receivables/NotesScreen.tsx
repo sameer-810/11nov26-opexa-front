@@ -12,6 +12,7 @@ import { ErrorBanner } from '../../shared/ui/Banner';
 import { ErrorState } from '../../shared/ui/ErrorState';
 import { StatusChip } from '../../shared/ui/StatusChip';
 import { TextField } from '../../shared/ui/TextField';
+import { DataTable, type Column } from '../../shared/ui/DataTable';
 import { invoiceApi, openPrint } from '../invoice/invoiceApi';
 import { procurementApi } from '../procurement/api/procurementApi';
 import { projectApi } from '../project/api/projectApi';
@@ -22,6 +23,21 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Notes'>;
 type LineDraft = { description: string; qty: string; rate: string; gstRate: string; hsnSac: string };
 const blankLine = (): LineDraft => ({ description: '', qty: '1', rate: '', gstRate: '18', hsnSac: '' });
 const TONE: Record<Note['status'], 'success' | 'info' | 'danger' | 'neutral' | 'warning'> = { issued: 'success', pending_approval: 'info', sent_back: 'warning', rejected: 'danger', cancelled: 'neutral' };
+
+const live = (n: Note) => n.status === 'issued';
+const sum = (rs: Note[], f: (n: Note) => number) => formatMoney(rs.filter(live).reduce((t, n) => t + f(n), 0));
+const COLS: Column<Note>[] = [
+  { key: 'label', label: 'Note no.', width: 120, render: (n) => n.label, sort: (n) => n.label },
+  { key: 'date', label: 'Date', width: 110, render: (n) => formatDate(n.noteDate), sort: (n) => n.noteDate },
+  { key: 'kind', label: 'Type', width: 140, render: (n) => `${n.side === 'supplier' ? 'Supplier' : 'Client'} ${n.kind}`, sort: (n) => `${n.side}${n.kind}` },
+  { key: 'party', label: 'Party', width: 180, render: (n) => n.party?.name ?? '—', sort: (n) => n.party?.name },
+  { key: 'against', label: 'Against', width: 130, render: (n) => n.invoice?.number ?? n.supplierInvoice?.number ?? 'on account' },
+  { key: 'taxable', label: 'Taxable', width: 120, align: 'right', render: (n) => formatMoney(n.taxable), csv: (n) => n.taxable, sort: (n) => n.taxable, total: (rs) => sum(rs, (n) => n.taxable) },
+  { key: 'gst', label: 'GST', width: 110, align: 'right', render: (n) => formatMoney(n.cgst + n.sgst + n.igst), csv: (n) => n.cgst + n.sgst + n.igst, total: (rs) => sum(rs, (n) => n.cgst + n.sgst + n.igst) },
+  { key: 'total', label: 'Total', width: 120, align: 'right', render: (n) => formatMoney(n.total), csv: (n) => n.total, sort: (n) => n.total, total: (rs) => sum(rs, (n) => n.total) },
+  { key: 'reason', label: 'Reason', width: 240, render: (n) => `${n.reason}${n.cancelled ? ` · cancelled: ${n.cancelled.reason}` : ''}` },
+  { key: 'status', label: 'Status', width: 150, render: (n) => <StatusChip label={n.status.replace('_', ' ')} tone={TONE[n.status]} />, csv: (n) => n.status, search: (n) => n.status.replace('_', ' '), sort: (n) => n.status },
+];
 
 // 4D: credit / debit notes (client and supplier), AMC cancellation requests, approval status, print and cancel.
 export function NotesScreen({ navigation, route }: Props) {
@@ -44,7 +60,9 @@ export function NotesScreen({ navigation, route }: Props) {
   const [reason, setReason] = useState('');
   const [noteDate, setNoteDate] = useState(todayLocal());
   const [lines, setLines] = useState<LineDraft[]>([blankLine()]);
-  const [cancelWhy, setCancelWhy] = useState<Record<string, string>>({});
+  const [cancelling, setCancelling] = useState<Note | null>(null);
+  const [cancelWhy, setCancelWhy] = useState('');
+  const [q, setQ] = useState('');
   if (error) return <AppScreen title="Credit & debit notes" onBack={() => navigation.navigate('ClientReceipts')}><ErrorState message={error} onRetry={reload} /></AppScreen>;
 
   const fromRequest = (r: NoteRequest) => {
@@ -101,18 +119,29 @@ export function NotesScreen({ navigation, route }: Props) {
           </View>
         </View>
       ) : null}
-      {data?.notes.map((n) => (
-        <View key={n.id} style={s.card} testID={`note-${n.label}`}>
-          <View style={s.row}><Text style={s.title}>{n.label} · {n.kind === 'credit' ? 'Credit' : 'Debit'} note · {n.party?.name}</Text><StatusChip label={n.status.replace('_', ' ')} tone={TONE[n.status]} /></View>
-          <Text style={s.muted}>{formatDate(n.noteDate)} · {n.invoice?.number ?? n.supplierInvoice?.number ?? 'on account'} · taxable {formatMoney(n.taxable)} · GST {formatMoney(n.cgst + n.sgst + n.igst)} · total {formatMoney(n.total)}</Text>
-          <Text style={s.muted}>{n.reason}{n.cancelled ? ` · cancelled: ${n.cancelled.reason}` : ''}</Text>
+      {cancelling ? (
+        <View style={s.form} testID="note-cancel">
+          <Text style={s.title}>Cancel {cancelling.label} · {formatMoney(cancelling.total)}</Text>
+          <TextField label="Cancel reason" value={cancelWhy} onChangeText={setCancelWhy} testID="note-cancel-reason" />
           <View style={s.row}>
-            <Button title="Print" variant="outline" onPress={() => run(`p-${n.id}`, async () => openPrint((await notesApi.printLink(n.id)).url))} />
-            {['issued', 'rejected', 'sent_back'].includes(n.status) ? <><TextField label="Cancel reason" value={cancelWhy[n.id] ?? ''} onChangeText={(v) => setCancelWhy((x) => ({ ...x, [n.id]: v }))} /><Button title="Cancel note" variant="ghost" onPress={() => run(`c-${n.id}`, () => notesApi.cancel(n.id, (cancelWhy[n.id] ?? '').trim()))} /></> : null}
+            <Button title="Cancel note" variant="ghost" onPress={() => run(`c-${cancelling.id}`, async () => { await notesApi.cancel(cancelling.id, cancelWhy.trim()); setCancelling(null); setCancelWhy(''); })} loading={busy === `c-${cancelling.id}`} testID="note-cancel-save" />
+            <Button title="Close" variant="ghost" onPress={() => setCancelling(null)} />
           </View>
         </View>
-      ))}
-      {data && !data.notes.length ? <Text style={s.muted}>No credit or debit notes yet.</Text> : null}
+      ) : null}
+      {data ? (
+        <DataTable
+          columns={[...COLS, { key: 'act', label: 'Actions', width: 190, noExport: true, render: (n) => (
+            <View style={s.row}>
+              <Button title="Print" variant="outline" onPress={() => run(`p-${n.id}`, async () => openPrint((await notesApi.printLink(n.id)).url))} testID={`note-print-${n.label}`} />
+              {['issued', 'rejected', 'sent_back'].includes(n.status) ? <Button title="Cancel" variant="ghost" onPress={() => { setCancelWhy(''); setCancelling(n); }} testID={`note-cancel-${n.label}`} /> : null}
+            </View>
+          ) }]}
+          rows={data.notes} keyOf={(n) => n.id} serial testID="notes-table" rowTestID={(n) => `note-${n.label}`}
+          search={q} toolbar={<TextField label="Search" value={q} onChangeText={setQ} placeholder="Note no., party, invoice" testID="notes-search" />}
+          empty="No credit or debit notes yet." exportName="Credit and debit notes" footLabel="Total (issued)"
+        />
+      ) : null}
     </AppScreen>
   );
 }
