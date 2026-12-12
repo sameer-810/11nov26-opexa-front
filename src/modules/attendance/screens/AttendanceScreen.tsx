@@ -18,8 +18,9 @@ import { attendanceApi } from '../api/attendanceApi';
 import { projectApi } from '../../project/api/projectApi';
 import type { ProjectSite } from '../../project/types';
 import { CaptureError, currentPosition, takeSelfie } from '../capture';
-import { FLAG_LABEL, hm, type Correction, type Mine, type Today } from '../types';
+import { FLAG_LABEL, hm, type AttendanceRecord, type Correction, type Mine, type Today } from '../types';
 import { TextField } from '../../../shared/ui/TextField';
+import { DataTable } from '../../../shared/ui/DataTable';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Attendance'>;
 const minutesSince = (iso: string) => Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
@@ -123,6 +124,21 @@ export function AttendanceScreen({ navigation }: Props) {
   const worked = open ? minutesSince(open.checkIn.at) : 0;
   const busy = Boolean(step);
   const canCheckIn = !!placeKey && !!today.places.find((p) => (p.projectId ?? 'office') === placeKey)?.hasLocation;
+  const where = (r: AttendanceRecord) => `${r.project ? r.project.name : 'Office'}${r.flags.length ? ` · ${r.flags.map((f) => FLAG_LABEL[f] ?? f).join(', ')}` : ''}`;
+  const was = (h: NonNullable<AttendanceRecord['history']>[number]) => `Was ${h.checkIn} – ${h.checkOut ?? '—'} · changed ${formatDate(h.at.slice(0, 10))}: ${h.reason}`;
+  const fixButton = (r: AttendanceRecord) => (r.status !== 'open' && !corrections.some((c) => c.attendanceId === r.id && c.status === 'pending') ? <Button title="Ask to correct" variant="ghost" onPress={() => { setFix({ id: r.id, in: r.checkIn.time, out: r.checkOut?.time ?? '18:00', reason: '' }); setFixError(''); }} testID={`att-fix-${r.id}`} /> : null);
+  const fixForm = fix ? (
+    <View style={styles.card} testID="att-fix">
+      <View style={styles.between}>
+        <View style={styles.half}><TextField label="In (HH:MM)" value={fix.in} onChangeText={(v) => setFix({ ...fix, in: v })} testID="att-fix-in" /></View>
+        <View style={styles.half}><TextField label="Out (HH:MM)" value={fix.out} onChangeText={(v) => setFix({ ...fix, out: v })} testID="att-fix-out" /></View>
+      </View>
+      <TextField label="Why" value={fix.reason} onChangeText={(v) => setFix({ ...fix, reason: v })} placeholder="e.g. forgot to check out, left at 6" testID="att-fix-reason" />
+      {fixError ? <ErrorBanner message={fixError} testID="att-fix-error" /> : null}
+      <View style={styles.between}><Button title="Send for approval" onPress={askCorrection} testID="att-fix-send" /><Button title="Cancel" variant="ghost" onPress={() => setFix(null)} /></View>
+    </View>
+  ) : null;
+
   return (
     <AppScreen title="Attendance" subtitle={`Today, ${formatDate(today.date)}`} onBack={() => navigation.navigate('Dashboard')} testID="attendance-screen">
       <HubTabs hub="hr" />
@@ -168,25 +184,31 @@ export function AttendanceScreen({ navigation }: Props) {
         <>
           <View style={styles.between}><Text style={styles.h2}>This month</Text><Button title="Calendar" variant="ghost" onPress={() => navigation.navigate('AttendanceCalendar')} testID="att-open-calendar" /></View>
           <Text style={styles.text} testID="att-month">{mine.daysPresent} day{mine.daysPresent === 1 ? '' : 's'} present · {hm(mine.totalMinutes)} worked</Text>
-          {mine.records.map((r) => (
+          {simple ? mine.records.map((r) => (
             <View key={r.id} style={styles.row} testID={`att-rec-${r.id}`}>
               <Text style={styles.text}>{formatDate(r.date)} · {r.checkIn.time} – {r.checkOut?.time ?? 'now'} · {hm(r.workedMinutes)}</Text>
-              <Text style={styles.muted}>{r.project ? r.project.name : 'Office'}{r.flags.length ? ` · ${r.flags.map((f) => FLAG_LABEL[f] ?? f).join(', ')}` : ''}</Text>
-              {r.history?.map((h, i) => <Text key={i} style={styles.muted}>Was {h.checkIn} – {h.checkOut ?? '—'} · changed {formatDate(h.at.slice(0, 10))}: {h.reason}</Text>)}
-              {r.status !== 'open' && !corrections.some((c) => c.attendanceId === r.id && c.status === 'pending') ? <Button title="Ask to correct" variant="ghost" onPress={() => { setFix({ id: r.id, in: r.checkIn.time, out: r.checkOut?.time ?? '18:00', reason: '' }); setFixError(''); }} testID={`att-fix-${r.id}`} /> : null}
-              {fix?.id === r.id ? (
-                <View style={styles.card} testID="att-fix">
-                  <View style={styles.between}>
-                    <View style={styles.half}><TextField label="In (HH:MM)" value={fix.in} onChangeText={(v) => setFix({ ...fix, in: v })} testID="att-fix-in" /></View>
-                    <View style={styles.half}><TextField label="Out (HH:MM)" value={fix.out} onChangeText={(v) => setFix({ ...fix, out: v })} testID="att-fix-out" /></View>
-                  </View>
-                  <TextField label="Why" value={fix.reason} onChangeText={(v) => setFix({ ...fix, reason: v })} placeholder="e.g. forgot to check out, left at 6" testID="att-fix-reason" />
-                  {fixError ? <ErrorBanner message={fixError} testID="att-fix-error" /> : null}
-                  <View style={styles.between}><Button title="Send for approval" onPress={askCorrection} testID="att-fix-send" /><Button title="Cancel" variant="ghost" onPress={() => setFix(null)} /></View>
-                </View>
-              ) : null}
+              <Text style={styles.muted}>{where(r)}</Text>
+              {r.history?.map((h, i) => <Text key={i} style={styles.muted}>{was(h)}</Text>)}
+              {fixButton(r)}
+              {fix?.id === r.id ? fixForm : null}
             </View>
-          ))}
+          )) : (
+            <>
+              {fix ? fixForm : null}
+              <DataTable
+                columns={[
+                  { key: 'date', label: 'Date', width: 110, render: (r) => formatDate(r.date), sort: (r) => r.date },
+                  { key: 'in', label: 'In', width: 80, render: (r) => r.checkIn.time },
+                  { key: 'out', label: 'Out', width: 80, render: (r) => r.checkOut?.time ?? 'now' },
+                  { key: 'worked', label: 'Worked', width: 90, align: 'right', render: (r) => hm(r.workedMinutes), csv: (r) => r.workedMinutes, sort: (r) => r.workedMinutes, total: (rs) => hm(rs.reduce((t, r) => t + r.workedMinutes, 0)) },
+                  { key: 'where', label: 'Project / flags', width: 240, render: where },
+                  { key: 'history', label: 'Changes', width: 260, render: (r) => r.history?.map(was).join('\n') ?? '' },
+                  { key: 'act', label: '', width: 150, noExport: true, render: (r) => fixButton(r) ?? '' },
+                ]}
+                rows={mine.records} keyOf={(r) => r.id} serial testID="att-records" rowTestID={(r) => `att-rec-${r.id}`} empty="No attendance this month yet." exportName={`Attendance ${mine.month}`} footLabel="Total"
+              />
+            </>
+          )}
           {corrections.length ? <Text style={styles.h2}>Correction requests</Text> : null}
           {corrections.map((c) => (
             <Text key={c.id} style={styles.muted} testID={`att-corr-${c.number}`}>{c.number} · {formatDate(c.date)} · {c.proposed.checkIn} – {c.proposed.checkOut} · {c.status}{c.reviewComment ? ` (${c.reviewComment})` : ''}</Text>

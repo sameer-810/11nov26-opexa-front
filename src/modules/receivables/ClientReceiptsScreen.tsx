@@ -13,6 +13,7 @@ import { ErrorBanner } from '../../shared/ui/Banner';
 import { ErrorState } from '../../shared/ui/ErrorState';
 import { StatusChip } from '../../shared/ui/StatusChip';
 import { TextField } from '../../shared/ui/TextField';
+import { DataTable, type Column } from '../../shared/ui/DataTable';
 import { projectApi } from '../project/api/projectApi';
 import { s, useAction, useData } from '../inventory/ui';
 import { receiptsApi, type ClientReceipt, type OpenInvoice } from './receivablesApi';
@@ -40,6 +41,22 @@ function Allocator({ invoices, amounts, onChange }: { invoices: OpenInvoice[]; a
   );
 }
 
+const live = (r: ClientReceipt) => r.status !== 'cancelled';
+const state = (r: ClientReceipt) => (r.status === 'cancelled' ? 'Cancelled' : r.onAccount > 0.005 ? `On account ${formatMoney(r.onAccount)}` : 'Allocated');
+const total = (rs: ClientReceipt[], f: (r: ClientReceipt) => number) => formatMoney(rs.filter(live).reduce((t, r) => t + f(r), 0));
+const COLS: Column<ClientReceipt>[] = [
+  { key: 'number', label: 'Receipt no.', width: 120, render: (r) => r.number, sort: (r) => r.number },
+  { key: 'date', label: 'Date', width: 110, render: (r) => formatDate(r.date), sort: (r) => r.date },
+  { key: 'client', label: 'Client', width: 180, render: (r) => r.clientName, sort: (r) => r.clientName },
+  { key: 'project', label: 'Project', width: 170, render: (r) => r.projectName ?? '' },
+  { key: 'mode', label: 'Mode / ref.', width: 150, render: (r) => `${r.mode.toUpperCase()} ${r.reference ?? ''}`.trim() },
+  { key: 'amount', label: 'Amount', width: 120, align: 'right', render: (r) => formatMoney(r.amount), csv: (r) => r.amount, sort: (r) => r.amount, total: (rs) => total(rs, (r) => r.amount) },
+  { key: 'tds', label: 'TDS', width: 100, align: 'right', render: (r) => (r.tds ? formatMoney(r.tds) : '—'), csv: (r) => r.tds, total: (rs) => total(rs, (r) => r.tds) },
+  { key: 'onAccount', label: 'On account', width: 120, align: 'right', render: (r) => (live(r) && r.onAccount > 0.005 ? formatMoney(r.onAccount) : '—'), csv: (r) => (live(r) ? r.onAccount : 0), sort: (r) => r.onAccount, total: (rs) => total(rs, (r) => r.onAccount) },
+  { key: 'alloc', label: 'Allocated to', width: 220, render: (r) => (r.cancelled ? `Cancelled: ${r.cancelled.reason}` : r.allocations.map((a) => `${a.invoiceNumber} ${formatMoney(a.amount)}`).join(', ') || 'not allocated') },
+  { key: 'status', label: 'Status', width: 150, render: (r) => <StatusChip label={state(r)} tone={r.status === 'cancelled' ? 'neutral' : r.onAccount > 0.005 ? 'warning' : 'success'} />, csv: state, search: state, sort: state },
+];
+
 // 4G: payments received from clients, allocated across invoices; the rest on account, adjusted later.
 export function ClientReceiptsScreen({ navigation }: Props) {
   const { user } = useAuth();
@@ -52,7 +69,9 @@ export function ClientReceiptsScreen({ navigation }: Props) {
   const [f, setF] = useState({ date: todayLocal(), mode: 'neft', reference: '', amount: '', tds: '' });
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [adjusting, setAdjusting] = useState<{ receipt: ClientReceipt; invoices: OpenInvoice[]; amounts: Record<string, string> } | null>(null);
-  const [cancelWhy, setCancelWhy] = useState<Record<string, string>>({});
+  const [cancelling, setCancelling] = useState<ClientReceipt | null>(null);
+  const [cancelWhy, setCancelWhy] = useState('');
+  const [q, setQ] = useState('');
   const set = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
   if (error) return <AppScreen title="Client receipts" onBack={() => navigation.navigate('Dashboard')}><ErrorState message={error} onRetry={reload} /></AppScreen>;
   const gross = (parseNumber(f.amount) ?? 0) + (parseNumber(f.tds) ?? 0);
@@ -104,20 +123,29 @@ export function ClientReceiptsScreen({ navigation }: Props) {
           </View>
         </View>
       ) : null}
-      {data?.receipts.map((r) => (
-        <View key={r.id} style={s.card} testID={`rc-${r.number}`}>
-          <View style={s.row}><Text style={s.title}>{r.number} · {r.clientName}{r.projectName ? ` · ${r.projectName}` : ''}</Text><StatusChip label={r.status === 'cancelled' ? 'Cancelled' : r.onAccount > 0.005 ? `On account ${formatMoney(r.onAccount)}` : 'Allocated'} tone={r.status === 'cancelled' ? 'neutral' : r.onAccount > 0.005 ? 'warning' : 'success'} /></View>
-          <Text style={s.muted}>{formatDate(r.date)} · {r.mode.toUpperCase()} {r.reference} · {formatMoney(r.amount)}{r.tds ? ` + TDS ${formatMoney(r.tds)}` : ''} · {r.allocations.map((a) => `${a.invoiceNumber} ${formatMoney(a.amount)}`).join(', ') || 'not allocated'}</Text>
-          {r.cancelled ? <Text style={s.danger}>Cancelled: {r.cancelled.reason}</Text> : null}
-          {r.status === 'active' ? (
-            <View style={s.row}>
-              {write && r.onAccount > 0.005 ? <Button title="Adjust against invoices" variant="outline" onPress={() => startAdjust(r)} loading={busy === `adj-${r.id}`} testID={`rc-adjust-${r.number}`} /> : null}
-              {md ? <><TextField label="Cancel reason" value={cancelWhy[r.id] ?? ''} onChangeText={(v) => setCancelWhy((x) => ({ ...x, [r.id]: v }))} /><Button title="Cancel receipt" variant="ghost" onPress={() => run(`c-${r.id}`, () => receiptsApi.cancel(r.id, (cancelWhy[r.id] ?? '').trim()))} /></> : null}
-            </View>
-          ) : null}
+      {cancelling ? (
+        <View style={s.form} testID="rc-cancel">
+          <Text style={s.title}>Cancel {cancelling.number} · {formatMoney(cancelling.amount)}</Text>
+          <TextField label="Cancel reason" value={cancelWhy} onChangeText={setCancelWhy} testID="rc-cancel-reason" />
+          <View style={s.row}>
+            <Button title="Cancel receipt" variant="ghost" onPress={() => run(`c-${cancelling.id}`, async () => { await receiptsApi.cancel(cancelling.id, cancelWhy.trim()); setCancelling(null); setCancelWhy(''); })} loading={busy === `c-${cancelling.id}`} testID="rc-cancel-save" />
+            <Button title="Close" variant="ghost" onPress={() => setCancelling(null)} />
+          </View>
         </View>
-      ))}
-      {data && !data.receipts.length ? <Text style={s.muted}>No client receipts{projectId ? ' for this project' : ''} yet. Receipts entered on an invoice show on that invoice.</Text> : null}
+      ) : null}
+      {data ? (
+        <DataTable
+          columns={write || md ? [...COLS, { key: 'act', label: 'Actions', width: 240, noExport: true, render: (r) => (r.status === 'active' ? (
+            <View style={s.row}>
+              {write && r.onAccount > 0.005 ? <Button title="Adjust" variant="outline" onPress={() => startAdjust(r)} loading={busy === `adj-${r.id}`} testID={`rc-adjust-${r.number}`} /> : null}
+              {md ? <Button title="Cancel" variant="ghost" onPress={() => { setCancelWhy(''); setCancelling(r); }} testID={`rc-cancel-${r.number}`} /> : null}
+            </View>
+          ) : '') }] : COLS}
+          rows={data.receipts} keyOf={(r) => r.id} serial testID="rc-table" rowTestID={(r) => `rc-${r.number}`}
+          search={q} toolbar={<TextField label="Search" value={q} onChangeText={setQ} placeholder="Receipt no., client, reference" testID="rc-search" />}
+          empty={`No client receipts${projectId ? ' for this project' : ''} yet. Receipts entered on an invoice show on that invoice.`} exportName="Client receipts" footLabel="Total"
+        />
+      ) : null}
     </AppScreen>
   );
 }

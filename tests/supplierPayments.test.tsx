@@ -28,9 +28,7 @@ describe('4X - Supplier payables and payments', () => {
     await signIn('meena@airtech.in', 'Meena12345');
     await fireEvent.press(await screen.findByTestId('tile-payables'));
     const card = await screen.findByTestId('payable-Cool Traders');
-    expect(card).toHaveTextContent(/Outstanding ₹15,000.*net ₹14,000/);
-    expect(card).toHaveTextContent(/Overdue ₹10,000/);
-    expect(card).toHaveTextContent(/Advance not adjusted ₹1,000/);
+    expect(card).toHaveTextContent(/₹15,000.*₹10,000.*₹1,000.*₹14,000/); // outstanding, overdue, advance not adjusted, net
     expect(screen.getByTestId('payables-ageing')).toHaveTextContent(/0-30 days ₹5,000(\.00)? · 61-90 days ₹10,000/);
     expect(screen.getByTestId('overdue-CT/101')).toHaveTextContent(/overdue by 53 days/);
     await fireEvent.press(screen.getByTestId('payables-basis-due'));

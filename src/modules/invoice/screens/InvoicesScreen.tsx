@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
@@ -13,7 +13,7 @@ import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { ErrorState } from '../../../shared/ui/ErrorState';
-import { EmptyState } from '../../../shared/ui/EmptyState';
+import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { colors, radius, spacing } from '../../../shared/designSystem';
 import { projectApi } from '../../project/api/projectApi';
 import type { Project } from '../../project/types';
@@ -25,6 +25,19 @@ import { invoiceApi, STATUS_LABEL, STATUS_TONE, type Billing, type Invoice } fro
 type Props = NativeStackScreenProps<RootStackParamList, 'Invoices'>;
 // Phase 5: paid / part paid / unpaid, as the server works it out for the RA abstract.
 const payOf = (i: Invoice): PaymentStatus => ((i.outstanding ?? 0) <= 0.5 ? 'paid' : (i.received ?? 0) + (i.tds ?? 0) + (i.allocated ?? 0) > 0 ? 'part_paid' : 'unpaid');
+const sum = (rs: Invoice[], f: (i: Invoice) => number) => formatMoney(rs.reduce((s, i) => s + (i.status === 'cancelled' ? 0 : f(i)), 0));
+const COLS: Column<Invoice>[] = [
+  { key: 'label', label: 'Invoice no.', width: 130, render: (i) => i.label, sort: (i) => i.label },
+  { key: 'date', label: 'Date', width: 110, render: (i) => formatDate(i.invoiceDate), sort: (i) => i.invoiceDate },
+  { key: 'project', label: 'Project', width: 200, render: (i) => `${i.project.code ?? ''} ${i.project.name ?? ''}`.trim(), sort: (i) => i.project.code },
+  { key: 'client', label: 'Client', width: 180, render: (i) => i.client.name, sort: (i) => i.client.name },
+  { key: 'taxable', label: 'Taxable', width: 120, align: 'right', render: (i) => formatMoney(i.taxable), csv: (i) => i.taxable, sort: (i) => i.taxable, total: (rs) => sum(rs, (i) => i.taxable) },
+  { key: 'gst', label: 'GST', width: 110, align: 'right', render: (i) => formatMoney(i.cgst + i.sgst + i.igst), csv: (i) => i.cgst + i.sgst + i.igst, total: (rs) => sum(rs, (i) => i.cgst + i.sgst + i.igst) },
+  { key: 'total', label: 'Total', width: 130, align: 'right', render: (i) => formatMoney(i.total), csv: (i) => i.total, sort: (i) => i.total, total: (rs) => sum(rs, (i) => i.total) },
+  { key: 'outstanding', label: 'Outstanding', width: 130, align: 'right', render: (i) => (i.status === 'issued' ? formatMoney(i.outstanding ?? 0) : '—'), csv: (i) => (i.status === 'issued' ? i.outstanding ?? 0 : ''), sort: (i) => i.outstanding ?? 0, total: (rs) => sum(rs, (i) => (i.status === 'issued' ? i.outstanding ?? 0 : 0)) },
+  { key: 'status', label: 'Status', width: 110, render: (i) => <StatusChip label={STATUS_LABEL[i.status]} tone={STATUS_TONE[i.status]} />, csv: (i) => STATUS_LABEL[i.status], search: (i) => STATUS_LABEL[i.status], sort: (i) => i.status },
+  { key: 'payment', label: 'Payment', width: 110, render: (i) => (i.status === 'issued' ? <StatusChip label={PAYMENT_BADGE[payOf(i)].label} tone={PAYMENT_BADGE[payOf(i)].tone} testID={`inv-pay-${i.label}`} /> : '—'), csv: (i) => (i.status === 'issued' ? PAYMENT_BADGE[payOf(i)].label : ''), search: (i) => (i.status === 'issued' ? PAYMENT_BADGE[payOf(i)].label : '') },
+];
 const FIELDS: [Exclude<keyof Billing, 'hasLogo'>, string][] = [['legalName', 'Company legal name'], ['address', 'Address'], ['gstin', 'Our GSTIN'], ['state', 'State'], ['email', 'Email'], ['bankName', 'Bank'], ['bankAccount', 'Account no.'], ['ifsc', 'IFSC'], ['invoicePrefix', 'Invoice number prefix'], ['terms', 'Terms printed on invoice']];
 
 export function InvoicesScreen({ navigation }: Props) {
@@ -36,6 +49,7 @@ export function InvoicesScreen({ navigation }: Props) {
   const [error, setError] = useState('');
   const [loadError, setLoadError] = useState('');
   const [saved, setSaved] = useState('');
+  const [q, setQ] = useState('');
 
   const load = useCallback(async () => {
     setLoadError('');
@@ -81,29 +95,13 @@ export function InvoicesScreen({ navigation }: Props) {
       ) : null}
       {loadError ? <ErrorState message={loadError} onRetry={load} /> : null}
       {!rows && !loadError ? <ActivityIndicator /> : null}
-      {rows && rows.length === 0 ? <EmptyState title="No invoices yet" /> : null}
-      {rows?.map((i) => (
-        <Pressable key={i.id} onPress={() => navigation.navigate('InvoiceDetail', { id: i.id })} style={({ pressed }) => [styles.card, pressed && styles.pressed]} testID={`inv-row-${i.label}`}>
-          <View style={styles.top}>
-            <Text style={styles.title}>{i.label}</Text>
-            <View style={styles.chips}>
-              <StatusChip label={STATUS_LABEL[i.status]} tone={STATUS_TONE[i.status]} />
-              {i.status === 'issued' ? <StatusChip label={PAYMENT_BADGE[payOf(i)].label} tone={PAYMENT_BADGE[payOf(i)].tone} testID={`inv-pay-${i.label}`} /> : null}
-            </View>
-          </View>
-          <Text style={styles.muted}>{i.project.code} {i.project.name} · {formatDate(i.invoiceDate)} · {formatMoney(i.total)}</Text>
-        </Pressable>
-      ))}
+      {rows ? <DataTable columns={COLS} rows={rows} keyOf={(i) => i.id} serial search={q} toolbar={<TextField label="Search" value={q} onChangeText={setQ} placeholder="Invoice no., project, client" testID="inv-search" />} testID="inv-table" rowTestID={(i) => `inv-row-${i.label}`} onRowPress={(i) => navigation.navigate('InvoiceDetail', { id: i.id })} empty="No invoices yet" exportName="Client invoices" footLabel="Total" /> : null}
     </AppScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  chips: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
   box: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
-  card: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: 4 },
-  pressed: { backgroundColor: colors.surfaceAlt },
-  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   title: { fontSize: 16, fontWeight: '700', color: colors.text },
   muted: { fontSize: 13, color: colors.textMuted },
   ok: { fontSize: 14, color: colors.success, fontWeight: '700' },

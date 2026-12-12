@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
@@ -12,8 +12,20 @@ import { TextField } from '../../../shared/ui/TextField';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { ErrorState } from '../../../shared/ui/ErrorState';
+import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { colors, radius, spacing } from '../../../shared/designSystem';
-import { payrollApi, type RunSummary, type Settings } from '../payrollApi';
+import { payrollApi, type RunSummary, type Settings, type Totals } from '../payrollApi';
+
+const amt = (k: keyof Totals, label: string): Column<RunSummary> => ({ key: k, label, width: 130, align: 'right', render: (r) => formatMoney(r.totals[k]), csv: (r) => r.totals[k], sort: (r) => r.totals[k], total: (rs) => formatMoney(rs.reduce((t, r) => t + r.totals[k], 0)) });
+const COLS: Column<RunSummary>[] = [
+  { key: 'month', label: 'Month', width: 110, render: (r) => r.month, sort: (r) => r.month },
+  { key: 'status', label: 'Status', width: 110, render: (r) => <StatusChip label={r.status === 'finalized' ? 'Finalized' : 'Draft'} tone={r.status === 'finalized' ? 'success' : 'warning'} />, csv: (r) => r.status, sort: (r) => r.status },
+  { key: 'people', label: 'People', width: 90, align: 'right', render: (r) => r.people, sort: (r) => r.people },
+  amt('gross', 'Gross'),
+  amt('advanceDeduction', 'Advance deduction'),
+  amt('otherDeduction', 'Other deduction'),
+  amt('net', 'Net pay'),
+];
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Payroll'>;
 const lastMonth = () => {
@@ -98,15 +110,7 @@ export function PayrollScreen({ navigation }: Props) {
 
       {loadError ? <ErrorState message={loadError} onRetry={load} /> : null}
       {!runs && !loadError ? <ActivityIndicator /> : null}
-      {runs?.map((r) => (
-        <Pressable key={r.id} onPress={() => navigation.navigate('PayrollRun', { id: r.id })} style={({ pressed }) => [styles.card, pressed && styles.pressed]} testID={`payroll-run-${r.month}`}>
-          <View style={styles.top}>
-            <Text style={styles.title}>{r.month}</Text>
-            <StatusChip label={r.status === 'finalized' ? 'Finalized' : 'Draft'} tone={r.status === 'finalized' ? 'success' : 'warning'} />
-          </View>
-          <Text style={styles.muted}>{r.people} people · Net pay {formatMoney(r.totals.net)}</Text>
-        </Pressable>
-      ))}
+      {runs ? <DataTable columns={COLS} rows={runs} keyOf={(r) => r.id} serial testID="payroll-runs" rowTestID={(r) => `payroll-run-${r.month}`} onRowPress={(r) => navigation.navigate('PayrollRun', { id: r.id })} empty="No payroll made yet." exportName="Payroll runs" footLabel="Total" /> : null}
     </AppScreen>
   );
 }
@@ -114,9 +118,6 @@ export function PayrollScreen({ navigation }: Props) {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
   box: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
-  card: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: 4 },
-  pressed: { backgroundColor: colors.surfaceAlt },
-  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   title: { fontSize: 16, fontWeight: '700', color: colors.text },
   muted: { fontSize: 13, color: colors.textMuted },
   ok: { fontSize: 14, color: colors.success, fontWeight: '700' },

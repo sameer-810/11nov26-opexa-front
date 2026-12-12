@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
@@ -11,12 +11,24 @@ import { Button } from '../../../shared/ui/Button';
 import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { TextField } from '../../../shared/ui/TextField';
 import { StatusChip } from '../../../shared/ui/StatusChip';
-import { EmptyState } from '../../../shared/ui/EmptyState';
+import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { colors, radius, spacing } from '../../../shared/designSystem';
 import { salesApi, STAGE_LABEL, STAGE_TONE, type Lead, type Summary } from '../salesApi';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Sales'>;
+const due = (l: Lead) => (l.followUpDue ? `Follow up ${l.nextFollowUp && l.nextFollowUp < todayLocal() ? `(due ${formatDate(l.nextFollowUp)})` : 'today'}` : '');
+const value = (l: Lead) => l.quotedValue || l.estValue || 0;
+const COLS: Column<Lead>[] = [
+  { key: 'number', label: 'EN no.', width: 100, render: (l) => l.number, sort: (l) => l.number },
+  { key: 'client', label: 'Client', width: 200, render: (l) => l.clientName, sort: (l) => l.clientName },
+  { key: 'contact', label: 'Contact', width: 170, render: (l) => [l.contactName, l.phone].filter(Boolean).join(' · ') },
+  { key: 'req', label: 'Requirement', width: 220, render: (l) => l.requirement ?? '' },
+  { key: 'status', label: 'Stage', width: 130, render: (l) => <StatusChip label={STAGE_LABEL[l.status]} tone={STAGE_TONE[l.status]} />, csv: (l) => STAGE_LABEL[l.status], search: (l) => STAGE_LABEL[l.status], sort: (l) => l.status },
+  { key: 'follow', label: 'Follow-up', width: 170, render: (l) => (l.followUpDue ? <StatusChip label={due(l)} tone="danger" /> : l.nextFollowUp ? formatDate(l.nextFollowUp) : '—'), csv: (l) => due(l) || l.nextFollowUp || '', sort: (l) => l.nextFollowUp ?? '' },
+  { key: 'value', label: 'Value', width: 140, align: 'right', render: (l) => (l.quotedValue ? `Quoted ${formatMoney(l.quotedValue)}` : l.estValue ? `Est. ${formatMoney(l.estValue)}` : '—'), csv: value, sort: value, total: (rs) => formatMoney(rs.reduce((s, l) => s + value(l), 0)) },
+  { key: 'owner', label: 'Owner', width: 140, render: (l) => l.owner?.name ?? '' },
+];
 const FILTERS = [{ value: 'open', label: 'Open' }, { value: 'due', label: 'Follow-up due' }, { value: 'won', label: 'Won' }, { value: 'lost', label: 'Lost' }, { value: '', label: 'All' }];
 
 export function SalesScreen({ navigation }: Props) {
@@ -59,21 +71,7 @@ export function SalesScreen({ navigation }: Props) {
       <TextField label="Search" value={q} onChangeText={setQ} placeholder="Client, contact, phone, EN number" testID="sl-search" />
       {error ? <ErrorState message={error} onRetry={load} /> : null}
       {!rows && !error ? <ActivityIndicator /> : null}
-      {rows && !rows.length ? <EmptyState title="No enquiries here" /> : null}
-      {rows?.map((l) => (
-        <Pressable key={l.id} style={styles.card} onPress={() => navigation.navigate('LeadDetail', { id: l.id })} testID={`sl-row-${l.number}`}>
-          <View style={styles.row}>
-            <Text style={styles.num}>{l.number}</Text>
-            <StatusChip label={STAGE_LABEL[l.status]} tone={STAGE_TONE[l.status]} />
-            {l.followUpDue ? <StatusChip label={`Follow up ${l.nextFollowUp && l.nextFollowUp < todayLocal() ? `(due ${formatDate(l.nextFollowUp)})` : 'today'}`} tone="danger" /> : null}
-          </View>
-          <Text style={styles.title}>{l.clientName}</Text>
-          <Text style={styles.muted}>
-            {[l.contactName, l.phone].filter(Boolean).join(' · ')}{l.requirement ? ` · ${l.requirement}` : ''}
-          </Text>
-          <Text style={styles.muted}>{l.quotedValue ? `Quoted ${formatMoney(l.quotedValue)}` : l.estValue ? `Estimate ${formatMoney(l.estValue)}` : 'No value yet'}{l.owner ? ` · ${l.owner.name}` : ''}</Text>
-        </Pressable>
-      ))}
+      {rows ? <DataTable columns={COLS} rows={rows} keyOf={(l) => l.id} serial testID="sl-table" rowTestID={(l) => `sl-row-${l.number}`} onRowPress={(l) => navigation.navigate('LeadDetail', { id: l.id })} empty="No enquiries here" exportName="Sales enquiries" footLabel="Total" /> : null}
     </AppScreen>
   );
 }
@@ -85,8 +83,4 @@ const styles = StyleSheet.create({
   statLabel: { fontSize: 12, color: colors.textMuted, fontWeight: '600' },
   statValue: { fontSize: 18, fontWeight: '800', color: colors.text },
   warn: { color: colors.danger },
-  card: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: 4 },
-  num: { fontSize: 14, fontWeight: '800', color: colors.text },
-  title: { fontSize: 16, fontWeight: '600', color: colors.text },
-  muted: { fontSize: 13, color: colors.textMuted },
 });
