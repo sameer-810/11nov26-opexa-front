@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Button } from '../../../shared/ui/Button';
 import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
+import { SelectField } from '../../../shared/ui/SelectField';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { errText, s } from '../../inventory/ui';
 import { projectApi } from '../api/projectApi';
@@ -62,7 +63,7 @@ export function CreateNew({ title, testID, projectId, pickRequest, onGo }: Props
       {problem ? <ErrorBanner message={problem} testID={`${testID}-problem`} /> : null}
       {asking ? (
         <View style={s.form} testID={`${testID}-picker`}>
-          {projectId ? null : <ChoiceChips label="Project" value={pick.project} onChange={(v) => void choose(projects, v)} options={projects.map((p) => ({ value: p.id, label: `${p.code} ${p.name}` }))} testID={`${testID}-project`} />}
+          {projectId ? null : <SelectField label="Select project" value={pick.project} onChange={(v) => void choose(projects, v)} options={projects.map((p) => ({ value: p.id, label: `${p.code} ${p.name}`, hint: p.clientName }))} startOpen testID={`${testID}-project`} />}
           {pickRequest && pick.project && requests ? (
             requests.length ? (
               <ChoiceChips label="Approved material request" value={pick.request} onChange={(v) => setPick((x) => ({ ...x, request: v }))} options={requests} testID={`${testID}-request`} />

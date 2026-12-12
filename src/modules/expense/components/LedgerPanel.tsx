@@ -4,6 +4,7 @@ import { useAuth } from '../../../shared/store/useAuthStore';
 import { brandFile } from '../../../shared/brand';
 import { saveBlob } from '../../../shared/download';
 import { formatDate, formatMoney, parseNumber, todayLocal } from '../../../shared/format';
+import { colors } from '../../../shared/designSystem';
 import { Button } from '../../../shared/ui/Button';
 import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { ErrorBanner } from '../../../shared/ui/Banner';
@@ -111,7 +112,7 @@ export function LedgerPanel({ scope, siteId, projects, cats, adding, onAdding }:
           </View>
           {T.unpaid ? <Text style={s.warn}>{formatMoney(T.unpaid)} approved but not yet paid (not in the balance).</Text> : null}
           <ScrollView horizontal>
-            <View style={{ minWidth: 980 }}>
+            <View style={[{ minWidth: 980 }, frame]}>
               <View style={[s.row, head]}>
                 <Text style={[col, w.sr]}>SR</Text><Text style={[col, w.date]}>Date</Text><Text style={[col, w.no]}>Voucher no.</Text><Text style={[col, w.part]}>Particular</Text>
                 {showProject ? <Text style={[col, w.proj]}>Project / site</Text> : null}
@@ -122,8 +123,8 @@ export function LedgerPanel({ scope, siteId, projects, cats, adding, onAdding }:
                   <Text style={[cell, w.sr]}>{r.sr}</Text>
                   <Text style={[cell, w.date]}>{formatDate(r.date)}</Text>
                   <Text style={[cell, w.no]}>{r.number ?? 'Direct'}</Text>
-                  <View style={w.part}>
-                    <Text style={cell}>{r.particular}</Text>
+                  <View style={[box, w.part]}>
+                    <Text style={{ fontSize: 13, color: colors.text }}>{r.particular}</Text>
                     <Text style={s.muted}>{r.mode ? r.mode.toUpperCase() : ''}{r.reference ? ` ${r.reference}` : ''}
                       {mayEnter && office && r.entryType === 'expense' && r.paymentStatus === 'paid' ? <Text style={link} onPress={() => setAlloc({ row: r, projectId: '', amount: '' })} testID={`vl-allocate-${r.number ?? r.id}`}>  Allocate to project</Text> : null}
                     </Text>
@@ -150,10 +151,13 @@ export function LedgerPanel({ scope, siteId, projects, cats, adding, onAdding }:
     </>
   );
 }
-const head = { backgroundColor: '#EEF2FF', paddingVertical: 6, paddingHorizontal: 8, borderRadius: 6, flexWrap: 'nowrap' as const };
-const line = { paddingVertical: 6, paddingHorizontal: 8, borderBottomWidth: 1, borderColor: '#E5E7EB', flexWrap: 'nowrap' as const };
-const col = { fontSize: 12, fontWeight: '700' as const, color: '#374151' };
-const cell = { fontSize: 13, color: '#111827' };
+// Ledger grid: every cell boxed (left border per cell, outer border on the frame), grey header and totals rows.
+const box = { paddingVertical: 6, paddingHorizontal: 8, borderLeftWidth: 1, borderColor: colors.border };
+const frame = { borderTopWidth: 1, borderRightWidth: 1, borderColor: colors.border, backgroundColor: colors.surface };
+const head = { backgroundColor: colors.surfaceAlt, gap: 0, flexWrap: 'nowrap' as const, borderBottomWidth: 1, borderColor: colors.border, alignItems: 'stretch' as const };
+const line = { gap: 0, borderBottomWidth: 1, borderColor: colors.border, flexWrap: 'nowrap' as const, alignItems: 'stretch' as const };
+const col = { ...box, fontSize: 12, fontWeight: '700' as const, color: colors.text };
+const cell = { ...box, fontSize: 13, color: colors.text };
 const right = { textAlign: 'right' as const };
-const link = { color: '#1E40AF', fontWeight: '600' as const };
-const w = { sr: { width: 36 }, date: { width: 90 }, no: { width: 90 }, part: { flex: 1, minWidth: 220 }, proj: { width: 140 }, payee: { width: 130 }, amt: { width: 110 }, st: { width: 120 } };
+const link = { color: colors.primaryDark, fontWeight: '600' as const };
+const w = { sr: { width: 44 }, date: { width: 90 }, no: { width: 90 }, part: { flex: 1, minWidth: 220 }, proj: { width: 140 }, payee: { width: 130 }, amt: { width: 110 }, st: { width: 120 } };

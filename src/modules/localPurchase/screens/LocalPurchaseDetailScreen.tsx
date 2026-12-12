@@ -152,7 +152,7 @@ function Fact({ label, value, testID }: { label: string; value: string; testID?:
 }
 
 const styles = StyleSheet.create({
-  next: { backgroundColor: '#EEF4FF', borderRadius: radius.md, padding: spacing.md, gap: 4 },
+  next: { backgroundColor: '#E6F4F8', borderRadius: radius.md, padding: spacing.md, gap: 4 },
   nextText: { fontSize: 15, fontWeight: '700', color: colors.primaryDark },
   ok: { fontSize: 14, color: colors.success, fontWeight: '700' },
   facts: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },

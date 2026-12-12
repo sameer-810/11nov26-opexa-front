@@ -74,7 +74,7 @@ export function NotificationsScreen({ navigation }: Props) {
 const styles = StyleSheet.create({
   list: { gap: spacing.sm },
   card: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: 4 },
-  unread: { borderColor: colors.primary, backgroundColor: '#F8FAFF' },
+  unread: { borderColor: colors.primary, backgroundColor: '#F8FAFC' },
   pressed: { backgroundColor: colors.surfaceAlt },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
   title: { fontSize: 15, color: colors.text, flexShrink: 1 },

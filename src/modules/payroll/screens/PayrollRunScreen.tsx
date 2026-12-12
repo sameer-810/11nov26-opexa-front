@@ -168,7 +168,7 @@ const styles = StyleSheet.create({
   warn: { fontSize: 13, color: '#B45309', fontWeight: '600' },
   box: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
   title: { fontSize: 16, fontWeight: '700', color: colors.text },
-  sel: { backgroundColor: '#EEF4FF' },
+  sel: { backgroundColor: '#E6F4F8' },
   bold: { fontWeight: '800' },
   self: { alignSelf: 'flex-start' },
 });

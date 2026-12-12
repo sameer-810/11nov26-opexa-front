@@ -69,7 +69,7 @@ export function NewRfqScreen({ navigation, route }: Props) {
                 const on = picked.includes(v.id);
                 return (
                   <Pressable key={v.id} accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={() => toggle(v.id)} testID={`rfq-vendor-${v.name}`}
-                    style={[styles.card, on && { borderColor: colors.primary, backgroundColor: '#EEF4FF' }]}>
+                    style={[styles.card, on && { borderColor: colors.primary, backgroundColor: '#E6F4F8' }]}>
                     <Text style={styles.title}>{on ? '✓ ' : ''}{v.name}</Text>
                     <Text style={styles.muted}>{v.email ?? 'no email'}{v.category ? ` · ${v.category}` : ''}</Text>
                   </Pressable>

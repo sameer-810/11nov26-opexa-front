@@ -73,7 +73,7 @@ export function QuantityViewScreen({ navigation, route }: Props) {
 
 const st = StyleSheet.create({
   tr: { flexDirection: 'row', borderBottomWidth: 1, borderColor: colors.border, paddingVertical: 6 },
-  head: { backgroundColor: '#F8FAFF' },
+  head: { backgroundColor: '#F8FAFC' },
   th: { width: 92, fontSize: 12, fontWeight: '700', color: colors.textMuted, textAlign: 'right', paddingHorizontal: 4 },
   td: { width: 92, fontSize: 13, color: colors.text, textAlign: 'right', paddingHorizontal: 4 },
   desc: { width: 260, textAlign: 'left' },

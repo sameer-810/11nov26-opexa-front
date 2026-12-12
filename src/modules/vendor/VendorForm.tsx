@@ -73,7 +73,7 @@ export function VendorForm({ onSaved, onCancel }: { onSaved: (v: Vendor) => void
 }
 
 const styles = StyleSheet.create({
-  box: { borderWidth: 1, borderColor: colors.primary, borderRadius: radius.lg, padding: spacing.md, gap: spacing.md, backgroundColor: '#F8FAFF' },
+  box: { borderWidth: 1, borderColor: colors.primary, borderRadius: radius.lg, padding: spacing.md, gap: spacing.md, backgroundColor: '#F8FAFC' },
   title: { fontSize: 17, fontWeight: '700', color: colors.text },
   sub: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
   row: { flexDirection: 'row', gap: spacing.md, flexWrap: 'wrap' },

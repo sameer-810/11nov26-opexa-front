@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 import { glass } from '../../../shared/designSystem';
 import { formatDateTime } from '../../../shared/format';
 import { lit } from '../../../shared/ui/Glass';
@@ -53,19 +53,10 @@ function Sparkline({ values }: { values: number[] }) {
 
 export type HeroChip = { label: string; value: string; tone?: 'up' | 'down' };
 
-// Gradient summary card (the "balance" card of the phone dashboard).
+// Navy summary card (the "balance" card of the phone dashboard).
 export function HeroCard({ label, value, sub, trend, chips, testID }: { label: string; value: string; sub?: string; trend?: number[]; chips: HeroChip[]; testID?: string }) {
   return (
     <View style={styles.hero} testID={testID}>
-      <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" preserveAspectRatio="none">
-        <Defs>
-          <LinearGradient id="hero" x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor="#4F46E5" />
-            <Stop offset="1" stopColor="#2563EB" />
-          </LinearGradient>
-        </Defs>
-        <Rect x="0" y="0" width="100%" height="100%" fill="url(#hero)" />
-      </Svg>
       <Text style={styles.heroLabel}>{label}</Text>
       <Text style={styles.heroValue}>{value}</Text>
       {sub ? <Text style={styles.heroSub}>{sub}</Text> : null}
@@ -132,10 +123,10 @@ const styles = StyleSheet.create({
   welcome: { fontSize: 13, color: glass.inkMuted },
   company: { fontSize: 18, fontWeight: '800', color: glass.ink },
   userLine: { fontSize: 12, color: glass.inkMuted },
-  iconBtn: { width: 42, height: 42, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.8)', alignItems: 'center', justifyContent: 'center', boxShadow: glass.shadow },
+  iconBtn: { width: 42, height: 42, borderRadius: 14, backgroundColor: glass.panel, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: glass.panelBorder },
   badge: { position: 'absolute', top: 5, right: 5, minWidth: 17, height: 17, borderRadius: 9, paddingHorizontal: 3, backgroundColor: glass.violet, alignItems: 'center', justifyContent: 'center' },
   badgeText: { color: '#fff', fontSize: 9, fontWeight: '800' },
-  hero: { borderRadius: 24, padding: 20, overflow: 'hidden', boxShadow: '0px 14px 30px rgba(37,99,235,0.30)' },
+  hero: { borderRadius: 16, padding: 20, overflow: 'hidden', backgroundColor: '#003B5C' },
   heroLabel: { color: 'rgba(255,255,255,0.85)', fontSize: 14, fontWeight: '600' },
   heroValue: { color: '#fff', fontSize: 34, fontWeight: '800', marginTop: 4 },
   heroSub: { color: 'rgba(255,255,255,0.8)', fontSize: 13, marginTop: 2 },
@@ -143,7 +134,7 @@ const styles = StyleSheet.create({
   chip: { flex: 1, backgroundColor: '#fff', borderRadius: 14, paddingVertical: 8, paddingHorizontal: 10 },
   chipLabel: { fontSize: 11, color: glass.inkMuted, fontWeight: '600' },
   chipValue: { fontSize: 15, fontWeight: '800', color: glass.ink, marginTop: 2 },
-  card: { backgroundColor: 'rgba(255,255,255,0.85)', borderRadius: 20, paddingHorizontal: 14, boxShadow: glass.shadow },
+  card: { backgroundColor: glass.panel, borderRadius: 12, paddingHorizontal: 14, borderWidth: 1, borderColor: glass.panelBorder },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
   rowBorder: { borderTopWidth: 1, borderColor: glass.line },
   rowLit: { opacity: 0.7 },

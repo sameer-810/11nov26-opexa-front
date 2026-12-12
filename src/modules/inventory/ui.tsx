@@ -36,5 +36,5 @@ export const s = StyleSheet.create({
   danger: { fontSize: 13, color: colors.danger, fontWeight: '600' },
   cell: { flexGrow: 1, flexBasis: 160 },
   self: { alignSelf: 'flex-start' },
-  form: { borderWidth: 1, borderColor: colors.primary, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm, backgroundColor: '#F8FAFF' },
+  form: { borderWidth: 1, borderColor: colors.primary, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm, backgroundColor: '#F8FAFC' },
 });

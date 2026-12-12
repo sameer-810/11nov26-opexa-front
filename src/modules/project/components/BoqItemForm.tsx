@@ -203,7 +203,7 @@ const qtyText = (v: number | null | undefined) => (v === null || v === undefined
 
 const styles = StyleSheet.create({
   // zIndex: the Unit list hangs below the box, so the whole box must sit above the BOQ table that follows it.
-  box: { position: 'relative', zIndex: 50, borderWidth: 1, borderColor: colors.primary, borderRadius: radius.lg, padding: spacing.md, gap: spacing.md, backgroundColor: '#F8FAFF' },
+  box: { position: 'relative', zIndex: 50, borderWidth: 1, borderColor: colors.primary, borderRadius: radius.lg, padding: spacing.md, gap: spacing.md, backgroundColor: '#F8FAFC' },
   title: { fontSize: 17, fontWeight: '700', color: colors.text },
   table: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, overflow: 'hidden', backgroundColor: colors.surface },
   row: { flexDirection: 'row', alignItems: 'stretch' },

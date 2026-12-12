@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   muted: { fontSize: 13, color: glass.inkMuted },
   small: { fontSize: 12, color: glass.inkMuted },
-  tip: { position: 'absolute', width: 120, backgroundColor: '#fff', borderRadius: 10, paddingVertical: 6, paddingHorizontal: 10, boxShadow: '0px 6px 18px rgba(76,70,180,0.15)' },
+  tip: { position: 'absolute', width: 120, backgroundColor: '#fff', borderRadius: 10, paddingVertical: 6, paddingHorizontal: 10, boxShadow: '0px 6px 18px rgba(17,24,39,0.15)' },
   tipLabel: { fontSize: 11, color: glass.inkMuted },
   tipValue: { fontSize: 14, fontWeight: '800', color: glass.ink },
   donutRow: { flexDirection: 'row', alignItems: 'center', gap: 20, flexWrap: 'wrap', justifyContent: 'center' },

@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { colors, radius, spacing } from '../../../shared/designSystem';
@@ -7,76 +7,69 @@ import { formatMoney } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { canEditBoq } from '../../../shared/permissions';
-import { CreateNew } from '../components/CreateNew';
 import { Button } from '../../../shared/ui/Button';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { ErrorState } from '../../../shared/ui/ErrorState';
-import { Icon } from '../../../shared/ui/Icon';
-import { TextField } from '../../../shared/ui/TextField';
-import { useData } from '../../inventory/ui';
+import { SelectField } from '../../../shared/ui/SelectField';
+import { useData, errText } from '../../inventory/ui';
 import { projectApi } from '../api/projectApi';
-import { BoqTable } from '../components/BoqTable';
-import type { BoqView } from '../types';
+import { CreateNew } from '../components/CreateNew';
+import { ProjectBoqPanel } from '../components/ProjectBoqPanel';
+import { BOQ_FORMAT_LABEL, type Project } from '../types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Boqs'>;
 
-// Every project's BOQ in one place: tap a project to open its BOQ table; several can be open at once.
-export function BoqsScreen({ navigation }: Props) {
+// BOQ: choose one project from a searchable list, then work on its BOQ (same panel as on the project page).
+export function BoqsScreen({ navigation, route }: Props) {
   const { user } = useAuth();
-  const fetcher = useCallback(() => projectApi.list(), []);
-  const { data, error, reload } = useData(fetcher);
-  const [q, setQ] = useState('');
-  const [open, setOpen] = useState<Record<string, BoqView | 'loading' | { error: string }>>({});
-  const term = q.trim().toLowerCase();
-  const projects = (data ?? []).filter((p) => !term || `${p.code} ${p.name} ${p.clientName}`.toLowerCase().includes(term));
+  const { data, error, reload } = useData(useCallback(() => projectApi.list(), []));
+  const [projectId, setProjectId] = useState(route.params?.projectId ?? '');
+  const [project, setProject] = useState<Project | null>(null);
+  const [problem, setProblem] = useState('');
 
-  const toggle = async (id: string) => {
-    if (open[id]) { setOpen(({ [id]: _closed, ...rest }) => rest); return; }
-    setOpen((o) => ({ ...o, [id]: 'loading' }));
-    try { const v = await projectApi.boqView(id); setOpen((o) => ({ ...o, [id]: v })); } catch (e) { setOpen((o) => ({ ...o, [id]: { error: e instanceof Error ? e.message : 'Could not load the BOQ' } })); }
-  };
+  const refresh = useCallback(async (id: string) => {
+    setProblem('');
+    try { setProject(await projectApi.get(id)); } catch (e) { setProject(null); setProblem(errText(e)); }
+  }, []);
+  useEffect(() => { if (route.params?.projectId) setProjectId(route.params.projectId); }, [route.params?.projectId]);
+  useEffect(() => { setProject(null); if (projectId) void refresh(projectId); }, [projectId, refresh]);
+
+  const options = (data ?? []).map((p) => ({
+    value: p.id,
+    label: `${p.code} · ${p.name}`,
+    hint: `${p.clientName} · ${p.boqItemCount} item${p.boqItemCount === 1 ? '' : 's'}${p.boqValue !== undefined ? ` · ${formatMoney(p.boqValue)}` : ''}`,
+  }));
 
   return (
-    <AppScreen title="BOQ" subtitle="Every project's work order; open as many as you need" onBack={() => navigation.navigate('Dashboard')} testID="boqs-screen">
-      {canEditBoq(user) ? <CreateNew title="+ Create BOQ" testID="create-boq" onGo={({ project }) => navigation.navigate('BoqImport', { id: project.id, format: project.boqFormat })} /> : null}
+    <AppScreen title="BOQ" subtitle="Choose a project to see its BOQ, or create a new BOQ." onBack={() => navigation.navigate('Dashboard')} testID="boqs-screen">
+      {canEditBoq(user) ? <CreateNew title="+ Create BOQ" testID="create-boq" onGo={({ project: p }) => navigation.navigate('BoqImport', { id: p.id, format: p.boqFormat })} /> : null}
       {error ? <ErrorState message={error} onRetry={reload} /> : null}
-      <View style={styles.tools}>
-        <View style={styles.flex}><TextField label="Search projects" value={q} onChangeText={setQ} placeholder="Code, project or client" testID="boqs-search" /></View>
-        {projects.length ? <Button title="Close all" variant="ghost" onPress={() => setOpen({})} testID="boqs-close-all" /> : null}
-      </View>
-      {data && !projects.length ? <EmptyState title={data.length ? 'No project matches' : 'No projects yet'} /> : null}
-      {projects.map((p) => {
-        const v = open[p.id];
-        return (
-          <View key={p.id} style={styles.card}>
-            <Pressable onPress={() => void toggle(p.id)} style={styles.head} accessibilityRole="button" accessibilityState={{ expanded: Boolean(v) }} testID={`boqs-toggle-${p.code}`}>
-              <Icon name={v ? 'chevronDown' : 'chevronRight'} size={18} color={colors.textMuted} />
-              <View style={styles.flex}>
-                <Text style={styles.title}><Text style={styles.code}>{p.code}</Text>  {p.name}</Text>
-                <Text style={styles.muted}>{p.clientName} · {p.boqItemCount} BOQ item{p.boqItemCount === 1 ? '' : 's'}{p.boqValue !== undefined ? ` · ${formatMoney(p.boqValue)}` : ''}</Text>
-              </View>
-              <Button title="Open project" variant="ghost" onPress={() => navigation.navigate('ProjectDetail', { id: p.id })} testID={`boqs-open-${p.code}`} />
-            </Pressable>
-            {v === 'loading' ? <Text style={styles.muted}>Loading…</Text> : null}
-            {v && typeof v === 'object' && 'error' in v ? <ErrorBanner message={v.error} /> : null}
-            {v && typeof v === 'object' && 'lines' in v ? (
-              v.lines.length ? <View testID={`boqs-table-${p.code}`}><BoqTable columns={v.columns} lines={v.lines} onPressItem={() => navigation.navigate('ProjectDetail', { id: p.id })} /></View>
-                : <Text style={styles.muted}>No BOQ lines yet.</Text>
-            ) : null}
+      {data ? <SelectField label="Select Project" value={projectId} onChange={setProjectId} options={options} placeholder="Search by project code, name or client" testID="boqs-project" /> : null}
+      {data && !data.length ? <EmptyState title="No projects yet" body="Create a project first, then add its BOQ." /> : null}
+      {data?.length && !projectId ? <EmptyState title="Select a project" body="Its BOQ items, rates and totals will show here." /> : null}
+      {problem ? <ErrorBanner message={problem} /> : null}
+      {project ? (
+        <>
+          <View style={styles.head} testID="boqs-selected">
+            <View style={styles.flex}>
+              <Text style={styles.title}><Text style={styles.code}>{project.code}</Text>  {project.name}</Text>
+              <Text style={styles.muted}>{project.clientName} · {BOQ_FORMAT_LABEL[project.boqFormat ?? 'sitc']}{project.boqLocked ? ' · locked' : ''}</Text>
+            </View>
+            <Button title="Change project" variant="outline" onPress={() => setProjectId('')} testID="boqs-change" />
+            <Button title="Open project" variant="ghost" onPress={() => navigation.navigate('ProjectDetail', { id: project.id })} testID="boqs-open-project" />
           </View>
-        );
-      })}
+          <ProjectBoqPanel key={project.id} project={project} navigation={navigation} onChanged={() => void refresh(project.id)} />
+        </>
+      ) : null}
     </AppScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  tools: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
-  flex: { flex: 1 },
-  card: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm, backgroundColor: colors.surface },
-  head: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  title: { fontSize: 16, fontWeight: '700', color: colors.text },
+  head: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.md, backgroundColor: colors.surface },
+  flex: { flex: 1, minWidth: 220, gap: 2 },
+  title: { fontSize: 17, fontWeight: '700', color: colors.text },
   code: { color: colors.primary, fontWeight: '800' },
   muted: { fontSize: 13, color: colors.textMuted },
 });

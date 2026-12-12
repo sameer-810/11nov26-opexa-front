@@ -74,7 +74,7 @@ export function ProjectTeamScreen({ navigation, route }: Props) {
 const styles = StyleSheet.create({
   list: { gap: spacing.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg },
-  on: { borderColor: colors.primary, backgroundColor: '#F8FAFF' },
+  on: { borderColor: colors.primary, backgroundColor: '#F8FAFC' },
   box: { width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   boxOn: { backgroundColor: colors.primary, borderColor: colors.primary },
   tick: { color: '#fff', fontWeight: '800', fontSize: 14 },

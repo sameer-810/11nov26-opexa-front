@@ -66,7 +66,7 @@ const styles = StyleSheet.create({
   flex: { flexGrow: 1, flexBasis: 180 },
   lineText: { fontSize: 14, color: colors.text },
   kind: { fontSize: 12, fontWeight: '700', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
-  kindBoq: { color: '#1E40AF', backgroundColor: '#DBEAFE' },
+  kindBoq: { color: '#003B5C', backgroundColor: '#CCE9F2' },
   kindExtra: { color: '#92400E', backgroundColor: '#FEF3C7' },
   qty: { fontSize: 14, fontWeight: '700', color: colors.text },
 });

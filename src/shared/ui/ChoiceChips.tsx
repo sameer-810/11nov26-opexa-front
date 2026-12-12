@@ -37,7 +37,7 @@ const styles = StyleSheet.create({
   label: { fontSize: 14, fontWeight: '600', color: colors.text },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, paddingVertical: 10, paddingHorizontal: 14, backgroundColor: colors.surface, maxWidth: 240 },
-  selected: { borderColor: colors.primary, backgroundColor: '#EFF6FF' },
+  selected: { borderColor: colors.primary, backgroundColor: '#E6F4F8' },
   chipText: { fontSize: 15, fontWeight: '600', color: colors.text },
   selectedText: { color: colors.primaryDark },
   hint: { fontSize: 12, color: colors.textMuted, marginTop: 2 },

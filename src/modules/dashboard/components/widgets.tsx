@@ -77,8 +77,8 @@ export function Tile({ title, body, icon, tint, onPress, testID, compact }: { ti
 
 const TONE = {
   paid: { bg: '#D1FAE5', fg: '#047857', label: 'Paid' },
-  part: { bg: '#DBEAFE', fg: '#1D4ED8', label: 'Part paid' },
-  unpaid: { bg: '#EDE9FE', fg: '#6D28D9', label: 'Unpaid' },
+  part: { bg: '#CCE9F2', fg: '#003B5C', label: 'Part paid' },
+  unpaid: { bg: '#E6F4F8', fg: '#007FA3', label: 'Unpaid' },
 };
 export function PayChip({ status }: { status: keyof typeof TONE }) {
   const t = TONE[status];
@@ -99,13 +99,13 @@ const styles = StyleSheet.create({
   sub: { fontSize: 13, color: glass.inkMuted },
   panel: { gap: 16, flexGrow: 1, flexBasis: 380 },
   panelHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  panelIcon: { width: 32, height: 32, borderRadius: 10, backgroundColor: 'rgba(91,91,239,0.10)', alignItems: 'center', justifyContent: 'center' },
+  panelIcon: { width: 32, height: 32, borderRadius: 10, backgroundColor: 'rgba(0,127,163,0.10)', alignItems: 'center', justifyContent: 'center' },
   panelTitle: { flex: 1, fontSize: 17, fontWeight: '700', color: glass.ink },
   action: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.7)', borderWidth: 1, borderColor: glass.line },
   actionText: { fontSize: 13, color: glass.indigo, fontWeight: '600' },
   tileWrap: { flexGrow: 1, flexBasis: 280 },
   miniWrap: { flexGrow: 1, flexBasis: '40%' },
-  mini: { height: '100%', backgroundColor: 'rgba(255,255,255,0.85)', borderRadius: 18, padding: 14, gap: 6, boxShadow: glass.shadow },
+  mini: { height: '100%', backgroundColor: glass.panel, borderRadius: 12, padding: 14, gap: 6, borderWidth: 1, borderColor: glass.panelBorder },
   tile: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, height: '100%' },
   tileTitle: { fontSize: 15, fontWeight: '700', color: glass.ink },
   chip: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, alignSelf: 'flex-start' },

@@ -111,7 +111,7 @@ const styles = StyleSheet.create({
   line: { gap: spacing.sm, padding: spacing.md, borderRadius: radius.lg, borderWidth: 2, borderColor: colors.border, backgroundColor: colors.surface },
   name: { fontSize: 18, fontWeight: '700', color: colors.text },
   detail: { fontSize: 15, color: colors.textMuted, marginTop: 2 },
-  tag: { fontSize: 15, color: '#1E3A8A' },
+  tag: { fontSize: 15, color: '#003B5C' },
   tagNew: { color: '#78350F', fontWeight: '700' },
   option: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   pressed: { opacity: 0.6 },

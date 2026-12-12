@@ -23,7 +23,7 @@ import { BRAND } from '../../../shared/brand';
 type Props = NativeStackScreenProps<RootStackParamList, 'AttendanceReport'>;
 type Option = { value: string; label: string };
 const ALL = '';
-const CODE_COLOR: Record<MusterCode, string> = { P: '#166534', L: '#B45309', A: colors.danger, W: colors.textMuted, H: colors.primary, LV: '#6D28D9', '': colors.textMuted };
+const CODE_COLOR: Record<MusterCode, string> = { P: '#166534', L: '#B45309', A: colors.danger, W: colors.textMuted, H: colors.primary, LV: '#007FA3', '': colors.textMuted };
 const monthStart = () => `${todayLocal().slice(0, 8)}01`;
 const lastMonth = () => { const d = new Date(`${monthStart()}T12:00:00`); d.setMonth(d.getMonth() - 1); const m = d.toISOString().slice(0, 7); const end = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); return { from: `${m}-01`, to: `${m}-${String(end).padStart(2, '0')}` }; };
 

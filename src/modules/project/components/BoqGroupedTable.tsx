@@ -9,7 +9,7 @@ type Group = { key: 'tender' | 'variation' | 'execution'; label: string; tone: s
 
 // The client's BOQ sheet: Tendering (the BOQ as awarded) | Variation (approved plus / minus) | Execution (approved measurement).
 const GROUPS: Group[] = [
-  { key: 'tender', label: 'TENDERING', tone: '#DBEAFE', cols: [
+  { key: 'tender', label: 'TENDERING', tone: '#CCE9F2', cols: [
     { key: 'serialNo', label: 'Sr. No.', width: 64, kind: 'text' }, { key: 'description', label: 'Description', width: 280, kind: 'text' },
     { key: 'unit', label: 'Unit', width: 64, kind: 'text' }, { key: 'quantity', label: 'Quantity', width: 90, kind: 'qty' },
     { key: 'rate', label: 'Unit Price', width: 110, kind: 'money' }, { key: 'itemCode', label: 'BOQ No.', width: 90, kind: 'text' },
@@ -120,13 +120,13 @@ function BoqSummaryTable({ summary, money }: { summary: BoqSummary; money: boole
 
 const styles = StyleSheet.create({
   gap: { gap: spacing.md },
-  table: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, overflow: 'hidden' },
+  table: { borderWidth: 1, borderRightWidth: 0, borderColor: colors.border, borderRadius: radius.sm, overflow: 'hidden', backgroundColor: colors.surface },
   row: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.border, minHeight: 38, alignItems: 'center' },
   head: { backgroundColor: colors.surfaceAlt },
-  groupHead: { fontSize: 13, fontWeight: '800', color: colors.text, textAlign: 'center', paddingVertical: 6, letterSpacing: 1 },
-  pressed: { backgroundColor: '#EFF6FF' },
-  th: { fontSize: 13, fontWeight: '700', color: colors.text, paddingHorizontal: spacing.sm, paddingVertical: 8 },
-  td: { fontSize: 14, color: colors.text, paddingHorizontal: spacing.sm, paddingVertical: 8 },
+  groupHead: { fontSize: 13, fontWeight: '800', color: colors.text, textAlign: 'center', paddingVertical: 6, letterSpacing: 1, borderRightWidth: 1, borderColor: colors.border },
+  pressed: { backgroundColor: '#E6F4F8' },
+  th: { fontSize: 13, fontWeight: '700', color: colors.text, paddingHorizontal: spacing.sm, paddingVertical: 8, borderRightWidth: 1, borderColor: colors.border, alignSelf: 'stretch' },
+  td: { fontSize: 14, color: colors.text, paddingHorizontal: spacing.sm, paddingVertical: 8, borderRightWidth: 1, borderColor: colors.border, alignSelf: 'stretch' },
   right: { textAlign: 'right' },
   minus: { color: colors.danger, fontWeight: '700' },
   cards: { gap: spacing.sm },
@@ -140,6 +140,6 @@ const styles = StyleSheet.create({
   summary: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, overflow: 'hidden', maxWidth: 560 },
   sumLabel: { flex: 2 },
   sumNum: { flex: 1 },
-  strong: { backgroundColor: '#F1F5F9' },
+  strong: { backgroundColor: colors.surfaceAlt },
   note: { fontSize: 12, color: colors.textMuted, padding: spacing.sm },
 });

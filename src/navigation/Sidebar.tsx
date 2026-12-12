@@ -1,5 +1,5 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { glass } from '../shared/designSystem';
+import { colors, glass } from '../shared/designSystem';
 import { useAuth } from '../shared/store/useAuthStore';
 import { lit, GlassCard } from '../shared/ui/Glass';
 import { Icon, type IconName } from '../shared/ui/Icon';
@@ -52,10 +52,10 @@ const styles = StyleSheet.create({
   brandName: { fontSize: 17, fontWeight: '800', color: glass.ink },
   org: { fontSize: 11, color: glass.inkMuted },
   list: { gap: 4 },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12 },
-  hover: { backgroundColor: 'rgba(255,255,255,0.6)' },
-  active: { backgroundColor: 'rgba(91,91,239,0.12)' },
-  label: { fontSize: 14, color: glass.inkMuted, fontWeight: '600' },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 8 },
+  hover: { backgroundColor: colors.surfaceAlt },
+  active: { backgroundColor: colors.primarySoft },
+  label: { fontSize: 14, color: glass.ink, fontWeight: '600' },
   labelActive: { color: glass.indigo },
   footer: { borderTopWidth: 1, borderColor: glass.line, paddingTop: 8 },
 });

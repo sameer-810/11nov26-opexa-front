@@ -4,7 +4,7 @@ const TONES = {
   neutral: { bg: '#F1F5F9', fg: '#334155' },
   success: { bg: '#DCFCE7', fg: '#166534' },
   danger: { bg: '#FEE2E2', fg: '#991B1B' },
-  info: { bg: '#DBEAFE', fg: '#1E40AF' },
+  info: { bg: '#CCE9F2', fg: '#003B5C' },
   warning: { bg: '#FEF3C7', fg: '#92400E' },
 };
 

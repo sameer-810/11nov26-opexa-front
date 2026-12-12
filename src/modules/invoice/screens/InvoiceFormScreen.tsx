@@ -197,7 +197,7 @@ const styles = StyleSheet.create({
   text: { fontSize: 14, color: colors.text },
   muted: { fontSize: 13, color: colors.textMuted },
   lot: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.sm, padding: spacing.sm },
-  lotOn: { borderColor: colors.primary, backgroundColor: '#EEF4FF' },
+  lotOn: { borderColor: colors.primary, backgroundColor: '#E6F4F8' },
   lotOff: { opacity: 0.5 },
   line: { borderBottomWidth: 1, borderColor: colors.border, paddingBottom: spacing.sm, gap: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },

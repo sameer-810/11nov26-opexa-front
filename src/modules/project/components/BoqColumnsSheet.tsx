@@ -63,7 +63,7 @@ export function BoqColumnsSheet({ columns, onSave, onCancel }: Props) {
 }
 
 const styles = StyleSheet.create({
-  box: { borderWidth: 1, borderColor: colors.primary, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm, backgroundColor: '#F8FAFF' },
+  box: { borderWidth: 1, borderColor: colors.primary, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm, backgroundColor: '#F8FAFC' },
   title: { fontSize: 17, fontWeight: '700', color: colors.text },
   muted: { fontSize: 13, color: colors.textMuted },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexWrap: 'wrap' },

@@ -88,7 +88,7 @@ export function PhoneShell({ route, go, children }: Props) {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   flex: { flex: 1 },
-  bar: { flexDirection: 'row', alignItems: 'flex-end', backgroundColor: '#fff', paddingTop: 8, borderTopLeftRadius: 22, borderTopRightRadius: 22, boxShadow: '0px -6px 24px rgba(30,27,75,0.08)' },
+  bar: { flexDirection: 'row', alignItems: 'flex-end', backgroundColor: '#fff', paddingTop: 8, borderTopLeftRadius: 22, borderTopRightRadius: 22, boxShadow: '0px -6px 24px rgba(17,24,39,0.08)' },
   tab: { flex: 1, alignItems: 'center', gap: 3, paddingVertical: 2 },
   lit: { opacity: 0.7 },
   label: { fontSize: 11, color: glass.inkMuted, fontWeight: '600' },
@@ -98,10 +98,10 @@ const styles = StyleSheet.create({
   fabSlot: { flex: 1, alignItems: 'center' },
   fab: { width: 58, height: 58, borderRadius: 29, marginTop: -30, backgroundColor: glass.green, alignItems: 'center', justifyContent: 'center', borderWidth: 5, borderColor: glass.canvas, boxShadow: '0px 8px 18px rgba(16,185,129,0.40)' },
   fabPlus: { color: '#fff', fontSize: 30, fontWeight: '700', lineHeight: 32 },
-  scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(30,27,75,0.35)', justifyContent: 'flex-end', paddingHorizontal: 16, zIndex: 5 },
+  scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(17,24,39,0.35)', justifyContent: 'flex-end', paddingHorizontal: 16, zIndex: 5 },
   sheet: { backgroundColor: '#fff', borderRadius: 22, padding: 16, gap: 4 },
   sheetTitle: { fontSize: 16, fontWeight: '800', color: glass.ink, marginBottom: 6 },
   action: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
-  actionIcon: { width: 36, height: 36, borderRadius: 12, backgroundColor: 'rgba(91,91,239,0.10)', alignItems: 'center', justifyContent: 'center' },
+  actionIcon: { width: 36, height: 36, borderRadius: 12, backgroundColor: 'rgba(0,127,163,0.10)', alignItems: 'center', justifyContent: 'center' },
   actionText: { flex: 1, fontSize: 15, fontWeight: '600', color: glass.ink },
 });

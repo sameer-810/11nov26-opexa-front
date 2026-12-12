@@ -207,7 +207,7 @@ const styles = StyleSheet.create({
   lot: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.md, gap: 2 },
   lotTitle: { fontSize: 15, fontWeight: '700', color: colors.text },
   row: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
-  box: { borderWidth: 1, borderColor: colors.primary, borderRadius: radius.lg, padding: spacing.md, gap: spacing.md, backgroundColor: '#F8FAFF' },
+  box: { borderWidth: 1, borderColor: colors.primary, borderRadius: radius.lg, padding: spacing.md, gap: spacing.md, backgroundColor: '#F8FAFC' },
   boxTitle: { fontSize: 17, fontWeight: '700', color: colors.text },
   cell: { flexGrow: 1, flexBasis: 180 },
   dline: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },

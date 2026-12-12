@@ -90,7 +90,7 @@ function AttendanceSection({ data, busy, run, setProblem }: SectionProps) {
           const on = offs.includes(i);
           return (
             <Pressable key={d} onPress={() => setOffs((o) => (on ? o.filter((x) => x !== i) : [...o, i].sort()))} accessibilityRole="checkbox" accessibilityState={{ checked: on }} testID={`off-${d}`}
-              style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: on ? colors.primary : colors.border, backgroundColor: on ? '#EFF6FF' : '#fff' }}>
+              style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: on ? colors.primary : colors.border, backgroundColor: on ? '#E6F4F8' : '#fff' }}>
               <Text style={{ color: on ? colors.primary : colors.text, fontWeight: '600' }}>{d}</Text>
             </Pressable>
           );

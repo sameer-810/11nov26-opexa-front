@@ -105,4 +105,4 @@ export function CostLedgerScreen({ navigation, route }: Props) {
     </AppScreen>
   );
 }
-const link = { fontSize: 13, color: '#1E40AF', fontWeight: '600' as const };
+const link = { fontSize: 13, color: '#003B5C', fontWeight: '600' as const };

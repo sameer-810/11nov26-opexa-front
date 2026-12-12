@@ -15,7 +15,7 @@ import { can, canSeeApprovals, PERMS, canSeeCosting, canSeeReceivables, hasPayro
 import { lit, Backdrop } from '../../../shared/ui/Glass';
 import { Icon, type IconName } from '../../../shared/ui/Icon';
 import { formatShortMoney as short } from '../../../shared/format';
-import { glass, maxDashboardWidth, spacing } from '../../../shared/designSystem';
+import { glass, maxDashboardWidth, palette, spacing } from '../../../shared/designSystem';
 import { ROLE_LABEL } from '../../team/types';
 import { overviewApi, type Overview } from '../api/overviewApi';
 import { AreaChart, BarList, Donut, Funnel } from '../components/charts';
@@ -224,9 +224,9 @@ function ManagerPanels({ ov, navigation, invoices, user }: { ov: Overview; navig
           <Funnel
             format={short}
             stages={[
-              { label: 'BOQ value', value: ov.totals.boqValue, colors: ['#6366F1', '#5B5BEF'] },
-              { label: 'Supplied to site', value: ov.totals.suppliedValue, colors: ['#60A5FA', '#38BDF8'] },
-              { label: 'Installed', value: ov.totals.installedValue, colors: ['#A78BFA', '#EC4899'] },
+              { label: 'BOQ value', value: ov.totals.boqValue, colors: [palette.navy, palette.navy] },
+              { label: 'Supplied to site', value: ov.totals.suppliedValue, colors: [palette.teal, palette.teal] },
+              { label: 'Installed', value: ov.totals.installedValue, colors: [palette.cyan, palette.cyan] },
             ]}
           />
         </Panel>

@@ -17,7 +17,7 @@ import { attendanceApi } from '../api/attendanceApi';
 import { CODE_LABEL, hm, LEAVE_LABEL, type Calendar, type Correction, type Leave, type LeaveType, type MusterCode } from '../types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'AttendanceCalendar'>;
-const CODE_COLOR: Record<MusterCode, string> = { P: '#166534', L: '#B45309', A: colors.danger, W: colors.textMuted, H: colors.primary, LV: '#6D28D9', '': colors.textMuted };
+const CODE_COLOR: Record<MusterCode, string> = { P: '#166534', L: '#B45309', A: colors.danger, W: colors.textMuted, H: colors.primary, LV: '#007FA3', '': colors.textMuted };
 const shiftMonth = (month: string, by: number) => { const d = new Date(`${month}-15T12:00:00`); d.setMonth(d.getMonth() + by); return d.toISOString().slice(0, 7); };
 
 // P6: one person's month as a grid (P/L/A/W/H/LV), with leave entry and the correction requests of that month.

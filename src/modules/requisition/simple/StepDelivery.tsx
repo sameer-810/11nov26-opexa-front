@@ -62,7 +62,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   label: { fontSize: 17, fontWeight: '700', color: colors.text },
   chip: { minHeight: 52, paddingHorizontal: spacing.md, borderRadius: radius.lg, borderWidth: 2, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
-  chipOn: { borderColor: colors.primary, backgroundColor: '#EFF5FF' },
+  chipOn: { borderColor: colors.primary, backgroundColor: '#E6F4F8' },
   chipText: { fontSize: 17, fontWeight: '600', color: colors.text },
   chipTextOn: { color: colors.primary },
 });

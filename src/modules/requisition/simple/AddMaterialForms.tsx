@@ -118,13 +118,13 @@ export function AddNewMaterial({ initialName, onAdd, onCancel }: { initialName: 
 }
 
 const styles = StyleSheet.create({
-  panel: { gap: spacing.md, padding: spacing.md, borderRadius: radius.lg, borderWidth: 2, borderColor: '#93C5FD', backgroundColor: '#F8FBFF' },
+  panel: { gap: spacing.md, padding: spacing.md, borderRadius: radius.lg, borderWidth: 2, borderColor: '#66C6E3', backgroundColor: '#F8FAFC' },
   panelTitle: { fontSize: 20, fontWeight: '800', color: colors.text },
   label: { fontSize: 17, fontWeight: '700', color: colors.text },
   muted: { fontSize: 16, color: colors.textMuted },
   units: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   unit: { minHeight: 48, minWidth: 64, paddingHorizontal: spacing.md, borderRadius: radius.lg, borderWidth: 2, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
-  unitOn: { borderColor: colors.primary, backgroundColor: '#EFF5FF' },
+  unitOn: { borderColor: colors.primary, backgroundColor: '#E6F4F8' },
   unitText: { fontSize: 17, color: colors.text, fontWeight: '600' },
   unitTextOn: { color: colors.primary },
 });

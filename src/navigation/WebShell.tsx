@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { notificationApi } from '../modules/notification/api/notificationApi';
 import { ROLE_LABEL } from '../modules/team/types';
-import { glass } from '../shared/designSystem';
+import { colors, glass } from '../shared/designSystem';
 import { useAuth } from '../shared/store/useAuthStore';
 import { lit, Backdrop, GlassCard } from '../shared/ui/Glass';
 import { Icon } from '../shared/ui/Icon';
@@ -88,8 +88,8 @@ const styles = StyleSheet.create({
   avatarText: { color: '#fff', fontWeight: '800', fontSize: 13 },
   userName: { fontSize: 14, fontWeight: '700', color: glass.ink },
   userRole: { fontSize: 12, color: glass.inkMuted },
-  menu: { position: 'absolute', top: 56, right: 0, width: 200, backgroundColor: '#fff', borderRadius: 14, padding: 6, boxShadow: '0px 12px 32px rgba(30,27,75,0.16)' },
+  menu: { position: 'absolute', top: 56, right: 0, width: 200, backgroundColor: colors.surface, borderRadius: 8, padding: 6, borderWidth: 1, borderColor: colors.border, boxShadow: '0px 8px 20px rgba(17,24,39,0.08)' },
   menuItem: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: 10 },
-  menuHover: { backgroundColor: glass.canvas },
+  menuHover: { backgroundColor: colors.surfaceAlt },
   menuText: { fontSize: 14, color: glass.ink, fontWeight: '600' },
 });
