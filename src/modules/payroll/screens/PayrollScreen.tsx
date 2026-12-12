@@ -6,6 +6,7 @@ import type { RootStackParamList } from '../../../navigation/types';
 import { ApiError } from '../../../shared/api/apiClient';
 import { formatMoney } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
+import { HubTabs } from '../../../shared/ui/HubTabs';
 import { Button } from '../../../shared/ui/Button';
 import { TextField } from '../../../shared/ui/TextField';
 import { StatusChip } from '../../../shared/ui/StatusChip';
@@ -70,6 +71,7 @@ export function PayrollScreen({ navigation }: Props) {
 
   return (
     <AppScreen title="Payroll" subtitle="Monthly pay from attendance, with advances and Tally export" onBack={() => navigation.navigate('Dashboard')} testID="payroll-screen">
+      <HubTabs hub="hr" />
       <View style={styles.row}>
         <Button title="People & pay rates" variant="outline" onPress={() => navigation.navigate('PayrollPeople')} testID="payroll-people" />
         <Button title="Tally ledger names" variant="ghost" onPress={() => setShowSettings((x) => !x)} testID="payroll-settings" />

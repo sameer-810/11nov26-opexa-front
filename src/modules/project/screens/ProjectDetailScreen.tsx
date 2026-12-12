@@ -1,11 +1,11 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { ApiError } from '../../../shared/api/apiClient';
 import { useAuth } from '../../../shared/store/useAuthStore';
-import { can, canEditBoq, PERMS } from '../../../shared/permissions';
+import { can, canEditBoq, canSeeCosting, PERMS } from '../../../shared/permissions';
 import { formatMoney } from '../../../shared/format';
 import { saveBlob } from '../../../shared/download';
 import { AppScreen } from '../../../shared/ui/AppScreen';
@@ -25,6 +25,8 @@ import { ProjectSitesPanel } from '../components/ProjectSitesPanel';
 import { ProjectQuickLinks } from '../components/ProjectQuickLinks';
 import { FinanceSummary } from '../components/FinanceSummary';
 import { ErrorBanner } from '../../../shared/ui/Banner';
+import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
+import { ProjectCostingTab } from '../../costing/ProjectCostingTab';
 import { BOQ_FORMAT_LABEL, DEFAULT_BOQ_COLUMNS, STATUS_LABEL, type BoqItem, type BoqView, type Project } from '../types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ProjectDetail'>;
@@ -36,6 +38,8 @@ const nextSerial = (items: BoqItem[]) => {
 
 export function ProjectDetailScreen({ navigation, route }: Props) {
   const { id } = route.params;
+  const [tab, setTab] = useState(route.params.tab === 'costing' ? 'costing' : 'overview');
+  useEffect(() => { if (route.params.tab) setTab(route.params.tab); }, [route.params.tab]);
   const { user } = useAuth();
   const manage = can(user, PERMS.PROJECT_MANAGE);
   const editBoq = canEditBoq(user);
@@ -134,6 +138,8 @@ export function ProjectDetailScreen({ navigation, route }: Props) {
       }
       testID="project-detail-screen"
     >
+      {canSeeCosting(user) ? <ChoiceChips label="Project" value={tab} onChange={setTab} options={[{ value: 'overview', label: 'Overview & BOQ' }, { value: 'costing', label: 'Project Costing' }]} testID="project-tab" /> : null}
+      {tab === 'costing' && canSeeCosting(user) ? <ProjectCostingTab projectId={id} onOpenStatement={() => navigation.navigate('ProjectCostLedger', { id })} /> : (<>
       <View style={styles.facts}>
         <Fact label="Site" value={project.siteAddress || '—'} />
         <Fact label="Client PO" value={project.clientPoNumber || '—'} />
@@ -215,6 +221,7 @@ export function ProjectDetailScreen({ navigation, route }: Props) {
             : <BoqTable columns={columns} lines={view?.lines ?? items} onPressItem={editBoq ? (i) => setEditing(i) : undefined} />}
         </>
       )}
+      </>)}
     </AppScreen>
   );
 }

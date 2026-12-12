@@ -9,7 +9,7 @@ export type RootStackParamList = {
   SetPassword: undefined;
   Projects: undefined;
   NewProject: undefined;
-  ProjectDetail: { id: string };
+  ProjectDetail: { id: string; tab?: 'overview' | 'costing' };
   EditProject: { id: string };
   ProjectTeam: { id: string };
   ProjectSites: { id: string };
@@ -99,12 +99,12 @@ export type RootStackParamList = {
   ClientReceipts: undefined;
   ClientLedger: undefined;
   MyExpenses: undefined;
-  NewExpense: undefined;
+  NewExpense: { projectId?: string; siteId?: string } | undefined;
   ExpenseForm: { id: string };
   ExpensesToPay: undefined;
   ExpenseReport: undefined;
   ExpenseCategories: undefined;
-  Vouchers: { scope?: string; view?: 'office' | 'project' | 'all' | 'mine' } | undefined;
+  Vouchers: { scope?: string; view?: 'office' | 'project' | 'all' | 'mine'; tab?: 'general' | 'project' | 'lp' } | undefined;
   Settings: undefined;
   Units: undefined;
   ProjectMilestones: { id: string };

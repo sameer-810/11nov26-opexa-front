@@ -6,6 +6,7 @@ import type { RootStackParamList } from '../../../navigation/types';
 import { ApiError } from '../../../shared/api/apiClient';
 import { formatDate } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
+import { HubTabs } from '../../../shared/ui/HubTabs';
 import { Button } from '../../../shared/ui/Button';
 import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { ErrorBanner } from '../../../shared/ui/Banner';
@@ -124,6 +125,7 @@ export function AttendanceScreen({ navigation }: Props) {
   const canCheckIn = !!placeKey && !!today.places.find((p) => (p.projectId ?? 'office') === placeKey)?.hasLocation;
   return (
     <AppScreen title="Attendance" subtitle={`Today, ${formatDate(today.date)}`} onBack={() => navigation.navigate('Dashboard')} testID="attendance-screen">
+      <HubTabs hub="hr" />
       {message ? <Text style={styles.ok} testID="att-message">{message}</Text> : null}
       {open ? (
         <View style={styles.card} testID="att-open">

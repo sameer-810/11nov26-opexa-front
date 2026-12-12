@@ -42,7 +42,7 @@ export function ProjectQuickLinks({ navigation, user, projectId: id, canRequest 
         { title: 'Installation log', testID: 'project-usage', go: () => navigation.navigate('Usage', { id }) },
         { title: 'Schedule', testID: 'project-milestones', go: () => navigation.navigate('ProjectMilestones', { id }) },
         { title: 'Client billing', testID: 'project-billing', go: () => navigation.navigate('ProjectBilling', { id }), show: any([PERMS.INVOICE_CREATE, PERMS.INVOICE_EDIT, PERMS.PROJECT_MANAGE, PERMS.RECEIVING_RECORD]) },
-        { title: 'Costing', testID: 'project-costing', go: () => navigation.navigate('ProjectCost', { id }), show: canSeeCosting(user) },
+        { title: 'Costing', testID: 'project-costing', go: () => navigation.navigate('ProjectDetail', { id, tab: 'costing' }), show: canSeeCosting(user) },
         { title: 'Estimate & profit', testID: 'project-finance', go: () => navigation.navigate('ProjectFinance', { id }), show: any([PERMS.PROJECT_MANAGE, PERMS.REPORTS_VIEW]) },
         { title: 'Closing check', testID: 'project-closing', go: () => navigation.navigate('ProjectClosing', { id }), show: any([PERMS.PROJECT_MANAGE, PERMS.RECEIVING_RECORD, PERMS.STORE_MANAGE, PERMS.PURCHASE_MANAGE, PERMS.PROJECT_VIEW]) },
         { title: 'Handover & AMC', testID: 'project-handover', go: () => navigation.navigate('HandoverAmc', { id }), show: any([PERMS.PROJECT_MANAGE, PERMS.SERVICE_MANAGE, PERMS.SERVICE_VIEW, PERMS.REPORTS_VIEW]) },

@@ -1,14 +1,20 @@
 import type { Organization, User } from '../modules/auth/types';
-import { can, canSeeApprovals, PERMS, canSeeCosting, canSeeReceivables, hasPayroll } from '../shared/permissions';
+import { can, canSeeApprovals, PERMS, canSeeCosting } from '../shared/permissions';
 import type { IconName } from '../shared/ui/Icon';
 import type { RootStackParamList } from './types';
 import { canSeeActivityLog } from '../modules/activity/activityApi';
-import { canSeePayables } from '../modules/supplierPayment/supplierPaymentApi';
+import { HUBS, hubTabs, type HubKey } from './hubs';
 
-export type NavItem = { route: keyof RootStackParamList; label: string; icon: IconName; show: (u: User | null, org?: Organization | null) => boolean; also?: (keyof RootStackParamList)[] };
+// `id` names a grouped entry (testID nav-<id>); `to` is where it opens when that depends on what the person may see.
+export type NavItem = { route: keyof RootStackParamList; label: string; icon: IconName; show: (u: User | null, org?: Organization | null) => boolean; also?: (keyof RootStackParamList)[]; id?: string; to?: (u: User | null, org?: Organization | null) => keyof RootStackParamList };
 
 const any = (u: User | null, perms: string[]) => perms.some((p) => can(u, p));
 const always = () => true;
+// One entry for a grouped page: shown when any of its tabs is, opens the first tab the person may use.
+const hubItem = (key: HubKey, id: string, icon: IconName): NavItem => {
+  const [first, ...rest] = HUBS[key].tabs;
+  return { id, route: first.route, label: HUBS[key].label, icon, show: (u, org) => hubTabs(key, u, org).length > 0, to: (u, org) => hubTabs(key, u, org)[0]?.route ?? first.route, also: [...(first.also ?? []), ...rest.flatMap((t) => [t.route, ...(t.also ?? [])])] };
+};
 // Who records or follows material received on requests (must match RootNavigator).
 export const CHALLAN_VIEWERS = [PERMS.RECEIVING_RECORD, PERMS.STORE_MANAGE, PERMS.PROJECT_MANAGE, PERMS.PURCHASE_MANAGE];
 // People who raise, approve, buy, store, receive or report on project material (material requests, BOQ).
@@ -27,19 +33,13 @@ export const NAV_ITEMS: NavItem[] = [
   { route: 'Approvals', label: 'Approvals', icon: 'check', show: canSeeApprovals, also: ['ApprovalSettings', 'Delegations'] },
   { route: 'Procurement', label: 'Purchase', icon: 'cart', show: (u) => can(u, PERMS.PURCHASE_MANAGE), also: ['Rfqs', 'NewRfq', 'RfqDetail', 'RfqComparison', 'SelectionDetail', 'FollowUps', 'PendingQuantities', 'PurchaseOrders', 'PurchaseOrderDetail', 'NewPurchaseOrder', 'Vendors', 'VendorDetail', 'VendorRanking'] },
   { route: 'Store', label: 'Store', icon: 'box', show: (u) => any(u, [PERMS.STORE_MANAGE, PERMS.PURCHASE_MANAGE, PERMS.PROJECT_MANAGE]) },
-  // Phase 5: local purchases to approve, receive, pay and check (purchasers, managers, accounts).
-  { route: 'AllLocalPurchases', label: 'Local purchases', icon: 'receipt', show: (u) => any(u, [PERMS.PURCHASE_MANAGE, PERMS.PROJECT_MANAGE, PERMS.INVOICE_CREATE, PERMS.INVOICE_EDIT, PERMS.SUPPLIER_INVOICE_VERIFY]) },
-  { route: 'Invoices', label: 'Invoices', icon: 'receipt', show: (u) => any(u, [PERMS.INVOICE_CREATE, PERMS.INVOICE_EDIT]), also: ['InvoiceForm', 'InvoiceDetail'] },
   { route: 'Subcontract', label: 'Subcontractors', icon: 'hardhat', show: (u) => any(u, [PERMS.PROJECT_MANAGE, PERMS.PURCHASE_MANAGE, PERMS.SUPPLIER_INVOICE_VERIFY, PERMS.RECEIVING_RECORD, PERMS.REPORTS_VIEW]) },
   { route: 'Service', label: 'Service & AMC', icon: 'tool', show: (u) => any(u, SERVICE_USERS), also: ['TicketDetail', 'NewTicket', 'ServiceAssets', 'HandoverAmc', 'Customers'] },
-  { route: 'Sales', label: 'Sales', icon: 'trend', show: (u) => can(u, PERMS.SALES_MANAGE), also: ['NewLead', 'LeadDetail', 'QuoteForm'] },
-  { route: 'ClientReceipts', label: 'Receivables', icon: 'rupee', show: (u) => canSeeReceivables(u), also: ['ClientLedger', 'Notes'] },
-  { route: 'Payables', label: 'Supplier payables', icon: 'rupee', show: canSeePayables, also: ['SupplierPayments', 'SupplierPaymentForm', 'SupplierPaymentDetail', 'SupplierLedger'] },
-  // P7: HR and money screens get their own entries (must match RootNavigator).
-  // My expenses, expenses to pay and the expense report open from the one Vouchers page.
-  { route: 'Vouchers', label: 'Vouchers', icon: 'wallet', show: (u) => Boolean(u) && u?.role !== 'contractor', also: ['MyExpenses', 'NewExpense', 'ExpenseForm', 'ExpenseCategories', 'ExpensesToPay', 'ExpenseReport'] },
-  { route: 'Attendance', label: 'Attendance', icon: 'clock', show: (u) => can(u, PERMS.ATTENDANCE_SELF), also: ['TeamAttendance', 'AttendanceReport', 'AttendanceCalendar'] },
-  { route: 'Payroll', label: 'Payroll', icon: 'rupee', show: (u, org) => can(u, PERMS.PAYROLL_MANAGE) && hasPayroll(org), also: ['PayrollRun', 'PayrollPeople'] },
+  // Vouchers: General, Project and Local Purchase tabs (my expenses, expenses to pay, the expense report and local
+  // purchases all open from it). Finance and HR & Payroll group their pages as tabs (see hubs.ts).
+  { route: 'Vouchers', label: 'Vouchers', icon: 'wallet', show: (u) => Boolean(u) && u?.role !== 'contractor', also: ['MyExpenses', 'NewExpense', 'ExpenseForm', 'ExpenseCategories', 'ExpensesToPay', 'ExpenseReport', 'AllLocalPurchases', 'LocalPurchaseDetail'] },
+  hubItem('finance', 'Finance', 'rupee'),
+  hubItem('hr', 'HR', 'clock'),
   { route: 'Costing', label: 'Costing', icon: 'pie', show: (u) => canSeeCosting(u), also: ['ProjectCost'] },
   { route: 'Overview', label: 'Analytics', icon: 'chart', show: (u) => can(u, PERMS.PROJECT_MANAGE) && can(u, PERMS.COMMERCIAL_VIEW) },
   { route: 'ActivityLog', label: 'Activity log', icon: 'shield', show: canSeeActivityLog },

@@ -6,6 +6,7 @@ import type { RootStackParamList } from '../../../navigation/types';
 import { ApiError } from '../../../shared/api/apiClient';
 import { formatDate, formatMoney } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
+import { HubTabs } from '../../../shared/ui/HubTabs';
 import { Button } from '../../../shared/ui/Button';
 import { TextField } from '../../../shared/ui/TextField';
 import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
@@ -62,6 +63,7 @@ export function InvoicesScreen({ navigation }: Props) {
 
   return (
     <AppScreen title="Client invoices" subtitle="Bill delivered lots or installed work from the BOQ" onBack={() => navigation.navigate('Dashboard')} testID="invoices-screen">
+      <HubTabs hub="finance" />
       <View style={styles.box}>
         <Text style={styles.title}>New invoice</Text>
         {projects.length ? <ChoiceChips label="Project" value={newFor} onChange={setNewFor} testID="inv-new-project" options={projects.map((p) => ({ value: p.id, label: `${p.code} ${p.name}` }))} /> : <Text style={styles.muted}>No open projects.</Text>}

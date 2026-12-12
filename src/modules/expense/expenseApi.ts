@@ -8,7 +8,7 @@ export type ExpenseStatus = 'draft' | 'submitted' | 'sent_back' | 'rejected' | '
 export type PaymentMode = 'cash' | 'bank' | 'upi';
 export type Expense = {
   id: string; number: string | null; status: ExpenseStatus; direct: boolean; date: string; amount: number; category: string; categoryId: string | null;
-  note: string; billNo: string; projectId: string | null; projectName: string | null; projectCode: string | null;
+  note: string; billNo: string; projectId: string | null; projectName: string | null; projectCode: string | null; siteId?: string | null; siteName?: string | null;
   employee: { id: string | null; name: string | null } | null; attachments: Attachment[]; reviewComment: string; approvalRequestId: string | null;
   submittedAt: string | null; payment: { mode: PaymentMode; reference: string; paidDate: string } | null;
   voided: { reason: string; at: string; tallyReversedAt: string | null } | null; createdAt: string;
@@ -17,15 +17,15 @@ export type Expense = {
 // P5 voucher ledger.
 export type VoucherKind = 'project' | 'general';
 export type EntryType = 'expense' | 'advance' | 'recovery' | 'allocation';
-export type EntryInput = { entryType: Exclude<EntryType, 'allocation'>; date: string; amount: number; categoryId?: string; payee: string; note?: string; billNo?: string; projectId?: string | null; mode: PaymentMode; reference?: string };
-export type LedgerFilters = { scope: string; from?: string; to?: string; q?: string; entryType?: EntryType };
-export type LedgerLine = { sr: number; id: string; number: string | null; date: string; entryType: EntryType; status: ExpenseStatus; paymentStatus: 'paid' | 'unpaid' | null; particular: string; projectCode: string | null; dr: number | null; cr: number | null; balance: number | null; mode: string; reference: string };
+export type EntryInput = { entryType: Exclude<EntryType, 'allocation'>; date: string; amount: number; categoryId?: string; payee: string; note?: string; billNo?: string; projectId?: string | null; siteId?: string | null; mode: PaymentMode; reference?: string };
+export type LedgerFilters = { scope: string; siteId?: string; from?: string; to?: string; q?: string; entryType?: EntryType };
+export type LedgerLine = { sr: number; id: string; number: string | null; date: string; entryType: EntryType; status: ExpenseStatus; paymentStatus: 'paid' | 'unpaid' | null; particular: string; projectCode: string | null; siteName?: string | null; payee?: string; dr: number | null; cr: number | null; balance: number | null; mode: string; reference: string };
 export type VoucherLedger = { scope: { id: string; code?: string; label: string }; rows: LedgerLine[]; totals: { dr: number; cr: number; balance: number; advances: number; recoveries: number; advancesOutstanding: number; unpaid: number } };
 export const ENTRY_LABEL: Record<EntryType, string> = { expense: 'Expense', advance: 'Advance', recovery: 'Advance recovery', allocation: 'Allocated to project' };
 export const canEnterVouchers = (u: User | null | undefined) => canPayExpenses(u) || can(u, PERMS.PROJECT_MANAGE);
 export type ExpenseCategory = { id: string; name: string; receiptRequired: boolean; tallyLedger: string; isActive: boolean };
-export type ExpenseInput = { categoryId: string; amount: number; date: string; projectId: string | null; note: string; billNo?: string };
-export type ReportFilters = { from?: string; to?: string; employeeId?: string; projectId?: string; category?: string; status?: ExpenseStatus };
+export type ExpenseInput = { categoryId: string; amount: number; date: string; projectId: string | null; siteId?: string | null; note: string; billNo?: string };
+export type ReportFilters = { from?: string; to?: string; employeeId?: string; projectId?: string; siteId?: string; category?: string; status?: ExpenseStatus };
 export type ExpenseReport = {
   rows: Expense[]; total: { count: number; amount: number };
   byCategory: { category: string; count: number; amount: number }[];

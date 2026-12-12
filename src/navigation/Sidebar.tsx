@@ -35,7 +35,7 @@ export function Sidebar({ route, go }: Props) {
       {/* Scrolls with the wheel or touchpad when the menu is taller than the window; no scrollbar shown. */}
       <ScrollView style={styles.flex} contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
         {NAV_ITEMS.filter((i) => i.show(user, organization)).map((i) => (
-          <Item key={i.route} label={i.label} icon={i.icon} active={current === i.route} onPress={() => go(i.route)} testID={`nav-${i.route}`} />
+          <Item key={i.id ?? i.route} label={i.label} icon={i.icon} active={current === i.route} onPress={() => go(i.to?.(user, organization) ?? i.route)} testID={`nav-${i.id ?? i.route}`} />
         ))}
       </ScrollView>
       <View style={styles.footer}>

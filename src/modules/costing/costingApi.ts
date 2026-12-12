@@ -26,8 +26,12 @@ export const CATEGORY_LABEL: Record<string, string> = { transport: 'Transport', 
 
 // P3: project cost ledger - every cost row with its source, plus manual entries that count once approved.
 export type LedgerCategory = 'material' | 'labour' | 'subcontract' | 'installation' | 'transport' | 'equipment' | 'other';
-export type LedgerRow = { id: string; entryId?: string; source: string; sourceId: string | null; date: string | null; serialNo: string; description: string; category: LedgerCategory; qty: number | null; unit: string; rate: number | null; amount: number; reference: string; note?: string; status: string; counted: boolean; attachments?: number };
-export type LedgerSummary = { contractValue: number; tenderValue: number; approvedVariations: number; estimatedCost: number | null; billed: number; received: number; outstanding: number; actualCost: number; marginOnBilled: number; marginOnContract: number; pendingEntries: number };
+export type LedgerRow = { id: string; entryId?: string; source: string; sourceId: string | null; date: string | null; serialNo: string; description: string; category: LedgerCategory; qty: number | null; unit: string; rate: number | null; amount: number; reference: string; note?: string; status: string; counted: boolean; attachments?: number; bucket?: CostBucket };
+// Project Costing columns: which one a row's amount lands in (vouchers = project expenses).
+export type CostBucket = 'material' | 'vouchers' | 'employee' | 'subcontractor' | 'other';
+export type Commitments = { poOrdered: number; poReceived: number; supplierInvoiced: number; supplierPaid: number; localPurchaseCommitted: number; localPurchasePendingApproval: number };
+export type CostBreakdown = Record<CostBucket, number> & { localPurchases: number };
+export type LedgerSummary = { contractValue: number; tenderValue: number; approvedVariations: number; estimatedCost: number | null; billed: number; received: number; outstanding: number; actualCost: number; marginOnBilled: number; marginOnContract: number; pendingEntries: number; commitments?: Commitments; breakdown?: CostBreakdown };
 export type Ledger = { project: Cost['project']; summary: LedgerSummary; byCategory: { category: LedgerCategory; label: string; amount: number }[]; rows: LedgerRow[]; shownTotal: number; total: number };
 export type CostEntryInput = { date: string; serialNo?: string; description: string; category: LedgerCategory; qty?: number | null; unit?: string; rate?: number | null; amount?: number; billNo?: string; note?: string };
 export type CostEntry = CostEntryInput & { id: string; number: string; amount: number; status: 'draft' | 'submitted' | 'approved' | 'void'; createdBy: string | null; attachments: Attachment[]; voided: { reason: string; at: string } | null };

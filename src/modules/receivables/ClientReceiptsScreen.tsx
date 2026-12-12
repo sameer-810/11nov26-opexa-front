@@ -6,6 +6,7 @@ import { useAuth } from '../../shared/store/useAuthStore';
 import { can, PERMS } from '../../shared/permissions';
 import { formatDate, formatMoney, parseNumber, todayLocal } from '../../shared/format';
 import { AppScreen } from '../../shared/ui/AppScreen';
+import { HubTabs } from '../../shared/ui/HubTabs';
 import { Button } from '../../shared/ui/Button';
 import { ChoiceChips } from '../../shared/ui/ChoiceChips';
 import { ErrorBanner } from '../../shared/ui/Banner';
@@ -68,6 +69,7 @@ export function ClientReceiptsScreen({ navigation }: Props) {
 
   return (
     <AppScreen title="Client receipts" subtitle="Payments received, allocated to invoices; advances kept on account" onBack={() => navigation.navigate('Dashboard')} testID="client-receipts-screen">
+      <HubTabs hub="finance" />
       <View style={s.row}>
         <Button title="Client ledger & reconciliation" variant="outline" onPress={() => navigation.navigate('ClientLedger')} testID="rc-ledger" />
         <Button title="Credit & debit notes" variant="outline" onPress={() => navigation.navigate('Notes', undefined)} testID="rc-notes" />

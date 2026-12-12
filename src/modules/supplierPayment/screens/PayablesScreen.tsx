@@ -5,6 +5,7 @@ import type { RootStackParamList } from '../../../navigation/types';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { formatDate, formatMoney } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
+import { HubTabs } from '../../../shared/ui/HubTabs';
 import { Button } from '../../../shared/ui/Button';
 import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { EmptyState } from '../../../shared/ui/EmptyState';
@@ -32,6 +33,7 @@ export function PayablesScreen({ navigation }: Props) {
   if (error) return <AppScreen title="Supplier payables" onBack={() => navigation.navigate('Dashboard')}><ErrorState message={error} onRetry={reload} /></AppScreen>;
   return (
     <AppScreen title="Supplier payables" subtitle={data ? `Outstanding ${formatMoney(data.totals.outstanding)} · overdue ${formatMoney(data.totals.overdue)} · advances ${formatMoney(data.totals.advanceUnadjusted)}` : undefined} onBack={() => navigation.navigate('Dashboard')} right={right} testID="payables-screen">
+      <HubTabs hub="finance" />
       <ChoiceChips label="Age by" value={basis} onChange={(v) => setBasis(v as 'invoice' | 'due')} options={[{ value: 'invoice', label: 'Invoice date' }, { value: 'due', label: 'Due date (payment terms)' }]} testID="payables-basis" />
       {!data ? <ActivityIndicator /> : null}
       {data ? <Text style={s.muted} testID="payables-ageing">{ageingText(data.totals.ageing)}</Text> : null}

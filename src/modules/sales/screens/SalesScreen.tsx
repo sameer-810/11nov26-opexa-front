@@ -6,6 +6,7 @@ import type { RootStackParamList } from '../../../navigation/types';
 import { ApiError } from '../../../shared/api/apiClient';
 import { formatDate, formatMoney, todayLocal } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
+import { HubTabs } from '../../../shared/ui/HubTabs';
 import { Button } from '../../../shared/ui/Button';
 import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { TextField } from '../../../shared/ui/TextField';
@@ -42,6 +43,7 @@ export function SalesScreen({ navigation }: Props) {
 
   return (
     <AppScreen title="Sales" subtitle="Enquiries, quotations and follow-ups" onBack={() => navigation.navigate('Dashboard')} testID="sales-screen">
+      <HubTabs hub="finance" />
       {sum ? (
         <View style={styles.stats}>
           <Stat label="Open enquiries" value={`${sum.openCount} · ${formatMoney(sum.openValue)}`} testID="sl-open" />
