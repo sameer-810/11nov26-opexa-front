@@ -13,6 +13,7 @@ import type { Transfer } from '../types';
 import { HandoverActions } from './HandoverActions';
 import { s, useAction, useData } from '../ui';
 import { SitePicker } from '../../project/components/SitePicker';
+import { DataTable, type Column } from '../../../shared/ui/DataTable';
 
 const TONE: Record<string, 'success' | 'warning' | 'info' | 'neutral' | 'danger'> = { pending_approval: 'warning', approved: 'info', dispatched: 'info', partially_received: 'warning', received: 'success', discrepancy: 'danger', closed: 'neutral', cancelled: 'neutral', rejected: 'danger' };
 
@@ -32,10 +33,29 @@ export function TransfersTab() {
   const [qtys, setQtys] = useState<Record<string, string>>({});
   const [receiving, setReceiving] = useState<Record<string, string>>({});
   const [reason, setReason] = useState('');
+  const [open, setOpen] = useState('');
+  const [q, setQ] = useState('');
   if (error) return <ErrorState message={error} onRetry={reload} />;
   if (!data) return null;
   const name = (t: Transfer) => (t.to.kind === 'warehouse' ? data.warehouses.find((w) => w.id === t.to.id)?.label : data.projects.find((p) => p.id === t.to.id)?.name) ?? '—';
   const available = data.stock.filter((r) => r.location.id === from && r.available > 0);
+  const fromName = (t: Transfer) => data.warehouses.find((w) => w.id === t.fromWarehouseId)?.label ?? '—';
+  const sum = (t: Transfer, k: 'qty' | 'qtyDispatched' | 'qtyReceived' | 'inTransit') => t.lines.reduce((n, l) => n + (l[k] ?? 0), 0);
+  const cols: Column<Transfer>[] = [
+    { key: 'no', label: 'Transfer no.', width: 130, render: (t) => t.number, sort: (t) => t.number, search: (t) => t.number },
+    { key: 'date', label: 'Date', width: 110, render: (t) => formatDate(t.createdAt), sort: (t) => t.createdAt },
+    { key: 'from', label: 'From', width: 160, render: fromName, sort: fromName, search: fromName },
+    { key: 'to', label: 'To', width: 180, render: name, sort: name, search: name },
+    { key: 'lines', label: 'Items', width: 70, align: 'right', render: (t) => t.lines.length, sort: (t) => t.lines.length, search: (t) => t.lines.map((l) => l.name).join(' ') },
+    { key: 'qty', label: 'Qty', width: 90, align: 'right', render: (t) => formatNumber(sum(t, 'qty')), csv: (t) => sum(t, 'qty'), sort: (t) => sum(t, 'qty') },
+    { key: 'sent', label: 'Dispatched', width: 100, align: 'right', render: (t) => formatNumber(sum(t, 'qtyDispatched')), csv: (t) => sum(t, 'qtyDispatched'), sort: (t) => sum(t, 'qtyDispatched') },
+    { key: 'rcv', label: 'Received', width: 100, align: 'right', render: (t) => formatNumber(sum(t, 'qtyReceived')), csv: (t) => sum(t, 'qtyReceived'), sort: (t) => sum(t, 'qtyReceived') },
+    { key: 'transit', label: 'In transit', width: 100, align: 'right', render: (t) => formatNumber(sum(t, 'inTransit')), csv: (t) => sum(t, 'inTransit'), sort: (t) => sum(t, 'inTransit') },
+    { key: 'gp', label: 'Gate pass', width: 120, render: (t) => t.gatePassNo || '—', search: (t) => t.gatePassNo },
+    { key: 'veh', label: 'Vehicle', width: 110, render: (t) => t.vehicleNo || '—', search: (t) => t.vehicleNo },
+    { key: 'status', label: 'Status', width: 150, render: (t) => <StatusChip label={t.status.replace(/_/g, ' ')} tone={TONE[t.status] ?? 'neutral'} />, csv: (t) => t.status.replace(/_/g, ' '), sort: (t) => t.status, search: (t) => t.status.replace(/_/g, ' ') },
+  ];
+  const sel = data.transfers.find((t) => t.id === open);
 
   const create = () => run('create', async () => {
     const lines = available.map((r) => ({ materialId: r.materialId, qty: parseNumber(qtys[r.materialId] ?? '') ?? 0 })).filter((l) => l.qty > 0);
@@ -65,8 +85,9 @@ export function TransfersTab() {
           <View style={s.row}><Button title="Create transfer" onPress={create} loading={busy === 'create'} testID="tr-create" /><Button title="Cancel" variant="ghost" onPress={() => setCreating(false)} /></View>
         </View>
       ) : <Button title="New transfer" onPress={() => setCreating(true)} testID="tr-new" />}
-      {data.transfers.map((t) => (
-        <View key={t.id} style={s.card} testID={`transfer-${t.number}`}>
+      {sel ? [sel].map((t) => (
+        <View key={t.id} style={s.card} testID="transfer-detail">
+          <View style={s.row}><Text style={[s.title, s.cell]}>Transfer details</Text><Button title="Close" variant="ghost" onPress={() => setOpen('')} testID="transfer-detail-close" /></View>
           <View style={s.row}><Text style={s.number}>{t.number}</Text><StatusChip label={t.status.replace(/_/g, ' ')} tone={TONE[t.status] ?? 'neutral'} /></View>
           <Text style={s.title}>{data.warehouses.find((w) => w.id === t.fromWarehouseId)?.label} → {name(t)}</Text>
           <Text style={s.muted}>{formatDate(t.createdAt)}{t.issueNo ? ` · ${t.issueNo}` : ''}{t.gatePassNo ? ` · gate pass ${t.gatePassNo}` : ''}{t.vehicleNo ? ` · ${t.vehicleNo}` : ''}</Text>
@@ -83,7 +104,20 @@ export function TransfersTab() {
           </View>
           <HandoverActions t={t} onDone={() => void reload()} />
         </View>
-      ))}
+      )) : null}
+      <DataTable
+        columns={cols}
+        rows={data.transfers}
+        keyOf={(t) => t.id}
+        testID="transfers"
+        rowTestID={(t) => `transfer-${t.number}`}
+        onRowPress={(t) => setOpen(t.id)}
+        search={q}
+        toolbar={<TextField label="Search transfers" value={q} onChangeText={setQ} testID="transfers-search" />}
+        exportName="Store transfers"
+        serial
+        empty="No transfers yet."
+      />
     </View>
   );
 }
