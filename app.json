@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Global Air Tech ERP",
+    "name": "Global Air Tecnix ERP",
     "slug": "opexa",
     "version": "0.1.0",
     "orientation": "default",
@@ -14,7 +14,7 @@
     "android": {
       "package": "com.globalairtech.opexa",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -34,7 +34,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Global Air Tech ERP uses your location to set a project's site position and to check you are at the site when you mark attendance."
+          "locationWhenInUsePermission": "Global Air Tecnix ERP uses your location to set a project's site position and to check you are at the site when you mark attendance."
         }
       ],
       [
@@ -46,7 +46,7 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "Global Air Tech ERP uses the camera for the attendance selfie when you check in at a site.",
+          "cameraPermission": "Global Air Tecnix ERP uses the camera for the attendance selfie when you check in at a site.",
           "photosPermission": false
         }
       ]

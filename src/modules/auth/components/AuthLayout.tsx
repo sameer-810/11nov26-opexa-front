@@ -11,7 +11,7 @@ export function AuthLayout({ title, subtitle, children, onLogoPress }: Props) {
       <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
         <View style={styles.card}>
           <Pressable onPress={onLogoPress} disabled={!onLogoPress} accessibilityRole={onLogoPress ? 'link' : undefined}>
-            <View style={styles.logo}><BrandMark nameStyle={styles.logoName} /></View>
+            <View style={styles.logo}><BrandMark /></View>
           </Pressable>
           <Text style={styles.title} accessibilityRole="header">{title}</Text>
           <Text style={styles.subtitle}>{subtitle}</Text>
@@ -37,7 +37,6 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   logo: { marginBottom: spacing.sm },
-  logoName: { fontSize: 22, color: colors.primary },
   title: { fontSize: 26, fontWeight: '800', color: colors.text },
   subtitle: { fontSize: 15, color: colors.textMuted, marginBottom: spacing.sm },
   body: { gap: spacing.md },
