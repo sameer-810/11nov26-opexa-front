@@ -121,7 +121,7 @@ export function BoqImportScreen({ navigation, route }: Props) {
           <ScrollView horizontal>
             <View style={styles.table}>
               <View style={[styles.tr, styles.head]}>
-                {[['Row', 50], ['S.No', 60], ['Description', 260], ['Unit', 60], ['Qty', 80], ...(split ? [['Supply', 100], ['Installation', 100]] : []), ['Rate', 100], ...(upsert ? [['Change', 260]] : []), ['Problem', 260]].map(([h, w]) => (
+                {[['Row', 50], ['S.No', 60], ['Description', 260], ['Unit', 60], ['Qty', 80], ...(split ? [['Supply', 100], ['Installation', 100]] : []), ['Rate', 100], ...(upsert ? [['Change', 260]] : []), ['Remark', 260]].map(([h, w]) => (
                   <Text key={h} style={[styles.th, { width: Number(w) }]}>{h}</Text>
                 ))}
               </View>
