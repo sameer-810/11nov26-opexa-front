@@ -64,6 +64,13 @@ export type BoqTracking = { boqId: string; boqNumber: string; lines: { workOrder
 export type CostRef = { source: string; sourceId: string | null; reference: string; date: string | null; description: string; amount: number };
 export type BoqExecutionLine = { workOrderItemId: string; serialNo: string; description: string; unit: string; tenderQty: number; variationQty: number; revisedQty: number; consumedQty: number; material: number; labour: number; subcontractor: number; other: number; totalCost: number; references: CostRef[] };
 export type BoqExecution = { lines: BoqExecutionLine[]; projectLevel: { material: number; labour: number; subcontractor: number; other: number; totalCost: number; references: CostRef[] }; totals: { material: number; labour: number; subcontractor: number; other: number; totalCost: number }; pendingEntries: number };
+export type DrillRow = { reference: string; description: string; amount: number; source?: string; sourceId?: string; date?: string | null };
+export type FinancialOverview = {
+  headline: { tender: number; additional: number; reduced: number; changed: number; revised: number; pending: number; actualCost: number; remainingBudget: number | null; indicativeMargin: number; supplierOutstanding: number };
+  groups: { contractRevenue: { tender: number; revised: number }; purchases: { ordered: number; received: number; invoiced: number }; consumption: { materialCostInProject: number }; stock: { valueAtSite: number }; expenses: { labour: number; subcontractor: number; other: number }; liabilities: { supplierOutstanding: number; supplierPaid: number } };
+  boqs: { id: string; number: string; name: string; type: string; status: string; counted: boolean; tender: number; additional: number; reduced: number; changed: number; revised: number; pending: number; executionCost: number }[];
+  estimatedCost: number | null; projectLevelCost: number;
+};
 export type BoqTrace = {
   item: { id: string; serialNo: string; description: string; unit: string; boqNumber: string; originalQty: number; approvedVariationQty: number; totalApprovedQty: number };
   requisitions: { id: string; number: string; status: string; source: string; qtyRequested: number; qtyApproved: number; date: string | null }[];
@@ -74,6 +81,8 @@ export type BoqTrace = {
   totals: { requested: number; ordered: number; received: number; issued: number; returned: number; atSite: number; pendingReturn: number };
 };
 export const projectFinanceApi = {
+  overview: (id: string) => api<FinancialOverview>(`${base(id)}/financial-overview`),
+  drill: (id: string, metric: string) => api<DrillRow[]>(`${base(id)}/financial-overview/drill?metric=${metric}`),
   execution: (id: string) => api<BoqExecution>(`${base(id)}/boq-execution`),
   trace: (id: string, itemId: string) => api<BoqTrace>(`${base(id)}/boq/${itemId}/trace`),
   requirements: (id: string, boqId: string) => api<BoqRequirement>(`${base(id)}/boq-requirements?boqId=${boqId}`),
