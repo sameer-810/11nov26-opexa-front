@@ -39,6 +39,11 @@ export function VariationsScreen({ navigation, route }: Props) {
   const [qty, setQty] = useState('');
   const [reason, setReason] = useState('');
   const [siteId, setSiteId] = useState('');
+  const [vtype, setVtype] = useState<'' | 'additional' | 'reduced' | 'changed'>('');
+  const [vname, setVname] = useState('');
+  const [remarks, setRemarks] = useState('');
+  const [changedQty, setChangedQty] = useState('');
+  const [newRate, setNewRate] = useState('');
   const [busy, setBusy] = useState('');
   const [problem, setProblem] = useState('');
   const [message, setMessage] = useState('');
@@ -55,8 +60,8 @@ export function VariationsScreen({ navigation, route }: Props) {
   };
   const extra = parseNumber(qty);
   const submit = () => run('create', async () => {
-    const v = await variationApi.create(id, { workOrderItemId: line!.id, extraQty: extra ?? 0, reason: reason.trim(), siteId: siteId || null });
-    setLine(null); setQty(''); setReason('');
+    const v = await variationApi.create(id, { workOrderItemId: line!.id, reason: reason.trim(), siteId: siteId || null, ...(vtype ? { type: vtype } : {}), ...(vname.trim() ? { name: vname.trim() } : {}), ...(remarks.trim() ? { engineerRemarks: remarks.trim() } : {}), ...(vtype === 'changed' ? { changedQty: parseNumber(changedQty) ?? 0, revisedRate: parseNumber(newRate) ?? 0 } : { extraQty: extra ?? 0 }) });
+    setLine(null); setQty(''); setReason(''); setVtype(''); setVname(''); setRemarks(''); setChangedQty(''); setNewRate('');
     setMessage(`${v.number} sent for approval: ${v.extraQty > 0 ? '+' : ''}${formatNumber(v.extraQty)} ${v.unit} on S.No ${v.serialNo}. It counts only once approved.`);
   }, '');
 
@@ -73,12 +78,19 @@ export function VariationsScreen({ navigation, route }: Props) {
         <View style={s.form} testID="variation-form">
           <Text style={s.title}>Variation on S.No {line.serialNo} · {line.description}</Text>
           <Text style={s.muted}>Approved {formatNumber(line.boqApprovedQty ?? line.quantity)} · approved extra {formatNumber(line.variationQty ?? 0)} · executed {formatNumber(line.executedQty)} {line.unit}</Text>
-          <TextField label={`Variation quantity (${line.unit}): plus to add, minus to reduce`} value={qty} onChangeText={setQty} keyboardType="numbers-and-punctuation" placeholder="e.g. 2 or -1" testID="variation-qty" />
+          <ChoiceChips label="Type" options={[{ value: 'additional', label: 'Additional work' }, { value: 'reduced', label: 'Reduced work' }, { value: 'changed', label: 'Changed work' }]} value={vtype} onChange={(x) => setVtype(x as typeof vtype)} testID="variation-type" />
+          <TextField label="Variation name" value={vname} onChangeText={setVname} placeholder="e.g. Client added two rooms" testID="variation-name" />
+          {vtype === 'changed' ? (<>
+            <TextField label={`Quantity the change applies to (${line.unit})`} value={changedQty} onChangeText={setChangedQty} keyboardType="decimal-pad" testID="variation-changed-qty" />
+            <TextField label="Revised rate" value={newRate} onChangeText={setNewRate} keyboardType="decimal-pad" testID="variation-new-rate" />
+          </>) : null}
+          {vtype !== 'changed' ? <TextField label={`Variation quantity (${line.unit}): plus to add, minus to reduce`} value={qty} onChangeText={setQty} keyboardType="numbers-and-punctuation" placeholder="e.g. 2 or -1" testID="variation-qty" /> : null}
           {extra && extra < 0 ? <Text style={s.muted} testID="variation-minus-note">Reduces the BOQ line to {formatNumber((line.allowedQty ?? line.quantity) + extra)} {line.unit}. It cannot go below what is already requested, measured or billed.</Text> : null}
+          <TextField label="Engineer remarks" value={remarks} onChangeText={setRemarks} placeholder="What the site engineer found" testID="variation-remarks" />
           <TextField label="Reason / remark" value={reason} onChangeText={setReason} placeholder="e.g. Server room needs one more unit; client confirmed by mail" testID="variation-reason" />
           <SitePicker projectId={id} value={siteId} onChange={setSiteId} label="For site" testID="variation-site" />
           <View style={s.row}>
-            <Button title="Send for approval" disabled={!extra || reason.trim().length < 5} loading={busy === 'create'} onPress={submit} testID="variation-save" />
+            <Button title="Send for approval" disabled={(vtype === 'changed' ? !(parseNumber(changedQty) && parseNumber(newRate) !== null) : !extra) || reason.trim().length < 5} loading={busy === 'create'} onPress={submit} testID="variation-save" />
             <Button title="Close" variant="ghost" onPress={() => setLine(null)} />
           </View>
         </View>

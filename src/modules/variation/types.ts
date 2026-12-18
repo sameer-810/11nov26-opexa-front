@@ -8,8 +8,11 @@ export type Variation = {
   requestedBy: Person; approvedBy: Person; approvedAt: string | null; decisionNote: string; createdAt: string;
   history: { action: string; by: Person; at: string; from: string; to: string; note: string }[];
   attachments?: { id: string; name: string; contentType: string; size: number; uploadedAt: string }[];
+  name?: string; type?: 'additional' | 'reduced' | 'changed'; boqNumber?: string; originalQty?: number; additionalQty?: number; reducedQty?: number; revisedQty?: number;
+  changedQty?: number | null; originalRate?: number; revisedRate?: number | null; changeKind?: string | null; changeNote?: string; engineerRemarks?: string; submittedAt?: string;
 };
-export type VariationInput = { workOrderItemId: string; extraQty: number; reason: string; siteId?: string | null };
+export type VariationType = 'additional' | 'reduced' | 'changed';
+export type VariationInput = { workOrderItemId: string; extraQty?: number; reason: string; siteId?: string | null; type?: VariationType; name?: string; engineerRemarks?: string; changedQty?: number; revisedRate?: number; changeKind?: string; changeNote?: string };
 
 export const VARIATION_STATUS: Record<VariationStatus, { label: string; tone: 'warning' | 'success' | 'danger' | 'neutral' }> = {
   pending_approval: { label: 'Waiting for approval', tone: 'warning' }, sent_back: { label: 'Sent back', tone: 'warning' },
