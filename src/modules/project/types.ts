@@ -33,7 +33,7 @@ export const BOQ_FORMAT_LABEL: Record<BoqFormat, string> = { sitc: 'SITC (one ra
 export type BoqColumnKey =
   | 'serialNo' | 'itemCode' | 'description' | 'unit' | 'quantity' | 'supplyRate' | 'installationRate' | 'rate'
   | 'variationQty' | 'executedQty' | 'approvedQty' | 'supplyAmount' | 'installationAmount' | 'amount' | 'remarks'
-  | 'originalQty' | 'boqApprovedQty' | 'remainingQty' | 'originalAmount' | 'variationAmount' | 'executedAmount' | 'approvalStatus';
+  | 'originalQty' | 'boqApprovedQty' | 'remainingQty' | 'originalAmount' | 'variationAmount' | 'executedAmount' | 'approvalStatus' | 'specification';
 // Workflow Phase B: draft -> submitted (waiting for the MD) -> approved (the locked baseline).
 export type BoqStatus = 'draft' | 'submitted' | 'approved';
 export type LineApproval = BoqStatus | 'revision_pending' | 'rejected';
@@ -79,9 +79,9 @@ export type ProjectInput = {
 
 export type BoqItem = {
   id: string; projectId: string; serialNo: string; itemCode?: string; description: string; unit: string; quantity: number; rate: number; amount: number;
-  supplyRate?: number | null; installationRate?: number | null; supplyAmount?: number | null; installationAmount?: number | null; remarks?: string;
+  supplyRate?: number | null; installationRate?: number | null; supplyAmount?: number | null; installationAmount?: number | null; remarks?: string; specification?: string; attachmentCount?: number;
 };
-export type BoqItemInput = { boqId?: string; serialNo: string; itemCode?: string; description: string; unit: string; quantity: number; rate?: number; supplyRate?: number; installationRate?: number; remarks?: string };
+export type BoqItemInput = { boqId?: string; serialNo: string; itemCode?: string; description: string; unit: string; quantity: number; rate?: number; supplyRate?: number; installationRate?: number; remarks?: string; specification?: string };
 // A BOQ line joined with execution (installation log) and approved measurement; overBoq = beyond the BOQ qty (Q20).
 export type BoqViewLine = BoqItem & {
   // Phase 10: variationQty = approved extra over the BOQ; pendingVariationQty waits for approval; allowedQty = BOQ + approved extra.

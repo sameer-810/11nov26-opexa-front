@@ -30,6 +30,7 @@ export const projectApi = {
   boq: (id: string) => api<BoqItem[]>(`/projects/${id}/boq`),
   addItem: (id: string, body: BoqItemInput) => api<BoqItem>(`/projects/${id}/boq`, { method: 'POST', body }),
   updateItem: (id: string, itemId: string, body: Partial<BoqItemInput>) => api<BoqItem>(`/projects/${id}/boq/${itemId}`, { method: 'PATCH', body }),
+  duplicateItem: (id: string, itemId: string) => api<BoqItem>(`/projects/${id}/boq/${itemId}/duplicate`, { method: 'POST', body: {} }),
   deleteItem: (id: string, itemId: string) => api<{ deleted: boolean }>(`/projects/${id}/boq/${itemId}`, { method: 'DELETE' }),
   importBoq: (id: string, form: FormData, dryRun: boolean, upsert = false) =>
     api<ImportResult>(`/projects/${id}/boq/import?${[dryRun ? 'dryRun=true' : '', upsert ? 'mode=upsert' : ''].filter(Boolean).join('&')}`, { method: 'POST', body: form }),

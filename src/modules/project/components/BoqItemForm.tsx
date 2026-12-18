@@ -17,9 +17,10 @@ type Props = {
   onSave: (input: BoqItemInput) => Promise<void>;
   onCancel: () => void;
   onDelete?: () => Promise<void>;
+  onDuplicate?: () => Promise<void>;
 };
 
-export function BoqItemForm({ initial, format = 'sitc', suggestedSerial, onSave, onCancel, onDelete }: Props) {
+export function BoqItemForm({ initial, format = 'sitc', suggestedSerial, onSave, onCancel, onDelete, onDuplicate }: Props) {
   const split = format === 'supply_installation';
   const [form, setForm] = useState<ItemForm>({
     serialNo: initial?.serialNo ?? suggestedSerial ?? '',
@@ -31,6 +32,7 @@ export function BoqItemForm({ initial, format = 'sitc', suggestedSerial, onSave,
     supplyRate: initial?.supplyRate != null ? String(initial.supplyRate) : '',
     installationRate: initial?.installationRate != null ? String(initial.installationRate) : '',
     remarks: initial?.remarks ?? '',
+    specification: initial?.specification ?? '',
   });
   const [errors, setErrors] = useState<ItemErrors>({});
   const [error, setError] = useState('');
@@ -58,6 +60,7 @@ export function BoqItemForm({ initial, format = 'sitc', suggestedSerial, onSave,
       await onSave({
         serialNo: form.serialNo.trim(),
         itemCode: form.itemCode.trim(),
+        specification: form.specification.trim(),
         description: form.description.trim(),
         unit: form.unit.trim(),
         quantity: parseNumber(form.quantity) ?? 0,
@@ -101,6 +104,7 @@ export function BoqItemForm({ initial, format = 'sitc', suggestedSerial, onSave,
     input('serialNo', 'SR. NO.', 'bi-serial', 70),
     input('itemCode', 'Item code', 'bi-item-code', 100),
     input('description', 'Description', 'bi-desc', 300),
+    input('specification', 'Specification', 'bi-spec', 240),
     input('quantity', 'Qty', 'bi-qty', 90, true),
     input('unit', 'Unit', 'bi-unit', 80),
     ...(split
@@ -188,6 +192,7 @@ export function BoqItemForm({ initial, format = 'sitc', suggestedSerial, onSave,
       <View style={styles.actions}>
         <Button title={initial ? 'Save item' : 'Add item'} onPress={save} loading={busy === 'save'} testID="bi-save" />
         <Button title="Cancel" variant="ghost" onPress={onCancel} />
+        {onDuplicate ? <Button title="Duplicate" variant="ghost" onPress={() => void onDuplicate()} testID="bi-duplicate" /> : null}
         {onDelete && !confirmDelete ? <Button title="Delete" variant="ghost" onPress={() => setConfirmDelete(true)} testID="bi-delete" /> : null}
         {initial ? <Button title={historyOpen ? 'Hide line history' : 'Line history'} variant="ghost" onPress={() => setHistoryOpen((o) => !o)} testID="bi-history" /> : null}
         {onDelete && confirmDelete ? (

@@ -150,6 +150,7 @@ export function ProjectBoqPanel({ project, navigation, onChanged }: Props) {
               else await projectApi.updateItem(id, editing.id, input);
               await afterChange();
             }}
+            onDuplicate={editing === 'new' ? undefined : async () => { await projectApi.duplicateItem(id, editing.id); await afterChange(); }}
             onDelete={editing === 'new' ? undefined : async () => {
               await projectApi.deleteItem(id, editing.id);
               await afterChange();
