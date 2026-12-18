@@ -6,13 +6,13 @@ import { ApiError } from '../../../shared/api/apiClient';
 import { colors, spacing } from '../../../shared/designSystem';
 import { formatMoney, formatNumber } from '../../../shared/format';
 import { useAuth } from '../../../shared/store/useAuthStore';
-import { canEditBoq } from '../../../shared/permissions';
+import { can, canEditBoq, PERMS } from '../../../shared/permissions';
 import { Button } from '../../../shared/ui/Button';
 import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { TextField } from '../../../shared/ui/TextField';
-import { projectFinanceApi, type BoqHeader, type BoqHeaderDetail } from '../../projectFinance/projectFinanceApi';
+import { projectFinanceApi, type BoqHeader, type BoqHeaderDetail, type BoqHistory } from '../../projectFinance/projectFinanceApi';
 import { projectApi } from '../api/projectApi';
 import { ProjectBoqPanel } from './ProjectBoqPanel';
 import { BoqItemForm } from './BoqItemForm';
@@ -93,10 +93,20 @@ function BoqDetail({ project, boqId, onChanged }: { project: Project; boqId: str
   const [adding, setAdding] = useState(false);
   const [comment, setComment] = useState('');
   const [problem, setProblem] = useState('');
+  const [history, setHistory] = useState<BoqHistory | null>(null);
+  const [revising, setRevising] = useState<BoqHeaderDetail['items'][number] | null>(null);
+  const [revQty, setRevQty] = useState('');
+  const [revReason, setRevReason] = useState('');
+  const act = async (fn: () => Promise<BoqHeaderDetail>) => {
+    setProblem('');
+    try { setD(await fn()); setRevising(null); setRevReason(''); setHistory(null); onChanged(); } catch (e) { setProblem(e instanceof ApiError ? e.message : 'That did not work'); }
+  };
   const load = useCallback(async () => { try { setD(await projectFinanceApi.boq(project.id, boqId)); } catch (e) { setProblem(e instanceof ApiError ? e.message : 'Could not load this BOQ'); } }, [project.id, boqId]);
   useEffect(() => { void load(); }, [load]);
   if (!d) return problem ? <ErrorBanner message={problem} /> : null;
   const editable = canEditBoq(user) && ['draft', 'rejected', 'revision_required'].includes(d.status);
+  const canSubmit = (can(user, PERMS.PROJECT_MANAGE) || user?.role === 'owner') && ['draft', 'rejected', 'revision_required'].includes(d.status) && d.itemCount > 0;
+  const canRevise = canEditBoq(user) && d.status === 'approved';
   const nextSerial = `${d.number.replace('BOQ-', '')}.${d.items.length + 1}`;
   const cols: Column<BoqHeaderDetail['items'][number]>[] = [
     { key: 'serialNo', label: 'S.No', width: 70, render: (i) => i.serialNo, sort: (i) => i.serialNo },
@@ -114,6 +124,8 @@ function BoqDetail({ project, boqId, onChanged }: { project: Project; boqId: str
         <Text style={styles.section}>{d.number} · {d.name}</Text>
         <StatusChip label={STATUS[d.status]} tone={TONE[d.status]} />
         {editable ? <Button title="Add item" onPress={() => setAdding(true)} testID="boq-detail-add" /> : null}
+        {canSubmit ? <Button title={user?.role === 'owner' ? 'Approve & lock BOQ' : 'Submit for approval'} variant="outline" onPress={() => act(() => projectFinanceApi.submitBoq(project.id, boqId))} testID="boq-detail-submit" /> : null}
+        <Button title={history ? 'Hide history' : 'History'} variant="ghost" onPress={async () => setHistory(history ? null : await projectFinanceApi.boqHistory(project.id, boqId))} testID="boq-detail-history" />
       </View>
       {d.finalValue !== undefined ? <Text style={styles.muted} testID="boq-detail-totals">Subtotal {formatMoney(d.subtotal ?? 0)} · discount {d.discountPct}% {formatMoney(d.discount ?? 0)} · tax {d.taxPct}% {formatMoney(d.tax ?? 0)} · final {formatMoney(d.finalValue)}</Text> : null}
       {d.status !== 'approved' ? <Text style={styles.muted}>This BOQ does not count toward the contract value until it is approved.</Text> : null}
@@ -126,7 +138,25 @@ function BoqDetail({ project, boqId, onChanged }: { project: Project; boqId: str
           onSave={async (input) => { await projectApi.addItem(project.id, { ...input, boqId }); setAdding(false); await load(); onChanged(); }}
         />
       ) : null}
-      <DataTable columns={cols} rows={d.items} keyOf={(i) => i.id} testID="boq-detail-items" empty="No items in this BOQ yet." />
+      {canRevise ? <Text style={styles.muted}>This BOQ is approved and locked. Tap an item to request a revision.</Text> : null}
+      {revising ? (
+        <View style={styles.form} testID="boq-revise-form">
+          <Text style={styles.muted}>Revise S.No {revising.serialNo} - {revising.description} (now {formatNumber(revising.quantity)} {revising.unit})</Text>
+          <TextField label="New quantity" value={revQty} onChangeText={setRevQty} keyboardType="numeric" testID="boq-revise-qty" />
+          <TextField label="Reason" value={revReason} onChangeText={setRevReason} testID="boq-revise-reason" />
+          <View style={styles.row}>
+            <Button title="Request revision" disabled={revReason.trim().length < 5 || !(Number(revQty) >= 0) || revQty === ''} onPress={() => act(() => projectFinanceApi.reviseBoq(project.id, boqId, { reason: revReason.trim(), changes: [{ action: 'update', workOrderItemId: revising.id, quantity: Number(revQty) }] }))} testID="boq-revise-save" />
+            <Button title="Cancel" variant="ghost" onPress={() => setRevising(null)} />
+          </View>
+        </View>
+      ) : null}
+      <DataTable columns={cols} rows={d.items} keyOf={(i) => i.id} testID="boq-detail-items" empty="No items in this BOQ yet." onRowPress={canRevise ? (i) => { setRevising(i); setRevQty(String(i.quantity)); } : undefined} />
+      {history ? (
+        <View style={styles.form} testID="boq-history">
+          {history.revisions.map((r) => <Text key={r.id} style={styles.muted}>Revision {r.revisionNo} ({r.status.replace('_', ' ')}): {r.reason}</Text>)}
+          {history.audit.map((a, n) => <Text key={n} style={styles.muted}>{a.at.slice(0, 16).replace('T', ' ')} - {a.action.replace('_', ' ')}{a.by ? ` by ${a.by}` : ''}{a.remarks ? ` - ${a.remarks}` : ''}</Text>)}
+        </View>
+      ) : null}
       <View style={styles.form}>
         {d.comments.map((c) => <Text key={c.id} style={styles.muted}>{c.by}: {c.text}</Text>)}
         <TextField label="Comment" value={comment} onChangeText={setComment} testID="boq-comment-text" />

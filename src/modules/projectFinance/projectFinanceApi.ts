@@ -58,11 +58,15 @@ export type BoqHeader = {
   itemCount: number; subtotal?: number; discount?: number; tax?: number; finalValue?: number;
 };
 export type BoqHeaderDetail = BoqHeader & { comments: { id: string; by: string; text: string; at: string }[]; items: { id: string; serialNo: string; description: string; unit: string; quantity: number; rate?: number }[] };
+export type BoqHistory = { revisions: { id: string; revisionNo: number; reason: string; status: string; requestedAt: string; decidedAt?: string; changes: { action: string; before: { quantity: number; rate: number } | null; after: { serialNo: string; quantity: number; rate: number } }[] }[]; audit: { action: string; by: string | null; at: string; remarks: string }[] };
 export const projectFinanceApi = {
   boqs: (id: string) => api<BoqHeader[]>(`${base(id)}/boqs`),
   boq: (id: string, boqId: string) => api<BoqHeaderDetail>(`${base(id)}/boqs/${boqId}`),
   createBoq: (id: string, body: { name: string; description?: string; discountPct?: number; taxPct?: number }) => api<BoqHeaderDetail>(`${base(id)}/boqs`, { method: 'POST', body }),
   updateBoq: (id: string, boqId: string, body: { name?: string; description?: string; discountPct?: number; taxPct?: number }) => api<BoqHeaderDetail>(`${base(id)}/boqs/${boqId}`, { method: 'PATCH', body }),
+  submitBoq: (id: string, boqId: string) => api<BoqHeaderDetail>(`${base(id)}/boqs/${boqId}/submit`, { method: 'POST', body: {} }),
+  reviseBoq: (id: string, boqId: string, body: { reason: string; changes: ({ action: 'update'; workOrderItemId: string; quantity?: number; rate?: number } | { action: 'add'; serialNo: string; description: string; unit: string; quantity: number; rate?: number })[] }) => api<BoqHeaderDetail>(`${base(id)}/boqs/${boqId}/revisions`, { method: 'POST', body }),
+  boqHistory: (id: string, boqId: string) => api<BoqHistory>(`${base(id)}/boqs/${boqId}/history`),
   commentBoq: (id: string, boqId: string, text: string) => api<BoqHeaderDetail>(`${base(id)}/boqs/${boqId}/comments`, { method: 'POST', body: { text } }),
   financials: (id: string) => api<Financials>(`${base(id)}/financials`),
   estimate: (id: string) => api<Estimate>(`${base(id)}/estimate`),
