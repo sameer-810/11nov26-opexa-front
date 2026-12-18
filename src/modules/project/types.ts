@@ -81,7 +81,7 @@ export type BoqItem = {
   id: string; projectId: string; serialNo: string; itemCode?: string; description: string; unit: string; quantity: number; rate: number; amount: number;
   supplyRate?: number | null; installationRate?: number | null; supplyAmount?: number | null; installationAmount?: number | null; remarks?: string;
 };
-export type BoqItemInput = { serialNo: string; itemCode?: string; description: string; unit: string; quantity: number; rate?: number; supplyRate?: number; installationRate?: number; remarks?: string };
+export type BoqItemInput = { boqId?: string; serialNo: string; itemCode?: string; description: string; unit: string; quantity: number; rate?: number; supplyRate?: number; installationRate?: number; remarks?: string };
 // A BOQ line joined with execution (installation log) and approved measurement; overBoq = beyond the BOQ qty (Q20).
 export type BoqViewLine = BoqItem & {
   // Phase 10: variationQty = approved extra over the BOQ; pendingVariationQty waits for approval; allowedQty = BOQ + approved extra.

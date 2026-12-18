@@ -15,7 +15,7 @@ import { SelectField } from '../../../shared/ui/SelectField';
 import { useData, errText } from '../../inventory/ui';
 import { projectApi } from '../api/projectApi';
 import { CreateNew } from '../components/CreateNew';
-import { ProjectBoqPanel } from '../components/ProjectBoqPanel';
+import { BoqListPanel } from '../components/BoqListPanel';
 import { BOQ_FORMAT_LABEL, type Project } from '../types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Boqs'>;
@@ -59,7 +59,7 @@ export function BoqsScreen({ navigation, route }: Props) {
             <Button title="Change project" variant="outline" onPress={() => setProjectId('')} testID="boqs-change" />
             <Button title="Open project" variant="ghost" onPress={() => navigation.navigate('ProjectDetail', { id: project.id })} testID="boqs-open-project" />
           </View>
-          <ProjectBoqPanel key={project.id} project={project} navigation={navigation} onChanged={() => void refresh(project.id)} />
+          <BoqListPanel key={project.id} project={project} navigation={navigation} onChanged={() => void refresh(project.id)} />
         </>
       ) : null}
     </AppScreen>

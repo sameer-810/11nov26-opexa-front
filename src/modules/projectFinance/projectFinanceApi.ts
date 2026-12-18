@@ -50,7 +50,20 @@ export type ProfitLine = {
 export type BoqProfit = { lines: ProfitLine[]; totals: { revenue: number; estimatedCost: number; actualCost: number; billed: number; forecastMargin: number; forecastMarginPct: number | null; overrunLines: number }; rule: string };
 
 const base = (id: string) => `/projects/${id}`;
+// One BOQ of a project (BOQ-001 tender, then addenda). Money fields are absent for people who cannot see rates.
+export type BoqHeader = {
+  id: string; projectId: string; number: string; name: string; type: 'tender' | 'addendum'; description: string;
+  status: 'draft' | 'submitted' | 'approved' | 'rejected' | 'revision_required'; approvalStatus: string; revisionNo: number; locked: boolean;
+  discountPct: number; taxPct: number; createdAt: string; createdBy: { id: string; name: string } | null; approvedAt: string | null; approvedBy: { id: string; name: string } | null;
+  itemCount: number; subtotal?: number; discount?: number; tax?: number; finalValue?: number;
+};
+export type BoqHeaderDetail = BoqHeader & { comments: { id: string; by: string; text: string; at: string }[]; items: { id: string; serialNo: string; description: string; unit: string; quantity: number; rate?: number }[] };
 export const projectFinanceApi = {
+  boqs: (id: string) => api<BoqHeader[]>(`${base(id)}/boqs`),
+  boq: (id: string, boqId: string) => api<BoqHeaderDetail>(`${base(id)}/boqs/${boqId}`),
+  createBoq: (id: string, body: { name: string; description?: string; discountPct?: number; taxPct?: number }) => api<BoqHeaderDetail>(`${base(id)}/boqs`, { method: 'POST', body }),
+  updateBoq: (id: string, boqId: string, body: { name?: string; description?: string; discountPct?: number; taxPct?: number }) => api<BoqHeaderDetail>(`${base(id)}/boqs/${boqId}`, { method: 'PATCH', body }),
+  commentBoq: (id: string, boqId: string, text: string) => api<BoqHeaderDetail>(`${base(id)}/boqs/${boqId}/comments`, { method: 'POST', body: { text } }),
   financials: (id: string) => api<Financials>(`${base(id)}/financials`),
   estimate: (id: string) => api<Estimate>(`${base(id)}/estimate`),
   saveEstimate: (id: string, body: { overheadEstimate?: number; costAlertPct?: number; estimateLumpSum?: Partial<LumpSum>; lines?: { workOrderItemId: string; [k: string]: number | string }[] }) => api<Estimate>(`${base(id)}/estimate`, { method: 'PUT', body }),
