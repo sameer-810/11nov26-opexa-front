@@ -23,6 +23,7 @@ export function ProjectQuickLinks({ navigation, user, projectId: id, canRequest 
         { title: 'New material request', testID: 'project-new-requisition', go: () => navigation.navigate('NewRequisition', { projectId: id }), show: canRequest },
         { title: 'Material status', testID: 'project-material', go: () => navigation.navigate('MaterialStatus', { id }) },
         { title: 'Quantities', testID: 'project-quantities', go: () => navigation.navigate('ProjectQuantities', { id }) },
+        { title: 'Site verification', testID: 'project-site-verification', go: () => navigation.navigate('SiteVerification', { id }), show: any([PERMS.REQUISITION_CREATE, PERMS.PROJECT_MANAGE, PERMS.BOQ_EDIT, PERMS.PURCHASE_MANAGE]) },
         { title: 'BOQ variations', testID: 'project-variations', go: () => navigation.navigate('ProjectVariations', { id }), show: any([PERMS.REQUISITION_CREATE, PERMS.PROJECT_MANAGE, PERMS.BOQ_EDIT, PERMS.PURCHASE_MANAGE, PERMS.REPORTS_VIEW, PERMS.APPROVAL_ACT]) },
       ],
     },

@@ -79,6 +79,7 @@ import { MaterialStatusScreen } from '../modules/receiving/screens/MaterialStatu
 import { LocalPurchasesScreen } from '../modules/receiving/screens/LocalPurchasesScreen';
 import { ProjectClosingScreen } from '../modules/project/screens/ProjectClosingScreen';
 import { VariationsScreen } from '../modules/variation/screens/VariationsScreen';
+import { SiteVerificationScreen } from '../modules/siteVerification/SiteVerificationScreen';
 import { LocalPurchaseDetailScreen } from '../modules/localPurchase/screens/LocalPurchaseDetailScreen';
 import { AllLocalPurchasesScreen } from '../modules/localPurchase/screens/AllLocalPurchasesScreen';
 import { UsageScreen } from '../modules/material/screens/UsageScreen';
@@ -184,6 +185,7 @@ export function RootNavigator({ showLanding = Platform.OS === 'web', transparent
         <Stack.Screen name="LocalPurchases" component={LocalPurchasesScreen} options={{ title: pageTitle('Local purchase') }} />
         <Stack.Screen name="ProjectClosing" component={ProjectClosingScreen} options={{ title: pageTitle('Closing check') }} />
         <Stack.Screen name="ProjectVariations" component={VariationsScreen} options={{ title: pageTitle('BOQ variations') }} />
+        <Stack.Screen name="SiteVerification" component={SiteVerificationScreen} options={{ title: pageTitle('Site verification') }} />
         <Stack.Screen name="LocalPurchaseDetail" component={LocalPurchaseDetailScreen} options={{ title: pageTitle('Local purchase') }} />
         <Stack.Screen name="AllLocalPurchases" component={AllLocalPurchasesScreen} options={{ title: pageTitle('Local purchases') }} />
         <Stack.Screen name="Usage" component={UsageScreen} options={{ title: pageTitle('Installation log') }} />

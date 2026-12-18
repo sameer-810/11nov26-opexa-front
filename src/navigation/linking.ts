@@ -52,6 +52,7 @@ export const linking: LinkingOptions<RootStackParamList> = {
       LocalPurchases: 'app/projects/:id/local-purchases',
       ProjectClosing: 'app/projects/:id/closing',
       ProjectVariations: 'app/projects/:id/variations',
+      SiteVerification: 'app/projects/:id/site-verification',
       LocalPurchaseDetail: { path: 'app/local-purchases/:id', stringify: { failedUploads: () => '' } },
       AllLocalPurchases: 'app/local-purchases',
       Usage: 'app/projects/:id/usage',
