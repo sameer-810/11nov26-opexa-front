@@ -38,6 +38,8 @@ export function UsageScreen({ navigation, route }: Props) {
   const [lines, setLines] = useState<Line[]>([]);
   const [date, setDate] = useState(today());
   const [area, setArea] = useState('');
+  const [issuedTo, setIssuedTo] = useState('');
+  const [ackBy, setAckBy] = useState('');
   const [note, setNote] = useState('');
   const [lineErrors, setLineErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
@@ -85,7 +87,7 @@ export function UsageScreen({ navigation, route }: Props) {
     if (Object.keys(errs).length) return setError('Check the quantities');
     setBusy(true);
     try {
-      const r = await submitOrQueue('Installation ' + date + (area.trim() ? ` (${area.trim()})` : ''), 'POST', `/projects/${id}/usage`, { date, ...(siteId ? { siteId } : {}), ...(workOrderId ? { workOrderId } : {}), area: area.trim() || undefined, note: note.trim() || undefined, lines: body });
+      const r = await submitOrQueue('Installation ' + date + (area.trim() ? ` (${area.trim()})` : ''), 'POST', `/projects/${id}/usage`, { date, ...(siteId ? { siteId } : {}), ...(workOrderId ? { workOrderId } : {}), area: area.trim() || undefined, note: note.trim() || undefined, ...(issuedTo.trim() ? { issuedToName: issuedTo.trim(), issuedToType: 'employee' } : {}), ...(ackBy.trim() ? { acknowledgedBy: ackBy.trim() } : {}), lines: body });
       setMessage(r.queued ? 'No network. Saved on this phone - it will be sent when you are back online.' : 'Installation saved.');
       setAdding(false);
       setLines([]);
@@ -113,6 +115,8 @@ export function UsageScreen({ navigation, route }: Props) {
           {workOrders.length ? <ChoiceChips label="Done by subcontractor (work order)" options={[{ value: '', label: 'Own team' }, ...workOrders.map((w) => ({ value: w.id, label: w.number }))]} value={workOrderId} onChange={setWorkOrderId} testID="usage-wo" /> : null}
           <View style={styles.two}>
             <View style={styles.half}><TextField label="Date (YYYY-MM-DD)" value={date} onChangeText={setDate} testID="usage-date" /></View>
+            <View style={styles.half}><TextField label="Issued to (optional)" value={issuedTo} onChangeText={setIssuedTo} placeholder="Employee or subcontractor" testID="usage-issued-to" /></View>
+            <View style={styles.half}><TextField label="Acknowledged by (optional)" value={ackBy} onChangeText={setAckBy} testID="usage-ack-by" /></View>
             <View style={styles.half}><TextField label="Area / floor (optional)" value={area} onChangeText={setArea} placeholder="e.g. Floor 3, east wing" testID="usage-area" /></View>
           </View>
           <ItemSearch items={shown} exclude={lines.map((l) => l.itemId)} onPick={(i) => setLines((ls) => [...ls, { itemId: i.id, qty: '' }])} testID="usage-search" />
