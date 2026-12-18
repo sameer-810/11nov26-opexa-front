@@ -61,6 +61,9 @@ export type BoqHeaderDetail = BoqHeader & { comments: { id: string; by: string; 
 export type BoqHistory = { revisions: { id: string; revisionNo: number; reason: string; status: string; requestedAt: string; decidedAt?: string; changes: { action: string; before: { quantity: number; rate: number } | null; after: { serialNo: string; quantity: number; rate: number } }[] }[]; audit: { action: string; by: string | null; at: string; remarks: string }[] };
 export type BoqRequirement = { boqId: string; boqNumber: string; boqApproved: boolean; format: 'sitc' | 'supply_installation'; lines: { workOrderItemId: string; serialNo: string; description: string; unit: string; approvedQty: number; requestedQty: number; remainingQty: number }[] };
 export type BoqTracking = { boqId: string; boqNumber: string; lines: { workOrderItemId: string; serialNo: string; description: string; unit: string; originalQty: number; approvedVariationQty: number; totalApprovedQty: number; requestedQty: number; orderedQty: number; receivedQty: number; issuedQty: number; remainingQty: number }[] };
+export type CostRef = { source: string; sourceId: string | null; reference: string; date: string | null; description: string; amount: number };
+export type BoqExecutionLine = { workOrderItemId: string; serialNo: string; description: string; unit: string; tenderQty: number; variationQty: number; revisedQty: number; consumedQty: number; material: number; labour: number; subcontractor: number; other: number; totalCost: number; references: CostRef[] };
+export type BoqExecution = { lines: BoqExecutionLine[]; projectLevel: { material: number; labour: number; subcontractor: number; other: number; totalCost: number; references: CostRef[] }; totals: { material: number; labour: number; subcontractor: number; other: number; totalCost: number }; pendingEntries: number };
 export type BoqTrace = {
   item: { id: string; serialNo: string; description: string; unit: string; boqNumber: string; originalQty: number; approvedVariationQty: number; totalApprovedQty: number };
   requisitions: { id: string; number: string; status: string; source: string; qtyRequested: number; qtyApproved: number; date: string | null }[];
@@ -71,6 +74,7 @@ export type BoqTrace = {
   totals: { requested: number; ordered: number; received: number; issued: number; returned: number; atSite: number; pendingReturn: number };
 };
 export const projectFinanceApi = {
+  execution: (id: string) => api<BoqExecution>(`${base(id)}/boq-execution`),
   trace: (id: string, itemId: string) => api<BoqTrace>(`${base(id)}/boq/${itemId}/trace`),
   requirements: (id: string, boqId: string) => api<BoqRequirement>(`${base(id)}/boq-requirements?boqId=${boqId}`),
   generateRequirement: (id: string, body: { boqId?: string; variationId?: string }) => api<{ id: string; number: string }>(`${base(id)}/boq-requirements`, { method: 'POST', body }),
