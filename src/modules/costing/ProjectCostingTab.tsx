@@ -72,6 +72,7 @@ export function ProjectCostingTab({ projectId, onOpenStatement }: Props) {
       <View style={s.row}>
         <Card label="Total BOQ value (tender)" value={S.tenderValue} testID="pcost-boq" />
         <Card label="Approved variations" value={S.approvedVariations} testID="pcost-variations" />
+        <Card label="Pending variations (not in contract)" value={S.pendingVariations?.net ?? 0} testID="pcost-pending" />
         <Card label="Total estimated cost" value={S.estimatedCost} testID="pcost-estimated" />
         <Card label="Estimated profit" value={estProfit} testID="pcost-est-profit" tone={estProfit != null && estProfit < 0 ? 'bad' : undefined} />
       </View>

@@ -4,7 +4,7 @@ import type { Attachment } from '../requisition/types';
 
 export type Cat = { key: string; estimate: number; actual: number; committed: number; variance: number; forecast: number };
 export type Financials = {
-  revenue: { contract: number; billed: number; workDone: number }; estimate: { cost: number; margin: number; marginPct: number | null };
+  revenue: { contract: number; billed: number; workDone: number; tender?: number; additionalVariations?: number; reducedVariations?: number; changedWork?: number; approvedVariation?: number; pendingVariation?: number; pendingVariationCount?: number }; estimate: { cost: number; margin: number; marginPct: number | null };
   actual: { cost: number }; committed: { cost: number }; consumedMaterial: number; materialAtSite: number; supplierInvoiced: number;
   actualMargin?: { value: number; pct: number | null };
   forecast: { cost: number; margin: number; marginPct: number | null }; marginOnBilled: { value: number; pct: number | null }; categories: Cat[]; overrun: boolean;
