@@ -1,6 +1,7 @@
 import { api } from '../../../shared/api/apiClient';
 
-export type AppNotification = { id: string; type: string; title: string; body: string; link: string | null; read: boolean; createdAt: string };
+export type NotificationMeta = { project?: string; number?: string; approvalType?: string; submittedBy?: string; submittedAt?: string; status?: string };
+export type AppNotification = { id: string; type: string; title: string; body: string; link: string | null; read: boolean; needsAction?: boolean; meta?: NotificationMeta | null; createdAt: string };
 
 export const notificationApi = {
   list: () => api<{ items: AppNotification[]; unread: number }>('/notifications'),

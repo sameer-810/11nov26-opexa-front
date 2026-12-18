@@ -7,6 +7,12 @@ export type Project = {
   clientName: string;
   siteAddress: string | null;
   clientPoNumber: string | null;
+  architect?: string | null;
+  mepConsultancy?: string | null;
+  shippingAddress?: string | null;
+  shippingLocation?: { lat: number; lng: number } | null;
+  startDate?: string | null;
+  completionDate?: string | null;
   poDate: string | null;
   location: { lat: number; lng: number } | null;
   geofenceRadiusM: number;
@@ -67,6 +73,12 @@ export type ProjectInput = {
   clientName: string;
   siteAddress?: string;
   clientPoNumber?: string;
+  architect?: string;
+  mepConsultancy?: string;
+  shippingAddress?: string;
+  shippingLocation?: { lat: number; lng: number } | null;
+  startDate?: string | null;
+  completionDate?: string | null;
   location?: { lat: number; lng: number } | null;
   geofenceRadiusM?: number;
   status?: ProjectStatus;

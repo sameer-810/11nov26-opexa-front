@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, View, useWindowDimensions } from 'react-native';
 import { DefaultTheme, NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { WebShell } from './WebShell';
+import { NotificationAlert } from '../modules/notification/components/NotificationAlert';
 import { PhoneShell } from './PhoneTabBar';
 import { onPushTap } from '../shared/push/push';
 import { OfflineSync } from '../shared/offline/OfflineSync';
@@ -54,6 +55,7 @@ export function AppNavigator() {
       key={navMode(isSignedIn, user?.mustChangePassword)}
       linking={linking} documentTitle={{ formatter: (options) => options?.title ?? BRAND.product }}>
       {isSignedIn ? <OfflineSync /> : null}
+      {isSignedIn && !user?.mustChangePassword ? <NotificationAlert onOpen={go} /> : null}
       {shell ? (
         <WebShell route={route} go={(name) => (navigationRef.navigate as (n: string) => void)(name)}>
           <RootNavigator transparent />

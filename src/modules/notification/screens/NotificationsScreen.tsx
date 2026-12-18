@@ -13,7 +13,7 @@ import { ErrorState } from '../../../shared/ui/ErrorState';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { colors, radius, spacing } from '../../../shared/designSystem';
 import { notificationApi, type AppNotification } from '../api/notificationApi';
-import { EmailPreference } from '../components/EmailPreference';
+import { EmailPreference, SoundPreference } from '../components/EmailPreference';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Notifications'>;
 
@@ -52,6 +52,7 @@ export function NotificationsScreen({ navigation }: Props) {
       testID="notifications-screen"
     >
       <EmailPreference />
+      <SoundPreference />
       {error ? <ErrorState message={error} onRetry={load} /> : null}
       {!items && !error ? <ActivityIndicator /> : null}
       {items && items.length === 0 ? <EmptyState title="No notifications yet" /> : null}
@@ -62,6 +63,7 @@ export function NotificationsScreen({ navigation }: Props) {
               <Text style={[styles.title, !n.read && styles.bold]}>{n.title}</Text>
               {!n.read ? <View style={styles.dot} /> : null}
             </View>
+            {n.meta?.project ? <Text style={styles.body}>{[n.meta.project, n.meta.number, n.meta.approvalType, n.meta.submittedBy && `by ${n.meta.submittedBy}`, n.meta.status].filter(Boolean).join(' · ')}</Text> : null}
             {n.body ? <Text style={styles.body}>{n.body}</Text> : null}
             <Text style={styles.time}>{formatDateTime(n.createdAt)}</Text>
           </Pressable>

@@ -19,7 +19,7 @@ import { LocationPicker } from '../../../shared/geo/LocationPicker';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'NewProject' | 'EditProject'>;
 
-const empty: ProjectForm = { name: '', clientName: '', siteAddress: '', clientPoNumber: '', lat: '', lng: '', geofenceRadiusM: '200' };
+const empty: ProjectForm = { name: '', clientName: '', siteAddress: '', clientPoNumber: '', lat: '', lng: '', geofenceRadiusM: '200', architect: '', mepConsultancy: '', shippingAddress: '', shipLat: '', shipLng: '', startDate: '', completionDate: '' };
 
 export function ProjectFormScreen({ navigation, route }: Props) {
   const id = (route.params as { id?: string } | undefined)?.id;
@@ -55,6 +55,9 @@ export function ProjectFormScreen({ navigation, route }: Props) {
           lat: p.location ? String(p.location.lat) : '',
           lng: p.location ? String(p.location.lng) : '',
           geofenceRadiusM: String(p.geofenceRadiusM),
+          architect: p.architect ?? '', mepConsultancy: p.mepConsultancy ?? '', shippingAddress: p.shippingAddress ?? '',
+          shipLat: p.shippingLocation ? String(p.shippingLocation.lat) : '', shipLng: p.shippingLocation ? String(p.shippingLocation.lng) : '',
+          startDate: p.startDate ? p.startDate.slice(0, 10) : '', completionDate: p.completionDate ? p.completionDate.slice(0, 10) : '',
         });
         setStatus(p.status);
         setManagerId(p.projectManagerId ?? '');
@@ -98,6 +101,9 @@ export function ProjectFormScreen({ navigation, route }: Props) {
       clientName: form.clientName.trim(),
       siteAddress: form.siteAddress.trim(),
       clientPoNumber: form.clientPoNumber.trim(),
+      architect: form.architect.trim(), mepConsultancy: form.mepConsultancy.trim(), shippingAddress: form.shippingAddress.trim(),
+      shippingLocation: parseNumber(form.shipLat) !== null && parseNumber(form.shipLng) !== null ? { lat: parseNumber(form.shipLat) as number, lng: parseNumber(form.shipLng) as number } : null,
+      startDate: form.startDate.trim() || null, completionDate: form.completionDate.trim() || null,
       location: lat !== null && lng !== null ? { lat, lng } : null,
       geofenceRadiusM: parseNumber(form.geofenceRadiusM) ?? 200,
       projectManagerId: managerId || null,
@@ -160,6 +166,16 @@ export function ProjectFormScreen({ navigation, route }: Props) {
           />
         ) : null}
         {!id ? <EstimateSummaryFields value={estimate} onChange={setEstimate} /> : null}
+        <Text style={styles.section}>Project details (optional)</Text>
+        <TextField label="Architect" testID="pf-architect" value={form.architect} onChangeText={set('architect')} />
+        <TextField label="MEP consultancy" testID="pf-mep" value={form.mepConsultancy} onChangeText={set('mepConsultancy')} />
+        <View style={styles.row}>
+          <View style={styles.flex}><TextField label="Start date" testID="pf-start" value={form.startDate} onChangeText={set('startDate')} error={errors.startDate} placeholder="YYYY-MM-DD" /></View>
+          <View style={styles.flex}><TextField label="Completion date" testID="pf-end" value={form.completionDate} onChangeText={set('completionDate')} error={errors.completionDate} placeholder="YYYY-MM-DD" /></View>
+        </View>
+        <TextField label="Material shipping address" testID="pf-ship" value={form.shippingAddress} onChangeText={set('shippingAddress')} />
+        <LocationPicker address={form.shippingAddress} lat={form.shipLat} lng={form.shipLng} onChange={(lat, lng) => { setForm((f) => ({ ...f, shipLat: lat, shipLng: lng })); setErrors((e) => ({ ...e, shipLat: undefined })); }} testID="pf-ship-loc" />
+        {errors.shipLat ? <Text style={styles.muted}>{errors.shipLat}</Text> : null}
         <Text style={styles.section}>Site location</Text>
         <Text style={styles.muted}>Used for attendance: staff can check in only within this distance of the site.</Text>
         <View style={styles.row}>
