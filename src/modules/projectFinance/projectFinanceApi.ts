@@ -59,7 +59,12 @@ export type BoqHeader = {
 };
 export type BoqHeaderDetail = BoqHeader & { comments: { id: string; by: string; text: string; at: string }[]; items: { id: string; serialNo: string; description: string; unit: string; quantity: number; rate?: number }[] };
 export type BoqHistory = { revisions: { id: string; revisionNo: number; reason: string; status: string; requestedAt: string; decidedAt?: string; changes: { action: string; before: { quantity: number; rate: number } | null; after: { serialNo: string; quantity: number; rate: number } }[] }[]; audit: { action: string; by: string | null; at: string; remarks: string }[] };
+export type BoqRequirement = { boqId: string; boqNumber: string; boqApproved: boolean; format: 'sitc' | 'supply_installation'; lines: { workOrderItemId: string; serialNo: string; description: string; unit: string; approvedQty: number; requestedQty: number; remainingQty: number }[] };
+export type BoqTracking = { boqId: string; boqNumber: string; lines: { workOrderItemId: string; serialNo: string; description: string; unit: string; originalQty: number; approvedVariationQty: number; totalApprovedQty: number; requestedQty: number; orderedQty: number; receivedQty: number; issuedQty: number; remainingQty: number }[] };
 export const projectFinanceApi = {
+  requirements: (id: string, boqId: string) => api<BoqRequirement>(`${base(id)}/boq-requirements?boqId=${boqId}`),
+  generateRequirement: (id: string, body: { boqId?: string; variationId?: string }) => api<{ id: string; number: string }>(`${base(id)}/boq-requirements`, { method: 'POST', body }),
+  tracking: (id: string, boqId: string) => api<BoqTracking>(`${base(id)}/boq-tracking?boqId=${boqId}`),
   boqs: (id: string) => api<BoqHeader[]>(`${base(id)}/boqs`),
   boq: (id: string, boqId: string) => api<BoqHeaderDetail>(`${base(id)}/boqs/${boqId}`),
   createBoq: (id: string, body: { name: string; description?: string; discountPct?: number; taxPct?: number }) => api<BoqHeaderDetail>(`${base(id)}/boqs`, { method: 'POST', body }),

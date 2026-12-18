@@ -107,6 +107,7 @@ export function SiteVerificationScreen({ navigation, route }: Props) {
           {v.reason || v.siteRemarks ? <Text style={s.muted}>{[v.reason, v.siteRemarks].filter(Boolean).join(' · ')}</Text> : null}
           <Text style={s.muted}>{v.inspectedBy?.name ?? ''} · {v.inspectedAt.slice(0, 10)}{v.variation ? ` · ${v.variation.number} (${v.variation.status.replace('_', ' ')})` : ''}</Text>
           {v.attachments.length ? <AttachmentList items={v.attachments.map((a) => ({ ...a, contentType: '', size: 0, uploadedAt: v.inspectedAt }))} onError={setProblem} fetchFile={(a) => siteVerificationApi.download(id, v.id, a.id)} /> : null}
+          {v.outcome !== 'reduced' && v.outcome !== 'extra_material' && !v.requisitionId ? <Button title="Raise material request" variant="outline" onPress={async () => { try { const mr = await siteVerificationApi.raiseRequisition(id, v.id, {}); setMessage(`${mr.number} raised from ${v.number}`); await reload(); } catch (e) { setProblem(errText(e)); } }} testID={`sv-mr-${v.number}`} /> : null}
           <Button title="Add photo or document" variant="ghost" onPress={async () => { const f = await pickAttachment(); if (f) { await siteVerificationApi.attach(id, v.id, f); await reload(); } }} testID={`sv-attach-${v.number}`} />
         </View>
       ))}

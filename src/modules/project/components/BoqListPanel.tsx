@@ -15,6 +15,7 @@ import { TextField } from '../../../shared/ui/TextField';
 import { projectFinanceApi, type BoqHeader, type BoqHeaderDetail, type BoqHistory } from '../../projectFinance/projectFinanceApi';
 import { projectApi } from '../api/projectApi';
 import { ProjectBoqPanel } from './ProjectBoqPanel';
+import { BoqRequirementPanel } from './BoqRequirementPanel';
 import { BoqItemForm } from './BoqItemForm';
 import type { Project } from '../types';
 
@@ -81,6 +82,7 @@ export function BoqListPanel({ project, navigation, onChanged }: Props) {
       <DataTable columns={cols} rows={boqs ?? []} keyOf={(b) => b.id} testID="boq-list" cardTestID="boq-list-cards" rowTestID={(b) => `boq-list-row-${b.number}`} empty="No BOQs yet." />
       {tenderOpen ? <ProjectBoqPanel project={project} navigation={navigation} onChanged={() => { void load(); onChanged(); }} /> : null}
       {opened && !tenderOpen ? <BoqDetail key={opened.id} project={project} boqId={opened.id} onChanged={() => { void load(); onChanged(); }} /> : null}
+      {opened ? <BoqRequirementPanel key={`${opened.id}-${opened.status}-${opened.itemCount}`} projectId={id} boqId={opened.id} canGenerate={canEditBoq(user)} /> : null}
       {!opened ? <Text style={styles.muted}>Open a BOQ to see and edit its items.</Text> : null}
     </View>
   );

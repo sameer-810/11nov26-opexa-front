@@ -19,6 +19,7 @@ export const siteVerificationApi = {
   list: (id: string, siteId?: string) => api<SiteVerification[]>(`${base(id)}${siteId ? `?siteId=${siteId}` : ''}`),
   create: (id: string, body: VerificationInput) => api<SiteVerification>(base(id), { method: 'POST', body }),
   download: (id: string, vid: string, docId: string) => apiBlob(`${base(id)}/${vid}/attachments/${docId}`),
+  raiseRequisition: (id: string, vid: string, body: { qty?: number; materialId?: string }) => api<{ id: string; number: string }>(`${base(id)}/${vid}/requisition`, { method: 'POST', body }),
   attach: (id: string, vid: string, picked: PickedFile) => api<SiteVerification>(`${base(id)}/${vid}/attachments`, { method: 'POST', body: attachmentForm(picked) }),
 };
 export const OUTCOME_LABEL: Record<VerificationOutcome, string> = { matches: 'Matches BOQ', additional: 'Additional work', reduced: 'Reduced work', changed: 'Changed work', extra_material: 'Extra material' };
