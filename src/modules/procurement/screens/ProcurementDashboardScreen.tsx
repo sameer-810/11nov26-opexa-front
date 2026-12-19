@@ -25,9 +25,10 @@ const VAR_COLS: Column<PriceVariance>[] = [
 ];
 const RANGES = [{ value: '', label: 'All time' }, { value: '30', label: 'Last 30 days' }, { value: '90', label: 'Last 90 days' }, { value: '365', label: 'Last 12 months' }];
 
-export function ProcurementDashboardScreen({ navigation }: Props) {
+export function ProcurementDashboardScreen({ navigation, route }: Props) {
+  const projectId = route.params?.projectId; // project workspace: this project's purchasing only
   const [range, setRange] = useState('');
-  const fetcher = useCallback(() => procurementApi.dashboard(range ? { from: new Date(Date.now() - Number(range) * 86400000).toISOString() } : {}), [range]);
+  const fetcher = useCallback(() => procurementApi.dashboard({ ...(range ? { from: new Date(Date.now() - Number(range) * 86400000).toISOString() } : {}), projectId }), [range, projectId]);
   const { data, error, reload } = useLoad(fetcher);
   const s = data?.sections;
   const k = data?.kpis;

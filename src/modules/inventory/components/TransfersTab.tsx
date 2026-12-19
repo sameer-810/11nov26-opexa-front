@@ -12,7 +12,6 @@ import { inventoryApi } from '../api/inventoryApi';
 import type { Transfer } from '../types';
 import { HandoverActions } from './HandoverActions';
 import { s, useAction, useData } from '../ui';
-import { SitePicker } from '../../project/components/SitePicker';
 import { DataTable, type Column } from '../../../shared/ui/DataTable';
 
 const TONE: Record<string, 'success' | 'warning' | 'info' | 'neutral' | 'danger'> = { pending_approval: 'warning', approved: 'info', dispatched: 'info', partially_received: 'warning', received: 'success', discrepancy: 'danger', closed: 'neutral', cancelled: 'neutral', rejected: 'danger' };
@@ -29,7 +28,6 @@ export function TransfersTab() {
   const [from, setFrom] = useState('');
   const [toKind, setToKind] = useState<'site' | 'warehouse'>('site');
   const [toId, setToId] = useState('');
-  const [toSite, setToSite] = useState('');
   const [qtys, setQtys] = useState<Record<string, string>>({});
   const [receiving, setReceiving] = useState<Record<string, string>>({});
   const [reason, setReason] = useState('');
@@ -61,7 +59,7 @@ export function TransfersTab() {
     const lines = available.map((r) => ({ materialId: r.materialId, qty: parseNumber(qtys[r.materialId] ?? '') ?? 0 })).filter((l) => l.qty > 0);
     if (!from || !toId || !lines.length) throw new Error('Choose source, destination and at least one quantity');
     // Site transfers need the BOQ line; the store picks material lines and the server maps them to the project's BOQ.
-    await inventoryApi.createTransfer({ fromWarehouseId: from, to: { kind: toKind, id: toId, ...(toKind === 'site' && toSite ? { siteId: toSite } : {}) }, reason, lines });
+    await inventoryApi.createTransfer({ fromWarehouseId: from, to: { kind: toKind, id: toId }, reason, lines });
     setCreating(false); setQtys({});
   });
 
@@ -73,7 +71,6 @@ export function TransfersTab() {
           <ChoiceChips label="From warehouse" options={data.warehouses.filter((w) => w.isActive).map((w) => ({ value: w.id, label: w.label }))} value={from} onChange={setFrom} testID="tr-from" />
           <ChoiceChips label="To" options={[{ value: 'site', label: 'Project site' }, { value: 'warehouse', label: 'Another warehouse' }]} value={toKind} onChange={(v) => { setToKind(v as 'site' | 'warehouse'); setToId(''); }} />
           <ChoiceChips label={toKind === 'site' ? 'Project' : 'Warehouse'} options={toKind === 'site' ? data.projects.map((p) => ({ value: p.id, label: `${p.code} ${p.name}` })) : data.warehouses.filter((w) => w.isActive && w.id !== from).map((w) => ({ value: w.id, label: w.label }))} value={toId} onChange={setToId} testID="tr-to" />
-          {toKind === 'site' && toId ? <SitePicker projectId={toId} value={toSite} onChange={setToSite} label="To site" testID="tr-to-site" /> : null}
           {available.map((r) => (
             <View key={r.materialId} style={s.row}>
               <Text style={[s.title, s.cell]}>{r.name} · available {formatNumber(r.available)} {r.unit}</Text>

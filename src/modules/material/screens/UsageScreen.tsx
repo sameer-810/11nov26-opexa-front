@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -22,7 +22,6 @@ import { materialApi } from '../api/materialApi';
 import { submitOrQueue } from '../../../shared/offline/outbox';
 import { ItemSearch, LineList, type Line, type PickItem } from '../ItemLines';
 import type { Usage } from '../types';
-import { SitePicker } from '../../project/components/SitePicker';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Usage'>;
 const today = () => todayLocal();
@@ -38,20 +37,15 @@ export function UsageScreen({ navigation, route }: Props) {
   const [lines, setLines] = useState<Line[]>([]);
   const [date, setDate] = useState(today());
   const [area, setArea] = useState('');
+  const [issuedTo, setIssuedTo] = useState('');
+  const [ackBy, setAckBy] = useState('');
   const [note, setNote] = useState('');
   const [lineErrors, setLineErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [loadError, setLoadError] = useState('');
-  // Phase 3: installed from this site's own stock.
-  const [siteId, setSiteId] = useState('');
   const [workOrderId, setWorkOrderId] = useState(''); // P4: work done by a subcontractor is logged against their work order
   const [workOrders, setWorkOrders] = useState<{ id: string; number: string; subcontractorId: string }[]>([]);
-  const [siteAvail, setSiteAvail] = useState<Map<string, number>>(new Map());
-  useEffect(() => {
-    if (!siteId) return;
-    projectApi.siteStock(id, siteId).then((rows) => setSiteAvail(new Map(rows.filter((r) => r.workOrderItemId).map((r) => [r.workOrderItemId as string, r.onHand])))).catch(() => setSiteAvail(new Map()));
-  }, [id, siteId]);
-  const shown = items.map((i) => (siteAvail.has(i.id) ? { ...i, available: siteAvail.get(i.id) } : i));
+  const shown = items;
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -85,7 +79,7 @@ export function UsageScreen({ navigation, route }: Props) {
     if (Object.keys(errs).length) return setError('Check the quantities');
     setBusy(true);
     try {
-      const r = await submitOrQueue('Installation ' + date + (area.trim() ? ` (${area.trim()})` : ''), 'POST', `/projects/${id}/usage`, { date, ...(siteId ? { siteId } : {}), ...(workOrderId ? { workOrderId } : {}), area: area.trim() || undefined, note: note.trim() || undefined, lines: body });
+      const r = await submitOrQueue('Installation ' + date + (area.trim() ? ` (${area.trim()})` : ''), 'POST', `/projects/${id}/usage`, { date, ...(workOrderId ? { workOrderId } : {}), area: area.trim() || undefined, note: note.trim() || undefined, ...(issuedTo.trim() ? { issuedToName: issuedTo.trim(), issuedToType: 'employee' } : {}), ...(ackBy.trim() ? { acknowledgedBy: ackBy.trim() } : {}), lines: body });
       setMessage(r.queued ? 'No network. Saved on this phone - it will be sent when you are back online.' : 'Installation saved.');
       setAdding(false);
       setLines([]);
@@ -109,10 +103,11 @@ export function UsageScreen({ navigation, route }: Props) {
       {mayAdd && !adding ? <Button title="Add today's installation" onPress={() => { setAdding(true); setMessage(''); }} testID="usage-add" style={styles.self} /> : null}
       {adding ? (
         <View style={styles.box}>
-          <SitePicker projectId={id} value={siteId} onChange={setSiteId} label="Installed at site" testID="usage-site" />
           {workOrders.length ? <ChoiceChips label="Done by subcontractor (work order)" options={[{ value: '', label: 'Own team' }, ...workOrders.map((w) => ({ value: w.id, label: w.number }))]} value={workOrderId} onChange={setWorkOrderId} testID="usage-wo" /> : null}
           <View style={styles.two}>
             <View style={styles.half}><TextField label="Date (YYYY-MM-DD)" value={date} onChangeText={setDate} testID="usage-date" /></View>
+            <View style={styles.half}><TextField label="Issued to (optional)" value={issuedTo} onChangeText={setIssuedTo} placeholder="Employee or subcontractor" testID="usage-issued-to" /></View>
+            <View style={styles.half}><TextField label="Acknowledged by (optional)" value={ackBy} onChangeText={setAckBy} testID="usage-ack-by" /></View>
             <View style={styles.half}><TextField label="Area / floor (optional)" value={area} onChangeText={setArea} placeholder="e.g. Floor 3, east wing" testID="usage-area" /></View>
           </View>
           <ItemSearch items={shown} exclude={lines.map((l) => l.itemId)} onPick={(i) => setLines((ls) => [...ls, { itemId: i.id, qty: '' }])} testID="usage-search" />

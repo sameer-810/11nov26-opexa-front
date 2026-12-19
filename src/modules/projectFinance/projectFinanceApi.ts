@@ -4,7 +4,7 @@ import type { Attachment } from '../requisition/types';
 
 export type Cat = { key: string; estimate: number; actual: number; committed: number; variance: number; forecast: number };
 export type Financials = {
-  revenue: { contract: number; billed: number; workDone: number }; estimate: { cost: number; margin: number; marginPct: number | null };
+  revenue: { contract: number; billed: number; workDone: number; tender?: number; additionalVariations?: number; reducedVariations?: number; changedWork?: number; approvedVariation?: number; pendingVariation?: number; pendingVariationCount?: number }; estimate: { cost: number; margin: number; marginPct: number | null };
   actual: { cost: number }; committed: { cost: number }; consumedMaterial: number; materialAtSite: number; supplierInvoiced: number;
   actualMargin?: { value: number; pct: number | null };
   forecast: { cost: number; margin: number; marginPct: number | null }; marginOnBilled: { value: number; pct: number | null }; categories: Cat[]; overrun: boolean;
@@ -50,7 +50,52 @@ export type ProfitLine = {
 export type BoqProfit = { lines: ProfitLine[]; totals: { revenue: number; estimatedCost: number; actualCost: number; billed: number; forecastMargin: number; forecastMarginPct: number | null; overrunLines: number }; rule: string };
 
 const base = (id: string) => `/projects/${id}`;
+// One BOQ of a project (BOQ-001 tender, then addenda). Money fields are absent for people who cannot see rates.
+export type BoqHeader = {
+  id: string; projectId: string; number: string; name: string; type: 'tender' | 'addendum'; description: string;
+  status: 'draft' | 'submitted' | 'approved' | 'rejected' | 'revision_required'; approvalStatus: string; revisionNo: number; locked: boolean;
+  discountPct: number; taxPct: number; createdAt: string; createdBy: { id: string; name: string } | null; approvedAt: string | null; approvedBy: { id: string; name: string } | null;
+  itemCount: number; subtotal?: number; discount?: number; tax?: number; finalValue?: number;
+};
+export type BoqHeaderDetail = BoqHeader & { comments: { id: string; by: string; text: string; at: string }[]; items: { id: string; serialNo: string; description: string; unit: string; quantity: number; rate?: number }[] };
+export type BoqHistory = { revisions: { id: string; revisionNo: number; reason: string; status: string; requestedAt: string; decidedAt?: string; changes: { action: string; before: { quantity: number; rate: number } | null; after: { serialNo: string; quantity: number; rate: number } }[] }[]; audit: { action: string; by: string | null; at: string; remarks: string }[] };
+export type BoqRequirement = { boqId: string; boqNumber: string; boqApproved: boolean; format: 'sitc' | 'supply_installation'; lines: { workOrderItemId: string; serialNo: string; description: string; unit: string; approvedQty: number; requestedQty: number; remainingQty: number }[] };
+export type BoqTracking = { boqId: string; boqNumber: string; lines: { workOrderItemId: string; serialNo: string; description: string; unit: string; originalQty: number; approvedVariationQty: number; totalApprovedQty: number; requestedQty: number; orderedQty: number; receivedQty: number; issuedQty: number; remainingQty: number }[] };
+export type CostRef = { source: string; sourceId: string | null; reference: string; date: string | null; description: string; amount: number };
+export type BoqExecutionLine = { workOrderItemId: string; serialNo: string; description: string; unit: string; tenderQty: number; variationQty: number; revisedQty: number; consumedQty: number; material: number; labour: number; subcontractor: number; other: number; totalCost: number; references: CostRef[] };
+export type BoqExecution = { lines: BoqExecutionLine[]; projectLevel: { material: number; labour: number; subcontractor: number; other: number; totalCost: number; references: CostRef[] }; totals: { material: number; labour: number; subcontractor: number; other: number; totalCost: number }; pendingEntries: number };
+export type DrillRow = { reference: string; description: string; amount: number; source?: string; sourceId?: string; date?: string | null };
+export type FinancialOverview = {
+  headline: { tender: number; additional: number; reduced: number; changed: number; revised: number; pending: number; actualCost: number; remainingBudget: number | null; indicativeMargin: number; supplierOutstanding: number };
+  groups: { contractRevenue: { tender: number; revised: number }; purchases: { ordered: number; received: number; invoiced: number }; consumption: { materialCostInProject: number }; stock: { valueAtSite: number }; expenses: { labour: number; subcontractor: number; other: number }; liabilities: { supplierOutstanding: number; supplierPaid: number } };
+  boqs: { id: string; number: string; name: string; type: string; status: string; counted: boolean; tender: number; additional: number; reduced: number; changed: number; revised: number; pending: number; executionCost: number }[];
+  estimatedCost: number | null; projectLevelCost: number;
+};
+export type BoqTrace = {
+  item: { id: string; serialNo: string; description: string; unit: string; boqNumber: string; originalQty: number; approvedVariationQty: number; totalApprovedQty: number };
+  requisitions: { id: string; number: string; status: string; source: string; qtyRequested: number; qtyApproved: number; date: string | null }[];
+  orders: { id: string; number: string; status: string; supplier: string; qty: number; cancelledQty: number; date: string | null }[];
+  receipts: { id: string; type: string; number: string; challanNo?: string; qtyReceived: number; qtyDamaged: number; receivedBy: string; date: string | null }[];
+  issues: { id: string; date: string | null; qty: number; issuedToName: string; acknowledgedBy: string; returnable: boolean; issuedBy: string }[];
+  returns: { id: string; number: string; type: string; direction: string; status: string; qty: number; date: string | null }[];
+  totals: { requested: number; ordered: number; received: number; issued: number; returned: number; atSite: number; pendingReturn: number };
+};
 export const projectFinanceApi = {
+  overview: (id: string) => api<FinancialOverview>(`${base(id)}/financial-overview`),
+  drill: (id: string, metric: string) => api<DrillRow[]>(`${base(id)}/financial-overview/drill?metric=${metric}`),
+  execution: (id: string) => api<BoqExecution>(`${base(id)}/boq-execution`),
+  trace: (id: string, itemId: string) => api<BoqTrace>(`${base(id)}/boq/${itemId}/trace`),
+  requirements: (id: string, boqId: string) => api<BoqRequirement>(`${base(id)}/boq-requirements?boqId=${boqId}`),
+  generateRequirement: (id: string, body: { boqId?: string; variationId?: string }) => api<{ id: string; number: string }>(`${base(id)}/boq-requirements`, { method: 'POST', body }),
+  tracking: (id: string, boqId: string) => api<BoqTracking>(`${base(id)}/boq-tracking?boqId=${boqId}`),
+  boqs: (id: string) => api<BoqHeader[]>(`${base(id)}/boqs`),
+  boq: (id: string, boqId: string) => api<BoqHeaderDetail>(`${base(id)}/boqs/${boqId}`),
+  createBoq: (id: string, body: { name: string; description?: string; discountPct?: number; taxPct?: number }) => api<BoqHeaderDetail>(`${base(id)}/boqs`, { method: 'POST', body }),
+  updateBoq: (id: string, boqId: string, body: { name?: string; description?: string; discountPct?: number; taxPct?: number }) => api<BoqHeaderDetail>(`${base(id)}/boqs/${boqId}`, { method: 'PATCH', body }),
+  submitBoq: (id: string, boqId: string) => api<BoqHeaderDetail>(`${base(id)}/boqs/${boqId}/submit`, { method: 'POST', body: {} }),
+  reviseBoq: (id: string, boqId: string, body: { reason: string; changes: ({ action: 'update'; workOrderItemId: string; quantity?: number; rate?: number } | { action: 'add'; serialNo: string; description: string; unit: string; quantity: number; rate?: number })[] }) => api<BoqHeaderDetail>(`${base(id)}/boqs/${boqId}/revisions`, { method: 'POST', body }),
+  boqHistory: (id: string, boqId: string) => api<BoqHistory>(`${base(id)}/boqs/${boqId}/history`),
+  commentBoq: (id: string, boqId: string, text: string) => api<BoqHeaderDetail>(`${base(id)}/boqs/${boqId}/comments`, { method: 'POST', body: { text } }),
   financials: (id: string) => api<Financials>(`${base(id)}/financials`),
   estimate: (id: string) => api<Estimate>(`${base(id)}/estimate`),
   saveEstimate: (id: string, body: { overheadEstimate?: number; costAlertPct?: number; estimateLumpSum?: Partial<LumpSum>; lines?: { workOrderItemId: string; [k: string]: number | string }[] }) => api<Estimate>(`${base(id)}/estimate`, { method: 'PUT', body }),

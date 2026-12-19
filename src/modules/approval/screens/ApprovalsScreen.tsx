@@ -40,7 +40,8 @@ const level = (a: PendingApproval) => (a.currentLevel ? `Level ${a.currentLevel.
 const statusTone = (s: string) => (s === 'approved' ? 'success' : s === 'rejected' ? 'danger' : s === 'sent_back' ? 'warning' : 'info');
 const day = (d: string) => (d ? d.slice(0, 10) : '');
 
-export function ApprovalsScreen({ navigation }: Props) {
+export function ApprovalsScreen({ navigation, route }: Props) {
+  const projectId = route.params?.projectId; // project workspace: this project's approvals only
   const { user } = useAuth();
   const [tab, setTab] = useState<Tab>('waiting');
   const [items, setItems] = useState<PendingApproval[] | null>(null);
@@ -55,7 +56,7 @@ export function ApprovalsScreen({ navigation }: Props) {
   const load = useCallback(async () => {
     setError(''); setItems(null);
     try {
-      const all = await (tab === 'waiting' ? approvalApi.pending() : approvalApi.completed());
+      const all = await (tab === 'waiting' ? approvalApi.pending(projectId) : approvalApi.completed(projectId));
       setItems(tab === 'waiting' || tab === 'completed' ? all : all.filter((a) => a.status === tab));
     } catch (e) { setError(message(e, 'Could not load approvals')); }
   }, [tab]);
@@ -99,7 +100,7 @@ export function ApprovalsScreen({ navigation }: Props) {
     { key: 'date', label: 'Request date', width: 110, render: (a) => (a.submittedAt ? formatDate(a.submittedAt) : '—'), sort: (a) => a.submittedAt },
     { key: 'level', label: 'Current level', width: 170, render: level, sort: (a) => a.currentSequence },
     { key: 'approver', label: 'Approver', width: 140, render: (a) => a.currentLevel?.approverName ?? (a.currentLevel?.role ? role(a.currentLevel.role) : '—') },
-    { key: 'amount', label: 'Amount', width: 120, align: 'right', render: (a) => formatMoney(a.amount), sort: (a) => a.amount, total: (rs) => formatMoney(rs.reduce((x, a) => x + a.amount, 0)) },
+    { key: 'amount', label: 'Amount', width: 120, align: 'right', render: (a) => (a.amount == null ? '—' : formatMoney(a.amount)), sort: (a) => a.amount ?? 0, total: (rs) => (rs.some((a) => a.amount == null) ? '—' : formatMoney(rs.reduce((x, a) => x + (a.amount ?? 0), 0))) },
     { key: 'status', label: 'Status', width: 150, csv: (a) => a.status, sort: (a) => a.status, render: (a) => <StatusChip label={typeLabel(a.status)} tone={statusTone(a.status)} /> },
     { key: 'action', label: 'Action', width: 110, noExport: true, render: (a) => (waiting ? <Button title="Review" variant="outline" onPress={() => void expand(a)} testID={`review-${a.id}`} /> : <Button title="View" variant="ghost" onPress={() => void expand(a)} testID={`view-${a.id}`} />) },
   ];
@@ -157,7 +158,7 @@ export function ApprovalsScreen({ navigation }: Props) {
             <StatusChip label={typeLabel(open.item.status)} tone={statusTone(open.item.status)} />
             <Button title="Close" variant="ghost" onPress={() => setOpen(null)} testID="approval-close" />
           </View>
-          <Text style={styles.text}>{project(open.item)} · {open.item.requesterName ?? '—'} · {formatMoney(open.item.amount)} · {level(open.item)}</Text>
+          <Text style={styles.text}>{project(open.item)} · {open.item.requesterName ?? '—'} · {open.item.amount == null ? '' : `${formatMoney(open.item.amount)} · `}{level(open.item)}</Text>
           {d?.kind === 'requisition' && d.requisitionId ? <Button title="Open the material request" variant="outline" onPress={() => navigation.navigate('RequisitionDetail', { id: d.requisitionId ?? '' })} testID="approval-open-mr" style={styles.self} /> : null}
           {!open.detail && !problem ? <ActivityIndicator /> : null}
           <ApprovalDetails d={d} onOpenLp={(lpId) => navigation.navigate('LocalPurchaseDetail', { id: lpId })} />

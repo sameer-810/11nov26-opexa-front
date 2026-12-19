@@ -7,11 +7,20 @@ export type Project = {
   clientName: string;
   siteAddress: string | null;
   clientPoNumber: string | null;
+  architect?: string | null;
+  mepConsultancy?: string | null;
+  shippingAddress?: string | null;
+  shippingLocation?: { lat: number; lng: number } | null;
+  startDate?: string | null;
+  completionDate?: string | null;
   poDate: string | null;
   location: { lat: number; lng: number } | null;
   geofenceRadiusM: number;
   status: ProjectStatus;
   memberIds: string[];
+  // One project = one site: floors, buildings and zones are work areas of the project.
+  workAreas?: WorkArea[];
+  engineerId?: string | null;
   boqItemCount: number;
   // Left out by the server for people who may not see commercial totals.
   boqValue?: number;
@@ -33,7 +42,7 @@ export const BOQ_FORMAT_LABEL: Record<BoqFormat, string> = { sitc: 'SITC (one ra
 export type BoqColumnKey =
   | 'serialNo' | 'itemCode' | 'description' | 'unit' | 'quantity' | 'supplyRate' | 'installationRate' | 'rate'
   | 'variationQty' | 'executedQty' | 'approvedQty' | 'supplyAmount' | 'installationAmount' | 'amount' | 'remarks'
-  | 'originalQty' | 'boqApprovedQty' | 'remainingQty' | 'originalAmount' | 'variationAmount' | 'executedAmount' | 'approvalStatus';
+  | 'originalQty' | 'boqApprovedQty' | 'remainingQty' | 'originalAmount' | 'variationAmount' | 'executedAmount' | 'approvalStatus' | 'specification';
 // Workflow Phase B: draft -> submitted (waiting for the MD) -> approved (the locked baseline).
 export type BoqStatus = 'draft' | 'submitted' | 'approved';
 export type LineApproval = BoqStatus | 'revision_pending' | 'rejected';
@@ -67,10 +76,17 @@ export type ProjectInput = {
   clientName: string;
   siteAddress?: string;
   clientPoNumber?: string;
+  architect?: string;
+  mepConsultancy?: string;
+  shippingAddress?: string;
+  shippingLocation?: { lat: number; lng: number } | null;
+  startDate?: string | null;
+  completionDate?: string | null;
   location?: { lat: number; lng: number } | null;
   geofenceRadiusM?: number;
   status?: ProjectStatus;
   projectManagerId?: string | null;
+  workAreas?: { id?: string; name: string; isActive?: boolean }[];
   boqFormat?: BoqFormat;
   // Q22: optional estimate on create.
   contractValue?: number;
@@ -79,9 +95,9 @@ export type ProjectInput = {
 
 export type BoqItem = {
   id: string; projectId: string; serialNo: string; itemCode?: string; description: string; unit: string; quantity: number; rate: number; amount: number;
-  supplyRate?: number | null; installationRate?: number | null; supplyAmount?: number | null; installationAmount?: number | null; remarks?: string;
+  supplyRate?: number | null; installationRate?: number | null; supplyAmount?: number | null; installationAmount?: number | null; remarks?: string; specification?: string; attachmentCount?: number;
 };
-export type BoqItemInput = { serialNo: string; itemCode?: string; description: string; unit: string; quantity: number; rate?: number; supplyRate?: number; installationRate?: number; remarks?: string };
+export type BoqItemInput = { boqId?: string; serialNo: string; itemCode?: string; description: string; unit: string; quantity: number; rate?: number; supplyRate?: number; installationRate?: number; remarks?: string; specification?: string };
 // A BOQ line joined with execution (installation log) and approved measurement; overBoq = beyond the BOQ qty (Q20).
 export type BoqViewLine = BoqItem & {
   // Phase 10: variationQty = approved extra over the BOQ; pendingVariationQty waits for approval; allowedQty = BOQ + approved extra.
@@ -111,22 +127,36 @@ export type AssignableUser = { id: string; name: string; email: string; role: st
 
 export const STATUS_LABEL: Record<ProjectStatus, string> = { active: 'Active', closing: 'Closing', closed: 'Closed' };
 
-// Phase 2 access: a site of a project (the main site is the project's own address and GPS point).
-export type ProjectSite = { id: string; projectId: string; code: string; name: string; address: string; location: { lat: number; lng: number } | null; geofenceRadiusM: number; isMain: boolean; isActive: boolean; engineerId?: string | null };
-// Sites page: a site with its project, primary engineer and open material requests.
-export type SiteRow = ProjectSite & {
-  projectCode: string; projectName: string; projectStatus: string; projectManager: { id: string; name: string } | null;
-  engineer: { id: string; name: string } | null; openRequests: number; lotsOnTheWay: number;
+export type WorkArea = { id: string; name: string; isActive: boolean };
+// One project's site at a glance: where it is, its PM and engineer, its work areas and pending work.
+export type ProjectOverviewRow = {
+  id: string; code: string; name: string; status: string; address: string; location: { lat: number; lng: number } | null; geofenceRadiusM: number | null;
+  workAreas: string[]; projectManager: { id: string; name: string } | null; engineer: { id: string; name: string } | null; openRequests: number; lotsOnTheWay: number;
 };
-// The 12-step workflow of a site: done, being worked on, not started, or not used for this site.
-// Phase 3: one site's own stock per material (quantities only).
+// The project workspace dashboard. Counts and quantities for everyone who reaches the project; `purchase.value` and
+// `finance` are left out by the server for people who may not see purchase prices or project profit.
+export type ProjectWorkspace = {
+  project: ProjectOverviewRow & { clientName: string; startDate: string | null; completionDate: string | null };
+  alerts: { pendingApprovals: number; newRequests: number; requestsToFulfil: number; purchaseOrdersPending: number; lotsOnTheWay: number; lotsOverdue: number; challansToConfirm: number; returnsOpen: number; itemsOverBoq: number; measurementAwaitingClient: number };
+  boq: { boqs: number; lines: number; variationsApproved: number; variationsPending: number; linesInstalled: number; progressPct: number };
+  requests: { count: number; pendingApproval: number; approved: number; rejected: number; sentBack: number; partiallyApproved: number; linesPendingFulfilment: number };
+  purchase: { count: number; pendingApproval: number; issued: number; closed: number; cancelled: number; orderedQty: number; receivedQty: number; inTransitQty: number; pendingDeliveryQty: number; value?: { purchaseOrders: number; localPurchases: number; total: number } };
+  challans: { active: number; toConfirm: number; returnableIssues: number; returnsOpen: number };
+  store: { received: number; localPurchased: number; fromStore: number; installed: number; returned: number; damaged: number; atSite: number };
+  products: { lines: number; requested: number; received: number; installed: number };
+  execution: { progressPct: number; linesInstalled: number; lines: number; peopleOnSiteNow: number; subcontractOrders: number; measurementSheets: number; measurementApproved: number };
+  testing?: { count: number; passed: number; failed: number; pending: number };
+  sees: { purchaseMoney: boolean; profit: boolean };
+  finance?: { tenderValue: number; approvedVariationValue: number; revisedContractValue: number; billed: number; received: number; outstanding: number; estimatedCost: number; actualCost: number; committedCost: number; estimatedProfit: number; estimatedProfitPct: number | null };
+};
+// The project's own stock per material (quantities only).
 export type SiteStockRow = {
   materialId: string; code: string; name: string; unit: string; serialNo: string | null; workOrderItemId: string | null;
   received: number; purchased: number; transferredIn: number; transferredOut: number; returned: number; issued: number; consumed: number; adjusted: number; onHand: number;
 };
 // Phase 7: project closing stock check.
 export type ClosureSiteRow = {
-  key: string; siteId: string; siteName: string; location: string; custodian: string; materialId: string; code: string; name: string; unit: string; boqItem: string | null;
+  key: string; location: string; custodian: string; materialId: string; code: string; name: string; unit: string; boqItem: string | null;
   received: number; purchased: number; used: number; returned: number; damaged: number; movedIn: number; movedOut: number; issued: number; adjusted: number; remaining: number; pendingTransfers: number;
 };
 export type ClosureException = {
@@ -138,23 +168,19 @@ export type ClosureException = {
 export type ClosureCheck = {
   project: { id: string; code: string; name: string; status: string };
   sites: ClosureSiteRow[];
-  custody: { key: string; number: string; name: string; unit: string; qty: number; holder: string; holderKind: string; siteName: string }[];
+  custody: { key: string; number: string; name: string; unit: string; qty: number; holder: string; holderKind: string }[];
   tools: { key: string; code: string; name: string; holder: string; since: string | null; home: string }[];
   movements: { key: string; kind: 'transfer' | 'return' | 'lot' | 'local_purchase'; number: string; text: string }[];
   counts: { siteStock: number; custody: number; tools: number; movements: number };
   clean: boolean; exception: ClosureException | null; exceptionCovers: boolean; exceptionOutdated: boolean; canClose: boolean; mayClose: boolean;
 };
-export type SiteMoveInput = { fromSiteId: string; toSiteId: string; reason: string; lines: { workOrderItemId: string; qty: number }[] };
 export type WorkflowStepKey = 'site' | 'boq' | 'boqApproval' | 'engineer' | 'request' | 'approval' | 'procure' | 'receive' | 'issue' | 'execution' | 'billing' | 'closure';
 export type WorkflowStep = { key: WorkflowStepKey; label: string; owner: string; status: 'done' | 'active' | 'todo' | 'none'; summary: string };
-export type SiteWorkflow = { projectId: string; siteId: string; projectStatus: string; current: WorkflowStepKey | null; steps: WorkflowStep[] };
-// One site's use of the project BOQ, per line.
+export type SiteWorkflow = { projectId: string; projectStatus: string; current: WorkflowStepKey | null; steps: WorkflowStep[] };
+// The project's use of its BOQ, per line.
 export type SiteUsage = { workOrderItemId: string; requested: number; received: number; installed: number };
-// A site with its primary engineer (and who held it before), the people who can work on it and what was done to it.
-export type SiteDetail = ProjectSite & {
-  engineer: { id: string; name: string } | null;
+// The project's primary site engineer and who held it before.
+export type ProjectEngineer = {
+  projectId: string; engineer: { id: string; name: string } | null;
   engineerHistory: { userId: string | null; name: string; from: string; to: string | null; assignedBy: string; note: string }[];
-  team: { id: string; name: string; role: string; allSites: boolean }[];
-  activity: { at: string; action: string; by: string; remarks: string; changes: { field: string; old: unknown; new: unknown }[] }[];
 };
-export type SiteInput = { name: string; address?: string; location?: { lat: number; lng: number } | null; geofenceRadiusM?: number };

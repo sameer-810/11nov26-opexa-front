@@ -9,7 +9,7 @@ type Nav = NativeStackNavigationProp<RootStackParamList>;
 const person = (role: User['role'], permissions: string[]): User => ({ id: role, name: role, email: `${role}@x.in`, phone: null, role, organizationId: 'o', permissions, isActive: true, mustChangePassword: false } as User);
 const step = (key: WorkflowStep['key'], status: WorkflowStep['status']): WorkflowStep => ({ key, label: key, owner: 'Someone', status, summary: `${key} summary` });
 const flow = (current: WorkflowStep['key'], done: WorkflowStep['key'][], active: WorkflowStep['key'][] = []): Workflow => ({
-  projectId: 'p1', siteId: 's1', projectStatus: 'active', current,
+  projectId: 'p1', projectStatus: 'active', current,
   steps: (['site', 'boq', 'boqApproval', 'engineer', 'request', 'approval', 'procure', 'receive', 'issue', 'execution', 'billing', 'closure'] as const)
     .map((k) => step(k, done.includes(k) ? 'done' : active.includes(k) ? 'active' : k === 'issue' ? 'none' : 'todo')),
 });
@@ -34,7 +34,7 @@ test('site workflow: only the actions this person may take', async () => {
   const wf = flow('request', ['site', 'boq', 'boqApproval', 'engineer'], ['execution']);
   const { rerender } = await render(<SiteWorkflow workflow={wf} navigation={nav} user={person('engineer', ['requisition.create', 'receiving.record'])} onAssignEngineer={jest.fn()} />);
   await fireEvent.press(screen.getByTestId('wf-next-new-material-request'));
-  expect(navigate).toHaveBeenCalledWith('NewRequisition', { projectId: 'p1', siteId: 's1' });
+  expect(navigate).toHaveBeenCalledWith('NewRequisition', { projectId: 'p1' });
   expect(screen.getByTestId('wf-execution-record-installation')).toBeTruthy();
 
   // A supervisor (receiving only) cannot raise requests: the next step shows who it is waiting for instead.

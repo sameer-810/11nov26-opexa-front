@@ -13,6 +13,7 @@ export type User = {
   departmentId?: string | null;
   employee?: { designation: string; joiningDate: string | null; address: string; reportingManagerId: string | null };
   emailNotifications?: boolean;
+  notificationSound?: boolean;
   lastLoginAt?: string | null;
   createdAt?: string | null;
 };

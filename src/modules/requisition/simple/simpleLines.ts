@@ -38,7 +38,7 @@ const trimmed = (key: 'specification' | 'remark', v: string) => (v.trim() ? { [k
 
 // The request body for POST /projects/:id/requisitions. `reason` goes on work-list lines only: the server
 // keeps it as the reason for any quantity above the BOQ (it raises the variation for the manager).
-export function requestBody(input: { lines: SimpleLine[]; siteId: string; address: string; neededBy: string; note: string; reason?: string }): NewRequisition {
+export function requestBody(input: { lines: SimpleLine[]; address: string; neededBy: string; note: string; reason?: string }): NewRequisition {
   const lines: NewRequisitionLine[] = input.lines.filter((l) => qtyOf(l) > 0).map((l) => {
     const common = { qty: qtyOf(l), ...trimmed('specification', l.details), ...trimmed('remark', l.remark) };
     if (l.kind === 'boq') return { workOrderItemId: l.workOrderItemId, ...common, ...(input.reason ? { reason: input.reason } : {}) };
@@ -47,7 +47,6 @@ export function requestBody(input: { lines: SimpleLine[]; siteId: string; addres
   });
   return {
     lines,
-    ...(input.siteId ? { siteId: input.siteId } : {}),
     deliveryAddress: input.address.trim(),
     remarks: input.note.trim(),
     ...(input.neededBy ? { neededBy: input.neededBy } : {}),

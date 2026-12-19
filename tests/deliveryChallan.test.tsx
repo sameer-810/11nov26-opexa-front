@@ -33,6 +33,7 @@ async function signIn(email: string, password: string) {
 async function openRequest() {
   await fireEvent.press(await screen.findByTestId('tile-projects'));
   await fireEvent.press(await screen.findByTestId('project-P-001'));
+  await fireEvent.press(await screen.findByTestId('ws-menu-boq'));
   await fireEvent.press(await screen.findByTestId('project-requisitions'));
   await fireEvent.press(await screen.findByTestId('req-MR-0001'));
 }

@@ -67,13 +67,13 @@ export function ProjectsScreen({ navigation }: Props) {
           body={manage ? 'Create a project and load its client work order (BOQ).' : 'You have not been assigned to a project yet.'}
         />
       ) : null}
-      {!simple && projects?.length ? <DataTable exportName="Projects" columns={COLS} rows={projects} keyOf={(p) => p.id} testID="projects" serial search={q} rowTestID={(p) => `project-${p.code}`} onRowPress={(p) => navigation.navigate('ProjectDetail', { id: p.id })}
+      {!simple && projects?.length ? <DataTable exportName="Projects" columns={COLS} rows={projects} keyOf={(p) => p.id} testID="projects" serial search={q} rowTestID={(p) => `project-${p.code}`} onRowPress={(p) => navigation.navigate('ProjectWorkspace', { id: p.id })}
         toolbar={<TextField label="Search" value={q} onChangeText={setQ} placeholder="Code, name, client" testID="projects-search" />} /> : null}
       <View style={styles.list}>
         {simple ? projects?.map((p) => (
           <Pressable
             key={p.id}
-            onPress={() => navigation.navigate('ProjectDetail', { id: p.id })}
+            onPress={() => navigation.navigate('ProjectWorkspace', { id: p.id })}
             style={({ pressed }) => [styles.card, pressed && styles.pressed]}
             accessibilityRole="button"
             testID={`project-${p.code}`}

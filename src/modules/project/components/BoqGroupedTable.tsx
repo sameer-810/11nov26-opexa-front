@@ -1,11 +1,31 @@
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { ApiError } from '../../../shared/api/apiClient';
 import { colors, radius, spacing } from '../../../shared/designSystem';
-import { formatMoney, formatNumber } from '../../../shared/format';
-import type { BoqSummary, BoqViewLine } from '../types';
+import { formatMoney, formatNumber, parseNumber } from '../../../shared/format';
+import { Button } from '../../../shared/ui/Button';
+import { ErrorBanner } from '../../../shared/ui/Banner';
+import type { BoqItemInput, BoqSummary, BoqViewLine } from '../types';
+import { BoqLineHistory } from './BoqLineHistory';
+import { useBoqItemDraft } from './useBoqItemDraft';
 
-type Props = { lines: BoqViewLine[]; summary?: BoqSummary; onPressItem?: (line: BoqViewLine) => void };
+// Below this width the sheet becomes one card per line (and the BOQ panel edits in its own form instead).
+export const BOQ_WIDE_MIN = 700;
+
+// Inline editing on the wide sheet: the tapped row turns into inputs in place (Excel-like). Only the Tendering cells edit.
+export type BoqInline = {
+  editingId: string | null;
+  onStart: (line: BoqViewLine) => void;
+  onSave: (line: BoqViewLine, input: BoqItemInput) => Promise<void>;
+  onCancel: () => void;
+  onDelete: (line: BoqViewLine) => Promise<void>;
+};
+
+type Props = { lines: BoqViewLine[]; summary?: BoqSummary; onPressItem?: (line: BoqViewLine) => void; inline?: BoqInline };
 type Col = { key: keyof BoqViewLine; label: string; width: number; kind: 'text' | 'qty' | 'money' };
 type Group = { key: 'tender' | 'variation' | 'execution'; label: string; tone: string; cols: Col[] };
+type EditKey = 'serialNo' | 'itemCode' | 'description' | 'quantity' | 'unit' | 'rate';
+const EDITABLE: Partial<Record<keyof BoqViewLine, EditKey>> = { serialNo: 'serialNo', itemCode: 'itemCode', description: 'description', quantity: 'quantity', unit: 'unit', rate: 'rate' };
 
 // The client's BOQ sheet: Tendering (the BOQ as awarded) | Variation (approved plus / minus) | Execution (approved measurement).
 const GROUPS: Group[] = [
@@ -39,12 +59,13 @@ function cell(l: BoqViewLine, c: Col): string {
 
 // One screen, three groups (decision D1: execution = approved measurement). Wide screens get the sheet (scrolls sideways),
 // phones one card per line. Money columns are left out for people who may not see rates (the server removes them).
-export function BoqGroupedTable({ lines, summary, onPressItem }: Props) {
+export function BoqGroupedTable({ lines, summary, onPressItem, inline }: Props) {
   const { width } = useWindowDimensions();
   const money = lines.some((l) => l.rate !== undefined);
   const groups = GROUPS.map((g) => ({ ...g, cols: g.cols.filter((c) => money || c.kind !== 'money') }));
+  const pressFor = (l: BoqViewLine) => (inline ? () => inline.onStart(l) : onPressItem ? () => onPressItem(l) : undefined);
 
-  const body = width < 700 ? (
+  const body = width < BOQ_WIDE_MIN ? (
     <View style={styles.cards} testID="boq-grouped-cards">
       {lines.map((l) => (
         <Pressable key={l.id} onPress={onPressItem ? () => onPressItem(l) : undefined} disabled={!onPressItem} style={({ pressed }) => [styles.card, pressed && styles.pressed]} testID={`boqg-row-${l.serialNo}`}>
@@ -76,13 +97,15 @@ export function BoqGroupedTable({ lines, summary, onPressItem }: Props) {
             <Text key={c.key} style={[styles.th, { width: c.width }, c.kind !== 'text' && styles.right]} testID={`boqg-col-${c.key}`}>{c.label}</Text>
           )))}
         </View>
-        {lines.map((l) => (
-          <Pressable key={l.id} onPress={onPressItem ? () => onPressItem(l) : undefined} disabled={!onPressItem} style={({ pressed }) => [styles.row, pressed && styles.pressed]} testID={`boqg-row-${l.serialNo}`}>
+        {lines.map((l) => (inline && inline.editingId === l.id ? (
+          <InlineRow key={l.id} line={l} groups={groups} inline={inline} />
+        ) : (
+          <Pressable key={l.id} onPress={pressFor(l)} disabled={!pressFor(l)} style={({ pressed }) => [styles.row, pressed && styles.pressed]} testID={`boqg-row-${l.serialNo}`}>
             {groups.flatMap((g) => g.cols.map((c) => (
               <Text key={c.key} style={[styles.td, { width: c.width }, c.kind !== 'text' && styles.right, c.key === 'variationQty' && Number(l.variationQty) < 0 && styles.minus]} numberOfLines={2}>{cell(l, c)}</Text>
             )))}
           </Pressable>
-        ))}
+        )))}
       </View>
     </ScrollView>
   );
@@ -91,6 +114,72 @@ export function BoqGroupedTable({ lines, summary, onPressItem }: Props) {
     <View style={styles.gap}>
       {body}
       {summary ? <BoqSummaryTable summary={summary} money={money} /> : null}
+    </View>
+  );
+}
+
+// One line in edit mode: its Tendering cells become inputs in place (Total follows Qty × Unit Price as you type).
+// Tab moves between cells (the browser's focus order), Enter saves, Escape cancels. Variation and Execution stay read-only.
+function InlineRow({ line, groups, inline }: { line: BoqViewLine; groups: Group[]; inline: BoqInline }) {
+  const { form, set, errors, error, setError, busy, setBusy, save } = useBoqItemDraft({ initial: line, format: 'sitc', onSave: (input) => inline.onSave(line, input) });
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const total = formatMoney((parseNumber(form.quantity) ?? 0) * (parseNumber(form.rate) ?? 0));
+  const onKey = (e: { nativeEvent: { key: string } }) => { if (e.nativeEvent.key === 'Escape') inline.onCancel(); };
+  const remove = async () => {
+    setBusy('delete');
+    try {
+      await inline.onDelete(line);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Something went wrong');
+      setBusy('');
+    }
+  };
+  const field = (k: EditKey, c: Col) => {
+    const numeric = k === 'quantity' || k === 'rate';
+    return (
+      <TextInput
+        key={c.key}
+        testID={`inline-${k}`}
+        accessibilityLabel={c.label}
+        value={form[k]}
+        onChangeText={set(k)}
+        onSubmitEditing={() => void save()}
+        onKeyPress={onKey}
+        autoFocus={k === 'quantity'}
+        keyboardType={numeric ? 'decimal-pad' : 'default'}
+        style={[styles.editInput, { width: c.width }, numeric && styles.right, errors[k] && styles.editError]}
+      />
+    );
+  };
+
+  return (
+    <View testID={`boqg-edit-${line.serialNo}`}>
+      <View style={[styles.row, styles.editRow]}>
+        {groups.flatMap((g) => g.cols.map((c) => {
+          const k = g.key === 'tender' ? EDITABLE[c.key] : undefined;
+          if (k) return field(k, c);
+          const value = c.key === 'amount' ? total : cell(line, c);
+          return <Text key={c.key} style={[styles.td, { width: c.width }, c.kind !== 'text' && styles.right]} numberOfLines={2}>{value}</Text>;
+        }))}
+      </View>
+      <View style={styles.editBar}>
+        {error ? <ErrorBanner message={error} testID="boqg-inline-error" /> : null}
+        {Object.keys(errors).length ? <Text style={styles.editHint}>Check the highlighted cells.</Text> : null}
+        <View style={styles.editActions}>
+          <View style={styles.remarks}>
+            <Text style={styles.remarksLabel}>Remarks</Text>
+            <TextInput value={form.remarks} onChangeText={set('remarks')} onSubmitEditing={() => void save()} onKeyPress={onKey} maxLength={500} accessibilityLabel="Remarks" testID="inline-remarks" style={[styles.editInput, styles.remarksInput]} />
+          </View>
+          <Button title="Save item" onPress={() => void save()} loading={busy === 'save'} testID="inline-save" />
+          <Button title="Cancel" variant="ghost" onPress={inline.onCancel} testID="inline-cancel" />
+          {confirmDelete
+            ? <Button title="Yes, delete this item" onPress={remove} loading={busy === 'delete'} style={styles.danger} testID="inline-confirm-delete" />
+            : <Button title="Delete" variant="ghost" onPress={() => setConfirmDelete(true)} testID="inline-delete" />}
+          <Button title={historyOpen ? 'Hide line history' : 'Line history'} variant="ghost" onPress={() => setHistoryOpen((o) => !o)} testID="inline-history" />
+        </View>
+        {historyOpen ? <BoqLineHistory itemId={line.id} /> : null}
+      </View>
     </View>
   );
 }
@@ -144,4 +233,14 @@ const styles = StyleSheet.create({
   sumNum: { flex: 1 },
   strong: { backgroundColor: colors.surfaceAlt },
   note: { fontSize: 12, color: colors.textMuted, padding: spacing.sm },
+  editRow: { backgroundColor: '#EEF8FB', minHeight: 44 },
+  editInput: { fontSize: 14, color: colors.text, paddingHorizontal: 6, paddingVertical: 6, margin: 3, borderWidth: 1, borderColor: colors.primary, borderRadius: 4, backgroundColor: colors.surface },
+  editError: { borderColor: colors.danger, backgroundColor: '#FEF2F2' },
+  editBar: { gap: spacing.sm, padding: spacing.sm, borderBottomWidth: 1, borderColor: colors.border, backgroundColor: '#F8FAFC' },
+  editActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' },
+  editHint: { fontSize: 12, color: colors.danger },
+  remarks: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexGrow: 1, minWidth: 240 },
+  remarksLabel: { fontSize: 13, color: colors.textMuted },
+  remarksInput: { flex: 1, minWidth: 160 },
+  danger: { backgroundColor: colors.danger },
 });

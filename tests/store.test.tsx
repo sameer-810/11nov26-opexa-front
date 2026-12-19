@@ -45,6 +45,7 @@ describe('Phase 4 - package material on a material request (engineer)', () => {
     await signIn('eng@airtech.in', 'Eng12345', 'tile-projects');
     await fireEvent.press(screen.getByTestId('tile-projects'));
     await fireEvent.press(await screen.findByTestId('project-P-001'));
+    await fireEvent.press(await screen.findByTestId('ws-menu-boq'));
     await fireEvent.press(await screen.findByTestId('project-new-requisition'));
     await fireEvent.press(await screen.findByTestId('pkg-open'));
     await fireEvent.press(screen.getByTestId('pkg-parent-i1'));
@@ -67,6 +68,7 @@ describe('Phase 4 - package material on a material request (engineer)', () => {
     await signIn('eng@airtech.in', 'Eng12345', 'tile-projects');
     await fireEvent.press(screen.getByTestId('tile-projects'));
     await fireEvent.press(await screen.findByTestId('project-P-001'));
+    await fireEvent.press(await screen.findByTestId('ws-menu-boq'));
     await fireEvent.press(await screen.findByTestId('project-new-requisition'));
     await fireEvent.press(await screen.findByTestId('pkg-open'));
     await fireEvent.press(screen.getByTestId('pkg-parent-i1'));

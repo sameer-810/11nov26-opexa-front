@@ -57,6 +57,7 @@ describe('Phase 3 - Projects (owner)', () => {
     await signInAs('owner@airtech.in', 'Owner12345');
     await fireEvent.press(screen.getByTestId('tile-projects'));
     await fireEvent.press(await screen.findByTestId('project-P-001'));
+    await fireEvent.press(await screen.findByTestId('ws-menu-boq'));
     await fireEvent.press(await screen.findByTestId('add-boq-item'));
     await fireEvent.press(screen.getByTestId('bi-save'));
     expect(screen.getByTestId('bi-qty-error')).toHaveTextContent('Qty: More than 0');
@@ -85,6 +86,7 @@ describe('Phase 3 - Projects (engineer)', () => {
     expect(screen.queryByTestId('project-P-002')).toBeNull();
     expect(screen.queryByTestId('new-project')).toBeNull();
     await fireEvent.press(screen.getByTestId('project-P-001'));
+    await fireEvent.press(await screen.findByTestId('ws-menu-boq'));
     await screen.findByTestId('project-detail-screen');
     expect(screen.queryByTestId('add-boq-item')).toBeNull();
     expect(screen.queryByTestId('import-boq')).toBeNull();

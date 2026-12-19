@@ -63,7 +63,7 @@ export function TeamAttendanceScreen({ navigation, route }: Props) {
   const load = useCallback(async () => {
     setLoadError('');
     try {
-      if (mode === 'day') setDay(await attendanceApi.teamDay(date));
+      if (mode === 'day') setDay(await attendanceApi.teamDay(date, route.params?.projectId));
       else setMonth(await attendanceApi.teamMonth(date.slice(0, 7)));
       if (canSettings) setOffice(await attendanceApi.office());
     } catch (e) {

@@ -41,5 +41,7 @@ export const canSeeApprovals = (user: User | null | undefined) => [PERMS.APPROVA
 export const canEditBoq = (user: User | null | undefined) => can(user, PERMS.BOQ_EDIT) || can(user, PERMS.PROJECT_MANAGE);
 
 // Phase 4 (department isolation), same rules as the server: margins and client money are not for every report viewer.
-export const canSeeCosting = (user: User | null | undefined) => [PERMS.PROJECT_MANAGE, PERMS.INVOICE_CREATE, PERMS.INVOICE_EDIT, PERMS.PROJECT_VIEW].some((p) => can(user, p));
+// Cost, margin and profit (the server's seesProfit): commercial viewers, the accounts team and the read-only director.
+// The project manager and the buyer do not see them unless the owner grants commercial.view.
+export const canSeeCosting = (user: User | null | undefined) => [PERMS.COMMERCIAL_VIEW, PERMS.INVOICE_CREATE, PERMS.INVOICE_EDIT].some((p) => can(user, p)) || (can(user, PERMS.REPORTS_VIEW) && can(user, PERMS.PROJECT_VIEW));
 export const canSeeReceivables = (user: User | null | undefined) => [PERMS.INVOICE_CREATE, PERMS.INVOICE_EDIT, PERMS.PROJECT_VIEW].some((p) => can(user, p));

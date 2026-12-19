@@ -31,11 +31,9 @@ export function ProjectDetailScreen({ navigation, route }: Props) {
   const manage = can(user, PERMS.PROJECT_MANAGE);
   const [project, setProject] = useState<Project | null>(null);
   const [error, setError] = useState('');
-  const [siteCount, setSiteCount] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     setError('');
-    projectApi.sites(id).then((list) => setSiteCount(list.length)).catch(() => setSiteCount(null));
     try {
       setProject(await projectApi.get(id));
     } catch (e) {
@@ -71,7 +69,7 @@ export function ProjectDetailScreen({ navigation, route }: Props) {
         <Fact label="Client PO" value={project.clientPoNumber || '—'} />
         <Fact label="Site location" value={project.location ? `${project.location.lat.toFixed(5)}, ${project.location.lng.toFixed(5)} (${project.geofenceRadiusM} m)` : 'Not set'} testID="fact-location" />
         <Fact label="Project manager" value={project.projectManager?.name ?? 'Not set'} testID="fact-pm" />
-        <Fact label="Sites" value={siteCount == null ? '—' : `${siteCount} site${siteCount === 1 ? '' : 's'} · open`} onPress={() => navigation.navigate('ProjectSites', { id })} testID="fact-sites" />
+        <Fact label="Work areas" value={project.workAreas?.filter((a) => a.isActive).map((a) => a.name).join(', ') || '—'} onPress={() => navigation.navigate('SiteDetail', { projectId: id })} testID="fact-sites" />
         <Fact label="Team" value={`${project.memberIds.length} member${project.memberIds.length === 1 ? '' : 's'}`} />
         <Fact label="Schedule" value={project.milestones?.total ? `${project.milestones.progressPct}% (${project.milestones.done} of ${project.milestones.total} milestones)${project.milestones.delayed ? `, ${project.milestones.delayed} delayed` : ''}` : 'No milestones'} testID="fact-schedule" />
         {project.boqValue !== undefined ? <Fact label="BOQ value" value={formatMoney(project.boqValue)} testID="fact-boq-value" /> : null}
@@ -80,7 +78,7 @@ export function ProjectDetailScreen({ navigation, route }: Props) {
           <Fact label="Supply / Installation" value={`${formatMoney(project.boqSupplyValue ?? 0)} / ${formatMoney(project.boqInstallationValue ?? 0)}`} testID="fact-boq-split" />
         ) : null}
       </View>
-      <ProjectSitesPanel projectId={id} canCreate={manage && project.status !== 'closed'} onCreate={() => navigation.navigate('ProjectSites', { id })} onOpen={(siteId) => navigation.navigate('SiteDetail', { projectId: id, siteId })} />
+      <ProjectSitesPanel projectId={id} onOpen={() => navigation.navigate('SiteDetail', { projectId: id })} />
       <FinanceSummary navigation={navigation} user={user} projectId={id} />
       <ProjectQuickLinks navigation={navigation} user={user} projectId={id} canRequest={can(user, PERMS.REQUISITION_CREATE) && project.status !== 'closed' && project.boqItemCount > 0} />
 

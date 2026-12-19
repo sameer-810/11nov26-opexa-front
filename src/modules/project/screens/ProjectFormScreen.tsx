@@ -13,13 +13,23 @@ import { ErrorBanner } from '../../../shared/ui/Banner';
 import { colors, spacing } from '../../../shared/designSystem';
 import { projectApi } from '../api/projectApi';
 import { EstimateSummaryFields, emptyEstimate, estimateBody, type EstimateDraft } from '../components/EstimateSummaryFields';
-import { BOQ_FORMAT_LABEL, STATUS_LABEL, type AssignableUser, type BoqFormat, type ProjectStatus } from '../types';
+import { BOQ_FORMAT_LABEL, STATUS_LABEL, type AssignableUser, type BoqFormat, type ProjectStatus, type WorkArea } from '../types';
 import { validateProjectForm, type ProjectForm, type ProjectFormErrors } from '../project.validation';
 import { LocationPicker } from '../../../shared/geo/LocationPicker';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'NewProject' | 'EditProject'>;
 
-const empty: ProjectForm = { name: '', clientName: '', siteAddress: '', clientPoNumber: '', lat: '', lng: '', geofenceRadiusM: '200' };
+// Work areas typed as "Ground Floor, First Floor": names keep their id, duplicates (any case) are dropped.
+export function workAreasBody(text: string, current: WorkArea[]): { id?: string; name: string }[] {
+  const seen = new Set<string>();
+  return text.split(/[,\n]/).map((n) => n.trim().replace(/\s+/g, ' ')).filter((n) => n && !seen.has(n.toLowerCase()) && seen.add(n.toLowerCase()))
+    .map((name) => {
+      const known = current.find((a) => a.name.toLowerCase() === name.toLowerCase());
+      return known ? { id: known.id, name } : { name };
+    });
+}
+
+const empty: ProjectForm = { name: '', clientName: '', siteAddress: '', clientPoNumber: '', lat: '', lng: '', geofenceRadiusM: '200', architect: '', mepConsultancy: '', shippingAddress: '', shipLat: '', shipLng: '', startDate: '', completionDate: '' };
 
 export function ProjectFormScreen({ navigation, route }: Props) {
   const id = (route.params as { id?: string } | undefined)?.id;
@@ -32,6 +42,9 @@ export function ProjectFormScreen({ navigation, route }: Props) {
   const [boqFormat, setBoqFormat] = useState<BoqFormat>('sitc');
   const [boqLocked, setBoqLocked] = useState(false);
   const [estimate, setEstimate] = useState<EstimateDraft>(emptyEstimate);
+  // One project = one site: floors, buildings and zones are work areas of the project.
+  const [areas, setAreas] = useState('');
+  const [currentAreas, setCurrentAreas] = useState<WorkArea[]>([]);
   const [errors, setErrors] = useState<ProjectFormErrors>({});
   const [formError, setFormError] = useState('');
   const [loading, setLoading] = useState(Boolean(id));
@@ -47,6 +60,8 @@ export function ProjectFormScreen({ navigation, route }: Props) {
     projectApi
       .get(id)
       .then((p) => {
+        setCurrentAreas(p.workAreas ?? []);
+        setAreas((p.workAreas ?? []).filter((a) => a.isActive).map((a) => a.name).join(', '));
         setForm({
           name: p.name,
           clientName: p.clientName,
@@ -55,6 +70,9 @@ export function ProjectFormScreen({ navigation, route }: Props) {
           lat: p.location ? String(p.location.lat) : '',
           lng: p.location ? String(p.location.lng) : '',
           geofenceRadiusM: String(p.geofenceRadiusM),
+          architect: p.architect ?? '', mepConsultancy: p.mepConsultancy ?? '', shippingAddress: p.shippingAddress ?? '',
+          shipLat: p.shippingLocation ? String(p.shippingLocation.lat) : '', shipLng: p.shippingLocation ? String(p.shippingLocation.lng) : '',
+          startDate: p.startDate ? p.startDate.slice(0, 10) : '', completionDate: p.completionDate ? p.completionDate.slice(0, 10) : '',
         });
         setStatus(p.status);
         setManagerId(p.projectManagerId ?? '');
@@ -98,9 +116,13 @@ export function ProjectFormScreen({ navigation, route }: Props) {
       clientName: form.clientName.trim(),
       siteAddress: form.siteAddress.trim(),
       clientPoNumber: form.clientPoNumber.trim(),
+      architect: form.architect.trim(), mepConsultancy: form.mepConsultancy.trim(), shippingAddress: form.shippingAddress.trim(),
+      shippingLocation: parseNumber(form.shipLat) !== null && parseNumber(form.shipLng) !== null ? { lat: parseNumber(form.shipLat) as number, lng: parseNumber(form.shipLng) as number } : null,
+      startDate: form.startDate.trim() || null, completionDate: form.completionDate.trim() || null,
       location: lat !== null && lng !== null ? { lat, lng } : null,
       geofenceRadiusM: parseNumber(form.geofenceRadiusM) ?? 200,
       projectManagerId: managerId || null,
+      workAreas: workAreasBody(areas, currentAreas),
       ...(boqLocked ? {} : { boqFormat }),
     };
     setBusy(true);
@@ -130,6 +152,7 @@ export function ProjectFormScreen({ navigation, route }: Props) {
         <TextField label="Project name" testID="pf-name" value={form.name} onChangeText={set('name')} error={errors.name} placeholder="e.g. Worli Tower HVAC" />
         <TextField label="Client name" testID="pf-client" value={form.clientName} onChangeText={set('clientName')} error={errors.clientName} />
         <TextField label="Site address" testID="pf-address" value={form.siteAddress} onChangeText={set('siteAddress')} />
+        <TextField label="Work areas (floors, buildings, zones), separated by commas" testID="pf-areas" value={areas} onChangeText={setAreas} placeholder="e.g. Basement, Ground Floor, First Floor" error={errors.workAreas} />
         <TextField label="Client PO number" testID="pf-po" value={form.clientPoNumber} onChangeText={set('clientPoNumber')} />
         <ChoiceChips
           label="Project manager"
@@ -160,6 +183,16 @@ export function ProjectFormScreen({ navigation, route }: Props) {
           />
         ) : null}
         {!id ? <EstimateSummaryFields value={estimate} onChange={setEstimate} /> : null}
+        <Text style={styles.section}>Project details (optional)</Text>
+        <TextField label="Architect" testID="pf-architect" value={form.architect} onChangeText={set('architect')} />
+        <TextField label="MEP consultancy" testID="pf-mep" value={form.mepConsultancy} onChangeText={set('mepConsultancy')} />
+        <View style={styles.row}>
+          <View style={styles.flex}><TextField label="Start date" testID="pf-start" value={form.startDate} onChangeText={set('startDate')} error={errors.startDate} placeholder="YYYY-MM-DD" /></View>
+          <View style={styles.flex}><TextField label="Completion date" testID="pf-end" value={form.completionDate} onChangeText={set('completionDate')} error={errors.completionDate} placeholder="YYYY-MM-DD" /></View>
+        </View>
+        <TextField label="Material shipping address" testID="pf-ship" value={form.shippingAddress} onChangeText={set('shippingAddress')} />
+        <LocationPicker address={form.shippingAddress} lat={form.shipLat} lng={form.shipLng} onChange={(lat, lng) => { setForm((f) => ({ ...f, shipLat: lat, shipLng: lng })); setErrors((e) => ({ ...e, shipLat: undefined })); }} testID="pf-ship-loc" />
+        {errors.shipLat ? <Text style={styles.muted}>{errors.shipLat}</Text> : null}
         <Text style={styles.section}>Site location</Text>
         <Text style={styles.muted}>Used for attendance: staff can check in only within this distance of the site.</Text>
         <View style={styles.row}>

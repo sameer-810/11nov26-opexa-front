@@ -1,5 +1,5 @@
 import * as RN from 'react-native';
-import { render, screen, within } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { BoqGroupedTable } from '../src/modules/project/components/BoqGroupedTable';
 import { VariationCard } from '../src/modules/variation/components/VariationCard';
 import type { BoqSummary, BoqViewLine } from '../src/modules/project/types';
@@ -19,7 +19,7 @@ const size = (width: number) => { const d = { width, height: 900, scale: 2, font
 
 test('a minus variation card reads -1 and offers to add a document', async () => {
   const v: Variation = {
-    id: 'v1', number: 'VAR-0002', projectId: 'p', siteId: null, workOrderItemId: 'b', serialNo: '2', description: 'AC Stand', unit: 'Nos', extraQty: -1, boqQty: 10, approvedBefore: 0,
+    id: 'v1', number: 'VAR-0002', projectId: 'p', workOrderItemId: 'b', serialNo: '2', description: 'AC Stand', unit: 'Nos', extraQty: -1, boqQty: 10, approvedBefore: 0,
     reason: 'One stand deleted', status: 'pending_approval', requisition: null, requestedBy: { id: 'u', name: 'Pooja' }, approvedBy: null, approvedAt: null, decisionNote: '', createdAt: '2026-12-03T10:00:00Z',
     history: [], attachments: [{ id: 'd1', name: 'client-mail.pdf', contentType: 'application/pdf', size: 2048, uploadedAt: '2026-12-03T10:00:00Z' }],
   };
@@ -42,6 +42,20 @@ test('wide screen: three column groups in the client order, minus variation show
   expect(screen.getByTestId('boq-sum-revised')).toHaveTextContent(/Revised BOQ Total\s*21\s*₹\s?6,13,500/);
   expect(screen.getByTestId('boq-sum-variation')).toHaveTextContent(/\+1/);
   expect(screen.getByTestId('boq-sum-remaining')).toHaveTextContent(/Remaining\s*4/);
+});
+
+test('wide screen: the edited row takes inputs in place; total follows qty × rate; save sends the line, Escape cancels', async () => {
+  size(1366);
+  const onSave = jest.fn(async () => {});
+  const onCancel = jest.fn();
+  await render(<BoqGroupedTable lines={lines} summary={summary} inline={{ editingId: 'a', onStart: jest.fn(), onSave, onCancel, onDelete: jest.fn() }} />);
+  expect(screen.getByTestId('inline-quantity').props.value).toBe('10');
+  await fireEvent.changeText(screen.getByTestId('inline-quantity'), '5');
+  await waitFor(() => expect(screen.getByTestId('boqg-edit-1')).toHaveTextContent(/2,50,000/));
+  await fireEvent.press(screen.getByTestId('inline-save'));
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }), expect.objectContaining({ serialNo: '1', quantity: 5, rate: 50000 })));
+  await fireEvent(screen.getByTestId('inline-quantity'), 'keyPress', { nativeEvent: { key: 'Escape' } });
+  expect(onCancel).toHaveBeenCalled();
 });
 
 test('without rates (engineer): no price or total columns; phone gets one card per line with the three groups', async () => {

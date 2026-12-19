@@ -1,0 +1,68 @@
+import type { User } from '../modules/auth/types';
+import { can, canSeeApprovals, canSeeCosting, PERMS } from '../shared/permissions';
+import type { IconName } from '../shared/ui/Icon';
+import { CHALLAN_VIEWERS, NAV_ITEMS } from './navItems';
+import type { RootStackParamList } from './types';
+
+type Route = keyof RootStackParamList;
+// One entry of the project workspace menu. Each opens an existing screen for the selected project: the project id
+// goes in the route, and the server limits every list to that project.
+export type ProjectNavItem = { key: string; label: string; icon: IconName; route: Route; params: (projectId: string) => Record<string, string>; show: (u: User | null) => boolean; also?: Route[] };
+
+const id = (projectId: string) => ({ id: projectId });
+const pid = (projectId: string) => ({ projectId });
+const any = (u: User | null, perms: string[]) => perms.some((p) => can(u, p));
+const always = () => true;
+
+// `show` must match the screen registration in RootNavigator.
+export const PROJECT_NAV: ProjectNavItem[] = [
+  { key: 'overview', label: 'Project Overview', icon: 'home', route: 'ProjectWorkspace', params: id, show: always, also: ['EditProject', 'ProjectTeam'] },
+  { key: 'boq', label: 'BOQ / Work Order', icon: 'table', route: 'ProjectDetail', params: id, show: always, also: ['BoqImport', 'ProjectVariations', 'SiteVerification'] },
+  { key: 'requests', label: 'Material Requisition (MR)', icon: 'clipboard', route: 'Requisitions', params: pid, show: always, also: ['NewRequisition', 'RequisitionDetail', 'RequestMaterials'] },
+  { key: 'procurement', label: 'Procurement', icon: 'cart', route: 'Procurement', params: pid, show: (u) => can(u, PERMS.PURCHASE_MANAGE) },
+  { key: 'purchase-orders', label: 'Purchase Orders', icon: 'receipt', route: 'PurchaseOrders', params: pid, show: (u) => any(u, [PERMS.PURCHASE_MANAGE, PERMS.PROJECT_MANAGE]) },
+  { key: 'receiving', label: 'Material Receiving / Deliveries', icon: 'truck', route: 'ProjectLots', params: id, show: always, also: ['LotDetail', 'LocalPurchases'] },
+  { key: 'challans', label: 'Delivery Challans', icon: 'file', route: 'Challans', params: pid, show: (u) => any(u, CHALLAN_VIEWERS) },
+  { key: 'store', label: 'Project Store', icon: 'store', route: 'SiteDetail', params: pid, show: always, also: ['StockCount'] },
+  { key: 'products', label: 'Product Details', icon: 'box', route: 'MaterialStatus', params: id, show: always },
+  { key: 'returns', label: 'Material Issue and Returns', icon: 'undo', route: 'ProjectReturns', params: id, show: always, also: ['NewReturn'] },
+  { key: 'attendance', label: 'Labour and Attendance', icon: 'hardhat', route: 'TeamAttendance', params: pid, show: (u) => can(u, PERMS.ATTENDANCE_VIEW) },
+  { key: 'subcontract', label: 'Subcontractors', icon: 'users', route: 'Subcontract', params: pid, show: (u) => any(u, [PERMS.PROJECT_MANAGE, PERMS.PURCHASE_MANAGE, PERMS.SUPPLIER_INVOICE_VERIFY, PERMS.RECEIVING_RECORD, PERMS.REPORTS_VIEW]) },
+  { key: 'execution', label: 'Project Execution', icon: 'tool', route: 'Usage', params: id, show: always, also: ['ProjectMilestones'] },
+  { key: 'measurement', label: 'Measurement and Progress', icon: 'trend', route: 'ProjectQuantities', params: id, show: always },
+  { key: 'vouchers', label: 'Expenses and Vouchers', icon: 'wallet', route: 'Vouchers', params: (p) => ({ scope: p, tab: 'project' }), show: always },
+  { key: 'costing', label: 'Project Costing', icon: 'pie', route: 'ProjectCost', params: id, show: canSeeCosting, also: ['ProjectCostLedger', 'ProjectFinance'] },
+  { key: 'billing', label: 'Client Billing', icon: 'rupee', route: 'ProjectBilling', params: id, show: (u) => any(u, [PERMS.INVOICE_CREATE, PERMS.INVOICE_EDIT]) || (can(u, PERMS.PROJECT_MANAGE) && canSeeCosting(u)) },
+  { key: 'testing', label: 'Testing and Commissioning', icon: 'check', route: 'ProjectCommissioning', params: id, show: always },
+  { key: 'documents', label: 'Documents', icon: 'folder', route: 'ProjectDocuments', params: id, show: always },
+  { key: 'approvals', label: 'Project Approvals', icon: 'shield', route: 'Approvals', params: pid, show: canSeeApprovals },
+  { key: 'handover', label: 'Handover and AMC', icon: 'layers', route: 'HandoverAmc', params: id, show: (u) => any(u, [PERMS.PROJECT_MANAGE, PERMS.SERVICE_MANAGE, PERMS.SERVICE_VIEW, PERMS.PROJECT_VIEW, PERMS.REPORTS_VIEW]) },
+  { key: 'activity', label: 'Project Activity History', icon: 'clock', route: 'ProjectActivity', params: id, show: always },
+  { key: 'reports', label: 'Project Reports', icon: 'chart', route: 'ProjectReports', params: id, show: always, also: ['ProjectClosing'] },
+];
+
+type Params = Record<string, unknown> | undefined;
+const str = (v: unknown) => (typeof v === 'string' && v ? v : null);
+
+// Screens whose `id` is something other than a project (a request, a lot, a person...).
+const PROJECT_ID_ROUTES = new Set<string>(PROJECT_NAV.filter((i) => i.params === id).flatMap((i) => [i.route, ...(i.also ?? [])]).filter((r) => !['RequisitionDetail', 'LotDetail', 'RequestMaterials', 'NewRequisition'].includes(r)));
+const TOP_LEVEL = new Set<string>([...NAV_ITEMS.map((i) => i.route), 'Notifications']);
+
+// The project a route belongs to, if it names one.
+export function projectIdOf(route: string | undefined, params: Params): string | null {
+  if (!route) return null;
+  if (route === 'Vouchers') return params?.tab === 'project' || params?.view === 'project' ? str(params?.scope) : null;
+  return str(params?.projectId) ?? (PROJECT_ID_ROUTES.has(route) ? str(params?.id) : null);
+}
+
+/**
+ * The active project after a navigation. A route that names a project selects it; a company menu page opened without
+ * a project leaves the workspace; any other page (a request, a lot, a form) keeps the project it was opened from.
+ */
+export function nextProject(current: string | null, route: string | undefined, params: Params): string | null {
+  const named = projectIdOf(route, params);
+  if (named) return named;
+  return route && TOP_LEVEL.has(route) ? null : current;
+}
+
+export const activeProjectItem = (route: string | undefined) => PROJECT_NAV.find((i) => i.route === route || i.also?.includes(route as Route))?.key;

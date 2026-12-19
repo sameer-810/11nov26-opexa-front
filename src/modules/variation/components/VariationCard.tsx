@@ -29,10 +29,11 @@ export function VariationCard({ v, mayCancel, mayResubmit, busy, onCancel, onRes
       <View style={s.row}>
         <Text style={s.number}>{v.number}</Text>
         <StatusChip label={st.label} tone={st.tone} />
-        <Text style={s.title}>S.No {v.serialNo} · {v.extraQty > 0 ? '+' : ''}{formatNumber(v.extraQty)} {v.unit}</Text>
+        <Text style={s.title}>{v.name ? `${v.name} · ` : ''}S.No {v.serialNo} · {v.type === 'changed' ? `changed ${formatNumber(v.changedQty ?? 0)} ${v.unit}` : `${v.extraQty > 0 ? '+' : ''}${formatNumber(v.extraQty)} ${v.unit}`}</Text>
       </View>
       <Text style={s.muted}>{v.description} · BOQ {formatNumber(v.boqQty)}{v.approvedBefore ? ` · approved extra before ${formatNumber(v.approvedBefore)}` : ''}{typeof v.amount === 'number' ? ` · value ${formatMoney(v.amount)}` : ''}</Text>
       <Text style={s.muted}>Why: {v.reason}</Text>
+      {v.type ? <Text style={s.muted} testID={`variation-detail-${v.number}`}>{v.boqNumber ?? 'BOQ-001'} · {v.type === 'changed' ? `rate ${typeof v.originalRate === 'number' ? formatMoney(v.originalRate) : ''} to ${typeof v.revisedRate === 'number' ? formatMoney(v.revisedRate) : ''}` : `original ${formatNumber(v.originalQty ?? v.boqQty)} → revised ${formatNumber(v.revisedQty ?? v.boqQty + v.extraQty)}`}{v.engineerRemarks ? ` · engineer: ${v.engineerRemarks}` : ''}</Text> : null}
       {v.attachments?.length && fetchFile ? <AttachmentList items={v.attachments} onError={setFileError} fetchFile={fetchFile} /> : null}
       {fileError ? <Text style={s.muted}>{fileError}</Text> : null}
       <Text style={s.muted}>
@@ -59,7 +60,7 @@ export function VariationCard({ v, mayCancel, mayResubmit, busy, onCancel, onRes
         <View style={s.form}>
           <TextField label={`Variation quantity (${v.unit}): minus to reduce`} value={qty} onChangeText={setQty} keyboardType="decimal-pad" testID={`variation-resubmit-qty-${v.number}`} />
           <TextField label="Why more is needed" value={note || v.reason} onChangeText={setNote} testID={`variation-resubmit-reason-${v.number}`} />
-          <Button title="Send for approval again" disabled={!extra} loading={busy} onPress={() => onResubmit(extra ?? 0, (note || v.reason).trim())} testID={`variation-resubmit-save-${v.number}`} />
+          <Button title="Send for approval again" disabled={!extra && v.type !== 'changed'} loading={busy} onPress={() => onResubmit(extra ?? 0, (note || v.reason).trim())} testID={`variation-resubmit-save-${v.number}`} />
         </View>
       ) : null}
     </View>

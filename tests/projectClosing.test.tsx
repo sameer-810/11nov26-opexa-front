@@ -7,7 +7,7 @@ import type { ClosureCheck, ClosureSiteRow } from '../src/modules/project/types'
 afterEach(() => jest.restoreAllMocks());
 
 const row: ClosureSiteRow = {
-  key: 'site:s1:m1', siteId: 's1', siteName: 'Ground Floor', location: 'P-001 ABC Mall - Ground Floor', custodian: 'Salman', materialId: 'm1', code: 'MAT-00001', name: 'Split AC 2 TR', unit: 'Nos', boqItem: '1. Split AC 2 TR',
+  key: 'site:p1:m1', location: 'P-001 ABC Mall', custodian: 'Salman', materialId: 'm1', code: 'MAT-00001', name: 'Split AC 2 TR', unit: 'Nos', boqItem: '1. Split AC 2 TR',
   received: 10, purchased: 0, used: 3, returned: 2, damaged: 1, movedIn: 0, movedOut: 0, issued: 0, adjusted: 0, remaining: 5, pendingTransfers: 0,
 };
 const check = (extra: Partial<ClosureCheck> = {}): ClosureCheck => ({
@@ -15,11 +15,11 @@ const check = (extra: Partial<ClosureCheck> = {}): ClosureCheck => ({
   counts: { siteStock: 1, custody: 0, tools: 0, movements: 0 }, clean: false, exception: null, exceptionCovers: false, exceptionOutdated: false, canClose: false, mayClose: true, ...extra,
 });
 
-test('closing check: each leftover shows its history, location and custodian, with return / transfer / move actions', async () => {
+test('closing check: each leftover shows its history, location and custodian, with return / transfer actions', async () => {
   const onReturn = jest.fn();
   const onTransfer = jest.fn();
-  await render(<ClosureStockTable rows={[row]} canAct onReturn={onReturn} onTransfer={onTransfer} onMove={jest.fn()} />);
-  expect(screen.getByTestId('closing-row-MAT-00001-Ground Floor')).toHaveTextContent(/Split AC 2 TR.*Ground Floor.*5.*Salman.*10.*3.*2.*1.*1\. Split AC 2 TR/s);
+  await render(<ClosureStockTable rows={[row]} canAct onReturn={onReturn} onTransfer={onTransfer} />);
+  expect(screen.getByTestId('closing-row-MAT-00001')).toHaveTextContent(/Split AC 2 TR.*ABC Mall.*5.*Salman.*10.*3.*2.*1.*1\. Split AC 2 TR/s);
   await fireEvent.press(screen.getByTestId('closing-return-MAT-00001'));
   expect(onReturn).toHaveBeenCalledWith(row);
   await fireEvent.press(screen.getByTestId('closing-transfer-MAT-00001'));

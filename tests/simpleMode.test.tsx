@@ -201,13 +201,13 @@ test('request body: each kind of line becomes the line the server expects', () =
     { key: 'c', kind: 'new', name: 'Brass valve', unit: 'Nos', qty: '2', details: '', remark: '', materialId: 'mn' },
     { key: 'd', kind: 'catalog', name: 'Tape', unit: 'Nos', qty: '0', details: '', remark: '', materialId: 'mt' },
   ];
-  expect(requestBody({ lines, siteId: 's1', address: ' Gate 2 ', neededBy: '2026-12-20', note: '', reason: 'client asked' })).toEqual({
+  expect(requestBody({ lines, address: ' Gate 2 ', neededBy: '2026-12-20', note: '', reason: 'client asked' })).toEqual({
     lines: [
       { workOrderItemId: 'w1', qty: 12, specification: '24 gauge', reason: 'client asked' },
       { workOrderItemId: 'w1', materialId: 'mc', billable: false, qty: 40, remark: 'long run' },
       { materialId: 'mn', qty: 2 },
     ],
-    siteId: 's1', deliveryAddress: 'Gate 2', remarks: '', neededBy: '2026-12-20',
+    deliveryAddress: 'Gate 2', remarks: '', neededBy: '2026-12-20',
   });
   expect(overBalance(lines, [{ workOrderItemId: 'w1', serialNo: '1', description: 'Duct', unit: 'Sqm', boqQty: 20, requested: 10, balance: 10 }]).map((l) => l.key)).toEqual(['a']);
 });

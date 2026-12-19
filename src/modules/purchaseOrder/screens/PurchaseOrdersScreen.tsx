@@ -26,25 +26,26 @@ const COLS: Column<PurchaseOrder>[] = [
   { key: 'vendor', label: 'Vendor', width: 180, render: (po) => po.vendor?.name ?? '—', sort: (po) => po.vendor?.name ?? '', search: (po) => po.vendor?.name ?? '' },
   { key: 'project', label: 'Project', width: 200, render: (po) => `${po.projectCode} ${po.projectName}`, sort: (po) => po.projectCode, search: (po) => `${po.projectCode} ${po.projectName}` },
   { key: 'items', label: 'Items', width: 70, align: 'right', render: (po) => String(po.lines.length), sort: (po) => po.lines.length },
-  { key: 'total', label: 'Value', width: 120, align: 'right', render: (po) => formatMoney(po.total), sort: (po) => po.total, total: (rows) => formatMoney(rows.reduce((s, po) => s + po.total, 0)) },
+  { key: 'total', label: 'Value', width: 120, align: 'right', render: (po) => (po.total === undefined ? '—' : formatMoney(po.total)), sort: (po) => po.total ?? 0, total: (rows) => (rows.some((po) => po.total === undefined) ? '' : formatMoney(rows.reduce((s, po) => s + po.total, 0))) },
   { key: 'lots', label: 'Lots', width: 60, align: 'right', render: (po) => String(po.lots.length), sort: (po) => po.lots.length },
   { key: 'delivery', label: 'Delivery', width: 150, render: (po) => <StatusChip label={DELIVERY_LABEL[po.deliveryStatus]} tone={tone(po)} />, sort: (po) => po.deliveryStatus },
   { key: 'pending', label: 'Pending', width: 110, render: (po) => (po.lines.reduce((s, l) => s + l.pending, 0) > 0 && po.status === 'issued' ? 'Items pending' : '') },
 ];
 
-export function PurchaseOrdersScreen({ navigation }: Props) {
+export function PurchaseOrdersScreen({ navigation, route }: Props) {
   const { user } = useAuth();
+  const projectId = route.params?.projectId; // project workspace: this project's orders only
   const [rows, setRows] = useState<PurchaseOrder[] | null>(null);
   const [q, setQ] = useState('');
   const [error, setError] = useState('');
   const load = useCallback(async () => {
     setError('');
     try {
-      setRows(await purchaseOrderApi.list());
+      setRows(await purchaseOrderApi.list(projectId ? { projectId } : undefined));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Could not load');
     }
-  }, []);
+  }, [projectId]);
   useFocusEffect(useCallback(() => void load(), [load]));
 
   return (

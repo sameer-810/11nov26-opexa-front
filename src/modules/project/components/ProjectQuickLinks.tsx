@@ -23,6 +23,7 @@ export function ProjectQuickLinks({ navigation, user, projectId: id, canRequest 
         { title: 'New material request', testID: 'project-new-requisition', go: () => navigation.navigate('NewRequisition', { projectId: id }), show: canRequest },
         { title: 'Material status', testID: 'project-material', go: () => navigation.navigate('MaterialStatus', { id }) },
         { title: 'Quantities', testID: 'project-quantities', go: () => navigation.navigate('ProjectQuantities', { id }) },
+        { title: 'Site verification', testID: 'project-site-verification', go: () => navigation.navigate('SiteVerification', { id }), show: any([PERMS.REQUISITION_CREATE, PERMS.PROJECT_MANAGE, PERMS.BOQ_EDIT, PERMS.PURCHASE_MANAGE]) },
         { title: 'BOQ variations', testID: 'project-variations', go: () => navigation.navigate('ProjectVariations', { id }), show: any([PERMS.REQUISITION_CREATE, PERMS.PROJECT_MANAGE, PERMS.BOQ_EDIT, PERMS.PURCHASE_MANAGE, PERMS.REPORTS_VIEW, PERMS.APPROVAL_ACT]) },
       ],
     },
@@ -51,7 +52,7 @@ export function ProjectQuickLinks({ navigation, user, projectId: id, canRequest 
     {
       title: 'Project',
       links: [
-        { title: 'Sites', testID: 'project-sites', go: () => navigation.navigate('ProjectSites', { id }) },
+        { title: 'Site', testID: 'project-sites', go: () => navigation.navigate('SiteDetail', { projectId: id }) },
         { title: 'Documents', testID: 'project-documents', go: () => navigation.navigate('ProjectDocuments', { id }) },
         { title: 'Activity', testID: 'project-activity', go: () => navigation.navigate('ProjectActivity', { id }) },
         { title: 'Manage project team', testID: 'manage-team', go: () => navigation.navigate('ProjectTeam', { id }), show: can(user, PERMS.PROJECT_MANAGE) },

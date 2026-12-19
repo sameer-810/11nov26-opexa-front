@@ -19,15 +19,13 @@ const hubItem = (key: HubKey, id: string, icon: IconName): NavItem => {
 export const CHALLAN_VIEWERS = [PERMS.RECEIVING_RECORD, PERMS.STORE_MANAGE, PERMS.PROJECT_MANAGE, PERMS.PURCHASE_MANAGE];
 // People who raise, approve, buy, store, receive or report on project material (material requests, BOQ).
 const MATERIAL_USERS = [PERMS.REQUISITION_CREATE, PERMS.APPROVAL_ACT, PERMS.PURCHASE_MANAGE, PERMS.PROJECT_MANAGE, PERMS.STORE_MANAGE, PERMS.RECEIVING_RECORD, PERMS.REPORTS_VIEW, PERMS.PROJECT_VIEW];
-const SITE_USERS = [PERMS.PROJECT_MANAGE, PERMS.PROJECT_VIEW, PERMS.REQUISITION_CREATE, PERMS.RECEIVING_RECORD, PERMS.REPORTS_VIEW];
 const SERVICE_USERS = [PERMS.SERVICE_MANAGE, PERMS.SERVICE_VIEW, PERMS.PROJECT_MANAGE, PERMS.PROJECT_VIEW, PERMS.INVOICE_CREATE, PERMS.INVOICE_EDIT];
 
 // Sidebar entries. `show` must match the screen registration in RootNavigator.
 export const NAV_ITEMS: NavItem[] = [
   { route: 'Dashboard', label: 'Dashboard', icon: 'home', show: always },
-  { route: 'Projects', label: 'Projects', icon: 'folder', show: always, also: ['ProjectDetail', 'NewProject', 'EditProject', 'ProjectTeam', 'BoqImport', 'ProjectLots', 'LotDetail', 'MaterialStatus', 'Usage', 'ProjectBilling', 'ProjectFinance', 'ProjectDocuments', 'ProjectQuantities', 'ProjectMilestones', 'ProjectActivity'] },
+  { route: 'Projects', label: 'Projects', icon: 'folder', show: always, also: ['ProjectDetail', 'ProjectWorkspace', 'ProjectReports', 'SiteDetail', 'NewProject', 'EditProject', 'ProjectTeam', 'BoqImport', 'ProjectLots', 'LotDetail', 'MaterialStatus', 'Usage', 'ProjectBilling', 'ProjectFinance', 'ProjectDocuments', 'ProjectQuantities', 'ProjectMilestones', 'ProjectActivity'] },
   { route: 'Boqs', label: 'BOQ', icon: 'table', show: (u) => any(u, MATERIAL_USERS) },
-  { route: 'Sites', label: 'Sites', icon: 'pin', show: (u) => any(u, SITE_USERS), also: ['ProjectSites', 'SiteDetail'] },
   { route: 'Requisitions', label: 'Material requests', icon: 'clipboard', show: (u) => any(u, MATERIAL_USERS), also: ['NewRequisition', 'RequisitionDetail', 'MaterialReceived'] },
   { route: 'Challans', label: 'Delivery challans', icon: 'receipt', show: (u) => any(u, CHALLAN_VIEWERS), also: ['ChallanDetail'] },
   { route: 'Approvals', label: 'Approvals', icon: 'check', show: canSeeApprovals, also: ['ApprovalSettings', 'Delegations'] },

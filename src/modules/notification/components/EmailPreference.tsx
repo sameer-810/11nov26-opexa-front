@@ -25,6 +25,23 @@ export function EmailPreference() {
   );
 }
 
+// The person's own switch for the alert sound (the pop-up still shows when the sound is off).
+export function SoundPreference() {
+  const { user, setCurrentUser } = useAuth();
+  const [busy, setBusy] = useState(false);
+  if (!user) return null;
+  const toggle = async (value: boolean) => {
+    setBusy(true);
+    try { setCurrentUser(await api<User>('/auth/me/preferences', { method: 'PATCH', body: { notificationSound: value } })); } finally { setBusy(false); }
+  };
+  return (
+    <View style={styles.row}>
+      <Switch value={user.notificationSound !== false} onValueChange={toggle} disabled={busy} testID="sound-pref" accessibilityLabel="Play a sound for new alerts" />
+      <Text style={styles.text}>Play a sound for new alerts</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
   text: { color: colors.textMuted },

@@ -16,7 +16,7 @@ import { requisitionApi, type PickedFile } from '../api/requisitionApi';
 import type { ApproverOption, Attachment, BalanceRow, NewRequisition, OverBoqLine, Requisition } from '../types';
 import { submitOrQueue } from '../../../shared/offline/outbox';
 import { projectApi } from '../../project/api/projectApi';
-import type { Project, ProjectSite } from '../../project/types';
+import type { Project } from '../../project/types';
 import { PackageMaterialLines, packageLinesFor, type PackageLine } from '../../inventory/components/PackageMaterialLines';
 import { BoqLines, type BoqEntry } from '../components/BoqLines';
 import { ExtraMaterialLines, extraLinesFor, type ExtraLine } from '../components/ExtraMaterialLines';
@@ -29,8 +29,8 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const message = (e: unknown) => (e instanceof ApiError ? e.message : 'Something went wrong');
 
 // A new material request; a draft or a sent-back one being finished (requisitionId); or additional material for a
-// request already sent (parentId: a new request linked to it, same site, with a reason).
-// Order: project, site, delivery, A. BOQ material, B. extra / non-BOQ material, approver, date, remarks, attachments.
+// request already sent (parentId: a new request linked to it, same project, with a reason).
+// Order: project, delivery, A. BOQ material, B. extra / non-BOQ material, approver, date, remarks, attachments.
 export function NewRequisitionScreen({ navigation, route }: Props) {
   const { requisitionId, parentId } = route.params;
   const editing = Boolean(requisitionId);
@@ -43,9 +43,7 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
   const [extras, setExtras] = useState<PackageLine[]>([]);
   const [others, setOthers] = useState<ExtraLine[]>([]);
   const [address, setAddress] = useState('');
-  const [sites, setSites] = useState<ProjectSite[]>([]);
   // Opened from a site's page: that site is already chosen.
-  const [siteId, setSiteId] = useState(route.params.siteId ?? '');
   const [approvers, setApprovers] = useState<ApproverOption[]>([]);
   const [approverId, setApproverId] = useState('');
   const [neededBy, setNeededBy] = useState('');
@@ -78,27 +76,19 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
     if (!editing) setApproverId('');
     // Delivery address starts as the project's site address; the user may change it.
     if (!editing && !parentId) projectApi.get(projectId).then((p) => { if (live) setAddress(p.siteAddress ?? ''); }).catch(() => undefined);
-    // The sites this person may raise for: the main site first; with one site there is nothing to choose.
-    projectApi.sites(projectId).then((list) => {
-      if (!live) return;
-      const open = list.filter((x) => x.isActive);
-      setSites(open);
-      if (!editing && !parentId && !route.params.siteId) setSiteId((open.find((x) => x.isMain) ?? open[0])?.id ?? '');
-    }).catch(() => { if (live) setSites([]); });
     return () => { live = false; };
-  }, [projectId, editing, parentId, route.params.siteId]);
+  }, [projectId, editing, parentId]);
 
-  // Additional material: the original request fixes the site and the delivery address.
+  // Additional material: the original request fixes the delivery address.
   useEffect(() => {
     if (!parentId) return;
-    requisitionApi.get(parentId).then((r) => { setParent(r); setAddress(r.deliveryAddress ?? ''); setSiteId(r.siteId ?? ''); }).catch((e) => setLoadError(message(e)));
+    requisitionApi.get(parentId).then((r) => { setParent(r); setAddress(r.deliveryAddress ?? ''); }).catch((e) => setLoadError(message(e)));
   }, [parentId]);
 
   useEffect(() => {
     if (!requisitionId) return;
     requisitionApi.get(requisitionId).then((r: Requisition) => {
       setLoaded(r);
-      setSiteId(r.siteId ?? '');
       setWhyMore(r.additionalReason ?? '');
       setAddress(r.deliveryAddress ?? '');
       setNeededBy(r.neededBy ? r.neededBy.slice(0, 10) : '');
@@ -124,7 +114,6 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
     ...others.filter((e) => (parseNumber(e.qty) ?? 0) > 0).map((e, i) => ({ key: `non-${i}`, label: e.label, kind: 'extra' as const, qty: parseNumber(e.qty) ?? 0, unit: e.unit, over: 0 })),
   ];
   const count = summary.length;
-  const canPickSite = sites.length > 1 && !parentId && !loaded?.parentId && (!editing || isDraft);
 
   const chooseProject = (id: string) => {
     if (id === projectId) return;
@@ -162,8 +151,6 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
         ...packageLinesFor(extras),
         ...extraLinesFor(others),
       ],
-      // An additional request always takes the original's site (the server sets it).
-      ...(siteId && !parentId && (!editing || isDraft) ? { siteId } : {}),
       ...(parentId ? { parentRequisitionId: parentId } : {}),
       ...(parentId || loaded?.parentId ? { additionalReason: whyMore.trim() } : {}),
       ...(asDraft ? { draft: true } : {}),
@@ -230,10 +217,10 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
 
   const sending = !editing || isDraft;
   return (
-    <AppScreen title={title} subtitle="Choose the site, enter the quantity you need for each item, check the summary and send" onBack={back} testID="new-requisition-screen">
+    <AppScreen title={title} subtitle="Enter the quantity you need for each item, check the summary and send" onBack={back} testID="new-requisition-screen">
       {linkedTo ? (
         <View style={styles.linkBox} testID="req-additional-info">
-          <Text style={styles.linkText}>This is a new request linked to {linkedTo.number}, for the same project and site. {linkedTo.number} and its approvals stay as they are; this one gets its own number and approval.</Text>
+          <Text style={styles.linkText}>This is a new request linked to {linkedTo.number}, for the same project. {linkedTo.number} and its approvals stay as they are; this one gets its own number and approval.</Text>
           <TextField label="Why is more material needed? (required)" value={whyMore} onChangeText={(v) => { setWhyMore(v); setError(''); }} maxLength={300} placeholder="e.g. Second server room added; clamps short for floor 3" testID="req-additional-reason" />
         </View>
       ) : null}
@@ -241,11 +228,6 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
         <ChoiceChips label="1. Project" options={projects.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }))} value={projectId} onChange={chooseProject} testID="req-project" />
       ) : current ? (
         <Text style={styles.section} testID="req-project-fixed">1. Project: {current.code} · {current.name}</Text>
-      ) : null}
-      {canPickSite ? (
-        <ChoiceChips label="Site" value={siteId} onChange={(v) => { setSiteId(v); const site = sites.find((x) => x.id === v); if (site?.address) setAddress(site.address); }} options={sites.map((x) => ({ value: x.id, label: x.name }))} testID="req-site" />
-      ) : sites.length > 1 ? (
-        <Text style={styles.muted} testID="req-site-fixed">Site: {sites.find((x) => x.id === siteId)?.name ?? parent?.siteName ?? loaded?.siteName ?? '—'}</Text>
       ) : null}
       <TextField label="2. Delivery address" value={address} onChangeText={setAddress} placeholder="Site address, gate, floor…" maxLength={300} multiline testID="req-address" />
 

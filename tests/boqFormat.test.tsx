@@ -75,6 +75,7 @@ describe('Q18 - BOQ format choice', () => {
     await signInAsOwner();
     await fireEvent.press(screen.getByTestId('tile-projects'));
     await fireEvent.press(await screen.findByTestId('project-P-001'));
+    await fireEvent.press(await screen.findByTestId('ws-menu-boq'));
     expect(await screen.findByTestId('fact-boq-format')).toHaveTextContent('SITC (one rate) · locked');
     // A locked BOQ changes only through a revision: no import / add on the BOQ itself.
     expect(screen.queryByTestId('import-boq')).toBeNull();
@@ -101,6 +102,7 @@ describe('Q19 - BOQ columns', () => {
     await signInAsOwner();
     await fireEvent.press(screen.getByTestId('tile-projects'));
     await fireEvent.press(await screen.findByTestId('project-P-001'));
+    await fireEvent.press(await screen.findByTestId('ws-menu-boq'));
 
     await fireEvent.press(await screen.findByTestId('boq-layout-columns'));
     await screen.findByTestId('boq-over-summary');

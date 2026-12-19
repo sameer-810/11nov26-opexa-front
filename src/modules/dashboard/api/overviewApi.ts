@@ -24,7 +24,7 @@ export type Overview = {
 export type CompanyMonth = { month: string; expenses: number; purchases: number; revenue: number; subcontract: number; employee: number; stockIn: number; stockOut: number };
 export type Company = {
   asOf: string; scope: 'company' | 'my-projects';
-  cards: { projects: { total: number; active: number; closed: number }; clients: number; employees: number | null; subcontractors: number | null; pendingSubBills: { count: number; amount: number }; companyExpenses: number | null; projectExpenses: number; revenue: number; cost: number; profit: number };
+  cards: { projects: { total: number; active: number; closed: number }; clients: number; employees: number | null; subcontractors: number | null; pendingSubBills: { count: number; amount: number }; companyExpenses: number | null; projectExpenses: number; revenue: number; cost: number; profit: number; purchases?: { total: number }; approvals?: { pending: number; approved: number; rejected: number; sentBack: number }; vouchers?: { count: number; value: number } };
   months: CompanyMonth[];
   costComparison: { id: string; code: string; name: string; estimate: number; actual: number; contract: number; billed: number; overrun: boolean }[];
 };

@@ -22,6 +22,7 @@ test('Phase C - the engineer sends the material request to the project manager',
   await fireEvent.press(screen.getByTestId('signin-submit'));
   await fireEvent.press(await screen.findByTestId('tile-projects'));
   await fireEvent.press(await screen.findByTestId('project-P-001'));
+  await fireEvent.press(await screen.findByTestId('ws-menu-boq'));
   await fireEvent.press(await screen.findByTestId('project-new-requisition'));
   await fireEvent.changeText(await screen.findByTestId('req-qty-1'), '10');
   expect(await screen.findByTestId('req-approver-')).toHaveTextContent('Company approval rules');

@@ -19,16 +19,16 @@ const MARK: Record<WorkflowStep['status'], { text: string; color: string; bg: st
   none: { text: 'Not needed', color: '#334155', bg: '#F8FAFC' },
 };
 
-// The site's 12 workflow steps: what is done, what is being worked on, who acts, and the next actions this person
+// The project's 12 workflow steps: what is done, what is being worked on, who acts, and the next actions this person
 // may take (only actions relevant to the step's status and the person's permissions; the server checks them again).
 export function SiteWorkflow({ workflow: wf, navigation, user, onAssignEngineer }: Props) {
-  const { projectId: id, siteId } = wf;
+  const { projectId: id } = wf;
   const open = wf.projectStatus !== 'closed';
   const manage = can(user, PERMS.PROJECT_MANAGE);
   const actions = (s: WorkflowStep): Action[] => {
     const todo = s.status !== 'done';
     const byStep: Record<WorkflowStepKey, Action[]> = {
-      site: [{ title: 'Edit site', go: () => navigation.navigate('ProjectSites', { id }), show: manage && open }],
+      site: [{ title: 'Edit project', go: () => navigation.navigate('EditProject', { id }), show: manage && open }],
       boq: [
         { title: 'Add BOQ items', go: () => navigation.navigate('ProjectDetail', { id }), show: todo && canEditBoq(user) && open },
         { title: 'View BOQ', go: () => navigation.navigate('ProjectDetail', { id }), show: !todo },
@@ -39,7 +39,7 @@ export function SiteWorkflow({ workflow: wf, navigation, user, onAssignEngineer 
       ],
       engineer: [{ title: s.status === 'done' ? 'Change engineer' : 'Assign engineer', go: onAssignEngineer, show: manage && open }],
       request: [
-        { title: 'New material request', go: () => navigation.navigate('NewRequisition', { projectId: id, siteId }), show: can(user, PERMS.REQUISITION_CREATE) && open },
+        { title: 'New material request', go: () => navigation.navigate('NewRequisition', { projectId: id }), show: can(user, PERMS.REQUISITION_CREATE) && open },
         { title: 'View requests', go: () => navigation.navigate('Requisitions', { projectId: id }), show: s.status === 'done' },
       ],
       approval: [{ title: 'Open approvals', go: () => navigation.navigate('Approvals'), show: s.status === 'active' && can(user, PERMS.APPROVAL_ACT) }],

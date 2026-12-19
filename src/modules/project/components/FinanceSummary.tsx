@@ -35,13 +35,16 @@ export function FinanceSummary({ navigation, user, projectId: id }: { navigation
     <View style={styles.card} testID="finance-summary">
       <Text style={styles.title}>Money on this project</Text>
       <View style={styles.grid}>
-        <Cell label="Contract (BOQ)" value={formatMoney(f.revenue.contract)} testID="fs-contract" />
+        <Cell label="Original tender value" value={formatMoney(f.revenue.tender ?? f.revenue.contract)} testID="fs-tender" />
+        <Cell label="Approved variations" value={formatMoney(f.revenue.approvedVariation ?? 0)} testID="fs-variation" />
+        <Cell label="Revised contract value" value={formatMoney(f.revenue.contract)} testID="fs-contract" />
+        <Cell label="Pending variations (not in contract)" value={formatMoney(f.revenue.pendingVariation ?? 0)} testID="fs-pending" />
+        <Cell label="Actual execution cost" value={formatMoney(f.actual.cost)} warn={f.overrun} testID="fs-actual" />
+        <Cell label="Indicative margin" value={formatMoney(f.actualMargin?.value ?? f.revenue.contract - f.actual.cost)} warn={f.overrun} testID="fs-profit" />
         <Cell label="Billed" value={formatMoney(f.revenue.billed)} testID="fs-billed" />
         <Cell label="Estimated cost" value={formatMoney(f.estimate.cost)} />
-        <Cell label="Actual cost" value={formatMoney(f.actual.cost)} warn={f.overrun} testID="fs-actual" />
         <Cell label="Committed" value={formatMoney(f.committed.cost)} />
         <Cell label="Est. profit" value={`${formatMoney(f.estimate.margin)}${f.estimate.marginPct != null ? ` (${f.estimate.marginPct}%)` : ''}`} />
-        <Cell label="Profit at today's cost" value={formatMoney(f.actualMargin?.value ?? f.revenue.contract - f.actual.cost)} warn={f.overrun} testID="fs-profit" />
       </View>
       {cats.length ? <Text style={styles.muted} testID="fs-categories">Actual by category: {cats.map((c) => `${CAT_LABEL[c.key] ?? c.key} ${formatMoney(c.actual)}`).join(' · ')}</Text> : null}
       <View style={styles.links}>

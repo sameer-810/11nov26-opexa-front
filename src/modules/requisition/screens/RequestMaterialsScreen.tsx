@@ -9,7 +9,7 @@ import { useAuth } from '../../../shared/store/useAuthStore';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { BigButton, Notice } from '../../../shared/ui/simple';
 import { projectApi } from '../../project/api/projectApi';
-import type { Project, ProjectSite } from '../../project/types';
+import type { Project } from '../../project/types';
 import { requisitionApi, type PickedFile } from '../api/requisitionApi';
 import type { BalanceRow, Requisition } from '../types';
 import { overBalance, qtyOf, requestBody, keyOf, type SimpleLine } from '../simple/simpleLines';
@@ -48,8 +48,6 @@ export function RequestMaterialsScreen({ navigation, route }: Props) {
   const { user } = useAuth();
   const [projects, setProjects] = useState<Project[] | null>(null);
   const [projectId, setProjectId] = useState(route.params?.projectId ?? '');
-  const [sites, setSites] = useState<ProjectSite[]>([]);
-  const [siteId, setSiteId] = useState('');
   const [projectAddress, setProjectAddress] = useState('');
   const [rows, setRows] = useState<BalanceRow[]>([]);
   const [recent, setRecent] = useState<SimpleLine[]>([]);
@@ -86,20 +84,13 @@ export function RequestMaterialsScreen({ navigation, route }: Props) {
     requisitionApi.balance(projectId).then((r) => { if (live) setRows(r); }).catch(() => { if (live) setRows([]); });
     requisitionApi.list({ projectId }).then((r) => { if (live) setRecent(recentLines(r, user?.id)); }).catch(() => undefined);
     projectApi.get(projectId).then((p) => { if (live) setProjectAddress(p.siteAddress ?? ''); }).catch(() => undefined);
-    projectApi.sites(projectId).then((list) => {
-      if (!live) return;
-      const open = list.filter((x) => x.isActive);
-      setSites(open);
-      setSiteId((open.find((x) => x.isMain) ?? open[0])?.id ?? '');
-    }).catch(() => { if (live) setSites([]); });
     return () => { live = false; };
   }, [projectId, user?.id]);
 
-  // The address follows the chosen site until the employee types their own.
-  const site = sites.find((x) => x.id === siteId);
+  // The address follows the project's site address until the employee types their own.
   useEffect(() => {
-    if (!addressTouched) setAddress(site?.address || projectAddress);
-  }, [site?.address, projectAddress, addressTouched]);
+    if (!addressTouched) setAddress(projectAddress);
+  }, [projectAddress, addressTouched]);
 
   const project = projects?.find((p) => p.id === projectId);
   const needsApproval = serverOver || overBalance(lines, rows).length > 0;
@@ -117,7 +108,6 @@ export function RequestMaterialsScreen({ navigation, route }: Props) {
   const blocker = (s: Step): string => {
     if (s === 1) {
       if (!projectId) return 'Choose the project first.';
-      if (sites.length > 1 && !siteId) return 'Choose where the material should be delivered.';
     }
     if (s === 2) {
       if (!lines.length) return 'Add at least one material.';
@@ -147,7 +137,7 @@ export function RequestMaterialsScreen({ navigation, route }: Props) {
     setReasonError('');
     setProblem('');
     setBusy(true);
-    const body = requestBody({ lines, siteId: sites.length > 1 ? siteId : '', address, neededBy, note, reason: needsApproval ? reason.trim() : undefined });
+    const body = requestBody({ lines, address, neededBy, note, reason: needsApproval ? reason.trim() : undefined });
     try {
       const count = body.lines.length;
       const r = await submitOrQueue<Requisition>(`Material request (${count} item${count === 1 ? '' : 's'})`, 'POST', `/projects/${projectId}/requisitions`, body, submitKey.current);
@@ -210,7 +200,7 @@ export function RequestMaterialsScreen({ navigation, route }: Props) {
   return (
     <AppScreen title="Request Materials" onBack={back} testID="request-materials-screen">
       <View style={styles.gap}>
-        {step === 1 ? <StepProject projects={projects} projectId={projectId} onProject={chooseProject} sites={sites} siteId={siteId} onSite={(id) => { setSiteId(id); setAddressTouched(false); }} /> : null}
+        {step === 1 ? <StepProject projects={projects} projectId={projectId} onProject={chooseProject} /> : null}
         {step === 2 ? <StepMaterials rows={rows} recent={recent} lines={lines} onChange={(v) => { setLines(v); setServerOver(false); setProblem(''); }} /> : null}
         {step === 3 ? (
           <StepDelivery
@@ -228,7 +218,7 @@ export function RequestMaterialsScreen({ navigation, route }: Props) {
         {step === 4 ? (
           <StepReview
             project={project ? `${project.name} (${project.code})` : ''}
-            location={sites.length > 1 ? site?.name ?? '' : ''}
+            location=""
             address={address}
             lines={lines.filter((l) => qtyOf(l) > 0)}
             neededBy={neededBy}

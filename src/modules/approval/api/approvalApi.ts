@@ -7,7 +7,7 @@ export type HistoryEntry = {
   actedBy: string | null; actorName: string | null; actorRole: string | null; onBehalfOfId: string | null; onBehalfOfName: string | null;
 };
 export type PendingApproval = {
-  id: string; transactionNumber: string; transactionType: string; amount: number; status: string; currentSequence: number; submittedAt: string;
+  id: string; transactionNumber: string; transactionType: string; amount?: number; status: string; currentSequence: number; submittedAt: string;
   history?: HistoryEntry[];
   // List rows (approvals table): project, who asked and who holds the current level.
   projectId?: string | null; projectCode?: string | null; projectName?: string | null; requesterName?: string | null;
@@ -65,8 +65,8 @@ export type Delegation = {
 };
 
 export const approvalApi = {
-  pending: () => api<PendingApproval[]>('/approvals/pending'),
-  completed: () => api<PendingApproval[]>('/approvals/completed'),
+  pending: (projectId?: string) => api<PendingApproval[]>(`/approvals/pending${projectId ? `?projectId=${projectId}` : ''}`),
+  completed: (projectId?: string) => api<PendingApproval[]>(`/approvals/completed${projectId ? `?projectId=${projectId}` : ''}`),
   get: (id: string) => api<ApprovalDetail>(`/approvals/${id}`),
   // Workflow Phase C: hand the current level to another approver of the project.
   forwardOptions: (id: string) => api<{ id: string; name: string; label: string }[]>(`/approvals/${id}/forward-options`),
