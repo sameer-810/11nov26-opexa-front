@@ -16,12 +16,14 @@ const GROUPS: Group[] = [
     { key: 'amount', label: 'Total Amount', width: 130, kind: 'money' },
   ] },
   { key: 'variation', label: 'VARIATION', tone: '#FEF3C7', cols: [
-    { key: 'variationQty', label: 'Variation Qty', width: 100, kind: 'qty' }, { key: 'variationRemark', label: 'Variation Remark', width: 220, kind: 'text' },
+    { key: 'variationQty', label: 'Variation Qty', width: 100, kind: 'qty' },
     { key: 'variationAmount', label: 'Variation Total', width: 130, kind: 'money' },
+    { key: 'variationRemark', label: 'Variation Remark', width: 220, kind: 'text' },
   ] },
   { key: 'execution', label: 'EXECUTION', tone: '#DCFCE7', cols: [
-    { key: 'executionQty', label: 'Execution Qty', width: 100, kind: 'qty' }, { key: 'executionRemark', label: 'Execution Remark', width: 220, kind: 'text' },
+    { key: 'executionQty', label: 'Execution Qty', width: 100, kind: 'qty' },
     { key: 'executionAmount', label: 'Execution Total', width: 130, kind: 'money' },
+    { key: 'executionRemark', label: 'Execution Remark', width: 220, kind: 'text' },
   ] },
 ];
 

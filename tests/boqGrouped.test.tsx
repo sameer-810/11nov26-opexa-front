@@ -34,7 +34,7 @@ test('wide screen: three column groups in the client order, minus variation show
   await render(<BoqGroupedTable lines={lines} summary={summary} />);
   expect(['tender', 'variation', 'execution'].map((g) => screen.getByTestId(`boqg-group-${g}`).props.children)).toEqual(['TENDERING', 'VARIATION', 'EXECUTION']);
   expect(screen.queryAllByTestId(/^boqg-col-/).map((n) => n.props.children)).toEqual([
-    'Sr. No.', 'Description', 'Unit', 'Quantity', 'Unit Price', 'BOQ No.', 'Total Amount', 'Variation Qty', 'Variation Remark', 'Variation Total', 'Execution Qty', 'Execution Remark', 'Execution Total',
+    'Sr. No.', 'Description', 'Unit', 'Quantity', 'Unit Price', 'BOQ No.', 'Total Amount', 'Variation Qty', 'Variation Total', 'Variation Remark', 'Execution Qty', 'Execution Total', 'Execution Remark',
   ]);
   const row = within(screen.getByTestId('boqg-row-2'));
   expect(row.getByText('-1')).toBeTruthy();
