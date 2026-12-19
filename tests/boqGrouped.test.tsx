@@ -1,5 +1,5 @@
 import * as RN from 'react-native';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { BoqGroupedTable } from '../src/modules/project/components/BoqGroupedTable';
 import { VariationCard } from '../src/modules/variation/components/VariationCard';
 import type { BoqSummary, BoqViewLine } from '../src/modules/project/types';
@@ -34,28 +34,101 @@ test('wide screen: three column groups in the client order, minus variation show
   await render(<BoqGroupedTable lines={lines} summary={summary} />);
   expect(['tender', 'variation', 'execution'].map((g) => screen.getByTestId(`boqg-group-${g}`).props.children)).toEqual(['TENDERING', 'VARIATION', 'EXECUTION']);
   expect(screen.queryAllByTestId(/^boqg-col-/).map((n) => n.props.children)).toEqual([
-    'Sr. No.', 'Description', 'Unit', 'Quantity', 'Unit Price', 'BOQ No.', 'Total Amount', 'Variation Qty', 'Variation Total', 'Variation Remark', 'Execution Qty', 'Execution Total', 'Execution Remark',
+    'Sr. No.', 'Description', 'Unit', 'Quantity', 'Unit Price', 'BOQ No.', 'Total Amount', 'Variation Qty', 'Variation Total', 'Variation Remark', 'Execution Qty', 'Execution Total', 'Execution Remark', 'Remarks',
   ]);
   const row = within(screen.getByTestId('boqg-row-2'));
   expect(row.getByText('-1')).toBeTruthy();
   expect(row.getByText('VAR-0002 -1: Deleted')).toBeTruthy();
-  expect(screen.getByTestId('boq-sum-revised')).toHaveTextContent(/Revised BOQ Total\s*21\s*₹\s?6,13,500/);
-  expect(screen.getByTestId('boq-sum-variation')).toHaveTextContent(/\+1/);
-  expect(screen.getByTestId('boq-sum-remaining')).toHaveTextContent(/Remaining\s*4/);
+  // One unit in this BOQ, so quantities are shown with it; amounts are the server's totals.
+  expect(screen.getByTestId('boq-sum-revised')).toHaveTextContent(/Revised BOQ Total\s*₹\s?6,13,500\.00\s*21 Nos/);
+  expect(screen.getByTestId('boq-sum-variation')).toHaveTextContent(/\+1 Nos/);
+  expect(screen.getByTestId('boq-sum-remaining')).toHaveTextContent(/4 Nos/);
+  expect(screen.queryByTestId('boq-sum-units')).toBeNull();
 });
 
-test('wide screen: the edited row takes inputs in place; total follows qty × rate; save sends the line, Escape cancels', async () => {
+test('mixed units: no single quantity total; quantities are listed per unit', async () => {
   size(1366);
-  const onSave = jest.fn(async () => {});
-  const onCancel = jest.fn();
-  await render(<BoqGroupedTable lines={lines} summary={summary} inline={{ editingId: 'a', onStart: jest.fn(), onSave, onCancel, onDelete: jest.fn() }} />);
-  expect(screen.getByTestId('inline-quantity').props.value).toBe('10');
-  await fireEvent.changeText(screen.getByTestId('inline-quantity'), '5');
-  await waitFor(() => expect(screen.getByTestId('boqg-edit-1')).toHaveTextContent(/2,50,000/));
-  await fireEvent.press(screen.getByTestId('inline-save'));
-  await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }), expect.objectContaining({ serialNo: '1', quantity: 5, rate: 50000 })));
-  await fireEvent(screen.getByTestId('inline-quantity'), 'keyPress', { nativeEvent: { key: 'Escape' } });
-  expect(onCancel).toHaveBeenCalled();
+  await render(<BoqGroupedTable lines={[lines[0], { ...lines[1], unit: 'Rmt' }]} summary={summary} />);
+  expect(screen.getByTestId('boq-sum-revised')).not.toHaveTextContent(/21/);
+  expect(screen.getByTestId('boq-sum-units')).toHaveTextContent(/Nos\s*10\s*\+2\s*12\s*8\s*4\s*Rmt\s*10\s*-1\s*9\s*9\s*0/);
+});
+
+// The spreadsheet: a cell is typed in where it stands; Enter saves that one cell; totals are never typed.
+const editOf = (commit: jest.Mock, over: Partial<Parameters<typeof BoqGroupedTable>[0]['edit']> = {}) => ({ canEdit: (_l: BoqViewLine, k: string) => k !== 'unit', commit, ...over });
+const key = (k: string, shiftKey = false) => ({ nativeEvent: { key: k, shiftKey } });
+
+test('sheet: click a cell, type, Enter saves that cell only and moves down; the total follows while it saves', async () => {
+  size(1366);
+  let done = () => {};
+  const commit = jest.fn(() => new Promise<void>((r) => { done = r; }));
+  await render(<BoqGroupedTable lines={lines} summary={summary} edit={editOf(commit)} />);
+  await fireEvent.press(screen.getByTestId('boqg-cell-1-quantity'));
+  expect(screen.getByTestId('boqg-input').props.value).toBe('10');
+  await fireEvent.changeText(screen.getByTestId('boqg-input'), '5');
+  await fireEvent(screen.getByTestId('boqg-input'), 'keyPress', key('Enter'));
+  expect(commit).toHaveBeenCalledTimes(1);
+  expect(commit).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }), 'quantity', '5');
+  expect(screen.queryByTestId('boqg-input')).toBeNull();
+  expect(screen.getByTestId('boqg-cell-1-quantity')).toHaveTextContent('5');
+  expect(screen.getByTestId('boqg-cell-1-amount')).toHaveTextContent(/2,50,000/);
+  expect(screen.getByTestId('boqg-bar')).toHaveTextContent(/Quantity · Sr. 2/); // Enter moved to the row below
+  // While it is saving the cell does not open again (no second request for the same cell).
+  await fireEvent.press(screen.getByTestId('boqg-cell-1-quantity'));
+  expect(screen.queryByTestId('boqg-input')).toBeNull();
+  await act(async () => { done(); });
+  await waitFor(() => expect(screen.getByTestId('boqg-cell-1-quantity')).toHaveTextContent('10')); // back to the line's own value (the panel patches the line)
+});
+
+test('sheet: Escape cancels, Tab skips cells that take no input, calculated cells never open, an unchanged value saves nothing', async () => {
+  size(1366);
+  const commit = jest.fn(async () => {});
+  await render(<BoqGroupedTable lines={lines} summary={summary} edit={editOf(commit)} />);
+  await fireEvent.press(screen.getByTestId('boqg-cell-1-amount'));
+  expect(screen.queryByTestId('boqg-input')).toBeNull();
+  await fireEvent.press(screen.getByTestId('boqg-cell-1-variationQty'));
+  expect(screen.queryByTestId('boqg-input')).toBeNull();
+  await fireEvent.press(screen.getByTestId('boqg-cell-1-description'));
+  await fireEvent.changeText(screen.getByTestId('boqg-input'), 'Something else');
+  await fireEvent(screen.getByTestId('boqg-input'), 'keyPress', key('Escape'));
+  expect(screen.getByTestId('boqg-cell-1-description')).toHaveTextContent('AC Unit 2 TR');
+  await fireEvent.press(screen.getByTestId('boqg-cell-1-description'));
+  await fireEvent(screen.getByTestId('boqg-input'), 'keyPress', key('Tab')); // unchanged: nothing sent
+  expect(commit).not.toHaveBeenCalled();
+  expect(screen.getByTestId('boqg-bar')).toHaveTextContent(/Quantity · Sr. 1/); // Unit takes no input here, so Tab went past it
+});
+
+test('sheet: a wrong value or a failed save stays in the cell with its reason, ready to be sent again', async () => {
+  size(1366);
+  const commit = jest.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(undefined);
+  const onStatus = jest.fn();
+  await render(<BoqGroupedTable lines={lines} summary={summary} edit={editOf(commit)} onStatus={onStatus} />);
+  await fireEvent.press(screen.getByTestId('boqg-cell-1-quantity'));
+  await fireEvent.changeText(screen.getByTestId('boqg-input'), 'abc');
+  await fireEvent(screen.getByTestId('boqg-input'), 'keyPress', key('Enter'));
+  expect(commit).not.toHaveBeenCalled();
+  expect(screen.getByTestId('boqg-cell-1-quantity').props.accessibilityLabel).toMatch(/Not saved: Enter a number/);
+  await fireEvent.press(screen.getByTestId('boqg-cell-1-quantity'));
+  expect(screen.getByTestId('boqg-input').props.value).toBe('abc'); // what was typed is still there
+  await fireEvent.changeText(screen.getByTestId('boqg-input'), '7');
+  await fireEvent(screen.getByTestId('boqg-input'), 'keyPress', key('Enter'));
+  await waitFor(() => expect(screen.getByTestId('boqg-cell-1-quantity').props.accessibilityLabel).toMatch(/Not saved: Could not save/));
+  expect(screen.getByTestId('boqg-cell-1-quantity')).toHaveTextContent('7');
+  expect(onStatus).toHaveBeenLastCalledWith({ saving: 0, failed: 1 });
+  await fireEvent.press(screen.getByTestId('boqg-cell-1-quantity'));
+  await fireEvent(screen.getByTestId('boqg-input'), 'keyPress', key('Enter')); // same value, sent again
+  await waitFor(() => expect(onStatus).toHaveBeenLastCalledWith({ saving: 0, failed: 0 }));
+  expect(commit).toHaveBeenCalledTimes(2);
+});
+
+test('sheet: without edit rights no cell opens; a revision in preparation shows its values', async () => {
+  size(1366);
+  const { unmount } = await render(<BoqGroupedTable lines={lines} summary={summary} />);
+  await fireEvent.press(screen.getByTestId('boqg-cell-1-quantity'));
+  expect(screen.queryByTestId('boqg-input')).toBeNull();
+  await unmount();
+  await render(<BoqGroupedTable lines={lines} summary={summary} edit={editOf(jest.fn(), { staged: { a: { quantity: '14' } } })} />);
+  expect(screen.getByTestId('boqg-cell-1-quantity')).toHaveTextContent('14');
+  expect(screen.getByTestId('boqg-cell-1-amount')).toHaveTextContent(/7,00,000/);
 });
 
 test('without rates (engineer): no price or total columns; phone gets one card per line with the three groups', async () => {
@@ -65,7 +138,7 @@ test('without rates (engineer): no price or total columns; phone gets one card p
   expect(screen.queryByTestId('boqg-col-rate')).toBeNull();
   expect(screen.queryByTestId('boqg-col-executionAmount')).toBeNull();
   expect(screen.getByTestId('boq-summary')).not.toHaveTextContent(/Amount/);
-  unmount();
+  await unmount();
   size(390);
   await render(<BoqGroupedTable lines={lines.map(noMoney)} />);
   const card = within(screen.getByTestId('boqg-row-1'));

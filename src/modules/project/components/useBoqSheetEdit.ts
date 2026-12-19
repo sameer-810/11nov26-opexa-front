@@ -1,0 +1,116 @@
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { parseNumber } from '../../../shared/format';
+import { projectApi } from '../api/projectApi';
+import { projectFinanceApi, type Revision } from '../../projectFinance/projectFinanceApi';
+import type { BoqItem, BoqItemInput, BoqViewLine } from '../types';
+import type { SheetEdit, SheetKey } from './BoqSheet';
+
+// 'direct': a draft BOQ, each cell is saved as it is typed. 'revise': an approved BOQ, changes are collected and sent
+// together as one revision for approval. 'none': read-only (awaiting approval, or no edit rights).
+export type SheetMode = 'direct' | 'revise' | 'none';
+type Options = { projectId: string; mode: SheetMode; money: boolean; split: boolean; lines: BoqViewLine[]; nextSerial: string; patchLine: (id: string, item: Partial<BoqItem>) => void; addLine: (line: BoqViewLine) => void; refresh: () => void; onRevision: (r: Revision) => void };
+type Staged = Record<string, Partial<Record<SheetKey, string>>>;
+
+const NEW = 'new-row-';
+export const isDraftRow = (l: { id: string }) => l.id.startsWith(NEW);
+const emptyLine = (id: string, serialNo: string, money: boolean): BoqViewLine => ({
+  id, projectId: '', serialNo, itemCode: '', description: '', unit: '', quantity: 0, ...(money ? { rate: 0, amount: 0 } : {}), remarks: '',
+  variationQty: null, executedQty: 0, approvedQty: 0, billedQty: 0, overBoq: false, overBoqQty: 0,
+} as BoqViewLine);
+const complete = (l: BoqViewLine) => l.serialNo.trim() !== '' && l.description.trim().length >= 2 && l.unit.trim() !== '' && l.quantity > 0;
+const value = (key: SheetKey, v: string) => (key === 'quantity' || key === 'rate' ? parseNumber(v) ?? 0 : v.trim());
+
+// Everything the BOQ sheet needs to be edited: which cells take input, where a typed value goes, the rows being added
+// and the revision being prepared.
+export function useBoqSheetEdit({ projectId, mode, money, split, lines, nextSerial, patchLine, addLine, refresh, onRevision }: Options) {
+  const [drafts, setDrafts] = useState<BoqViewLine[]>([]);
+  const [staged, setStaged] = useState<Staged>({});
+  const [focus, setFocus] = useState<SheetEdit['focus']>(null);
+  const [selected, setSelected] = useState<BoqViewLine | null>(null);
+  const count = useRef(0);
+  const created = useRef(new Map<string, Promise<BoqItem>>());
+  const state = useRef({ drafts, lines });
+  state.current = { drafts, lines };
+
+  const canEdit = useCallback((line: BoqViewLine, key: SheetKey) => {
+    if (mode === 'none') return false;
+    if (key === 'rate' && (!money || split)) return false; // split-rate projects set supply and installation in "More fields"
+    if (isDraftRow(line)) return true;
+    if (mode === 'direct') return true;
+    return key === 'quantity' || key === 'rate' || key === 'description' || key === 'remarks'; // approved: unit, numbers and codes are fixed
+  }, [mode, money, split]);
+
+  const commit = useCallback(async (line: BoqViewLine, key: SheetKey, typed: string) => {
+    if (isDraftRow(line)) {
+      // The row is being created by an earlier cell: wait for it, then save this cell on the created line.
+      const creating = created.current.get(line.id);
+      if (creating) {
+        const item = await creating;
+        await projectApi.updateItem(projectId, item.id, { [key]: value(key, typed) } as Partial<BoqItemInput>);
+        refresh();
+        return;
+      }
+      const next = { ...(state.current.drafts.find((d) => d.id === line.id) ?? line), [key]: value(key, typed) } as BoqViewLine;
+      // A new row is saved once it has a description, a unit and a quantity; until then it is only on this screen.
+      if (mode === 'direct' && complete(next)) {
+        const input: BoqItemInput = { serialNo: next.serialNo.trim(), itemCode: next.itemCode ?? '', description: next.description.trim(), unit: next.unit.trim(), quantity: next.quantity, remarks: next.remarks ?? '', ...(money && !split ? { rate: next.rate ?? 0 } : {}) };
+        const creation = projectApi.addItem(projectId, input);
+        created.current.set(line.id, creation);
+        let item: BoqItem;
+        try { item = await creation; } finally { created.current.delete(line.id); }
+        // The saved line takes the new row's place at once, so typing can go on in it.
+        setDrafts((d) => d.filter((x) => x.id !== line.id));
+        addLine({ ...next, ...item });
+        return;
+      }
+      setDrafts((d) => d.map((x) => (x.id === line.id ? next : x)));
+      return;
+    }
+    if (mode === 'direct' || key === 'remarks') {
+      const saved = await projectApi.updateItem(projectId, line.id, { [key]: value(key, typed) } as Partial<BoqItemInput>);
+      patchLine(line.id, saved);
+      return;
+    }
+    // Approved BOQ: keep the change for the revision; typing the approved value again takes it out.
+    setStaged((all) => {
+      const row = { ...all[line.id] };
+      if (String(value(key, typed)) === String(line[key] ?? '')) delete row[key]; else row[key] = typed.trim();
+      const next = { ...all };
+      if (Object.keys(row).length) next[line.id] = row; else delete next[line.id];
+      return next;
+    });
+  }, [mode, money, split, projectId, patchLine, addLine, refresh]);
+
+  const addRow = useCallback(() => {
+    count.current += 1;
+    const used = state.current.drafts.length;
+    const serial = /^\d+$/.test(nextSerial) ? String(Number(nextSerial) + used) : nextSerial;
+    const row = emptyLine(`${NEW}${count.current}`, serial, money);
+    setDrafts((d) => [...d, row]);
+    setFocus({ id: row.id, key: 'description', nonce: count.current });
+  }, [nextSerial, money]);
+  const dropRow = useCallback((id: string) => setDrafts((d) => d.filter((x) => x.id !== id)), []);
+  const discard = useCallback(() => { setStaged({}); setDrafts([]); }, []);
+
+  const pendingDrafts = drafts.filter((d) => !complete(d)).length;
+  const changeCount = Object.keys(staged).length + (mode === 'revise' ? drafts.filter(complete).length : 0);
+
+  // Sends the collected changes as one tender BOQ revision. It waits for approval; the owner's own applies at once.
+  const submitRevision = useCallback(async (reason: string) => {
+    const updates = Object.entries(staged).map(([id, s]) => ({
+      action: 'update' as const, workOrderItemId: id,
+      ...(s.quantity !== undefined ? { quantity: parseNumber(s.quantity) ?? 0 } : {}),
+      ...(s.rate !== undefined ? { rate: parseNumber(s.rate) ?? 0 } : {}),
+      ...(s.description !== undefined ? { description: s.description } : {}),
+    }));
+    const adds = state.current.drafts.filter(complete).map((d) => ({ action: 'add' as const, serialNo: d.serialNo.trim(), description: d.description.trim(), unit: d.unit.trim(), quantity: d.quantity, rate: d.rate ?? 0 }));
+    const rev = await projectFinanceApi.revise(projectId, { reason: reason.trim(), changes: [...updates, ...adds] });
+    discard();
+    onRevision(rev);
+  }, [staged, projectId, discard, onRevision]);
+
+  // A draft BOQ line needs a quantity above 0 (an approved one may be revised down to 0).
+  const check = useCallback((_line: BoqViewLine, key: SheetKey, typed: string) => (key === 'quantity' && mode === 'direct' && !((parseNumber(typed) ?? 0) > 0) ? 'Quantity must be more than 0' : ''), [mode]);
+  const edit: SheetEdit | undefined = useMemo(() => (mode === 'none' ? undefined : { canEdit, commit, check, staged, focus, onSelect: setSelected }), [mode, canEdit, commit, check, staged, focus]);
+  return { edit, drafts, addRow, dropRow, discard, selected, setSelected, changeCount, pendingDrafts, submitRevision };
+}

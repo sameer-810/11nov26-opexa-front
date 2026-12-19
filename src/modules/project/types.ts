@@ -102,7 +102,7 @@ export type BoqItemInput = { boqId?: string; serialNo: string; itemCode?: string
 export type BoqViewLine = BoqItem & {
   // Phase 10: variationQty = approved extra over the BOQ; pendingVariationQty waits for approval; allowedQty = BOQ + approved extra.
   variationQty: number | null; pendingVariationQty?: number; allowedQty?: number; executedQty: number; approvedQty: number; billedQty: number; overBoq: boolean; overBoqQty: number;
-  approvalStatus?: LineApproval; originalQty?: number | null; boqApprovedQty?: number | null; remainingQty?: number; originalAmount?: number | null; variationAmount?: number | null; executedAmount?: number;
+  tendered?: boolean; approvalStatus?: LineApproval; originalQty?: number | null; boqApprovedQty?: number | null; remainingQty?: number; originalAmount?: number | null; variationAmount?: number | null; executedAmount?: number;
   // Grouped BOQ (Tendering | Variation | Execution): execution = approved measurement; revised = BOQ + approved variation.
   variationRemark?: string; revisedQty?: number; revisedAmount?: number; executionQty?: number; executionAmount?: number; executionRemark?: string; balanceQty?: number;
 };

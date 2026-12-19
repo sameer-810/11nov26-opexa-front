@@ -38,6 +38,16 @@ const PATHS = {
   layers: 'M12 3 2 8l10 5 10-5z M2 13l10 5 10-5',
   pin: 'M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z M12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
   table: 'M3 5h18v14H3z M3 10h18 M3 15h18 M9 5v14',
+  chevronLeft: 'M15 6l-6 6 6 6',
+  panel: 'M3 5h18v14H3z M9 5v14',
+  plus: 'M12 5v14 M5 12h14',
+  list: 'M8 6h13 M8 12h13 M8 18h13 M3.5 6h.01 M3.5 12h.01 M3.5 18h.01',
+  ruler: 'M3 16 16 3l5 5L8 21z M7.5 11.5l2 2 M10.5 8.5l2 2 M13.5 5.5l2 2',
+  swap: 'M7 4 3 8l4 4 M3 8h14 M17 12l4 4-4 4 M21 16H7',
+  bag: 'M5 8h14l1 13H4z M9 8V6a3 3 0 0 1 6 0v2',
+  flag: 'M5 21V4 M5 4h11l-2 4 2 4H5',
+  activity: 'M3 12h4l3-8 4 16 3-8h4',
+  key: 'M15 9a4 4 0 1 0-3.5 4L8 16.5V19H5.5v2H3v-3l6.6-6.6 M16 8h.01',
 } as const;
 
 export type IconName = keyof typeof PATHS;

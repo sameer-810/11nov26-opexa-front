@@ -26,7 +26,10 @@ export type RegRow = {
   billedValue?: number; unbilledQty?: number; unbilledValue?: number; changeRequest?: string | null; documents?: number;
 };
 export type Regularisation = { boqRevision: number; summary: { excessLines: number; excessValue: number; additionalLines: number; additionalValue: number; unconfirmedAdditional: number; additionalBilled?: number; additionalUnbilled?: number }; rows: RegRow[] };
-export type Revision = { id: string; revisionNo: number; reason: string; status: string; createdAt: string; changes: { action: string; before: Record<string, unknown> | null; after: Record<string, unknown> }[] };
+export type Revision = {
+  id: string; revisionNo: number; reason: string; status: string; createdAt: string; appliedAt?: string | null; changes: { action: string; before: Record<string, unknown> | null; after: Record<string, unknown> }[];
+  requestedBy?: string | null; decision?: { action: 'approved' | 'rejected' | 'sent_back'; by: string | null; at: string; comment: string } | null;
+};
 
 export type CrStatus = 'raised' | 'client_approved' | 'rejected' | 'cancelled' | 'closed';
 export type ChangeRequest = {

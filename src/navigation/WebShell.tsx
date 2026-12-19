@@ -4,7 +4,7 @@ import { notificationApi } from '../modules/notification/api/notificationApi';
 import { ROLE_LABEL } from '../modules/team/types';
 import { colors, glass } from '../shared/designSystem';
 import { useAuth } from '../shared/store/useAuthStore';
-import { lit, Backdrop, GlassCard } from '../shared/ui/Glass';
+import { lit, Backdrop } from '../shared/ui/Glass';
 import { Icon } from '../shared/ui/Icon';
 import { Sidebar, useProjectTitle } from './Sidebar';
 
@@ -30,37 +30,39 @@ export function WebShell({ route, go, projectId, children }: Props) {
   return (
     <View style={styles.root}>
       <Backdrop />
-      <View style={styles.side}><Sidebar route={route} go={go} projectId={projectId} project={project} /></View>
+      <Sidebar route={route} go={go} projectId={projectId} project={project} />
       <View style={styles.main}>
-        <View style={styles.top}>
-          <GlassCard style={styles.pill}>
-            <Icon name="calendar" size={17} color={glass.inkMuted} />
-            <Text style={styles.pillText}>{today}</Text>
-          </GlassCard>
-          {projectId && project ? (
-            <View style={[styles.flex, { alignItems: 'flex-start' }]}><Pressable onPress={() => go('ProjectWorkspace', { id: projectId })} accessibilityRole="link" accessibilityLabel={`Project ${project.name}`} testID="topbar-project">
-              <GlassCard style={styles.pill}>
-                <Icon name="folder" size={17} color={glass.indigo} />
-                <Text style={styles.pillText} numberOfLines={1}>{project.code} · {project.name}</Text>
-              </GlassCard>
-            </Pressable></View>
+        <View style={styles.top} accessibilityRole="header">
+          {projectId ? (
+            <View style={styles.crumbs}>
+              <Pressable onPress={() => go('Projects')} accessibilityRole="link" testID="topbar-all-projects" style={(s) => [styles.crumb, lit(s) && styles.crumbHover]}>
+                <Text style={styles.crumbText}>All Projects</Text>
+              </Pressable>
+              <Icon name="chevronRight" size={14} color={glass.inkMuted} />
+              {project ? (
+                <Pressable onPress={() => go('ProjectWorkspace', { id: projectId })} accessibilityRole="link" accessibilityLabel={`Project ${project.name}`} testID="topbar-project" style={(s) => [styles.crumb, styles.projectCrumb, lit(s) && styles.crumbHover]}>
+                  <Text style={styles.code}>{project.code}</Text>
+                  <Text style={styles.projectName} numberOfLines={1}>{project.name}</Text>
+                </Pressable>
+              ) : null}
+            </View>
           ) : <View style={styles.flex} />}
-          <Pressable onPress={() => go('Notifications')} accessibilityRole="button" accessibilityLabel={`Notifications, ${unread} unread`} testID="topbar-bell">
-            <GlassCard style={styles.bell}>
-              <Icon name="bell" size={20} color={glass.ink} />
-              {unread ? <View style={styles.badge}><Text style={styles.badgeText}>{unread > 99 ? '99+' : unread}</Text></View> : null}
-            </GlassCard>
+          <View style={styles.date}>
+            <Icon name="calendar" size={15} color={glass.inkMuted} />
+            <Text style={styles.dateText}>{today}</Text>
+          </View>
+          <Pressable onPress={() => go('Notifications')} accessibilityRole="button" accessibilityLabel={`Notifications, ${unread} unread`} testID="topbar-bell" style={(s) => [styles.bell, lit(s) && styles.crumbHover]}>
+            <Icon name="bell" size={18} color={glass.ink} />
+            {unread ? <View style={styles.badge}><Text style={styles.badgeText}>{unread > 99 ? '99+' : unread}</Text></View> : null}
           </Pressable>
           <View>
-            <Pressable onPress={() => setMenu((m) => !m)} accessibilityRole="button" accessibilityLabel="Account menu" testID="topbar-user">
-              <GlassCard style={styles.user}>
-                <View style={styles.avatar}><Text style={styles.avatarText}>{initials(user?.name)}</Text></View>
-                <View>
-                  <Text style={styles.userName}>{user?.name}</Text>
-                  <Text style={styles.userRole}>{user ? ROLE_LABEL[user.role] ?? user.role : ''}</Text>
-                </View>
-                <Icon name="chevronDown" size={16} color={glass.inkMuted} />
-              </GlassCard>
+            <Pressable onPress={() => setMenu((m) => !m)} accessibilityRole="button" accessibilityLabel="Account menu" testID="topbar-user" style={(s) => [styles.user, lit(s) && styles.crumbHover]}>
+              <View style={styles.avatar}><Text style={styles.avatarText}>{initials(user?.name)}</Text></View>
+              <View style={styles.who}>
+                <Text style={styles.userName} numberOfLines={1}>{user?.name}</Text>
+                <Text style={styles.userRole} numberOfLines={1}>{user ? ROLE_LABEL[user.role] ?? user.role : ''}</Text>
+              </View>
+              <Icon name="chevronDown" size={14} color={glass.inkMuted} />
             </Pressable>
             {menu ? (
               <View style={styles.menu}>
@@ -83,21 +85,29 @@ export function WebShell({ route, go, projectId, children }: Props) {
 const styles = StyleSheet.create({
   root: { flex: 1, flexDirection: 'row' },
   flex: { flex: 1 },
-  side: { padding: 16, paddingRight: 0, alignSelf: 'stretch' }, // full window height; the menu scrolls inside
-  main: { flex: 1 },
-  top: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 24, paddingTop: 16, zIndex: 10 },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: 16, borderRadius: 14 },
-  pillText: { fontSize: 14, color: glass.inkMuted },
-  bell: { width: 46, height: 46, padding: 0, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  badge: { position: 'absolute', top: 6, right: 6, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: glass.violet, alignItems: 'center', justifyContent: 'center' },
+  main: { flex: 1, minWidth: 0 },
+  // One bar of fixed height: where you are on the left, date, alerts and account on the right.
+  top: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 56, paddingHorizontal: 20, borderBottomWidth: 1, borderColor: glass.line, backgroundColor: '#FFFFFF', zIndex: 10 },
+  crumbs: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  crumb: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 36, paddingHorizontal: 10, borderRadius: 8 },
+  crumbHover: { backgroundColor: colors.surfaceAlt },
+  crumbText: { fontSize: 13.5, fontWeight: '600', color: glass.inkMuted },
+  projectCrumb: { flexShrink: 1, minWidth: 0 },
+  code: { fontSize: 12, fontWeight: '800', color: colors.primary, backgroundColor: colors.primarySoft, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, letterSpacing: 0.4 },
+  projectName: { flexShrink: 1, fontSize: 15, fontWeight: '700', color: glass.ink },
+  date: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8 },
+  dateText: { fontSize: 13, color: glass.inkMuted },
+  bell: { width: 36, height: 36, borderRadius: 8, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: glass.line },
+  badge: { position: 'absolute', top: -5, right: -5, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: colors.danger, alignItems: 'center', justifyContent: 'center' },
   badgeText: { color: '#fff', fontSize: 10, fontWeight: '800' },
-  user: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 14 },
-  avatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: glass.indigo, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: '#fff', fontWeight: '800', fontSize: 13 },
-  userName: { fontSize: 14, fontWeight: '700', color: glass.ink },
-  userRole: { fontSize: 12, color: glass.inkMuted },
-  menu: { position: 'absolute', top: 56, right: 0, width: 200, backgroundColor: colors.surface, borderRadius: 8, padding: 6, borderWidth: 1, borderColor: colors.border, boxShadow: '0px 8px 20px rgba(17,24,39,0.08)' },
-  menuItem: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: 10 },
+  user: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 40, paddingHorizontal: 8, borderRadius: 8 },
+  avatar: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.primaryDark, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { color: '#fff', fontWeight: '800', fontSize: 12 },
+  who: { maxWidth: 160 },
+  userName: { fontSize: 13.5, fontWeight: '700', color: glass.ink },
+  userRole: { fontSize: 11.5, color: glass.inkMuted },
+  menu: { position: 'absolute', top: 46, right: 0, width: 200, backgroundColor: colors.surface, borderRadius: 8, padding: 6, borderWidth: 1, borderColor: colors.border, boxShadow: '0px 8px 20px rgba(17,24,39,0.08)' },
+  menuItem: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: 6 },
   menuHover: { backgroundColor: colors.surfaceAlt },
   menuText: { fontSize: 14, color: glass.ink, fontWeight: '600' },
 });

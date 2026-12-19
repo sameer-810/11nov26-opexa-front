@@ -13,6 +13,7 @@ import { TextField } from '../../shared/ui/TextField';
 import { useAuth } from '../../shared/store/useAuthStore';
 import { can, canEditBoq, PERMS } from '../../shared/permissions';
 import { s, useAction, useData } from '../inventory/ui';
+import { AdditionalWorkForm } from './AdditionalWorkForm';
 import { BoqProfitTab } from './BoqProfitTab';
 import { ChangeRequestsTab } from './ChangeRequestsTab';
 import { ExtraMaterialsTab } from './ExtraMaterialsTab';
@@ -83,14 +84,11 @@ function EstimateTab({ id, editable }: { id: string; editable: boolean }) {
 function BoqChanges({ id }: { id: string }) {
   const { user } = useAuth();
   const fetcher = useCallback(async () => ({ reg: await projectFinanceApi.regularisation(id), revs: await projectFinanceApi.revisions(id), est: await projectFinanceApi.estimate(id), crs: await projectFinanceApi.changeRequests(id) }), [id]);
-  const [crId, setCrId] = useState('');
   const { data, error, reload } = useData(fetcher);
   const { busy, problem, run } = useAction(() => void reload());
-  const [w, setW] = useState({ serialNo: '', description: '', unit: '', quantity: '', rate: '', reason: '' });
   const [refs, setRefs] = useState<Record<string, string>>({});
   if (error) return <ErrorState message={error} onRetry={reload} />;
   if (!data) return null;
-  const set = (k: keyof typeof w) => (t: string) => setW((x) => ({ ...x, [k]: t }));
   return (
     <View style={s.list} testID="pf-boq">
       {problem ? <ErrorBanner message={problem} /> : null}
@@ -111,19 +109,7 @@ function BoqChanges({ id }: { id: string }) {
           ) : null}
         </View>
       ))}
-      <View style={s.form}>
-        <Text style={s.title}>Record additional (non-tendered) work</Text>
-        <View style={s.row}>
-          <View style={s.cell}><TextField label="S.No" value={w.serialNo} onChangeText={set('serialNo')} testID="aw-serial" /></View>
-          <View style={s.cell}><TextField label="Description" value={w.description} onChangeText={set('description')} testID="aw-desc" /></View>
-          <View style={s.cell}><TextField label="Unit" value={w.unit} onChangeText={set('unit')} /></View>
-          <View style={s.cell}><TextField label="Quantity" value={w.quantity} onChangeText={set('quantity')} keyboardType="decimal-pad" /></View>
-          <View style={s.cell}><TextField label="Rate ₹" value={w.rate} onChangeText={set('rate')} keyboardType="decimal-pad" /></View>
-        </View>
-        <TextField label="Why (client instruction)" value={w.reason} onChangeText={set('reason')} />
-        {data.crs.some((c) => c.status === 'raised' || c.status === 'client_approved') ? <ChoiceChips label="Change request" options={[{ value: '', label: 'None' }, ...data.crs.filter((c) => c.status === 'raised' || c.status === 'client_approved').map((c) => ({ value: c.id, label: c.number }))]} value={crId} onChange={setCrId} testID="aw-cr" /> : null}
-        <Button title="Add to register" onPress={() => run('aw', async () => { await projectFinanceApi.addWork(id, { ...w, quantity: parseNumber(w.quantity) ?? 0, rate: parseNumber(w.rate) ?? 0, ...(crId ? { changeRequestId: crId } : {}) }); setW({ serialNo: '', description: '', unit: '', quantity: '', rate: '', reason: '' }); })} loading={busy === 'aw'} testID="aw-save" />
-      </View>
+      <AdditionalWorkForm projectId={id} showRate changeRequests={data.crs.filter((c) => c.status === 'raised' || c.status === 'client_approved')} onDone={() => void reload()} />
       <Text style={s.title}>BOQ revisions</Text>
       {data.revs.map((r) => <Text key={r.id} style={s.muted}>Rev {r.revisionNo} · {r.status.replace('_', ' ')} · {r.reason} · {r.changes.length} change(s)</Text>)}
     </View>

@@ -21,10 +21,13 @@ export type ApprovalLine = {
 };
 // Per-line decision on a material request: approve (possibly less) or reject with a reason.
 export type LineDecision = { lineId: string; qtyApproved?: number; reject?: boolean; rejectReason?: string };
+export type BoqChangeSide = { serialNo: string; description: string; unit: string; quantity: number; rate?: number };
 export type ApprovalDetail = PendingApproval & {
   history: HistoryEntry[];
   details: null | {
-    kind: 'requisition' | 'supplier_selection' | 'po_revision' | 'expense' | 'over_receipt' | 'supplier_payment' | 'early_billing' | 'credit_note' | 'local_purchase' | 'closure_exception' | 'boq_variation' | 'attendance_correction';
+    kind: 'requisition' | 'supplier_selection' | 'po_revision' | 'expense' | 'over_receipt' | 'supplier_payment' | 'early_billing' | 'credit_note' | 'local_purchase' | 'closure_exception' | 'boq_variation' | 'attendance_correction' | 'boq_revision' | 'additional_work';
+    // Tender BOQ revision / additional work: each line as approved and as asked for (rate only for those who may see it).
+    revisionNo?: number; clientApprovalRef?: string; boqChanges?: { action: string; before: BoqChangeSide | null; after: BoqChangeSide | null }[];
     // Attendance correction (P6): the times asked for against what was recorded.
     user?: { id: string; name?: string }; original?: { checkIn: string; checkOut: string | null } | null; proposed?: { checkIn: string; checkOut: string; place: string | null };
     expenseId?: string; number?: string | null; amount?: number; category?: string; date?: string; billNo?: string;

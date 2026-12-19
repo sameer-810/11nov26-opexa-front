@@ -31,6 +31,23 @@ export function ApprovalDetails({ d, onOpenLp }: { d: ApprovalDetail['details'];
       </View>
     );
   }
+  if (d.kind === 'boq_revision' || d.kind === 'additional_work') {
+    return (
+      <View style={styles.gap} testID="approval-boq-change">
+        <Text style={styles.text}>{d.projectCode} {d.projectName} · {d.kind === 'boq_revision' ? `Tender BOQ revision ${d.revisionNo}` : 'Additional (non-tendered) work'}</Text>
+        <Text style={styles.text}>Why: {d.reason || '—'}{d.clientApprovalRef ? ` · client reference ${d.clientApprovalRef}` : ''}</Text>
+        {d.boqChanges?.map((c, i) => {
+          const a = c.after;
+          if (!a) return null;
+          const qty = c.before && c.before.quantity !== a.quantity ? `quantity ${formatNumber(c.before.quantity)} → ${formatNumber(a.quantity)} ${a.unit}` : `quantity ${formatNumber(a.quantity)} ${a.unit}`;
+          const rate = a.rate === undefined ? '' : c.before && c.before.rate !== a.rate ? ` · rate ${formatMoney(c.before.rate ?? 0)} → ${formatMoney(a.rate)}` : ` · rate ${formatMoney(a.rate)}`;
+          const value = a.rate === undefined ? '' : ` · value ${c.before ? `${formatMoney(c.before.quantity * (c.before.rate ?? 0))} → ` : ''}${formatMoney(a.quantity * a.rate)}`;
+          return <Text key={i} style={styles.text}>• {c.before ? 'Change' : 'New line'} S.No {a.serialNo} {a.description}: {qty}{rate}{value}</Text>;
+        })}
+        <Text style={styles.text}>The approved BOQ and the contract value stay as they are until this is approved.</Text>
+      </View>
+    );
+  }
   if (d.kind === 'local_purchase') { const lp = d as unknown as LocalPurchase; return <LocalPurchaseApprovalDetails d={lp} onOpen={() => onOpenLp?.(lp.id)} />; }
   if (d.kind === 'supplier_selection') return <View style={styles.gap}><Text style={styles.text}>Why: {d.justification}</Text>{d.allocations?.map((a, i) => <Text key={i} style={styles.text}>S.No {a.serialNo} {a.description}: {formatNumber(a.qty)} {a.unit} from {a.vendorName} @ {formatMoney(a.rate)} = {formatMoney(a.amount)}{a.lowest ? '' : ' (not the lowest)'}</Text>)}</View>;
   if (d.kind === 'expense') return (
