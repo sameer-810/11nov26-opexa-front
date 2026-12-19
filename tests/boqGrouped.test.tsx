@@ -1,5 +1,5 @@
 import * as RN from 'react-native';
-import { render, screen, within } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { BoqGroupedTable } from '../src/modules/project/components/BoqGroupedTable';
 import { VariationCard } from '../src/modules/variation/components/VariationCard';
 import type { BoqSummary, BoqViewLine } from '../src/modules/project/types';
@@ -42,6 +42,20 @@ test('wide screen: three column groups in the client order, minus variation show
   expect(screen.getByTestId('boq-sum-revised')).toHaveTextContent(/Revised BOQ Total\s*21\s*₹\s?6,13,500/);
   expect(screen.getByTestId('boq-sum-variation')).toHaveTextContent(/\+1/);
   expect(screen.getByTestId('boq-sum-remaining')).toHaveTextContent(/Remaining\s*4/);
+});
+
+test('wide screen: the edited row takes inputs in place; total follows qty × rate; save sends the line, Escape cancels', async () => {
+  size(1366);
+  const onSave = jest.fn(async () => {});
+  const onCancel = jest.fn();
+  await render(<BoqGroupedTable lines={lines} summary={summary} inline={{ editingId: 'a', onStart: jest.fn(), onSave, onCancel, onDelete: jest.fn() }} />);
+  expect(screen.getByTestId('inline-quantity').props.value).toBe('10');
+  await fireEvent.changeText(screen.getByTestId('inline-quantity'), '5');
+  await waitFor(() => expect(screen.getByTestId('boqg-edit-1')).toHaveTextContent(/2,50,000/));
+  await fireEvent.press(screen.getByTestId('inline-save'));
+  await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }), expect.objectContaining({ serialNo: '1', quantity: 5, rate: 50000 })));
+  await fireEvent(screen.getByTestId('inline-quantity'), 'keyPress', { nativeEvent: { key: 'Escape' } });
+  expect(onCancel).toHaveBeenCalled();
 });
 
 test('without rates (engineer): no price or total columns; phone gets one card per line with the three groups', async () => {

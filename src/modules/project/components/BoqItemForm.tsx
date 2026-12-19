@@ -5,10 +5,11 @@ import { formatMoney, formatNumber, parseNumber } from '../../../shared/format';
 import { Button } from '../../../shared/ui/Button';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { colors, radius, spacing } from '../../../shared/designSystem';
-import { validateItemForm, type ItemErrors, type ItemForm } from '../project.validation';
+import type { ItemForm } from '../project.validation';
 import { BOQ_UNITS, LINE_APPROVAL_LABEL, type BoqFormat, type BoqItemInput } from '../types';
 import type { BoqLine } from './BoqTable';
 import { BoqLineHistory } from './BoqLineHistory';
+import { useBoqItemDraft } from './useBoqItemDraft';
 
 type Props = {
   initial?: BoqLine;
@@ -21,22 +22,7 @@ type Props = {
 };
 
 export function BoqItemForm({ initial, format = 'sitc', suggestedSerial, onSave, onCancel, onDelete, onDuplicate }: Props) {
-  const split = format === 'supply_installation';
-  const [form, setForm] = useState<ItemForm>({
-    serialNo: initial?.serialNo ?? suggestedSerial ?? '',
-    itemCode: initial?.itemCode ?? '',
-    description: initial?.description ?? '',
-    unit: initial?.unit ?? '',
-    quantity: initial ? String(initial.quantity) : '',
-    rate: initial?.rate != null ? String(initial.rate) : '',
-    supplyRate: initial?.supplyRate != null ? String(initial.supplyRate) : '',
-    installationRate: initial?.installationRate != null ? String(initial.installationRate) : '',
-    remarks: initial?.remarks ?? '',
-    specification: initial?.specification ?? '',
-  });
-  const [errors, setErrors] = useState<ItemErrors>({});
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState<'' | 'save' | 'delete'>('');
+  const { form, set, errors, error, setError, busy, setBusy, save, split } = useBoqItemDraft({ initial, format, suggestedSerial, onSave });
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [unitOpen, setUnitOpen] = useState(false);
   // Where the Unit cell sits (inside the sideways-scrolling table), so its list opens right under it.
@@ -44,44 +30,6 @@ export function BoqItemForm({ initial, format = 'sitc', suggestedSerial, onSave,
   const [rowY, setRowY] = useState(0);
   const [scrollX, setScrollX] = useState(0);
   const [historyOpen, setHistoryOpen] = useState(false);
-
-  const set = (k: keyof ItemForm) => (v: string) => {
-    setForm((f) => ({ ...f, [k]: v }));
-    setErrors((e) => ({ ...e, [k]: undefined }));
-  };
-
-  const save = async () => {
-    setError('');
-    const found = validateItemForm(form);
-    setErrors(found);
-    if (Object.keys(found).length) return;
-    setBusy('save');
-    try {
-      await onSave({
-        serialNo: form.serialNo.trim(),
-        itemCode: form.itemCode.trim(),
-        specification: form.specification.trim(),
-        description: form.description.trim(),
-        unit: form.unit.trim(),
-        quantity: parseNumber(form.quantity) ?? 0,
-        // Q18: split projects send supply + installation; the server keeps rate = their sum.
-        ...(split
-          ? { supplyRate: parseNumber(form.supplyRate) ?? 0, installationRate: parseNumber(form.installationRate) ?? 0 }
-          : { rate: parseNumber(form.rate) ?? 0 }),
-        remarks: form.remarks.trim(),
-      });
-    } catch (e) {
-      if (e instanceof ApiError) {
-        const fe: ItemErrors = {};
-        e.details.forEach((d) => {
-          fe[d.field as keyof ItemForm] = d.message;
-        });
-        setErrors(fe);
-        setError(e.message);
-      } else setError('Something went wrong');
-      setBusy('');
-    }
-  };
 
   const remove = async () => {
     if (!onDelete) return;
