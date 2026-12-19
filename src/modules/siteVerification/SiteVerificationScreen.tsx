@@ -13,7 +13,6 @@ import { StatusChip } from '../../shared/ui/StatusChip';
 import { TextField } from '../../shared/ui/TextField';
 import { colors } from '../../shared/designSystem';
 import { projectApi } from '../project/api/projectApi';
-import { SitePicker } from '../project/components/SitePicker';
 import { AttachmentList, pickAttachment } from '../requisition/components/Attachments';
 import { errText, s, useData } from '../inventory/ui';
 import { OUTCOME_LABEL, siteVerificationApi, type VerificationOutcome } from './siteVerificationApi';
@@ -29,7 +28,6 @@ export function SiteVerificationScreen({ navigation, route }: Props) {
     return { project, items, rows };
   }, [id]);
   const { data, error, reload } = useData(fetcher);
-  const [siteId, setSiteId] = useState('');
   const [itemId, setItemId] = useState('');
   const [outcome, setOutcome] = useState<VerificationOutcome>('matches');
   const [actual, setActual] = useState('');
@@ -49,12 +47,12 @@ export function SiteVerificationScreen({ navigation, route }: Props) {
   if (!data) return <AppScreen title="Site verification" onBack={back}><ActivityIndicator /></AppScreen>;
 
   const extra = outcome === 'extra_material';
-  const ready = Boolean(siteId) && (extra ? matDesc.trim().length > 1 && matUnit.trim() && parseNumber(matQty) : Boolean(itemId) && (outcome === 'changed' ? parseNumber(changedQty) && parseNumber(newRate) !== null : outcome === 'matches' || parseNumber(actual) !== null));
+  const ready = (extra ? matDesc.trim().length > 1 && matUnit.trim() && parseNumber(matQty) : Boolean(itemId) && (outcome === 'changed' ? parseNumber(changedQty) && parseNumber(newRate) !== null : outcome === 'matches' || parseNumber(actual) !== null));
   const save = async () => {
     setBusy('save'); setProblem(''); setMessage('');
     try {
       const v = await siteVerificationApi.create(id, {
-        siteId, outcome, specDifference: diff.trim(), reason: reason.trim(), siteRemarks: remarks.trim(),
+        outcome, specDifference: diff.trim(), reason: reason.trim(), siteRemarks: remarks.trim(),
         ...(extra ? { extraMaterial: { description: matDesc.trim(), unit: matUnit.trim(), qty: parseNumber(matQty) ?? 0 } } : { workOrderItemId: itemId }),
         ...(outcome === 'additional' || outcome === 'reduced' ? { actualQty: parseNumber(actual) ?? 0 } : {}),
         ...(outcome === 'changed' ? { changedQty: parseNumber(changedQty) ?? 0, revisedRate: parseNumber(newRate) ?? 0 } : {}),
@@ -72,7 +70,6 @@ export function SiteVerificationScreen({ navigation, route }: Props) {
       {problem ? <ErrorBanner message={problem} testID="sv-error" /> : null}
       {message ? <Text style={{ color: colors.success, fontWeight: '600' }} testID="sv-message">{message}</Text> : null}
       <View style={s.form} testID="sv-form">
-        <SitePicker projectId={id} value={siteId} onChange={setSiteId} label="Site" testID="sv-site" />
         <ChoiceChips label="What did you find?" options={OUTCOMES} value={outcome} onChange={(v) => setOutcome(v as VerificationOutcome)} testID="sv-outcome" />
         {extra ? (<>
           <TextField label="Material" value={matDesc} onChangeText={setMatDesc} testID="sv-mat-desc" />
@@ -99,7 +96,7 @@ export function SiteVerificationScreen({ navigation, route }: Props) {
           <View style={s.row}>
             <Text style={s.number}>{v.number}</Text>
             <StatusChip label={OUTCOME_LABEL[v.outcome]} tone={v.outcome === 'matches' ? 'success' : 'warning'} />
-            <Text style={s.title}>{v.siteName}{v.serialNo ? ` · S.No ${v.serialNo}` : ''}</Text>
+            <Text style={s.title}>{v.number}{v.serialNo ? ` · S.No ${v.serialNo}` : ''}</Text>
           </View>
           <Text style={s.muted}>
             {v.extraMaterial ? `${v.extraMaterial.description}: ${formatNumber(v.extraMaterial.qty)} ${v.extraMaterial.unit}` : `${v.boqNumber} · ${v.description} · BOQ ${formatNumber(v.originalQty)} · approved ${formatNumber(v.approvedQty)}${v.actualQty != null ? ` · site ${formatNumber(v.actualQty)}` : ''} ${v.unit}`}

@@ -8,12 +8,11 @@ import type { BoqView, Project } from '../src/modules/project/types';
 
 const me: { id: string; role: string; permissions: string[] } = { id: 'eng', role: 'engineer', permissions: ['requisition.create'] };
 jest.mock('../src/shared/store/useAuthStore', () => ({ useAuth: () => ({ user: me }) }));
-jest.mock('../src/modules/project/components/SitePicker', () => ({ SitePicker: () => null }));
 afterEach(() => jest.restoreAllMocks());
 
 const line = { id: 'w2', serialNo: '2', description: 'Split AC 2 TR', unit: 'Nos', quantity: 10, rate: 52000, originalQty: 10, boqApprovedQty: 10, variationQty: 0, pendingVariationQty: 0, allowedQty: 10, executedQty: 9, approvedQty: 0, billedQty: 0, overBoq: false, overBoqQty: 0 };
 const variation = (over: Partial<Variation> = {}): Variation => ({
-  id: 'v1', number: 'VAR-0001', projectId: 'p1', siteId: null, workOrderItemId: 'w2', serialNo: '2', description: 'Split AC 2 TR', unit: 'Nos', extraQty: 1, boqQty: 10, approvedBefore: 0,
+  id: 'v1', number: 'VAR-0001', projectId: 'p1', workOrderItemId: 'w2', serialNo: '2', description: 'Split AC 2 TR', unit: 'Nos', extraQty: 1, boqQty: 10, approvedBefore: 0,
   reason: 'Server room needs one more unit', status: 'pending_approval', requisition: null, requestedBy: { id: 'eng', name: 'Salman' }, approvedBy: null, approvedAt: null, decisionNote: '', createdAt: '2026-11-30',
   history: [{ action: 'requested', by: { id: 'eng', name: 'Salman' }, at: '2026-11-30T10:00:00Z', from: '', to: 'pending_approval', note: 'Server room needs one more unit' }], ...over,
 });
@@ -37,7 +36,7 @@ test('BOQ variations: four separate quantities; an engineer asks for one more ma
   await fireEvent.changeText(screen.getByTestId('variation-qty'), '1');
   await fireEvent.changeText(screen.getByTestId('variation-reason'), 'Server room needs one more unit');
   await fireEvent.press(screen.getByTestId('variation-save'));
-  await waitFor(() => expect(create).toHaveBeenCalledWith('p1', { workOrderItemId: 'w2', extraQty: 1, reason: 'Server room needs one more unit', siteId: null }));
+  await waitFor(() => expect(create).toHaveBeenCalledWith('p1', { workOrderItemId: 'w2', extraQty: 1, reason: 'Server room needs one more unit' }));
   expect(await screen.findByTestId('variation-message')).toHaveTextContent(/VAR-0001 sent for approval.*counts only once approved/);
 });
 

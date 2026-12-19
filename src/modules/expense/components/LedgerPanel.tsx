@@ -15,7 +15,7 @@ import { s, useAction, useData } from '../../inventory/ui';
 import { canEnterVouchers, ENTRY_LABEL, expenseApi, STATUS_LABEL, type EntryInput, type EntryType, type ExpenseCategory, type LedgerLine, type PaymentMode } from '../expenseApi';
 
 type Option = { value: string; label: string };
-type Props = { scope: string; siteId?: string; projects: Option[]; cats: ExpenseCategory[]; adding: boolean; onAdding: (open: boolean) => void };
+type Props = { scope: string; projects: Option[]; cats: ExpenseCategory[]; adding: boolean; onAdding: (open: boolean) => void };
 export const OFFICE = 'office';
 export const ALL_PROJECTS = 'projects';
 const MODES: PaymentMode[] = ['cash', 'bank', 'upi'];
@@ -24,7 +24,7 @@ const blank = { entryType: 'expense' as EntryInput['entryType'], date: todayLoca
 
 // Dr / Cr voucher ledger of the office, one project (optionally one site) or all projects, with a running balance,
 // the accounts' paid-entry form and allocation of a general voucher to a project. Credits never count as project cost.
-export function LedgerPanel({ scope, siteId, projects, cats, adding, onAdding }: Props) {
+export function LedgerPanel({ scope, projects, cats, adding, onAdding }: Props) {
   const { user } = useAuth();
   const mayEnter = canEnterVouchers(user);
   const office = scope === OFFICE;
@@ -32,7 +32,7 @@ export function LedgerPanel({ scope, siteId, projects, cats, adding, onAdding }:
   const [applied, setApplied] = useState(f);
   const [entry, setEntry] = useState(blank);
   const [alloc, setAlloc] = useState<{ row: LedgerLine; projectId: string; amount: string } | null>(null);
-  const filters = useCallback(() => ({ scope, siteId: siteId || undefined, from: applied.from || undefined, to: applied.to || undefined, q: applied.q.trim() || undefined, entryType: (applied.entryType || undefined) as EntryType | undefined }), [scope, siteId, applied]);
+  const filters = useCallback(() => ({ scope, from: applied.from || undefined, to: applied.to || undefined, q: applied.q.trim() || undefined, entryType: (applied.entryType || undefined) as EntryType | undefined }), [scope, applied]);
   const fetcher = useCallback(() => expenseApi.ledger(filters()), [filters]);
   const { data, error, reload } = useData(fetcher);
   const { busy, problem, run, setProblem } = useAction(() => { reload(); onAdding(false); setEntry(blank); setAlloc(null); });
@@ -43,7 +43,7 @@ export function LedgerPanel({ scope, siteId, projects, cats, adding, onAdding }:
   const save = () => {
     const amount = parseNumber(entry.amount);
     if (!amount || amount <= 0) return setProblem('Enter the amount');
-    void run('save', () => expenseApi.addEntry({ entryType: entry.entryType, date: entry.date, amount, categoryId: entry.categoryId || undefined, payee: entry.payee.trim(), note: entry.note.trim() || undefined, billNo: entry.billNo.trim() || undefined, projectId: office ? null : scope, siteId: office ? null : siteId || null, mode: entry.mode, reference: entry.reference.trim() || undefined }));
+    void run('save', () => expenseApi.addEntry({ entryType: entry.entryType, date: entry.date, amount, categoryId: entry.categoryId || undefined, payee: entry.payee.trim(), note: entry.note.trim() || undefined, billNo: entry.billNo.trim() || undefined, projectId: office ? null : scope,  mode: entry.mode, reference: entry.reference.trim() || undefined }));
   };
   const allocate = () => {
     if (!alloc) return;
@@ -129,7 +129,7 @@ export function LedgerPanel({ scope, siteId, projects, cats, adding, onAdding }:
                       {mayEnter && office && r.entryType === 'expense' && r.paymentStatus === 'paid' ? <Text style={link} onPress={() => setAlloc({ row: r, projectId: '', amount: '' })} testID={`vl-allocate-${r.number ?? r.id}`}>  Allocate to project</Text> : null}
                     </Text>
                   </View>
-                  {showProject ? <Text style={[cell, w.proj]}>{[r.projectCode, r.siteName].filter(Boolean).join(' · ') || '—'}</Text> : null}
+                  {showProject ? <Text style={[cell, w.proj]}>{r.projectCode || '—'}</Text> : null}
                   <Text style={[cell, w.payee]}>{r.payee || '—'}</Text>
                   <Text style={[cell, w.amt, right]}>{r.dr != null ? formatMoney(r.dr) : ''}</Text>
                   <Text style={[cell, w.amt, right]}>{r.cr != null ? formatMoney(r.cr) : ''}</Text>

@@ -4,10 +4,8 @@ import type { User } from '../src/modules/auth/types';
 import { ProjectVoucherStart } from '../src/modules/expense/components/ProjectVoucherStart';
 import { ProjectCostingTab } from '../src/modules/costing/ProjectCostingTab';
 
-const mockSites = jest.fn();
 jest.mock('../src/modules/project/api/projectApi', () => ({ projectApi: {
   list: async () => [{ id: 'p7', code: 'P-007', name: 'ABC Mall', clientName: 'ABC', status: 'active', siteAddress: 'Andheri', clientPoNumber: 'PO-9', projectManager: { id: 'm', name: 'Ravi' } }, { id: 'p8', code: 'P-008', name: 'Closed', clientName: 'X', status: 'closed' }],
-  sites: (id: string) => mockSites(id),
 } }));
 const mockRow = (id: string, source: string, category: string, amount: number, extra = {}) => ({ id, source, sourceId: null, date: null, serialNo: '', description: id, category, qty: null, unit: '', rate: null, amount, reference: '', status: 'approved', counted: true, ...extra });
 jest.mock('../src/modules/costing/costingApi', () => ({
@@ -37,19 +35,15 @@ test('one Finance and one HR & Payroll entry; Local purchases only inside Vouche
   expect(NAV_ITEMS.find((i) => i.route === 'Vouchers')?.also).toEqual(expect.arrayContaining(['AllLocalPurchases', 'LocalPurchaseDetail']));
 });
 
-test('create project voucher: project first, then only that project\'s sites, then its details', async () => {
-  mockSites.mockImplementation(async (id: string) => (id === 'p7' ? [{ id: 's1', projectId: 'p7', code: 'S1', name: 'Main site', address: 'Andheri E', isMain: true, isActive: true }, { id: 's2', projectId: 'p7', code: 'S2', name: 'Tower B', address: 'Andheri W', isMain: false, isActive: true }] : []));
+test('create project voucher: project first, then its details (one project = one site)', async () => {
   const onContinue = jest.fn();
   await render(<ProjectVoucherStart onContinue={onContinue} onCancel={jest.fn()} />);
   await screen.findByTestId('pv-project-p7');
   expect(screen.queryByTestId('pv-project-p8')).toBeNull(); // closed projects are not offered
-  expect(screen.queryByTestId('pv-site-s1')).toBeNull();
   await fireEvent.press(screen.getByTestId('pv-project-p7'));
-  await fireEvent.press(await screen.findByTestId('pv-site-s2'));
-  expect(mockSites).toHaveBeenCalledWith('p7');
-  expect(screen.getByTestId('pv-details')).toHaveTextContent(/P-007 · ABC Mall.*Client: ABC.*Tower B.*Andheri W.*PO-9.*Ravi/);
+  expect(screen.getByTestId('pv-details')).toHaveTextContent(/P-007 · ABC Mall.*Client: ABC.*Site address: Andheri.*PO-9.*Ravi/);
   await fireEvent.press(screen.getByTestId('pv-continue'));
-  expect(onContinue).toHaveBeenCalledWith({ projectId: 'p7', siteId: 's2' });
+  expect(onContinue).toHaveBeenCalledWith({ projectId: 'p7' });
 });
 
 test('project costing: estimated, committed and actual apart; each row in its costing column', async () => {

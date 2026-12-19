@@ -52,7 +52,7 @@ export function ProjectQuickLinks({ navigation, user, projectId: id, canRequest 
     {
       title: 'Project',
       links: [
-        { title: 'Sites', testID: 'project-sites', go: () => navigation.navigate('ProjectSites', { id }) },
+        { title: 'Site', testID: 'project-sites', go: () => navigation.navigate('SiteDetail', { projectId: id }) },
         { title: 'Documents', testID: 'project-documents', go: () => navigation.navigate('ProjectDocuments', { id }) },
         { title: 'Activity', testID: 'project-activity', go: () => navigation.navigate('ProjectActivity', { id }) },
         { title: 'Manage project team', testID: 'manage-team', go: () => navigation.navigate('ProjectTeam', { id }), show: can(user, PERMS.PROJECT_MANAGE) },

@@ -19,22 +19,21 @@ import { pickReceiptPhoto, ReceiptError } from '../receipts';
 import { useIsSimple } from '../../../shared/uiMode';
 import { BigButton, Field } from '../../../shared/ui/simple';
 import { dateIn } from '../../requisition/simple/simpleLines';
-import { SitePicker } from '../../project/components/SitePicker';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'NewExpense' | 'ExpenseForm'>;
-type Form = { categoryId: string; amount: string; date: string; projectId: string; siteId: string; note: string; billNo: string };
+type Form = { categoryId: string; amount: string; date: string; projectId: string; note: string; billNo: string };
 const OFFICE = 'office';
 const EDITABLE = ['draft', 'sent_back'];
 
 // New expense voucher, a draft / sent-back voucher to edit and (re)submit, or any voucher to read (Q12).
 export function ExpenseFormScreen({ navigation, route }: Props) {
-  const params = route.params as { id?: string; projectId?: string; siteId?: string } | undefined;
+  const params = route.params as { id?: string; projectId?: string } | undefined;
   const id = params?.id;
   const simple = useIsSimple();
   const [voucher, setVoucher] = useState<Expense | null>(null);
   const [cats, setCats] = useState<ExpenseCategory[] | null>(null);
   const [projects, setProjects] = useState<{ id: string; code: string; name: string }[]>([]);
-  const [form, setForm] = useState<Form>({ categoryId: '', amount: '', date: todayLocal(), projectId: params?.projectId ?? OFFICE, siteId: params?.siteId ?? '', note: '', billNo: '' });
+  const [form, setForm] = useState<Form>({ categoryId: '', amount: '', date: todayLocal(), projectId: params?.projectId ?? OFFICE, note: '', billNo: '' });
   const [picked, setPicked] = useState<PickedFile[]>([]);
   const [error, setError] = useState('');
   const [loadError, setLoadError] = useState('');
@@ -47,7 +46,7 @@ export function ExpenseFormScreen({ navigation, route }: Props) {
       setCats(c); setProjects(p);
       if (v) {
         setVoucher(v);
-        setForm({ categoryId: v.categoryId ?? '', amount: String(v.amount), date: v.date, projectId: v.projectId ?? OFFICE, siteId: v.siteId ?? '', note: v.note, billNo: v.billNo });
+        setForm({ categoryId: v.categoryId ?? '', amount: String(v.amount), date: v.date, projectId: v.projectId ?? OFFICE, note: v.note, billNo: v.billNo });
       }
     } catch (e) { setLoadError(errText(e)); }
   }, [id]);
@@ -69,7 +68,7 @@ export function ExpenseFormScreen({ navigation, route }: Props) {
     if (andSubmit && category?.receiptRequired && !(voucher?.attachments.length ?? 0) && !picked.length) return setError('Attach the receipt (photo or PDF)');
     setError(''); setBusy(andSubmit ? 'submit' : 'save');
     try {
-      const body = { categoryId: form.categoryId, amount, date: form.date, projectId: form.projectId === OFFICE ? null : form.projectId, siteId: form.projectId === OFFICE ? null : form.siteId || null, note: form.note.trim(), billNo: form.billNo.trim() || undefined };
+      const body = { categoryId: form.categoryId, amount, date: form.date, projectId: form.projectId === OFFICE ? null : form.projectId, note: form.note.trim(), billNo: form.billNo.trim() || undefined };
       let v = voucher ? await expenseApi.update(voucher.id, body) : await expenseApi.create(body);
       setVoucher(v);
       for (const f of picked) v = await expenseApi.addAttachment(v.id, f);
@@ -123,8 +122,7 @@ export function ExpenseFormScreen({ navigation, route }: Props) {
             <View style={s.cell}><TextField label="Bill no. (optional)" value={form.billNo} onChangeText={set('billNo')} maxLength={60} testID="exp-bill" /></View>
           </View>
           )}
-          <ChoiceChips label="For" value={form.projectId} onChange={(v) => setForm((f) => ({ ...f, projectId: v, siteId: '' }))} options={[{ value: OFFICE, label: 'Office (no project)' }, ...projects.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }))]} testID="exp-project" />
-          {form.projectId !== OFFICE ? <SitePicker projectId={form.projectId} value={form.siteId} onChange={set('siteId')} testID="exp-site" /> : null}
+          <ChoiceChips label="For" value={form.projectId} onChange={(v) => setForm((f) => ({ ...f, projectId: v }))} options={[{ value: OFFICE, label: 'Office (no project)' }, ...projects.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }))]} testID="exp-project" />
           <TextField label={simple ? 'What was it for?' : 'Description'} value={form.note} onChangeText={set('note')} maxLength={500} testID="exp-note" />
           <AttachmentPicker picked={picked} onPick={setPicked} existing={voucher?.attachments ?? []} onRemoveExisting={(a) => void removeExisting(a.id)} />
           {simple ? (
@@ -157,7 +155,7 @@ export function ExpenseFormScreen({ navigation, route }: Props) {
       ) : voucher ? (
         <View style={s.card} testID="exp-readonly">
           <Text style={s.title}>{formatMoney(voucher.amount)} · {voucher.category}</Text>
-          <Text style={s.muted}>{formatDate(voucher.date)} · {voucher.projectCode ? `${voucher.projectCode} ${voucher.projectName}${voucher.siteName ? ` · ${voucher.siteName}` : ''}` : 'Office'}{voucher.billNo ? ` · bill ${voucher.billNo}` : ''}</Text>
+          <Text style={s.muted}>{formatDate(voucher.date)} · {voucher.projectCode ? `${voucher.projectCode} ${voucher.projectName}` : 'Office'}{voucher.billNo ? ` · bill ${voucher.billNo}` : ''}</Text>
           <Text style={s.muted}>{voucher.note}</Text>
           <AttachmentList items={voucher.attachments} onError={setError} fetchFile={(a) => expenseApi.downloadAttachment(voucher.id, a)} />
           {error ? <ErrorBanner message={error} /> : null}

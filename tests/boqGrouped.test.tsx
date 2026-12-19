@@ -19,7 +19,7 @@ const size = (width: number) => { const d = { width, height: 900, scale: 2, font
 
 test('a minus variation card reads -1 and offers to add a document', async () => {
   const v: Variation = {
-    id: 'v1', number: 'VAR-0002', projectId: 'p', siteId: null, workOrderItemId: 'b', serialNo: '2', description: 'AC Stand', unit: 'Nos', extraQty: -1, boqQty: 10, approvedBefore: 0,
+    id: 'v1', number: 'VAR-0002', projectId: 'p', workOrderItemId: 'b', serialNo: '2', description: 'AC Stand', unit: 'Nos', extraQty: -1, boqQty: 10, approvedBefore: 0,
     reason: 'One stand deleted', status: 'pending_approval', requisition: null, requestedBy: { id: 'u', name: 'Pooja' }, approvedBy: null, approvedAt: null, decisionNote: '', createdAt: '2026-12-03T10:00:00Z',
     history: [], attachments: [{ id: 'd1', name: 'client-mail.pdf', contentType: 'application/pdf', size: 2048, uploadedAt: '2026-12-03T10:00:00Z' }],
   };

@@ -2,7 +2,7 @@
 export type VariationStatus = 'pending_approval' | 'sent_back' | 'approved' | 'rejected' | 'cancelled';
 type Person = { id: string; name: string } | null;
 export type Variation = {
-  id: string; number: string; projectId: string; siteId: string | null; workOrderItemId: string; serialNo: string; description: string; unit: string;
+  id: string; number: string; projectId: string; workOrderItemId: string; serialNo: string; description: string; unit: string;
   extraQty: number; boqQty: number; approvedBefore: number; rate?: number; amount?: number; // amounts only for Owner/MD and commercial PMs
   reason: string; status: VariationStatus; requisition: { id: string; number: string } | null;
   requestedBy: Person; approvedBy: Person; approvedAt: string | null; decisionNote: string; createdAt: string;
@@ -12,7 +12,7 @@ export type Variation = {
   changedQty?: number | null; originalRate?: number; revisedRate?: number | null; changeKind?: string | null; changeNote?: string; engineerRemarks?: string; submittedAt?: string;
 };
 export type VariationType = 'additional' | 'reduced' | 'changed';
-export type VariationInput = { workOrderItemId: string; extraQty?: number; reason: string; siteId?: string | null; type?: VariationType; name?: string; engineerRemarks?: string; changedQty?: number; revisedRate?: number; changeKind?: string; changeNote?: string };
+export type VariationInput = { workOrderItemId: string; extraQty?: number; reason: string; type?: VariationType; name?: string; engineerRemarks?: string; changedQty?: number; revisedRate?: number; changeKind?: string; changeNote?: string };
 
 export const VARIATION_STATUS: Record<VariationStatus, { label: string; tone: 'warning' | 'success' | 'danger' | 'neutral' }> = {
   pending_approval: { label: 'Waiting for approval', tone: 'warning' }, sent_back: { label: 'Sent back', tone: 'warning' },

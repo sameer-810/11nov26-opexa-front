@@ -21,18 +21,19 @@ import { SiteStockPanel } from '../components/SiteStockPanel';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SiteDetail'>;
 
-// One site: where it is, its engineer and team, its material requests and the project BOQ with this site's usage.
+// The project's site (one project = one site): where it is, its work areas, its engineer, workflow, BOQ use,
+// stock and material requests.
 export function SiteDetailScreen({ navigation, route }: Props) {
-  const { projectId, siteId } = route.params;
+  const { projectId } = route.params;
   const { user } = useAuth();
   const manage = can(user, PERMS.PROJECT_MANAGE);
   const fetcher = useCallback(async () => {
-    const [project, site, boq, usage, requests, workflow] = await Promise.all([
-      projectApi.get(projectId), projectApi.site(projectId, siteId), projectApi.boqView(projectId),
-      projectApi.siteUsage(projectId, siteId), requisitionApi.list({ projectId, siteId }).catch(() => []), projectApi.siteWorkflow(projectId, siteId),
+    const [project, engineer, boq, usage, requests, workflow] = await Promise.all([
+      projectApi.get(projectId), projectApi.engineer(projectId), projectApi.boqView(projectId),
+      projectApi.boqUsage(projectId), requisitionApi.list({ projectId }).catch(() => []), projectApi.workflow(projectId),
     ]);
-    return { project, site, boq, usage: new Map(usage.map((u) => [u.workOrderItemId, u])), requests, workflow };
-  }, [projectId, siteId]);
+    return { project, engineer, boq, usage: new Map(usage.map((u) => [u.workOrderItemId, u])), requests, workflow };
+  }, [projectId]);
   const { data, error, reload } = useData(fetcher);
   // "Assign engineer" in the workflow scrolls down to the engineer panel on this page.
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -44,35 +45,37 @@ export function SiteDetailScreen({ navigation, route }: Props) {
     if (Platform.OS === 'web' && el?.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     else scrollRef.current?.scrollTo({ y: teamY.current, animated: true });
   };
-  const back = () => navigation.navigate('ProjectSites', { id: projectId });
+  const back = () => navigation.navigate('ProjectDetail', { id: projectId });
   if (error) return <AppScreen title="Site" onBack={back}><ErrorState message={error} onRetry={reload} /></AppScreen>;
   if (!data) return <AppScreen title="Site" onBack={back}><Text style={styles.muted}>Loading…</Text></AppScreen>;
-  const { project, site, boq, usage, requests, workflow } = data;
+  const { project, engineer, boq, usage, requests, workflow } = data;
+  const areas = (project.workAreas ?? []).filter((a) => a.isActive).map((a) => a.name);
   const n = (v: number | undefined) => (v ? formatNumber(v) : '—');
 
   return (
     <AppScreen
-      title={`${site.code} · ${site.name}`}
+      title="Site"
       subtitle={`${project.code} · ${project.name}`}
       onBack={back}
       scrollRef={scrollRef}
-      crumbs={[{ label: 'Projects', onPress: () => navigation.navigate('Projects') }, { label: project.name, onPress: () => navigation.navigate('ProjectDetail', { id: projectId }) }, { label: site.name }]}
+      crumbs={[{ label: 'Projects', onPress: () => navigation.navigate('Projects') }, { label: project.name, onPress: () => navigation.navigate('ProjectDetail', { id: projectId }) }, { label: 'Site' }]}
       right={<Button title="Open project" variant="outline" onPress={() => navigation.navigate('ProjectDetail', { id: projectId })} testID="site-open-project" />}
       testID="site-detail-screen"
     >
       <View style={styles.facts}>
-        <Fact label="Status" value={site.isMain ? 'Main site' : site.isActive ? 'Open' : 'Closed'} />
-        <Fact label="Site engineer" value={site.engineer?.name ?? 'Not assigned'} testID="site-fact-engineer" />
-        <Fact label="Address" value={site.address || '—'} />
-        <Fact label="Location" value={site.location ? `${site.location.lat.toFixed(5)}, ${site.location.lng.toFixed(5)}` : 'Not set'} />
-        <Fact label="Attendance radius" value={`${site.geofenceRadiusM} m`} />
+        <Fact label="Status" value={project.status === 'closed' ? 'Closed' : 'Open'} />
+        <Fact label="Site engineer" value={engineer.engineer?.name ?? 'Not assigned'} testID="site-fact-engineer" />
+        <Fact label="Address" value={project.siteAddress || '—'} />
+        <Fact label="Location" value={project.location ? `${project.location.lat.toFixed(5)}, ${project.location.lng.toFixed(5)}` : 'Not set'} />
+        <Fact label="Attendance radius" value={project.geofenceRadiusM ? `${project.geofenceRadiusM} m` : 'Company default'} />
+        <Fact label="Work areas" value={areas.length ? areas.join(', ') : '—'} testID="site-fact-areas" />
         <Fact label="Open material requests" value={String(requests.filter((r) => r.status === 'pending_approval').length + requests.filter((r) => r.status === 'open').length)} testID="site-fact-requests" />
       </View>
 
       <SiteWorkflow workflow={workflow} navigation={navigation} user={user} onAssignEngineer={toTeam} />
 
-      <Text style={styles.section}>BOQ · this site&apos;s use</Text>
-      <Text style={styles.muted}>The BOQ belongs to the whole project. Requested, received (supplier lots checked in here) and installed are for this site only; store issues are booked to the project.</Text>
+      <Text style={styles.section}>BOQ · use at site</Text>
+      <Text style={styles.muted}>Requested, received (supplier lots checked in at the site) and installed per BOQ line; store issues are counted on the store side.</Text>
       <ScrollView horizontal>
         <View style={styles.table} testID="site-boq">
           <View style={[styles.row, styles.head]}>
@@ -92,26 +95,26 @@ export function SiteDetailScreen({ navigation, route }: Props) {
         </View>
       </ScrollView>
 
-      <SiteStockPanel projectId={projectId} siteId={siteId} canMove={(can(user, PERMS.PROJECT_MANAGE) || can(user, PERMS.RECEIVING_RECORD)) && project.status !== 'closed'} onMoved={() => void reload()} />
+      <SiteStockPanel projectId={projectId} />
 
       <View style={styles.headRow}>
-        <Text style={styles.section}>Material requests for this site</Text>
-        {can(user, PERMS.REQUISITION_CREATE) ? <Button title="New material request" variant="outline" onPress={() => navigation.navigate('NewRequisition', { projectId, siteId })} testID="site-new-request" /> : null}
+        <Text style={styles.section}>Material requests</Text>
+        {can(user, PERMS.REQUISITION_CREATE) ? <Button title="New material request" variant="outline" onPress={() => navigation.navigate('NewRequisition', { projectId })} testID="site-new-request" /> : null}
       </View>
       {requests.length ? requests.map((r) => (
         <Pressable key={r.id} onPress={() => navigation.navigate('RequisitionDetail', { id: r.id })} style={({ pressed }) => [styles.card, pressed && styles.pressed]} testID={`site-request-${r.number}`}>
           <View style={styles.cardTop}><Text style={styles.code}>{r.number}</Text><StatusChip label={REQ_STATUS_LABEL[r.status]} tone={r.status === 'open' ? 'success' : r.status === 'pending_approval' ? 'warning' : 'neutral'} /></View>
           <Text style={styles.muted}>{r.raisedBy.name} · {formatDate(r.createdAt)} · {r.lines.length} item{r.lines.length === 1 ? '' : 's'}</Text>
         </Pressable>
-      )) : <Text style={styles.muted}>No material requests for this site yet.</Text>}
+      )) : <Text style={styles.muted}>No material requests yet.</Text>}
 
-      <Text ref={teamRef} style={styles.section} onLayout={(e) => { teamY.current = e.nativeEvent.layout.y; }} testID="site-team-section">Engineer, team and activity</Text>
-      <SitePanel projectId={projectId} siteId={siteId} manage={manage} onChanged={() => void reload()} />
+      <Text ref={teamRef} style={styles.section} onLayout={(e) => { teamY.current = e.nativeEvent.layout.y; }} testID="site-team-section">Site engineer</Text>
+      <SitePanel projectId={projectId} manage={manage} closed={project.status === 'closed'} onChanged={() => void reload()} />
     </AppScreen>
   );
 }
 
-const COLS: [string, number][] = [['SR. NO.', 70], ['Item code', 100], ['Description', 300], ['Unit', 70], ['BOQ qty', 90], ['Requested here', 110], ['Received here', 110], ['Installed here', 110]];
+const COLS: [string, number][] = [['SR. NO.', 70], ['Item code', 100], ['Description', 300], ['Unit', 70], ['BOQ qty', 90], ['Requested', 110], ['Received', 110], ['Installed', 110]];
 
 function Fact({ label, value, testID }: { label: string; value: string; testID?: string }) {
   return (

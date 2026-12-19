@@ -15,8 +15,6 @@ import { materialApi, type TransferTarget } from '../api/materialApi';
 import { ItemSearch, LineList, type Line, type PickItem } from '../ItemLines';
 import type { ReturnType, WarehouseChoice } from '../types';
 import type { PickedFile } from '../../requisition/api/requisitionApi';
-import { projectApi } from '../../project/api/projectApi';
-import { SitePicker } from '../../project/components/SitePicker';
 import { AttachmentPicker } from '../../requisition/components/Attachments';
 import { useIsSimple } from '../../../shared/uiMode';
 import { BigButton, ChoiceCard } from '../../../shared/ui/simple';
@@ -24,7 +22,7 @@ import { BigButton, ChoiceCard } from '../../../shared/ui/simple';
 const TYPES: { value: ReturnType; label: string; detail: string }[] = [
   { value: 'store', label: 'Back to store', detail: 'Not needed at this site any more' },
   { value: 'vendor', label: 'Back to the supplier', detail: 'Wrong or damaged material' },
-  { value: 'transfer', label: 'To another project', detail: 'Needed at another site' },
+  { value: 'transfer', label: 'To another project', detail: 'Needed at another project' },
 ];
 
 type Props = NativeStackScreenProps<RootStackParamList, 'NewReturn'>;
@@ -52,14 +50,6 @@ export function NewReturnScreen({ navigation, route }: Props) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  // Phase 3: the site it leaves from (its own stock), and for a transfer the other project's site.
-  const [siteId, setSiteId] = useState(route.params.siteId ?? '');
-  const [toSiteId, setToSiteId] = useState('');
-  const [siteAvail, setSiteAvail] = useState<Map<string, number>>(new Map());
-  useEffect(() => {
-    if (!siteId) return;
-    projectApi.siteStock(id, siteId).then((rows) => setSiteAvail(new Map(rows.filter((r) => r.workOrderItemId).map((r) => [r.workOrderItemId as string, r.onHand])))).catch(() => setSiteAvail(new Map()));
-  }, [id, siteId]);
 
   useEffect(() => {
     receivingApi.material(id)
@@ -81,8 +71,7 @@ export function NewReturnScreen({ navigation, route }: Props) {
 
   const back = () => navigation.navigate('ProjectReturns', { id });
   if (!items) return <AppScreen title="Send material back" onBack={back}>{error ? <ErrorBanner message={error} /> : <ActivityIndicator />}</AppScreen>;
-  // Available = what is at the chosen site (items never booked per site keep the project figure).
-  const shown = items.map((i) => (siteAvail.has(i.id) ? { ...i, available: siteAvail.get(i.id) } : i));
+  const shown = items; // available = what is at the project's site
 
   const save = async () => {
     setError('');
@@ -106,8 +95,8 @@ export function NewReturnScreen({ navigation, route }: Props) {
     setBusy(true);
     try {
       const r = await materialApi.createReturn(id, {
-        type, reason: reason.trim(), challanNo: challanNo.trim() || undefined, lines: body, ...(siteId ? { siteId } : {}),
-        ...(type === 'vendor' ? { vendorId } : {}), ...(type === 'transfer' ? { toProjectId, ...(toSiteId ? { toSiteId } : {}) } : {}),
+        type, reason: reason.trim(), challanNo: challanNo.trim() || undefined, lines: body,
+        ...(type === 'vendor' ? { vendorId } : {}), ...(type === 'transfer' ? { toProjectId } : {}),
         ...(type === 'store' ? { warehouseId: warehouseId || undefined, returnable: returnable === 'yes', vehicleNo: vehicleNo.trim() || undefined } : {}),
       });
       let failed = 0;
@@ -124,7 +113,6 @@ export function NewReturnScreen({ navigation, route }: Props) {
 
   return (
     <AppScreen title="Send material back" subtitle={type === 'store' ? 'A request: the purchaser chooses the main store; stock leaves the site when it is dispatched' : "It leaves this site's stock now; the manager or buyer confirms when it reaches"} onBack={back} testID="new-return-screen">
-      <SitePicker projectId={id} value={siteId} onChange={setSiteId} label="From site" testID="rt-site" />
       {simple ? (
         <>
           <Text style={styles.ask}>Where is it going?</Text>
@@ -144,7 +132,6 @@ export function NewReturnScreen({ navigation, route }: Props) {
           : <Text style={styles.muted}>No other open project.</Text>
       ) : null}
       {errors.toProjectId ? <Text style={styles.err}>{errors.toProjectId}</Text> : null}
-      {type === 'transfer' && toProjectId ? <SitePicker projectId={toProjectId} value={toSiteId} onChange={setToSiteId} label="To site" testID="rt-to-site" /> : null}
       {type === 'store' && warehouses.length && !simple ? (
         <ChoiceChips label="Suggested store (optional - the purchaser decides)" value={warehouseId} onChange={setWarehouseId} error={errors.warehouseId} testID="rt-warehouse" options={warehouses.map((w) => ({ value: w.id, label: w.name }))} />
       ) : null}

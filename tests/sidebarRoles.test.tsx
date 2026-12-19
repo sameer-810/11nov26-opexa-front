@@ -15,9 +15,9 @@ const menu = (role: Role) => {
 };
 
 test('sidebar shows each role only what it can use', () => {
-  expect(menu('engineer')).toEqual(expect.arrayContaining(['Projects', 'BOQ', 'Sites', 'Material requests', 'Service & AMC', 'Vouchers']));
+  expect(menu('engineer')).toEqual(expect.arrayContaining(['Projects', 'BOQ', 'Material requests', 'Service & AMC', 'Vouchers']));
   expect(menu('engineer')).not.toEqual(expect.arrayContaining(['Store']));
-  expect(menu('supervisor')).toEqual(expect.arrayContaining(['BOQ', 'Sites', 'Material requests']));
+  expect(menu('supervisor')).toEqual(expect.arrayContaining(['BOQ', 'Material requests']));
   expect(menu('supervisor')).not.toContain('Service & AMC');
   expect(menu('store_incharge')).toEqual(expect.arrayContaining(['Store', 'Material requests', 'BOQ']));
   expect(menu('store_incharge')).not.toContain('Service & AMC');

@@ -13,11 +13,21 @@ import { ErrorBanner } from '../../../shared/ui/Banner';
 import { colors, spacing } from '../../../shared/designSystem';
 import { projectApi } from '../api/projectApi';
 import { EstimateSummaryFields, emptyEstimate, estimateBody, type EstimateDraft } from '../components/EstimateSummaryFields';
-import { BOQ_FORMAT_LABEL, STATUS_LABEL, type AssignableUser, type BoqFormat, type ProjectStatus } from '../types';
+import { BOQ_FORMAT_LABEL, STATUS_LABEL, type AssignableUser, type BoqFormat, type ProjectStatus, type WorkArea } from '../types';
 import { validateProjectForm, type ProjectForm, type ProjectFormErrors } from '../project.validation';
 import { LocationPicker } from '../../../shared/geo/LocationPicker';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'NewProject' | 'EditProject'>;
+
+// Work areas typed as "Ground Floor, First Floor": names keep their id, duplicates (any case) are dropped.
+export function workAreasBody(text: string, current: WorkArea[]): { id?: string; name: string }[] {
+  const seen = new Set<string>();
+  return text.split(/[,\n]/).map((n) => n.trim().replace(/\s+/g, ' ')).filter((n) => n && !seen.has(n.toLowerCase()) && seen.add(n.toLowerCase()))
+    .map((name) => {
+      const known = current.find((a) => a.name.toLowerCase() === name.toLowerCase());
+      return known ? { id: known.id, name } : { name };
+    });
+}
 
 const empty: ProjectForm = { name: '', clientName: '', siteAddress: '', clientPoNumber: '', lat: '', lng: '', geofenceRadiusM: '200', architect: '', mepConsultancy: '', shippingAddress: '', shipLat: '', shipLng: '', startDate: '', completionDate: '' };
 
@@ -32,6 +42,9 @@ export function ProjectFormScreen({ navigation, route }: Props) {
   const [boqFormat, setBoqFormat] = useState<BoqFormat>('sitc');
   const [boqLocked, setBoqLocked] = useState(false);
   const [estimate, setEstimate] = useState<EstimateDraft>(emptyEstimate);
+  // One project = one site: floors, buildings and zones are work areas of the project.
+  const [areas, setAreas] = useState('');
+  const [currentAreas, setCurrentAreas] = useState<WorkArea[]>([]);
   const [errors, setErrors] = useState<ProjectFormErrors>({});
   const [formError, setFormError] = useState('');
   const [loading, setLoading] = useState(Boolean(id));
@@ -47,6 +60,8 @@ export function ProjectFormScreen({ navigation, route }: Props) {
     projectApi
       .get(id)
       .then((p) => {
+        setCurrentAreas(p.workAreas ?? []);
+        setAreas((p.workAreas ?? []).filter((a) => a.isActive).map((a) => a.name).join(', '));
         setForm({
           name: p.name,
           clientName: p.clientName,
@@ -107,6 +122,7 @@ export function ProjectFormScreen({ navigation, route }: Props) {
       location: lat !== null && lng !== null ? { lat, lng } : null,
       geofenceRadiusM: parseNumber(form.geofenceRadiusM) ?? 200,
       projectManagerId: managerId || null,
+      workAreas: workAreasBody(areas, currentAreas),
       ...(boqLocked ? {} : { boqFormat }),
     };
     setBusy(true);
@@ -136,6 +152,7 @@ export function ProjectFormScreen({ navigation, route }: Props) {
         <TextField label="Project name" testID="pf-name" value={form.name} onChangeText={set('name')} error={errors.name} placeholder="e.g. Worli Tower HVAC" />
         <TextField label="Client name" testID="pf-client" value={form.clientName} onChangeText={set('clientName')} error={errors.clientName} />
         <TextField label="Site address" testID="pf-address" value={form.siteAddress} onChangeText={set('siteAddress')} />
+        <TextField label="Work areas (floors, buildings, zones), separated by commas" testID="pf-areas" value={areas} onChangeText={setAreas} placeholder="e.g. Basement, Ground Floor, First Floor" error={errors.workAreas} />
         <TextField label="Client PO number" testID="pf-po" value={form.clientPoNumber} onChangeText={set('clientPoNumber')} />
         <ChoiceChips
           label="Project manager"

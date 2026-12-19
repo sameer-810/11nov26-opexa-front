@@ -88,19 +88,18 @@ export function ProjectClosingScreen({ navigation, route }: Props) {
         ) : <Button title="Close project" onPress={() => setConfirming(true)} testID="closing-close" style={styles.self} />
       ) : null}
 
-      <Text style={styles.h2}>Stock left at sites</Text>
+      <Text style={styles.h2}>Stock left at site</Text>
       <ClosureStockTable
         rows={c.sites}
         canAct={open && recorder}
-        onReturn={(r) => navigation.navigate('NewReturn', { id, type: 'store', siteId: r.siteId })}
-        onTransfer={(r) => navigation.navigate('NewReturn', { id, type: 'transfer', siteId: r.siteId })}
-        onMove={(r) => navigation.navigate('SiteDetail', { projectId: id, siteId: r.siteId })}
+        onReturn={() => navigation.navigate('NewReturn', { id, type: 'store' })}
+        onTransfer={() => navigation.navigate('NewReturn', { id, type: 'transfer' })}
       />
 
       {c.custody.length ? (
         <View style={styles.box} testID="closing-custody">
           <Text style={styles.h3}>With subcontractors / staff</Text>
-          {c.custody.map((x) => <Text key={x.key} style={styles.text}>{x.number} · {x.name}: {formatNumber(x.qty)} {x.unit} with {x.holder} ({x.holderKind}){x.siteName ? ` · ${x.siteName}` : ''}</Text>)}
+          {c.custody.map((x) => <Text key={x.key} style={styles.text}>{x.number} · {x.name}: {formatNumber(x.qty)} {x.unit} with {x.holder} ({x.holderKind})</Text>)}
           <Button title="Settle in Store → Issues" variant="ghost" onPress={() => navigation.navigate('Store')} testID="closing-custody-open" style={styles.self} />
         </View>
       ) : null}

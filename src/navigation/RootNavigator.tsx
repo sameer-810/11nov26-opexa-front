@@ -15,9 +15,7 @@ import { ProjectsScreen } from '../modules/project/screens/ProjectsScreen';
 import { ProjectFormScreen } from '../modules/project/screens/ProjectFormScreen';
 import { ProjectDetailScreen } from '../modules/project/screens/ProjectDetailScreen';
 import { ProjectTeamScreen } from '../modules/project/screens/ProjectTeamScreen';
-import { ProjectSitesScreen } from '../modules/project/screens/ProjectSitesScreen';
 import { SiteDetailScreen } from '../modules/project/screens/SiteDetailScreen';
-import { SitesScreen } from '../modules/project/screens/SitesScreen';
 import { BoqsScreen } from '../modules/project/screens/BoqsScreen';
 import { BoqImportScreen } from '../modules/project/screens/BoqImportScreen';
 import { canEditBoq } from '../shared/permissions';
@@ -163,9 +161,7 @@ export function RootNavigator({ showLanding = Platform.OS === 'web', transparent
         <Stack.Screen name="ProjectDetail" component={ProjectDetailScreen} options={{ title: pageTitle('Project') }} />
         {manageProjects && <Stack.Screen name="EditProject" component={ProjectFormScreen} options={{ title: pageTitle('Edit project') }} />}
         {manageProjects && <Stack.Screen name="ProjectTeam" component={ProjectTeamScreen} options={{ title: pageTitle('Project team') }} />}
-        <Stack.Screen name="ProjectSites" component={ProjectSitesScreen} options={{ title: pageTitle('Sites') }} />
         <Stack.Screen name="SiteDetail" component={SiteDetailScreen} options={{ title: pageTitle('Site') }} />
-        <Stack.Screen name="Sites" component={SitesScreen} options={{ title: pageTitle('Sites') }} />
         <Stack.Screen name="Boqs" component={BoqsScreen} options={{ title: pageTitle('BOQ') }} />
         {editBoq && <Stack.Screen name="BoqImport" component={BoqImportScreen} options={{ title: pageTitle('Import BOQ') }} />}
         <Stack.Screen name="Requisitions" component={RequisitionsScreen} options={{ title: pageTitle('Material requests') }} />

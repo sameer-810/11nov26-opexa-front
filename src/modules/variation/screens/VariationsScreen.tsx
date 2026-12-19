@@ -13,7 +13,6 @@ import { colors } from '../../../shared/designSystem';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { TextField } from '../../../shared/ui/TextField';
 import { projectApi } from '../../project/api/projectApi';
-import { SitePicker } from '../../project/components/SitePicker';
 import type { BoqViewLine } from '../../project/types';
 import { errText, s, useData } from '../../inventory/ui';
 import { BoqQuantityRows } from '../components/BoqQuantityRows';
@@ -38,7 +37,6 @@ export function VariationsScreen({ navigation, route }: Props) {
   const [line, setLine] = useState<BoqViewLine | null>(null);
   const [qty, setQty] = useState('');
   const [reason, setReason] = useState('');
-  const [siteId, setSiteId] = useState('');
   const [vtype, setVtype] = useState<'' | 'additional' | 'reduced' | 'changed'>('');
   const [vname, setVname] = useState('');
   const [remarks, setRemarks] = useState('');
@@ -60,7 +58,7 @@ export function VariationsScreen({ navigation, route }: Props) {
   };
   const extra = parseNumber(qty);
   const submit = () => run('create', async () => {
-    const v = await variationApi.create(id, { workOrderItemId: line!.id, reason: reason.trim(), siteId: siteId || null, ...(vtype ? { type: vtype } : {}), ...(vname.trim() ? { name: vname.trim() } : {}), ...(remarks.trim() ? { engineerRemarks: remarks.trim() } : {}), ...(vtype === 'changed' ? { changedQty: parseNumber(changedQty) ?? 0, revisedRate: parseNumber(newRate) ?? 0 } : { extraQty: extra ?? 0 }) });
+    const v = await variationApi.create(id, { workOrderItemId: line!.id, reason: reason.trim(), ...(vtype ? { type: vtype } : {}), ...(vname.trim() ? { name: vname.trim() } : {}), ...(remarks.trim() ? { engineerRemarks: remarks.trim() } : {}), ...(vtype === 'changed' ? { changedQty: parseNumber(changedQty) ?? 0, revisedRate: parseNumber(newRate) ?? 0 } : { extraQty: extra ?? 0 }) });
     setLine(null); setQty(''); setReason(''); setVtype(''); setVname(''); setRemarks(''); setChangedQty(''); setNewRate('');
     setMessage(`${v.number} sent for approval: ${v.extraQty > 0 ? '+' : ''}${formatNumber(v.extraQty)} ${v.unit} on S.No ${v.serialNo}. It counts only once approved.`);
   }, '');
@@ -88,7 +86,6 @@ export function VariationsScreen({ navigation, route }: Props) {
           {extra && extra < 0 ? <Text style={s.muted} testID="variation-minus-note">Reduces the BOQ line to {formatNumber((line.allowedQty ?? line.quantity) + extra)} {line.unit}. It cannot go below what is already requested, measured or billed.</Text> : null}
           <TextField label="Engineer remarks" value={remarks} onChangeText={setRemarks} placeholder="What the site engineer found" testID="variation-remarks" />
           <TextField label="Reason / remark" value={reason} onChangeText={setReason} placeholder="e.g. Server room needs one more unit; client confirmed by mail" testID="variation-reason" />
-          <SitePicker projectId={id} value={siteId} onChange={setSiteId} label="For site" testID="variation-site" />
           <View style={s.row}>
             <Button title="Send for approval" disabled={(vtype === 'changed' ? !(parseNumber(changedQty) && parseNumber(newRate) !== null) : !extra) || reason.trim().length < 5} loading={busy === 'create'} onPress={submit} testID="variation-save" />
             <Button title="Close" variant="ghost" onPress={() => setLine(null)} />

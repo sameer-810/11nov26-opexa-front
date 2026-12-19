@@ -11,7 +11,6 @@ import { projectApi } from '../../project/api/projectApi';
 import { inventoryApi } from '../api/inventoryApi';
 import { s, useAction, useData } from '../ui';
 import { COUNT_STATUS, CountSheet } from './CountSheet';
-import { SitePicker } from '../../project/components/SitePicker';
 
 const SCOPES = [{ value: 'all', label: 'Everything in stock' }, { value: 'category', label: 'One category' }];
 
@@ -26,7 +25,6 @@ export function CountsTab() {
   const [openId, setOpenId] = useState('');
   const [kind, setKind] = useState<'warehouse' | 'site'>('warehouse');
   const [where, setWhere] = useState('');
-  const [whereSite, setWhereSite] = useState('');
   const [scope, setScope] = useState<'all' | 'category'>('all');
   const [category, setCategory] = useState('');
   const [date, setDate] = useState(todayLocal());
@@ -35,7 +33,7 @@ export function CountsTab() {
   if (openId) return <CountSheet id={openId} onClose={() => { setOpenId(''); void reload(); }} />;
   const places = kind === 'warehouse' ? (data?.warehouses ?? []).filter((w) => w.isActive).map((w) => ({ value: w.id, label: w.label })) : (data?.projects ?? []).map((p) => ({ value: p.id, label: `${p.code} ${p.name}` }));
   const start = () => run('start', async () => {
-    const c = await inventoryApi.startCount({ location: { kind, id: where, ...(kind === 'site' && whereSite ? { siteId: whereSite } : {}) }, countDate: date, scope: scope === 'category' ? { type: 'category', category: category.trim() } : { type: 'all' } });
+    const c = await inventoryApi.startCount({ location: { kind, id: where }, countDate: date, scope: scope === 'category' ? { type: 'category', category: category.trim() } : { type: 'all' } });
     setOpenId(c.id);
   });
 
@@ -46,7 +44,6 @@ export function CountsTab() {
         <Text style={s.title}>Start a physical count</Text>
         <ChoiceChips label="Count at" options={[{ value: 'warehouse', label: 'Warehouse' }, { value: 'site', label: 'Project site' }]} value={kind} onChange={(v) => { setKind(v as typeof kind); setWhere(''); }} testID="count-kind" />
         <ChoiceChips label={kind === 'warehouse' ? 'Warehouse' : 'Project'} options={places} value={where} onChange={setWhere} testID="count-location" />
-        {kind === 'site' && where ? <SitePicker projectId={where} value={whereSite} onChange={setWhereSite} label="Site" testID="count-site" /> : null}
         <ChoiceChips label="Materials" options={SCOPES} value={scope} onChange={(v) => setScope(v as typeof scope)} testID="count-scope" />
         <View style={s.row}>
           {scope === 'category' ? <View style={s.cell}><TextField label="Category" value={category} onChangeText={setCategory} testID="count-category" /></View> : null}

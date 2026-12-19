@@ -11,7 +11,6 @@ import { subcontractApi } from '../../subcontract/subcontractApi';
 import { projectApi } from '../../project/api/projectApi';
 import { inventoryApi } from '../api/inventoryApi';
 import { s, useAction, useData } from '../ui';
-import { SitePicker } from '../../project/components/SitePicker';
 import { approvalApi } from '../../approval/api/approvalApi';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { can, PERMS } from '../../../shared/permissions';
@@ -29,7 +28,6 @@ export function IssuesTab() {
   const { busy, problem, run } = useAction(() => void reload());
   const [fromKind, setFromKind] = useState<'warehouse' | 'site'>('warehouse');
   const [from, setFrom] = useState('');
-  const [fromSite, setFromSite] = useState('');
   const [kind, setKind] = useState<'subcontractor' | 'employee' | 'other'>('subcontractor');
   const [who, setWho] = useState('');
   const [qtys, setQtys] = useState<Record<string, string>>({});
@@ -46,7 +44,7 @@ export function IssuesTab() {
   if (error) return <ErrorState message={error} onRetry={reload} />;
   if (!data) return null;
   // Site stock is per site (Phase 3): only what is at the chosen site can be issued from it.
-  const avail = data.stock.filter((r) => r.location.kind === fromKind && r.location.id === from && (fromKind !== 'site' || !fromSite || r.location.siteId === fromSite) && r.available > 0);
+  const avail = data.stock.filter((r) => r.location.kind === fromKind && r.location.id === from && r.available > 0);
   const source = (i: Issue) => (i.from.kind === 'warehouse' ? data.warehouses.find((w) => w.id === i.from.id)?.label : data.projects.find((p) => p.id === i.from.id)?.name) ?? '—';
   const sum = (i: Issue, k: 'qty' | 'qtyReturned' | 'qtyConsumed' | 'withHolder') => i.lines.reduce((n, l) => n + l[k], 0);
   const num = (key: string, label: string, k: 'qty' | 'qtyReturned' | 'qtyConsumed' | 'withHolder'): Column<Issue> => ({ key, label, width: 100, align: 'right', render: (i) => formatNumber(sum(i, k)), csv: (i) => sum(i, k), sort: (i) => sum(i, k) });
@@ -69,14 +67,13 @@ export function IssuesTab() {
         <Text style={s.muted}>From a site, only package (non-billable) material is issued; BOQ items are recorded as installed.</Text>
         <ChoiceChips label="From" options={[{ value: 'warehouse', label: 'Warehouse' }, { value: 'site', label: 'Project site' }]} value={fromKind} onChange={(v) => { setFromKind(v as 'warehouse' | 'site'); setFrom(''); }} />
         <ChoiceChips label={fromKind === 'site' ? 'Project' : 'Warehouse'} options={fromKind === 'site' ? data.projects.map((p) => ({ value: p.id, label: `${p.code} ${p.name}` })) : data.warehouses.filter((w) => w.isActive).map((w) => ({ value: w.id, label: w.label }))} value={from} onChange={setFrom} testID="issue-from" />
-        {fromKind === 'site' && from ? <SitePicker projectId={from} value={fromSite} onChange={setFromSite} label="From site" testID="issue-from-site" /> : null}
         <ChoiceChips label="Issue to" options={[{ value: 'subcontractor', label: 'Subcontractor' }, { value: 'employee', label: 'Employee' }, { value: 'other', label: 'Other' }]} value={kind} onChange={(v) => setKind(v as typeof kind)} />
         {kind === 'employee' && storeManager ? <ChoiceChips label="Engineer (must accept it in the app)" options={[{ value: '', label: 'Not in the app' }, ...data.people.map((p) => ({ value: p.id, label: p.name }))]} value={personId} onChange={setPersonId} testID="issue-person" /> : null}
         {kind === 'subcontractor' ? <ChoiceChips label="Subcontractor" options={[{ value: '', label: 'Not in the master' }, ...data.subs.filter((x) => x.isActive).map((x) => ({ value: x.id, label: x.name }))]} value={subId} onChange={(v) => { setSubId(v); setWoId(''); }} testID="issue-sub" /> : null}
         {kind === 'subcontractor' && subId ? <ChoiceChips label="For work order" options={[{ value: '', label: 'None' }, ...data.wos.filter((w) => w.subcontractorId === subId && w.status === 'approved' && (fromKind !== 'site' || w.projectId === from)).map((w) => ({ value: w.id, label: w.number }))]} value={woId} onChange={setWoId} testID="issue-wo" /> : null}
         {(kind !== 'employee' || !personId) && !(kind === 'subcontractor' && subId) ? <TextField label="Name" value={who} onChangeText={setWho} testID="issue-who" /> : null}
         {avail.map((r) => <View key={r.materialId} style={s.row}><Text style={[s.muted, s.cell]}>{r.name}: {formatNumber(r.available)} {r.unit}</Text><TextField label="Qty" value={qtys[r.materialId] ?? ''} onChangeText={(v) => setQtys((q) => ({ ...q, [r.materialId]: v }))} keyboardType="decimal-pad" /></View>)}
-        <Button title="Issue" onPress={() => run('issue', async () => { await inventoryApi.createIssue({ from: { kind: fromKind, id: from, ...(fromKind === 'site' && fromSite ? { siteId: fromSite } : {}) }, issuedTo: kind === 'employee' && personId ? { kind, refId: personId, name: data.people.find((p) => p.id === personId)?.name ?? who } : kind === 'subcontractor' && subId ? { kind, refId: subId, name: data.subs.find((x) => x.id === subId)?.name ?? who, ...(woId ? { workOrderId: woId } : {}) } : { kind, name: who }, lines: avail.map((r) => ({ materialId: r.materialId, qty: parseNumber(qtys[r.materialId] ?? '') ?? 0, ...(fromKind === 'site' ? { billable: false } : {}) })).filter((l) => l.qty > 0) }); setQtys({}); })} loading={busy === 'issue'} testID="issue-save" />
+        <Button title="Issue" onPress={() => run('issue', async () => { await inventoryApi.createIssue({ from: { kind: fromKind, id: from }, issuedTo: kind === 'employee' && personId ? { kind, refId: personId, name: data.people.find((p) => p.id === personId)?.name ?? who } : kind === 'subcontractor' && subId ? { kind, refId: subId, name: data.subs.find((x) => x.id === subId)?.name ?? who, ...(woId ? { workOrderId: woId } : {}) } : { kind, name: who }, lines: avail.map((r) => ({ materialId: r.materialId, qty: parseNumber(qtys[r.materialId] ?? '') ?? 0, ...(fromKind === 'site' ? { billable: false } : {}) })).filter((l) => l.qty > 0) }); setQtys({}); })} loading={busy === 'issue'} testID="issue-save" />
       </View>
       {sel ? [sel].map((i) => (
         <View key={i.id} style={s.card} testID="issue-detail">

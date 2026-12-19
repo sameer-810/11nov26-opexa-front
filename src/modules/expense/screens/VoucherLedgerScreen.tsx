@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { useAuth } from '../../../shared/store/useAuthStore';
@@ -8,7 +8,6 @@ import { Button } from '../../../shared/ui/Button';
 import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { projectApi } from '../../project/api/projectApi';
-import type { ProjectSite } from '../../project/types';
 import { errText, s } from '../../inventory/ui';
 import { can, PERMS } from '../../../shared/permissions';
 import { canEnterVouchers, canPayExpenses, canSeeExpenseReport, expenseApi, type ExpenseCategory } from '../expenseApi';
@@ -25,8 +24,8 @@ type GeneralView = 'office' | 'all' | 'mine';
 // Who works with local purchases (approve, receive, pay, check): the same people as the old Local purchases page.
 export const canSeeLocalPurchases = (u: Parameters<typeof can>[0]) => [PERMS.PURCHASE_MANAGE, PERMS.PROJECT_MANAGE, PERMS.INVOICE_CREATE, PERMS.INVOICE_EDIT, PERMS.SUPPLIER_INVOICE_VERIFY].some((p) => can(u, p));
 
-// Vouchers: General (office / company ledger, every voucher, my own), Project (all projects or one project / site,
-// with "+ Create project voucher" asking project then site), and Local Purchase (the local purchases list).
+// Vouchers: General (office / company ledger, every voucher, my own), Project (all projects or one project,
+// with "+ Create project voucher" asking the project), and Local Purchase (the local purchases list).
 export function VoucherLedgerScreen({ navigation, route }: Props) {
   const { user } = useAuth();
   const mayEnter = canEnterVouchers(user);
@@ -37,8 +36,6 @@ export function VoucherLedgerScreen({ navigation, route }: Props) {
   const [tab, setTab] = useState<Tab>(startTab);
   const [general, setGeneral] = useState<GeneralView>(!ledgerUser ? 'mine' : p?.view === 'all' || p?.view === 'mine' ? p.view : 'office');
   const [scope, setScope] = useState(p?.scope && p.scope !== OFFICE ? p.scope : ALL_PROJECTS);
-  const [siteId, setSiteId] = useState('');
-  const [sites, setSites] = useState<ProjectSite[]>([]);
   const [projects, setProjects] = useState<Option[]>([]);
   const [cats, setCats] = useState<ExpenseCategory[]>([]);
   const [adding, setAdding] = useState(false);
@@ -48,11 +45,6 @@ export function VoucherLedgerScreen({ navigation, route }: Props) {
     if (!ledgerUser) return;
     void Promise.all([projectApi.list(), expenseApi.categories()]).then(([pl, c]) => { setProjects(pl.map((x) => ({ value: x.id, label: x.code }))); setCats(c); }).catch((e: unknown) => setProblem(errText(e)));
   }, [ledgerUser]);
-  useEffect(() => {
-    setSiteId(''); setSites([]);
-    if (scope === ALL_PROJECTS) return;
-    projectApi.sites(scope).then(setSites).catch(() => setSites([]));
-  }, [scope]);
 
   const tabs = [{ value: 'general', label: 'General' }, { value: 'project', label: 'Project' }, ...(lp ? [{ value: 'lp', label: 'Local Purchase' }] : [])];
   const pickTab = (v: string) => { setTab(v as Tab); setAdding(false); setStarting(false); };
@@ -60,7 +52,7 @@ export function VoucherLedgerScreen({ navigation, route }: Props) {
   const officeLedger = tab === 'general' && ledgerUser && general === 'office';
   const projectLedger = tab === 'project' && ledgerUser;
   const createGeneral = () => (officeLedger && mayEnter ? setAdding(true) : navigation.navigate('NewExpense'));
-  const subtitle = { general: 'Office and company expenses not tied to a project', project: 'Expenses of individual projects and sites; approved debits reach Project Costing', lp: 'Bought from local shops for project sites: approvals, receipts and bills' }[tab];
+  const subtitle = { general: 'Office and company expenses not tied to a project', project: 'Expenses of individual projects; approved debits reach Project Costing', lp: 'Bought from local shops for project sites: approvals, receipts and bills' }[tab];
 
   return (
     <AppScreen
@@ -95,9 +87,7 @@ export function VoucherLedgerScreen({ navigation, route }: Props) {
         {starting ? <ProjectVoucherStart onCancel={() => setStarting(false)} onContinue={(pick) => { setStarting(false); navigation.navigate('NewExpense', pick); }} /> : null}
         {projectLedger ? (<>
           <ChoiceChips label="Project" value={scope} onChange={(v) => { setScope(v); setAdding(false); }} options={[{ value: ALL_PROJECTS, label: 'All projects' }, ...projects]} testID="vl-scope" />
-          {scope !== ALL_PROJECTS && sites.length > 1 ? <ChoiceChips label="Site" value={siteId} onChange={setSiteId} options={[{ value: '', label: 'All sites' }, ...sites.map((x) => ({ value: x.id, label: x.name }))]} testID="vl-site" /> : null}
-          {adding && scope !== ALL_PROJECTS && !siteId && sites.length > 1 ? <Text style={s.muted}>No site chosen: the entry goes to the project&apos;s main site.</Text> : null}
-          <LedgerPanel key={`${scope}:${siteId}`} scope={scope} siteId={siteId} projects={projects} cats={cats} adding={adding} onAdding={setAdding} />
+          <LedgerPanel key={scope} scope={scope} projects={projects} cats={cats} adding={adding} onAdding={setAdding} />
         </>) : <MyVouchersTable />}
       </>) : null}
 

@@ -7,7 +7,6 @@ import { Button } from '../../../shared/ui/Button';
 import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { TextField } from '../../../shared/ui/TextField';
-import { SitePicker } from '../../project/components/SitePicker';
 import type { BoqItem } from '../../project/types';
 import { pickAttachment } from '../../requisition/components/Attachments';
 import type { PickedFile } from '../../requisition/api/requisitionApi';
@@ -22,7 +21,6 @@ const options = <T extends string>(m: Record<T, string>) => (Object.keys(m) as T
 // New local purchase: site, what (BOQ line or a material outside the BOQ), quantity and rate, the shop and its bill,
 // payment, and the bill / receipt files. It goes for approval; stock is booked once approved and received.
 export function LocalPurchaseForm({ projectId, items, onSaved, onCancel }: Props) {
-  const [siteId, setSiteId] = useState('');
   const [kind, setKind] = useState<'boq' | 'other'>('boq');
   const [search, setSearch] = useState('');
   const [itemId, setItemId] = useState('');
@@ -66,7 +64,7 @@ export function LocalPurchaseForm({ projectId, items, onSaved, onCancel }: Props
     setBusy(true);
     try {
       const lp = await localPurchaseApi.create(projectId, {
-        ...(siteId ? { siteId } : {}), ...(kind === 'boq' ? { workOrderItemId: item!.id } : { newMaterial: { name: material.name.trim(), unit: material.unit.trim() } }),
+        ...(kind === 'boq' ? { workOrderItemId: item!.id } : { newMaterial: { name: material.name.trim(), unit: material.unit.trim() } }),
         itemDescription: f.itemDescription.trim() || undefined, qty: qty!, rate: rate!, vendorName: f.vendorName.trim(), supplierContact: f.supplierContact.trim() || undefined,
         purchaseDate: f.purchaseDate, billNo: f.billNo.trim(), paymentMethod: method, paymentStatus: paid, reason: f.reason.trim(), receivedNow: receivedNow === 'yes',
       });
@@ -84,7 +82,6 @@ export function LocalPurchaseForm({ projectId, items, onSaved, onCancel }: Props
 
   return (
     <View style={styles.box} testID="lp-form">
-      <SitePicker projectId={projectId} value={siteId} onChange={setSiteId} label="Bought for site" testID="lp-site" />
       <ChoiceChips label="What was bought?" value={kind} onChange={(v) => setKind(v as 'boq' | 'other')} options={[{ value: 'boq', label: 'A BOQ item' }, { value: 'other', label: 'Material outside the BOQ' }]} testID="lp-kind" />
       {kind === 'boq' ? (item ? (
         <View style={styles.row}>

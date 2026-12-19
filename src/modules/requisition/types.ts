@@ -52,8 +52,6 @@ export type Requisition = {
   deliveryAddress?: string;
   attachments?: Attachment[];
   neededBy: string | null;
-  siteId?: string | null;
-  siteName?: string | null;
   status: 'draft' | 'pending_approval' | 'open' | 'rejected' | 'sent_back' | 'cancelled';
   // Additional material: the request it adds to, and why; on the original, the additional requests made later.
   parentId?: string | null;
@@ -77,8 +75,6 @@ export type Attachment = { id: string; label?: string | null; name: string; cont
 export type NewRequisitionLine = { workOrderItemId?: string; materialId?: string; billable?: boolean; qty: number; reason?: string; specification?: string; make?: string; remark?: string; extraWorkItemId?: string };
 export type NewRequisition = {
   lines: NewRequisitionLine[];
-  // Phase 2 access: the site the material is for (the project's main site when left out).
-  siteId?: string;
   // Workflow Phase C: who approves first (then the company rules); left out = rules only.
   approverId?: string | null;
   deliveryAddress?: string;
