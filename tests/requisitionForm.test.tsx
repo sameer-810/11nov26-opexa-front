@@ -25,6 +25,7 @@ async function openProject() {
   await signIn('ravi@airtech.in', 'Ravi12345');
   await fireEvent.press(await screen.findByTestId('tile-projects'));
   await fireEvent.press(await screen.findByTestId('project-P-001'));
+  await fireEvent.press(await screen.findByTestId('ws-menu-boq'));
 }
 
 describe('1B - Material request form', () => {

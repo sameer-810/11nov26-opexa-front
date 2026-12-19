@@ -24,7 +24,7 @@ const SERVICE_USERS = [PERMS.SERVICE_MANAGE, PERMS.SERVICE_VIEW, PERMS.PROJECT_M
 // Sidebar entries. `show` must match the screen registration in RootNavigator.
 export const NAV_ITEMS: NavItem[] = [
   { route: 'Dashboard', label: 'Dashboard', icon: 'home', show: always },
-  { route: 'Projects', label: 'Projects', icon: 'folder', show: always, also: ['ProjectDetail', 'SiteDetail', 'NewProject', 'EditProject', 'ProjectTeam', 'BoqImport', 'ProjectLots', 'LotDetail', 'MaterialStatus', 'Usage', 'ProjectBilling', 'ProjectFinance', 'ProjectDocuments', 'ProjectQuantities', 'ProjectMilestones', 'ProjectActivity'] },
+  { route: 'Projects', label: 'Projects', icon: 'folder', show: always, also: ['ProjectDetail', 'ProjectWorkspace', 'ProjectReports', 'SiteDetail', 'NewProject', 'EditProject', 'ProjectTeam', 'BoqImport', 'ProjectLots', 'LotDetail', 'MaterialStatus', 'Usage', 'ProjectBilling', 'ProjectFinance', 'ProjectDocuments', 'ProjectQuantities', 'ProjectMilestones', 'ProjectActivity'] },
   { route: 'Boqs', label: 'BOQ', icon: 'table', show: (u) => any(u, MATERIAL_USERS) },
   { route: 'Requisitions', label: 'Material requests', icon: 'clipboard', show: (u) => any(u, MATERIAL_USERS), also: ['NewRequisition', 'RequisitionDetail', 'MaterialReceived'] },
   { route: 'Challans', label: 'Delivery challans', icon: 'receipt', show: (u) => any(u, CHALLAN_VIEWERS), also: ['ChallanDetail'] },

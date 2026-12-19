@@ -14,6 +14,8 @@ import { ChangePasswordScreen } from '../modules/profile/screens/ChangePasswordS
 import { ProjectsScreen } from '../modules/project/screens/ProjectsScreen';
 import { ProjectFormScreen } from '../modules/project/screens/ProjectFormScreen';
 import { ProjectDetailScreen } from '../modules/project/screens/ProjectDetailScreen';
+import { ProjectWorkspaceScreen } from '../modules/project/screens/ProjectWorkspaceScreen';
+import { ProjectReportsScreen } from '../modules/project/screens/ProjectReportsScreen';
 import { ProjectTeamScreen } from '../modules/project/screens/ProjectTeamScreen';
 import { SiteDetailScreen } from '../modules/project/screens/SiteDetailScreen';
 import { BoqsScreen } from '../modules/project/screens/BoqsScreen';
@@ -61,6 +63,7 @@ import { ExpenseFormScreen } from '../modules/expense/screens/ExpenseFormScreen'
 import { ExpensesToPayScreen } from '../modules/expense/screens/ExpensesToPayScreen';
 import { ExpenseReportScreen } from '../modules/expense/screens/ExpenseReportScreen';
 import { ProjectMilestonesScreen } from '../modules/project/screens/ProjectMilestonesScreen';
+import { CommissioningScreen } from '../modules/commissioning/CommissioningScreen';
 import { ProjectActivityScreen } from '../modules/activity/ProjectActivityScreen';
 import { ActivityLogScreen } from '../modules/activity/ActivityLogScreen';
 import { canSeeActivityLog } from '../modules/activity/activityApi';
@@ -159,6 +162,8 @@ export function RootNavigator({ showLanding = Platform.OS === 'web', transparent
         <Stack.Screen name="Projects" component={ProjectsScreen} options={{ title: pageTitle('Projects') }} />
         {manageProjects && <Stack.Screen name="NewProject" component={ProjectFormScreen} options={{ title: pageTitle('New project') }} />}
         <Stack.Screen name="ProjectDetail" component={ProjectDetailScreen} options={{ title: pageTitle('Project') }} />
+        <Stack.Screen name="ProjectWorkspace" component={ProjectWorkspaceScreen} options={{ title: pageTitle('Project overview') }} />
+        <Stack.Screen name="ProjectReports" component={ProjectReportsScreen} options={{ title: pageTitle('Project reports') }} />
         {manageProjects && <Stack.Screen name="EditProject" component={ProjectFormScreen} options={{ title: pageTitle('Edit project') }} />}
         {manageProjects && <Stack.Screen name="ProjectTeam" component={ProjectTeamScreen} options={{ title: pageTitle('Project team') }} />}
         <Stack.Screen name="SiteDetail" component={SiteDetailScreen} options={{ title: pageTitle('Site') }} />
@@ -196,7 +201,8 @@ export function RootNavigator({ showLanding = Platform.OS === 'web', transparent
         {(can(user, PERMS.INVOICE_CREATE) || can(user, PERMS.INVOICE_EDIT)) && <Stack.Screen name="InvoiceForm" component={InvoiceFormScreen} options={{ title: pageTitle('Invoice') }} />}
         {(can(user, PERMS.INVOICE_CREATE) || can(user, PERMS.INVOICE_EDIT)) && <Stack.Screen name="InvoiceDetail" component={InvoiceDetailScreen} options={{ title: pageTitle('Invoice') }} />}
         {canSeeCosting(user) && <Stack.Screen name="Costing" component={CostingScreen} options={{ title: pageTitle('Project costing') }} />}
-        {canSeeCosting(user) && <Stack.Screen name="ProjectCost" component={ProjectCostScreen} options={{ title: pageTitle('Costing') }} />}
+        {/* A project manager with finance access on one project opens its costing from the workspace; the server refuses the others. */}
+        {(canSeeCosting(user) || can(user, PERMS.PROJECT_MANAGE)) && <Stack.Screen name="ProjectCost" component={ProjectCostScreen} options={{ title: pageTitle('Costing') }} />}
         {canSeeCosting(user) && <Stack.Screen name="ProjectCostLedger" component={CostLedgerScreen} options={{ title: pageTitle('Cost statement') }} />}
         <Stack.Screen name="Service" component={ServiceScreen} options={{ title: pageTitle('Service') }} />
         <Stack.Screen name="TicketDetail" component={TicketDetailScreen} options={{ title: pageTitle('Service job') }} />
@@ -215,6 +221,7 @@ export function RootNavigator({ showLanding = Platform.OS === 'web', transparent
         <Stack.Screen name="AttendanceCalendar" component={AttendanceCalendarScreen} options={{ title: pageTitle('Attendance calendar') }} />
         {can(user, PERMS.ATTENDANCE_VIEW) && <Stack.Screen name="AttendanceReport" component={AttendanceReportScreen} options={{ title: pageTitle('Attendance report') }} />}
         <Stack.Screen name="ProjectMilestones" component={ProjectMilestonesScreen} options={{ title: pageTitle('Schedule') }} />
+        <Stack.Screen name="ProjectCommissioning" component={CommissioningScreen} options={{ title: pageTitle('Testing and commissioning') }} />
         <Stack.Screen name="ProjectActivity" component={ProjectActivityScreen} options={{ title: pageTitle('Project activity') }} />
         {canSeeActivityLog(user) && <Stack.Screen name="ActivityLog" component={ActivityLogScreen} options={{ title: pageTitle('Activity log') }} />}
         {can(user, PERMS.PROJECT_MANAGE) && <Stack.Screen name="Overview" component={OverviewScreen} options={{ title: pageTitle('Business overview') }} />}
@@ -226,7 +233,7 @@ export function RootNavigator({ showLanding = Platform.OS === 'web', transparent
         {canSeePayables(user) && <Stack.Screen name="SupplierPaymentDetail" component={SupplierPaymentDetailScreen} options={{ title: pageTitle('Supplier payment') }} />}
         {canSeePayables(user) && <Stack.Screen name="SupplierLedger" component={SupplierLedgerScreen} options={{ title: pageTitle('Supplier ledger') }} />}
         {canPaySuppliers(user) && <Stack.Screen name="SupplierPaymentForm" component={SupplierPaymentFormScreen} options={{ title: pageTitle('Supplier payment') }} />}
-        {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="PurchaseOrders" component={PurchaseOrdersScreen} options={{ title: pageTitle('Purchase orders') }} />}
+        {(can(user, PERMS.PURCHASE_MANAGE) || can(user, PERMS.PROJECT_MANAGE)) && <Stack.Screen name="PurchaseOrders" component={PurchaseOrdersScreen} options={{ title: pageTitle('Purchase orders') }} />}
         {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="NewPurchaseOrder" component={NewPurchaseOrderScreen} options={{ title: pageTitle('New purchase order') }} />}
         {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="PurchaseOrderDetail" component={PurchaseOrderDetailScreen} options={{ title: pageTitle('Purchase order') }} />}
         {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="Procurement" component={ProcurementDashboardScreen} options={{ title: pageTitle('Purchase') }} />}
@@ -264,7 +271,7 @@ export function RootNavigator({ showLanding = Platform.OS === 'web', transparent
         {[PERMS.PROJECT_MANAGE, PERMS.SERVICE_MANAGE, PERMS.SERVICE_VIEW, PERMS.PROJECT_VIEW, PERMS.REPORTS_VIEW].some((p) => can(user, p)) && <Stack.Screen name="HandoverAmc" component={HandoverAmcScreen} options={{ title: pageTitle('Handover & AMC') }} />}
         {[PERMS.INVOICE_CREATE, PERMS.INVOICE_EDIT, PERMS.PROJECT_MANAGE, PERMS.REPORTS_VIEW].some((p) => can(user, p)) && <Stack.Screen name="Commitments" component={CommitmentsScreen} options={{ title: pageTitle('Retention & guarantees') }} />}
         {[PERMS.INVOICE_CREATE, PERMS.INVOICE_EDIT, PERMS.PROJECT_MANAGE, PERMS.RECEIVING_RECORD].some((p) => can(user, p)) && <Stack.Screen name="ProjectBilling" component={ProjectBillingScreen} options={{ title: pageTitle('Client billing') }} />}
-        {(can(user, PERMS.PROJECT_MANAGE) || can(user, PERMS.REPORTS_VIEW)) && <Stack.Screen name="ProjectFinance" component={ProjectFinanceScreen} options={{ title: pageTitle('Estimate & profit') }} />}
+        {canSeeCosting(user) && (can(user, PERMS.PROJECT_MANAGE) || can(user, PERMS.REPORTS_VIEW)) && <Stack.Screen name="ProjectFinance" component={ProjectFinanceScreen} options={{ title: pageTitle('Estimate & profit') }} />}
         {(can(user, PERMS.STORE_MANAGE) || can(user, PERMS.PURCHASE_MANAGE) || can(user, PERMS.PROJECT_MANAGE)) && <Stack.Screen name="Store" component={StoreScreen} options={{ title: pageTitle('Store') }} />}
         {(can(user, PERMS.STORE_MANAGE) || can(user, PERMS.PURCHASE_MANAGE) || can(user, PERMS.PROJECT_MANAGE)) && <Stack.Screen name="MaterialHistory" component={MaterialHistoryScreen} options={{ title: pageTitle('Product history') }} />}
         {(can(user, PERMS.STORE_MANAGE) || can(user, PERMS.PURCHASE_MANAGE) || can(user, PERMS.PROJECT_MANAGE)) && <Stack.Screen name="MaterialTrace" component={MaterialTraceScreen} options={{ title: pageTitle('Traceability') }} />}

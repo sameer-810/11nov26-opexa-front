@@ -15,6 +15,7 @@ test('Phase 9 - service head ticks every serial before accepting the handover', 
   await fireEvent.press(screen.getByTestId('signin-submit'));
   await fireEvent.press(await screen.findByTestId('tile-projects'));
   await fireEvent.press(await screen.findByTestId('project-P-001'));
+  await fireEvent.press(await screen.findByTestId('ws-menu-boq'));
   await fireEvent.press(await screen.findByTestId('project-handover'));
   expect(await screen.findByTestId('ho-accept')).toHaveTextContent('Accept (0/2 verified)');
   await fireEvent.press(screen.getByTestId('ho-unit-SN1'));
@@ -36,6 +37,7 @@ test('5B - an expired AMC is renewed from the project with a new end date and va
   await fireEvent.press(screen.getByTestId('signin-submit'));
   await fireEvent.press(await screen.findByTestId('tile-projects'));
   await fireEvent.press(await screen.findByTestId('project-P-001'));
+  await fireEvent.press(await screen.findByTestId('ws-menu-boq'));
   await fireEvent.press(await screen.findByTestId('project-handover'));
   await fireEvent.changeText(await screen.findByTestId('amc-renew-end-AMC-0001'), '2027-11-19');
   await fireEvent.changeText(screen.getByTestId('amc-renew-value-AMC-0001'), '1,32,000');
@@ -55,6 +57,7 @@ test('5B - Accounts opens Handover & AMC read only and can invoice an instalment
   await fireEvent.press(screen.getByTestId('signin-submit'));
   await fireEvent.press(await screen.findByTestId('tile-projects'));
   await fireEvent.press(await screen.findByTestId('project-P-001'));
+  await fireEvent.press(await screen.findByTestId('ws-menu-boq'));
   await fireEvent.press(await screen.findByTestId('project-handover'));
   expect(await screen.findByTestId('amc-bill-AMC-0001-2026-11-20')).toBeTruthy();
   expect(screen.queryByTestId('amc-renew-AMC-0001')).toBeNull();

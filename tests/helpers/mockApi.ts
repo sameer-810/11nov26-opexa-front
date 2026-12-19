@@ -153,7 +153,26 @@ export function installMockApi() {
       me.mustChangePassword = false;
       return ok(dto(me));
     }
-    if (path === '/notifications') return ok({ items: [], unread: 0 });
+    if (path === '/notifications' || path.startsWith('/notifications?')) return ok({ items: [], unread: 0 });
+    // Project workspace dashboard: enough for the overview page to draw; tests of the figures mock the API directly.
+    const wsM = path.match(/^\/projects\/([^/]+)\/workspace$/);
+    if (wsM) {
+      const p = projects.find((x) => x.id === wsM[1]);
+      if (!p) return fail(404, 'NOT_FOUND', 'Project not found');
+      const zero = (keys: string[]) => Object.fromEntries(keys.map((k) => [k, 0]));
+      return ok({
+        project: { id: p.id, code: p.code, name: p.name, status: p.status, address: '', location: null, geofenceRadiusM: null, workAreas: [], projectManager: null, engineer: null, openRequests: 0, lotsOnTheWay: 0, clientName: p.clientName, startDate: null, completionDate: null },
+        alerts: zero(['pendingApprovals', 'newRequests', 'requestsToFulfil', 'purchaseOrdersPending', 'lotsOnTheWay', 'lotsOverdue', 'challansToConfirm', 'returnsOpen', 'itemsOverBoq', 'measurementAwaitingClient']),
+        boq: zero(['boqs', 'lines', 'variationsApproved', 'variationsPending', 'linesInstalled', 'progressPct']),
+        requests: zero(['count', 'pendingApproval', 'approved', 'rejected', 'sentBack', 'partiallyApproved', 'linesPendingFulfilment']),
+        purchase: zero(['count', 'pendingApproval', 'issued', 'closed', 'cancelled', 'orderedQty', 'receivedQty', 'inTransitQty', 'pendingDeliveryQty']),
+        challans: zero(['active', 'toConfirm', 'returnableIssues', 'returnsOpen']),
+        store: zero(['received', 'localPurchased', 'fromStore', 'installed', 'returned', 'damaged', 'atSite']),
+        products: zero(['lines', 'requested', 'received', 'installed']),
+        execution: zero(['progressPct', 'linesInstalled', 'lines', 'peopleOnSiteNow', 'subcontractOrders', 'measurementSheets', 'measurementApproved']),
+        sees: { purchaseMoney: false, profit: false },
+      });
+    }
     if (/^\/projects\/[^/]+\/requisition-approvers$/.test(path)) return ok(approverOptions);
     const bal = path.match(/^\/projects\/([^/]+)\/boq-balance$/);
     if (bal) {

@@ -48,6 +48,7 @@ test('Q29 - PM marks the project complete, fills the checklist and an install da
   await signIn('owner@airtech.in', 'Owner12345');
   await fireEvent.press(await screen.findByTestId('tile-projects'));
   await fireEvent.press(await screen.findByTestId('project-P-001'));
+  await fireEvent.press(await screen.findByTestId('ws-menu-boq'));
   await fireEvent.press(await screen.findByTestId('project-handover'));
   expect(await screen.findByTestId('ho-completion')).toHaveTextContent('Not marked complete');
   await fireEvent.press(screen.getByTestId('ho-complete'));

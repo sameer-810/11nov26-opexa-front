@@ -21,15 +21,16 @@ import { RetentionTab } from './RetentionTab';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Subcontract'>;
 
-export function SubcontractScreen({ navigation }: Props) {
+export function SubcontractScreen({ navigation, route }: Props) {
+  const projectId = route.params?.projectId;
   const { user } = useAuth();
   const pm = can(user, PERMS.PROJECT_MANAGE);
   const finance = can(user, PERMS.SUPPLIER_INVOICE_VERIFY);
   const [tab, setTab] = useState('work');
   const fetcher = useCallback(async () => {
-    const [subs, agreements, wos, progress, certs, summary, projects] = await Promise.all([subcontractApi.subcontractors(), subcontractApi.agreements(), subcontractApi.workOrders(), subcontractApi.progress('?status=submitted,verified,correction_requested'), subcontractApi.certificates(), subcontractApi.summary(), projectApi.list().catch(() => [])]);
+    const [subs, agreements, wos, progress, certs, summary, projects] = await Promise.all([subcontractApi.subcontractors(), subcontractApi.agreements(projectId), subcontractApi.workOrders(projectId), subcontractApi.progress(`?status=submitted,verified,correction_requested${projectId ? `&projectId=${projectId}` : ''}`), subcontractApi.certificates(projectId), subcontractApi.summary(projectId), projectApi.list().catch(() => [])]);
     return { subs, agreements, wos, progress, certs, summary, projects };
-  }, []);
+  }, [projectId]);
   const { data, error, reload } = useData(fetcher);
   const { busy, problem, run } = useAction(() => void reload());
   const [f, setF] = useState<Record<string, string>>({});

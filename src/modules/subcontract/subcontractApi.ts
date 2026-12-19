@@ -30,6 +30,9 @@ export type RegisterRow = { date: string; type: 'certificate' | 'payment' | 'ret
 export type PaymentRegister = { rows: RegisterRow[]; totals: { gross: number; deductions: number; retention: number; advanceRecovery: number; payable: number; paid: number; balance: number } };
 
 const P = '/subcontract';
+// Project workspace: the server returns only that project's records.
+const ofProject = (projectId?: string) => (projectId ? `?projectId=${projectId}` : '');
+
 export const subcontractApi = {
   subcontractors: () => api<Subcontractor[]>(`${P}/subcontractors`),
   createSubcontractor: (body: { name: string; phone?: string; gstin?: string; type?: SubType }) => api<Subcontractor>(`${P}/subcontractors`, { method: 'POST', body }),
@@ -37,9 +40,9 @@ export const subcontractApi = {
   subcontractor: (id: string) => api<SubcontractorFile>(`${P}/subcontractors/${id}`),
   addSubcontractorDocument: (id: string, picked: PickedFile, label?: string) => api<Attachment>(`${P}/subcontractors/${id}/documents`, { method: 'POST', body: attachmentForm(picked, label) }),
   subcontractorDocument: (id: string, docId: string) => apiBlob(`${P}/subcontractors/${id}/documents/${docId}`),
-  agreements: () => api<Agreement[]>(`${P}/agreements`),
+  agreements: (projectId?: string) => api<Agreement[]>(`${P}/agreements${ofProject(projectId)}`),
   createAgreement: (body: { subcontractorId: string; projectId: string; title: string; retentionPct?: number; advanceRecoveryPct?: number; dlpEndsOn?: string }) => api<Agreement>(`${P}/agreements`, { method: 'POST', body }),
-  workOrders: () => api<WorkOrder[]>(`${P}/work-orders`),
+  workOrders: (projectId?: string) => api<WorkOrder[]>(`${P}/work-orders${ofProject(projectId)}`),
   createWorkOrder: (body: { agreementId: string; stage?: WoStage; terms?: string; description?: string; workType?: 'installation' | 'other'; lines: WoLineIn[] }) => api<WorkOrder>(`${P}/work-orders`, { method: 'POST', body }),
   workOrder: (id: string) => api<WorkOrderDetail>(`${P}/work-orders/${id}`),
   negotiate: (id: string, body: { stage: 'negotiated' | 'final'; reason: string; terms?: string; lines: { lineId: string; rate: number; qty?: number }[] }) => api<WorkOrder>(`${P}/work-orders/${id}/negotiate`, { method: 'POST', body }),
@@ -50,7 +53,7 @@ export const subcontractApi = {
   addProgress: (body: { workOrderId: string; lineId: string; date: string; qty: number; labourCount?: number; location?: string; remarks?: string }) => api<Progress>(`${P}/progress`, { method: 'POST', body }),
   review: (id: string, action: 'verify' | 'approve' | 'reject' | 'request_correction', qty?: number, note?: string) => api<Progress>(`${P}/progress/${id}/review`, { method: 'POST', body: { action, qty, note } }),
   correct: (id: string, body: { qty: number; labourCount?: number; remarks?: string }) => api<Progress>(`${P}/progress/${id}`, { method: 'PATCH', body }),
-  certificates: () => api<Certificate[]>(`${P}/certificates`),
+  certificates: (projectId?: string) => api<Certificate[]>(`${P}/certificates${ofProject(projectId)}`),
   certificatePrintLink: (id: string) => api<{ url: string }>(`${P}/certificates/${id}/print-link`),
   certify: (body: CertifyInput) => api<Certificate>(`${P}/certificates`, { method: 'POST', body }),
   certificate: (id: string) => api<CertificateDetail>(`${P}/certificates/${id}`),
@@ -65,5 +68,5 @@ export const subcontractApi = {
   payRelease: (id: string, amount: number, reference?: string) => api<RetentionRelease>(`${P}/retention-releases/${id}/payments`, { method: 'POST', body: { amount, date: new Date().toISOString(), reference } }),
   register: (subcontractorId = '') => api<PaymentRegister>(`${P}/payment-register${subcontractorId ? `?subcontractorId=${subcontractorId}` : ''}`),
   registerExcel: (subcontractorId = '') => apiBlob(`${P}/payment-register.xlsx${subcontractorId ? `?subcontractorId=${subcontractorId}` : ''}`),
-  summary: () => api<{ rows: SummaryRow[]; pendingReview: number }>(`${P}/summary`),
+  summary: (projectId?: string) => api<{ rows: SummaryRow[]; pendingReview: number }>(`${P}/summary${ofProject(projectId)}`),
 };

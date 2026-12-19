@@ -60,6 +60,7 @@ describe('Phase 6 - Site receiving (supervisor)', () => {
     await signIn();
     await fireEvent.press(await screen.findByTestId('tile-projects'));
     await fireEvent.press(await screen.findByTestId('project-P-001'));
+    await fireEvent.press(await screen.findByTestId('ws-menu-boq'));
     await fireEvent.press(await screen.findByTestId('project-local-purchase'));
     await fireEvent.press(await screen.findByTestId('lp-add'));
     await fireEvent.press(screen.getByTestId('lp-save'));

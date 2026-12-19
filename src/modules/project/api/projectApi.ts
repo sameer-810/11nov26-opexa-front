@@ -1,6 +1,6 @@
 import { api, apiBlob } from '../../../shared/api/apiClient';
 import { attachmentForm, type PickedFile } from '../../requisition/api/requisitionApi';
-import type { AssignableUser, ProjectEngineer, ProjectOverviewRow, SiteUsage, SiteWorkflow, SiteStockRow, ClosureCheck, ClosureException, BoqColumn, BoqFormat, BoqItem, BoqItemInput, BoqView, ImportResult, MilestoneInput, MilestoneList, Project, ProjectInput } from '../types';
+import type { AssignableUser, ProjectEngineer, ProjectOverviewRow, ProjectWorkspace, SiteUsage, SiteWorkflow, SiteStockRow, ClosureCheck, ClosureException, BoqColumn, BoqFormat, BoqItem, BoqItemInput, BoqView, ImportResult, MilestoneInput, MilestoneList, Project, ProjectInput } from '../types';
 
 export const projectApi = {
   list: () => api<Project[]>('/projects'),
@@ -15,6 +15,7 @@ export const projectApi = {
   closureCheck: (id: string) => api<ClosureCheck>(`/projects/${id}/closure-check`),
   requestClosureException: (id: string, body: { reason: string; responsibleUserId: string; remarks?: string }) => api<ClosureException>(`/projects/${id}/closure-exceptions`, { method: 'POST', body }),
   addClosureDocument: (id: string, exId: string, picked: PickedFile) => api<{ id: string; name: string }>(`/projects/${id}/closure-exceptions/${exId}/documents`, { method: 'POST', body: attachmentForm(picked) }),
+  workspace: (projectId: string) => api<ProjectWorkspace>(`/projects/${projectId}/workspace`),
   overview: (projectId: string) => api<ProjectOverviewRow[]>(`/projects-overview?projectId=${projectId}`),
   workflow: (id: string) => api<SiteWorkflow>(`/projects/${id}/workflow`),
   siteEngineers: (id: string) => api<{ id: string; name: string }[]>(`/projects/${id}/site-engineers`),

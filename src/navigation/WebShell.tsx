@@ -6,17 +6,18 @@ import { colors, glass } from '../shared/designSystem';
 import { useAuth } from '../shared/store/useAuthStore';
 import { lit, Backdrop, GlassCard } from '../shared/ui/Glass';
 import { Icon } from '../shared/ui/Icon';
-import { Sidebar } from './Sidebar';
+import { Sidebar, useProjectTitle } from './Sidebar';
 
-type Props = { route?: string; go: (route: string) => void; children: ReactNode };
+type Props = { route?: string; go: (route: string, params?: object) => void; projectId?: string | null; children: ReactNode };
 
 const initials = (name = '') => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('');
 
 // Wide-screen web frame: glass sidebar, top bar (date, notifications, account) and the page.
-export function WebShell({ route, go, children }: Props) {
+export function WebShell({ route, go, projectId, children }: Props) {
   const { user, signOut } = useAuth();
   const [unread, setUnread] = useState(0);
   const [menu, setMenu] = useState(false);
+  const project = useProjectTitle(projectId);
 
   // Refresh the bell whenever the page changes.
   useEffect(() => {
@@ -29,14 +30,21 @@ export function WebShell({ route, go, children }: Props) {
   return (
     <View style={styles.root}>
       <Backdrop />
-      <View style={styles.side}><Sidebar route={route} go={go} /></View>
+      <View style={styles.side}><Sidebar route={route} go={go} projectId={projectId} project={project} /></View>
       <View style={styles.main}>
         <View style={styles.top}>
           <GlassCard style={styles.pill}>
             <Icon name="calendar" size={17} color={glass.inkMuted} />
             <Text style={styles.pillText}>{today}</Text>
           </GlassCard>
-          <View style={styles.flex} />
+          {projectId && project ? (
+            <View style={[styles.flex, { alignItems: 'flex-start' }]}><Pressable onPress={() => go('ProjectWorkspace', { id: projectId })} accessibilityRole="link" accessibilityLabel={`Project ${project.name}`} testID="topbar-project">
+              <GlassCard style={styles.pill}>
+                <Icon name="folder" size={17} color={glass.indigo} />
+                <Text style={styles.pillText} numberOfLines={1}>{project.code} · {project.name}</Text>
+              </GlassCard>
+            </Pressable></View>
+          ) : <View style={styles.flex} />}
           <Pressable onPress={() => go('Notifications')} accessibilityRole="button" accessibilityLabel={`Notifications, ${unread} unread`} testID="topbar-bell">
             <GlassCard style={styles.bell}>
               <Icon name="bell" size={20} color={glass.ink} />

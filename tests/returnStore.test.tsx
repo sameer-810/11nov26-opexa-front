@@ -30,6 +30,7 @@ describe('1E - Return to store', () => {
     await signIn('sunil@airtech.in', 'Sunil12345');
     await fireEvent.press(await screen.findByTestId('tile-projects'));
     await fireEvent.press(await screen.findByTestId('project-P-001'));
+    await fireEvent.press(await screen.findByTestId('ws-menu-boq'));
     await fireEvent.press(await screen.findByTestId('project-returns'));
     await fireEvent.press(await screen.findByTestId('return-new'));
     await screen.findByTestId('new-return-screen');

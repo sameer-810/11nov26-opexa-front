@@ -120,6 +120,9 @@ function CompanyBlock({ c, series, onSeries, onProject }: { c: Company; series: 
         <Kpi label="Revenue (billed)" value={short(k.revenue)} testID="co-revenue" />
         <Kpi label="Project cost" value={short(k.cost)} sub={`expenses ${short(k.projectExpenses)}`} testID="co-cost" />
         {k.companyExpenses != null ? <Kpi label="Office expenses" value={short(k.companyExpenses)} testID="co-office" /> : null}
+        {k.purchases ? <Kpi label="Purchase orders (open value)" value={short(k.purchases.total)} sub="Ordered, not yet an expense" testID="co-purchases" /> : null}
+        {k.vouchers ? <Kpi label="Vouchers" value={short(k.vouchers.value)} sub={`${k.vouchers.count} vouchers`} testID="co-vouchers" /> : null}
+        {k.approvals ? <Kpi label="Approvals pending" value={String(k.approvals.pending)} sub={`${k.approvals.approved} approved · ${k.approvals.rejected} rejected · ${k.approvals.sentBack} sent back`} testID="co-approvals" /> : null}
         <Kpi label={k.profit >= 0 ? 'Profit' : 'Loss'} value={short(Math.abs(k.profit))} warn={k.profit < 0} testID="co-profit" />
       </View>
       <ChoiceChips label="Last six months" value={series} onChange={(v) => onSeries(v as keyof Omit<CompanyMonth, 'month'>)} options={SERIES} testID="co-series" />

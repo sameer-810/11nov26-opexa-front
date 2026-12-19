@@ -19,6 +19,7 @@ test('Phase 7 - full high-side slab billed with 1 AHU pending; the true position
   await fireEvent.press(screen.getByTestId('signin-submit'));
   await fireEvent.press(await screen.findByTestId('tile-projects'));
   await fireEvent.press(await screen.findByTestId('project-P-001'));
+  await fireEvent.press(await screen.findByTestId('ws-menu-boq'));
   await fireEvent.press(await screen.findByTestId('project-billing'));
   const slab = await screen.findByTestId('slab-pos-High-side delivery');
   expect(slab).toHaveTextContent(/delivered 9\/10 \(90%\)/);

@@ -20,6 +20,7 @@ async function openNewRequest() {
   await fireEvent.press(screen.getByTestId('signin-submit'));
   await fireEvent.press(await screen.findByTestId('tile-projects'));
   await fireEvent.press(await screen.findByTestId('project-P-001'));
+  await fireEvent.press(await screen.findByTestId('ws-menu-boq'));
   await fireEvent.press(await screen.findByTestId('project-new-requisition'));
   await screen.findByTestId('new-requisition-screen');
 }

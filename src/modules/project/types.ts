@@ -133,6 +133,22 @@ export type ProjectOverviewRow = {
   id: string; code: string; name: string; status: string; address: string; location: { lat: number; lng: number } | null; geofenceRadiusM: number | null;
   workAreas: string[]; projectManager: { id: string; name: string } | null; engineer: { id: string; name: string } | null; openRequests: number; lotsOnTheWay: number;
 };
+// The project workspace dashboard. Counts and quantities for everyone who reaches the project; `purchase.value` and
+// `finance` are left out by the server for people who may not see purchase prices or project profit.
+export type ProjectWorkspace = {
+  project: ProjectOverviewRow & { clientName: string; startDate: string | null; completionDate: string | null };
+  alerts: { pendingApprovals: number; newRequests: number; requestsToFulfil: number; purchaseOrdersPending: number; lotsOnTheWay: number; lotsOverdue: number; challansToConfirm: number; returnsOpen: number; itemsOverBoq: number; measurementAwaitingClient: number };
+  boq: { boqs: number; lines: number; variationsApproved: number; variationsPending: number; linesInstalled: number; progressPct: number };
+  requests: { count: number; pendingApproval: number; approved: number; rejected: number; sentBack: number; partiallyApproved: number; linesPendingFulfilment: number };
+  purchase: { count: number; pendingApproval: number; issued: number; closed: number; cancelled: number; orderedQty: number; receivedQty: number; inTransitQty: number; pendingDeliveryQty: number; value?: { purchaseOrders: number; localPurchases: number; total: number } };
+  challans: { active: number; toConfirm: number; returnableIssues: number; returnsOpen: number };
+  store: { received: number; localPurchased: number; fromStore: number; installed: number; returned: number; damaged: number; atSite: number };
+  products: { lines: number; requested: number; received: number; installed: number };
+  execution: { progressPct: number; linesInstalled: number; lines: number; peopleOnSiteNow: number; subcontractOrders: number; measurementSheets: number; measurementApproved: number };
+  testing?: { count: number; passed: number; failed: number; pending: number };
+  sees: { purchaseMoney: boolean; profit: boolean };
+  finance?: { tenderValue: number; approvedVariationValue: number; revisedContractValue: number; billed: number; received: number; outstanding: number; estimatedCost: number; actualCost: number; committedCost: number; estimatedProfit: number; estimatedProfitPct: number | null };
+};
 // The project's own stock per material (quantities only).
 export type SiteStockRow = {
   materialId: string; code: string; name: string; unit: string; serialNo: string | null; workOrderItemId: string | null;
