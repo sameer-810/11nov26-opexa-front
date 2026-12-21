@@ -56,7 +56,7 @@ export function ProjectsScreen({ navigation }: Props) {
       title="Projects"
       subtitle={manage ? 'All company projects' : 'Projects you are assigned to'}
       onBack={() => navigation.navigate('Dashboard')}
-      right={manage ? <Button title="+ Create project" onPress={() => navigation.navigate('NewProject')} testID="new-project" /> : null}
+      right={manage ? <View style={styles.actions}><Button title="Clients" variant="outline" onPress={() => navigation.navigate('Clients')} testID="clients" /><Button title="+ Create project" onPress={() => navigation.navigate('NewProject')} testID="new-project" /></View> : null}
       testID="projects-screen"
     >
       {error ? <ErrorState message={error} onRetry={load} /> : null}
@@ -96,6 +96,7 @@ export function ProjectsScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
   list: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
+  actions: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
   card: { flexGrow: 1, flexBasis: 320, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: 4, backgroundColor: colors.surface },
   pressed: { backgroundColor: colors.surfaceAlt },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
