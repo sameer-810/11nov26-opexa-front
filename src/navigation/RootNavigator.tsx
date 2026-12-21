@@ -128,6 +128,8 @@ import { pageTitle } from '../shared/brand';
 import { hasPayroll } from '../shared/permissions';
 import { SettingsScreen } from '../modules/settings/screens/SettingsScreen';
 import { UnitsScreen } from '../modules/settings/screens/UnitsScreen';
+import { ClientsScreen } from '../modules/client/screens/ClientsScreen';
+import { ClientFormScreen } from '../modules/client/screens/ClientFormScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const screenOptions = { headerShown: false, contentStyle: { backgroundColor: colors.surface } };
@@ -161,6 +163,8 @@ export function RootNavigator({ showLanding = Platform.OS === 'web', transparent
         <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} options={{ title: pageTitle('Change password') }} />
         <Stack.Screen name="Projects" component={ProjectsScreen} options={{ title: pageTitle('Projects') }} />
         {manageProjects && <Stack.Screen name="NewProject" component={ProjectFormScreen} options={{ title: pageTitle('New project') }} />}
+        {manageProjects && <Stack.Screen name="Clients" component={ClientsScreen} options={{ title: pageTitle('Clients') }} />}
+        {manageProjects && <Stack.Screen name="ClientForm" component={ClientFormScreen} options={{ title: pageTitle('Client') }} />}
         <Stack.Screen name="ProjectDetail" component={ProjectDetailScreen} options={{ title: pageTitle('Project') }} />
         <Stack.Screen name="ProjectWorkspace" component={ProjectWorkspaceScreen} options={{ title: pageTitle('Project overview') }} />
         <Stack.Screen name="ProjectReports" component={ProjectReportsScreen} options={{ title: pageTitle('Project reports') }} />

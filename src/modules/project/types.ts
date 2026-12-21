@@ -5,6 +5,7 @@ export type Project = {
   code: string;
   name: string;
   clientName: string;
+  clientId?: string | null;
   siteAddress: string | null;
   clientPoNumber: string | null;
   architect?: string | null;
@@ -74,6 +75,7 @@ export const MILESTONE_LABEL: Record<MilestoneStatus, string> = { planned: 'Plan
 export type ProjectInput = {
   name: string;
   clientName: string;
+  clientId?: string | null;
   siteAddress?: string;
   clientPoNumber?: string;
   architect?: string;

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import * as Location from 'expo-location';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -16,6 +17,7 @@ import { EstimateSummaryFields, emptyEstimate, estimateBody, type EstimateDraft 
 import { BOQ_FORMAT_LABEL, STATUS_LABEL, type AssignableUser, type BoqFormat, type ProjectStatus, type WorkArea } from '../types';
 import { validateProjectForm, type ProjectForm, type ProjectFormErrors } from '../project.validation';
 import { LocationPicker } from '../../../shared/geo/LocationPicker';
+import { clientApi, type Client } from '../../client/clientApi';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'NewProject' | 'EditProject'>;
 
@@ -30,6 +32,7 @@ export function workAreasBody(text: string, current: WorkArea[]): { id?: string;
 }
 
 const empty: ProjectForm = { name: '', clientName: '', siteAddress: '', clientPoNumber: '', lat: '', lng: '', geofenceRadiusM: '200', architect: '', mepConsultancy: '', shippingAddress: '', shipLat: '', shipLng: '', startDate: '', completionDate: '' };
+const DRAFT_KEY = 'opexa:new-project-draft';
 
 export function ProjectFormScreen({ navigation, route }: Props) {
   const id = (route.params as { id?: string } | undefined)?.id;
@@ -50,10 +53,24 @@ export function ProjectFormScreen({ navigation, route }: Props) {
   const [loading, setLoading] = useState(Boolean(id));
   const [busy, setBusy] = useState(false);
   const [locating, setLocating] = useState(false);
+  const [clients, setClients] = useState<Client[]>([]);
+  const [clientSearch, setClientSearch] = useState('');
+  const [clientId, setClientId] = useState('');
+  const [selectedClient, setSelectedClient] = useState<Client | null>(null);
 
   useEffect(() => {
     projectApi.assignableUsers().then((u) => setManagers(u.filter((x) => x.canManage))).catch(() => setManagers([]));
   }, []);
+  useEffect(() => { clientApi.list(clientSearch).then(setClients).catch(() => setClients([])); }, [clientSearch]);
+  useEffect(() => {
+    if (id) return;
+    (async () => {
+      const raw = await AsyncStorage.getItem(DRAFT_KEY);
+      if (raw) { const d = JSON.parse(raw); setForm(d.form || empty); setManagerId(d.managerId || ''); setBoqFormat(d.boqFormat || 'sitc'); setEstimate(d.estimate || emptyEstimate); setAreas(d.areas || ''); setClientId(d.clientId || ''); }
+      const returnedId = (route.params as { clientId?: string } | undefined)?.clientId;
+      if (returnedId) { const c = await clientApi.get(returnedId); setSelectedClient(c); setClientId(c.id); setForm((f) => ({ ...f, clientName: c.name, clientPoNumber: f.clientPoNumber || c.clientPoNumber })); }
+    })().catch(() => undefined);
+  }, [id, (route.params as { clientId?: string } | undefined)?.clientId]);
 
   useEffect(() => {
     if (!id) return;
@@ -114,6 +131,7 @@ export function ProjectFormScreen({ navigation, route }: Props) {
     const body = {
       name: form.name.trim(),
       clientName: form.clientName.trim(),
+      clientId: clientId || null,
       siteAddress: form.siteAddress.trim(),
       clientPoNumber: form.clientPoNumber.trim(),
       architect: form.architect.trim(), mepConsultancy: form.mepConsultancy.trim(), shippingAddress: form.shippingAddress.trim(),
@@ -128,7 +146,7 @@ export function ProjectFormScreen({ navigation, route }: Props) {
     setBusy(true);
     try {
       const saved = id ? await projectApi.update(id, { ...body, status }) : await projectApi.create({ ...body, ...estimateBody(estimate) });
-      navigation.replace('ProjectDetail', { id: saved.id });
+      await AsyncStorage.removeItem(DRAFT_KEY); navigation.replace('ProjectDetail', { id: saved.id });
     } catch (e) {
       if (e instanceof ApiError) {
         const fe: ProjectFormErrors = {};
@@ -150,7 +168,12 @@ export function ProjectFormScreen({ navigation, route }: Props) {
       <View style={styles.form}>
         {formError ? <ErrorBanner message={formError} testID="project-form-error" /> : null}
         <TextField label="Project name" testID="pf-name" value={form.name} onChangeText={set('name')} error={errors.name} placeholder="e.g. Worli Tower HVAC" />
-        <TextField label="Client name" testID="pf-client" value={form.clientName} onChangeText={set('clientName')} error={errors.clientName} />
+        {!id ? <View style={styles.clientBox}>
+          <View style={styles.row}><View style={styles.flex}><TextField label="Search client" testID="pf-client-search" value={clientSearch} onChangeText={setClientSearch} placeholder="Name, company or GST" error={errors.clientName} /></View><Button title="+ Create New Client" variant="outline" onPress={async () => { await AsyncStorage.setItem(DRAFT_KEY, JSON.stringify({ form, managerId, boqFormat, estimate, areas, clientId })); navigation.navigate('ClientForm', { returnToProject: true }); }} testID="pf-create-client" /></View>
+          {selectedClient ? <Text style={styles.muted} testID="pf-client-details">{selectedClient.name} · {selectedClient.companyName}{selectedClient.gstNumber ? ` · GST ${selectedClient.gstNumber}` : ''}{selectedClient.address ? ` · ${selectedClient.address}` : ''}</Text> : null}
+          {clientSearch ? clients.map((c) => <Button key={c.id} title={`${c.name} — ${c.companyName}`} variant={clientId === c.id ? 'primary' : 'ghost'} onPress={() => { setSelectedClient(c); setClientId(c.id); setForm((f) => ({ ...f, clientName: c.name, clientPoNumber: f.clientPoNumber || c.clientPoNumber })); setClientSearch(''); }} testID={`pf-client-${c.id}`} />) : null}
+          {!selectedClient ? <TextField label="Client name (legacy record)" testID="pf-client" value={form.clientName} onChangeText={set('clientName')} error={errors.clientName} /> : null}
+        </View> : <TextField label="Client name" testID="pf-client" value={form.clientName} onChangeText={set('clientName')} error={errors.clientName} />}
         <TextField label="Site address" testID="pf-address" value={form.siteAddress} onChangeText={set('siteAddress')} />
         <TextField label="Work areas (floors, buildings, zones), separated by commas" testID="pf-areas" value={areas} onChangeText={setAreas} placeholder="e.g. Basement, Ground Floor, First Floor" error={errors.workAreas} />
         <TextField label="Client PO number" testID="pf-po" value={form.clientPoNumber} onChangeText={set('clientPoNumber')} />
@@ -216,6 +239,7 @@ const styles = StyleSheet.create({
   form: { gap: spacing.md, maxWidth: 640 },
   section: { fontSize: 18, fontWeight: '700', color: colors.text, marginTop: spacing.sm },
   muted: { fontSize: 14, color: colors.textMuted },
+  clientBox: { gap: spacing.sm },
   row: { flexDirection: 'row', gap: spacing.md, flexWrap: 'wrap' },
   flex: { flexGrow: 1, flexBasis: 200 },
 });
