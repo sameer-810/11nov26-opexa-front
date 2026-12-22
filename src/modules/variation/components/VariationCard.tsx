@@ -11,13 +11,13 @@ import { s } from '../../inventory/ui';
 import { VARIATION_STATUS, type Variation } from '../types';
 
 type Props = {
-  v: Variation; mayCancel: boolean; mayResubmit: boolean; busy: boolean;
+  v: Variation; mayCancel: boolean; mayResubmit: boolean; maySubmit?: boolean; mayCreateMr?: boolean; busy: boolean;
   onCancel: (reason: string) => void; onResubmit: (extraQty: number, reason: string) => void; onOpenRequest: (id: string) => void;
-  mayAttach?: boolean; onAttach?: (file: PickedFile) => void; fetchFile?: (a: Attachment) => Promise<Blob>;
+  mayAttach?: boolean; onAttach?: (file: PickedFile) => void; onSubmit?: () => void; onCreateMr?: () => void; fetchFile?: (a: Attachment) => Promise<Blob>;
 };
 
 // One variation: what extra was asked for and why, where it stands, who decided, the full history; cancel / resubmit when allowed.
-export function VariationCard({ v, mayCancel, mayResubmit, busy, onCancel, onResubmit, onOpenRequest, mayAttach, onAttach, fetchFile }: Props) {
+export function VariationCard({ v, mayCancel, mayResubmit, maySubmit, mayCreateMr, busy, onCancel, onResubmit, onOpenRequest, mayAttach, onAttach, onSubmit, onCreateMr, fetchFile }: Props) {
   const [fileError, setFileError] = useState('');
   const [mode, setMode] = useState<'' | 'cancel' | 'resubmit' | 'history'>('');
   const [note, setNote] = useState('');
@@ -26,6 +26,7 @@ export function VariationCard({ v, mayCancel, mayResubmit, busy, onCancel, onRes
   const extra = parseNumber(qty);
   return (
     <View style={s.card} testID={`variation-${v.number}`}>
+      {v.approver ? <Text style={s.muted}>Assigned approver: {v.approver.name}</Text> : null}
       <View style={s.row}>
         <Text style={s.number}>{v.number}</Text>
         <StatusChip label={st.label} tone={st.tone} />
@@ -42,6 +43,8 @@ export function VariationCard({ v, mayCancel, mayResubmit, busy, onCancel, onRes
       </Text>
       <View style={s.row}>
         {v.requisition ? <Button title={`From ${v.requisition.number}`} variant="ghost" onPress={() => onOpenRequest(v.requisition!.id)} testID={`variation-mr-${v.number}`} /> : null}
+        {maySubmit && onSubmit ? <Button title="Ask for approval" variant="outline" loading={busy} onPress={onSubmit} testID={`variation-submit-${v.number}`} /> : null}
+        {mayCreateMr && onCreateMr ? <Button title="Create material request" variant="outline" loading={busy} onPress={onCreateMr} testID={`variation-create-mr-${v.number}`} /> : null}
         <Button title={mode === 'history' ? 'Hide history' : 'History'} variant="ghost" onPress={() => setMode(mode === 'history' ? '' : 'history')} testID={`variation-history-${v.number}`} />
         {mayResubmit ? <Button title="Correct and resubmit" variant="outline" onPress={() => setMode('resubmit')} testID={`variation-resubmit-${v.number}`} /> : null}
         {mayAttach && onAttach ? <Button title="Add document" variant="ghost" onPress={async () => { const f = await pickAttachment(); if (f) onAttach(f); }} testID={`variation-attach-${v.number}`} /> : null}

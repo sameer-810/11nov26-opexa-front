@@ -1,11 +1,11 @@
 // Phase 10 BOQ variation: plus adds to a BOQ line, minus reduces it; it counts only once approved.
-export type VariationStatus = 'pending_approval' | 'sent_back' | 'approved' | 'rejected' | 'cancelled';
+export type VariationStatus = 'draft' | 'pending_approval' | 'sent_back' | 'approved' | 'rejected' | 'cancelled';
 type Person = { id: string; name: string } | null;
 export type Variation = {
   id: string; number: string; projectId: string; workOrderItemId: string; serialNo: string; description: string; unit: string;
   extraQty: number; boqQty: number; approvedBefore: number; rate?: number; amount?: number; // amounts only for Owner/MD and commercial PMs
   reason: string; status: VariationStatus; requisition: { id: string; number: string } | null;
-  requestedBy: Person; approvedBy: Person; approvedAt: string | null; decisionNote: string; createdAt: string;
+  requestedBy: Person; approvedBy: Person; approvedAt: string | null; decisionNote: string; createdAt: string; approver?: Person;
   history: { action: string; by: Person; at: string; from: string; to: string; note: string }[];
   attachments?: { id: string; name: string; contentType: string; size: number; uploadedAt: string }[];
   name?: string; type?: 'additional' | 'reduced' | 'changed'; boqNumber?: string; originalQty?: number; additionalQty?: number; reducedQty?: number; revisedQty?: number;
@@ -15,6 +15,7 @@ export type VariationType = 'additional' | 'reduced' | 'changed';
 export type VariationInput = { workOrderItemId: string; extraQty?: number; reason: string; type?: VariationType; name?: string; engineerRemarks?: string; changedQty?: number; revisedRate?: number; changeKind?: string; changeNote?: string };
 
 export const VARIATION_STATUS: Record<VariationStatus, { label: string; tone: 'warning' | 'success' | 'danger' | 'neutral' }> = {
+  draft: { label: 'Draft', tone: 'neutral' },
   pending_approval: { label: 'Waiting for approval', tone: 'warning' }, sent_back: { label: 'Sent back', tone: 'warning' },
   approved: { label: 'Approved', tone: 'success' }, rejected: { label: 'Rejected', tone: 'danger' }, cancelled: { label: 'Cancelled', tone: 'neutral' },
 };

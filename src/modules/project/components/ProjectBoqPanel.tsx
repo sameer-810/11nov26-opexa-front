@@ -111,6 +111,7 @@ export function ProjectBoqPanel({ project, navigation, onChanged }: Props) {
   const isMd = user?.role === 'owner';
   const pendingRevision = revisions.find((r) => r.status === 'pending_approval' && r.revisionNo > 0); // 0 is the baseline itself
   const currentRevision = Math.max(0, ...revisions.filter((r) => r.status === 'applied').map((r) => r.revisionNo));
+  const baselineApproval = revisions.find((r) => r.revisionNo === 0);
   const sheetOn = width >= BOQ_WIDE_MIN && layout === 'grouped' && !!view;
   const mode: SheetMode = !editBoq || !sheetOn ? 'none' : openBoq ? 'direct' : boqStatus === 'approved' && !pendingRevision ? 'revise' : 'none';
   const money = Boolean(view?.lines.some((l) => l.rate !== undefined)) || (isMd && !view?.lines.length);
@@ -175,6 +176,7 @@ export function ProjectBoqPanel({ project, navigation, onChanged }: Props) {
       </View>
       {viewError ? <ErrorBanner message={viewError} testID="boq-view-error" /> : null}
       {notice ? <Text style={styles.notice} testID="boq-notice">{notice}</Text> : null}
+      {baselineApproval ? <View style={styles.approval} testID="boq-approval-info"><Text style={styles.muted}>Tendering approval · {baselineApproval.approver?.name ? `${baselineApproval.approver.name}${baselineApproval.approver.role ? ` (${baselineApproval.approver.role.replace('_', ' ')})` : ''}` : 'Approver not assigned'} · {baselineApproval.status.replace('_', ' ')} · submitted {baselineApproval.createdAt.slice(0, 10)}</Text>{baselineApproval.decision ? <Text style={styles.muted}>Decision: {baselineApproval.decision.action} by {baselineApproval.decision.by ?? '—'} on {baselineApproval.decision.at.slice(0, 10)}{baselineApproval.decision.comment ? ` · ${baselineApproval.decision.comment}` : ''}</Text> : null}</View> : null}
       {manage && openBoq && items.length ? <SelectField label="Approver" placeholder="Search Owner/MD or Project Manager" options={approvers.map((a) => ({ value: a.id, label: a.name, hint: a.label }))} value={approverId} onChange={setApproverId} testID="boq-approver" /> : null}
       {boqStatus === 'submitted' ? <Text style={styles.banner} testID="boq-readonly">This BOQ is with the company owner for approval. It is read-only until it is approved or sent back.</Text> : null}
       {pendingRevision ? <Text style={styles.banner} testID="boq-readonly">Revision {pendingRevision.revisionNo} is waiting for approval. The BOQ below is the approved one and cannot be changed until the revision is decided.</Text> : null}
@@ -281,6 +283,7 @@ const styles = StyleSheet.create({
   saveFailed: { color: colors.danger },
   notice: { fontSize: 14, color: colors.success, fontWeight: '600' },
   banner: { fontSize: 14, color: colors.warning, backgroundColor: '#FFFBEB', borderWidth: 1, borderColor: '#FDE68A', borderRadius: radius.sm, padding: spacing.sm },
+  approval: { borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceAlt, borderRadius: radius.sm, padding: spacing.sm, gap: 3 },
   revise: { gap: spacing.sm, borderWidth: 1, borderColor: '#FDE68A', backgroundColor: '#FFFBEB', borderRadius: radius.md, padding: spacing.md },
   reviseText: { fontSize: 14, color: colors.text },
   reviseRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },

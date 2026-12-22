@@ -16,7 +16,7 @@ import { projectApi } from '../api/projectApi';
 import { ProjectSitesPanel } from '../components/ProjectSitesPanel';
 import { ProjectQuickLinks } from '../components/ProjectQuickLinks';
 import { FinanceSummary } from '../components/FinanceSummary';
-import { ProjectBoqPanel } from '../components/ProjectBoqPanel';
+import { BoqListPanel } from '../components/BoqListPanel';
 import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { ProjectCostingTab } from '../../costing/ProjectCostingTab';
 import { BOQ_FORMAT_LABEL, STATUS_LABEL, type Project } from '../types';
@@ -82,7 +82,7 @@ export function ProjectDetailScreen({ navigation, route }: Props) {
       <FinanceSummary navigation={navigation} user={user} projectId={id} />
       <ProjectQuickLinks navigation={navigation} user={user} projectId={id} canRequest={can(user, PERMS.REQUISITION_CREATE) && project.status !== 'closed' && project.boqItemCount > 0} />
 
-      <ProjectBoqPanel project={project} navigation={navigation} onChanged={() => void load()} />
+      <BoqListPanel project={project} navigation={navigation} onChanged={() => void load()} />
       </>)}
     </AppScreen>
   );

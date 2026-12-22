@@ -69,12 +69,13 @@ export function BoqListPanel({ project, navigation, onChanged }: Props) {
     <View style={styles.wrap} testID="boq-list-panel">
       <View style={styles.head}>
         <Text style={styles.section}>BOQs of this project</Text>
-        {canEditBoq(user) ? <Button title="+ Create BOQ" onPress={() => setCreating((v) => !v)} testID="boq-create-toggle" /> : null}
+        {canEditBoq(user) ? <Button title="+ Create New BOQ" onPress={() => setCreating((v) => !v)} testID="boq-create-toggle" /> : null}
       </View>
       {problem ? <ErrorBanner message={problem} testID="boq-list-error" /> : null}
       {creating ? (
         <View style={styles.form}>
-          <TextField label="BOQ name" value={name} onChangeText={setName} placeholder="e.g. Additional ducting work" testID="boq-create-name" />
+          <TextField label="New addendum BOQ name" value={name} onChangeText={setName} placeholder="e.g. Additional ducting work" testID="boq-create-name" />
+          <Text style={styles.muted}>The original Tendering BOQ remains BOQ-001. Each new BOQ is an independent addendum with its own number, items, approval and history.</Text>
           <View style={styles.row}>
             <Button title="Create" onPress={create} disabled={name.trim().length < 2} testID="boq-create-save" />
             <Button title="Cancel" variant="ghost" onPress={() => setCreating(false)} />
