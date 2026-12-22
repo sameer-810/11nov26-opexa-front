@@ -1,6 +1,6 @@
 // Phase 10 BOQ variation: plus adds to a BOQ line, minus reduces it; it counts only once approved.
 export type VariationStatus = 'draft' | 'pending_approval' | 'sent_back' | 'approved' | 'rejected' | 'cancelled';
-type Person = { id: string; name: string } | null;
+type Person = { id: string; name: string; role?: string | null } | null;
 export type Variation = {
   id: string; number: string; projectId: string; workOrderItemId: string; serialNo: string; description: string; unit: string;
   extraQty: number; boqQty: number; approvedBefore: number; rate?: number; amount?: number; // amounts only for Owner/MD and commercial PMs

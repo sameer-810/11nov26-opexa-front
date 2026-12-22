@@ -116,10 +116,12 @@ export function VariationsScreen({ navigation, route }: Props) {
             mayCancel={open && (mine || can(user, PERMS.PROJECT_MANAGE))} mayResubmit={v.status === 'sent_back' && mine && !v.requisition}
             maySubmit={v.status === 'draft' && mine}
             mayCreateMr={v.status === 'approved' && !v.requisition}
+            mayReview={v.status === 'pending_approval' && can(user, PERMS.APPROVAL_ACT)}
             onCancel={(why) => run(v.id, () => variationApi.cancel(id, v.id, why), `${v.number} cancelled`)}
             onResubmit={(q, why) => { if (requireApprover()) void run(v.id, () => variationApi.resubmit(id, v.id, { extraQty: q, reason: why, approverId }), `${v.number} sent for approval again`); }}
             onSubmit={() => { if (requireApprover()) void run(v.id, () => variationApi.submit(id, v.id, approverId), `${v.number} submitted for approval`); }}
             onCreateMr={() => run(v.id, async () => { const mr = await projectFinanceApi.generateRequirement(id, { variationId: v.id }); navigation.navigate('RequisitionDetail', { id: mr.id }); }, '')}
+            onReview={() => navigation.navigate('Approvals')}
             onOpenRequest={(reqId) => navigation.navigate('RequisitionDetail', { id: reqId })}
             mayAttach={(mine || can(user, PERMS.PROJECT_MANAGE)) && !['cancelled', 'rejected'].includes(v.status)}
             onAttach={(f) => run(v.id, () => variationApi.addAttachment(id, v.id, f), 'Document added')}
