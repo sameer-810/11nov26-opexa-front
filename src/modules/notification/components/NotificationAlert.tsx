@@ -7,19 +7,20 @@ import { notificationApi, type AppNotification } from '../api/notificationApi';
 const POLL_MS = 30000;
 
 // A short two-tone chime (web only; phones use the push sound).
-function chime() {
-  if (Platform.OS !== 'web') return;
+export async function playNotificationSound() {
+  if (Platform.OS !== 'web') return false;
   try {
     const Ctx = (globalThis as { AudioContext?: typeof AudioContext }).AudioContext;
-    if (!Ctx) return;
+    if (!Ctx) return false;
     const ctx = new Ctx();
+    if (ctx.state === 'suspended') await ctx.resume();
     [660, 880].forEach((hz, i) => {
       const o = ctx.createOscillator(); const g = ctx.createGain();
       o.frequency.value = hz; g.gain.value = 0.08; o.connect(g); g.connect(ctx.destination);
       o.start(ctx.currentTime + i * 0.18); o.stop(ctx.currentTime + i * 0.18 + 0.16);
     });
-    setTimeout(() => void ctx.close(), 800);
-  } catch { /* the browser may block audio until the person has clicked once */ }
+    setTimeout(() => void ctx.close(), 800); return true;
+  } catch { return false; /* the browser may block audio until the person has clicked once */ }
 }
 
 // A pop-up for each new alert (project, number, who sent it, type, status) with View / Review and Dismiss. The first
@@ -37,7 +38,7 @@ export function NotificationAlert({ onOpen }: { onOpen: (link: string | null) =>
       if (!seen.current) { seen.current = new Set(unread.map((n) => n.id)); return; }
       const fresh = unread.filter((n) => !seen.current?.has(n.id));
       fresh.forEach((n) => seen.current?.add(n.id));
-      if (fresh.length) { setQueue((q) => [...q, ...fresh]); if (soundOn) chime(); }
+      if (fresh.length) { setQueue((q) => [...q, ...fresh]); if (soundOn) void playNotificationSound(); }
     } catch { /* offline: try again next time */ }
   }, [soundOn]);
   useEffect(() => { void poll(); const t = setInterval(() => void poll(), POLL_MS); return () => clearInterval(t); }, [poll]);

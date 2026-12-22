@@ -37,6 +37,7 @@ export const procurementApi = {
   followUpBoard: (q: { vendorId?: string; overdue?: string } = {}) => api<BoardRow[]>(`/procurement/follow-ups${qs(q)}`),
   addFollowUp: (body: NewFollowUp) => api<FollowUp>('/procurement/follow-ups', { method: 'POST', body }),
   updateFollowUp: (id: string, body: Partial<NewFollowUp>) => api<FollowUp>(`/procurement/follow-ups/${id}`, { method: 'PATCH', body }),
+  reminderAction: (id: string, action: 'acknowledge' | 'cancel') => api<FollowUp>(`/procurement/follow-ups/${id}/reminder/${action}`, { method: 'POST', body: {} }),
 
   invoices: (q: { status?: string; purchaseOrderId?: string } = {}) => api<SupplierInvoice[]>(`/procurement/supplier-invoices${qs(q)}`),
   invoice: (id: string) => api<SupplierInvoice>(`/procurement/supplier-invoices/${id}`),

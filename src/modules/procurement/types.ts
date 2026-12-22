@@ -41,7 +41,8 @@ export type Selection = { id: string; number: string; status: 'pending_approval'
 
 export type Delivery = { ordered: number; sent: number; inTransit: number; accepted: number; damaged: number; short: number; pending: number };
 export type Revision = { id: string; revisionNo: number; reason: string; status: string; changes: { field: string; from: unknown; to: unknown }[]; requestedAt: string; appliedAt: string | null };
-export type FollowUp = { id: string; vendorId: string; purchaseOrderId: string | null; method: string; status: string; remarks: string; supplierResponse: string; followUpDate: string; nextFollowUpDate: string | null; promisedDate: string | null; responsible: { id: string; name: string | null } };
+export type ReminderMode = 'none' | 'repeating' | 'scheduled';
+export type FollowUp = { id: string; vendorId: string; purchaseOrderId: string | null; method: string; status: string; remarks: string; supplierResponse: string; followUpDate: string; nextFollowUpDate: string | null; promisedDate: string | null; responsible: { id: string; name: string | null }; reminderMode: ReminderMode; repeatMinutes: number | null; scheduledAt: string | null; nextReminderAt: string | null; reminderTimezone: string; reminderStatus: 'active' | 'acknowledged' | 'cancelled' | 'completed'; lastNotificationAt: string | null };
 export type ProcurementPo = {
   id: string; number: string; status: string; revision: number; pendingRevisionId: string | null; receiptStatus: string; overdue: boolean; rfqNumber: string | null; requisitionNumbers: string[];
   vendor: { id: string; name: string } | null; expectedDate: string | null; paymentTerms: string; terms: string; deliveryAddress: string; freight: number; otherCharges: number;
@@ -53,7 +54,7 @@ export type ProcurementPo = {
 export type RevisionInput = { reason: string; expectedDate?: string; paymentTerms?: string; terms?: string; freight?: number; otherCharges?: number; lines?: { poLineId: string; qty?: number; rate?: number; taxPercent?: number; discount?: number }[] };
 
 export type BoardRow = { purchaseOrderId: string; number: string; vendor: { id: string; name: string } | null; projectName: string | null; expectedDate: string | null; overdue: boolean; daysOverdue: number; pendingQty: number; pendingValue: number; lastFollowUp: FollowUp | null; nextFollowUpDate: string | null; followUpDue: boolean };
-export type NewFollowUp = { purchaseOrderId?: string; vendorId?: string; method: 'call' | 'email' | 'whatsapp' | 'visit' | 'other'; status?: string; remarks: string; supplierResponse?: string; nextFollowUpDate?: string; promisedDate?: string };
+export type NewFollowUp = { purchaseOrderId?: string; vendorId?: string; method: 'call' | 'email' | 'whatsapp' | 'visit' | 'other'; status?: string; remarks: string; supplierResponse?: string; nextFollowUpDate?: string; promisedDate?: string; reminderMode?: ReminderMode; repeatMinutes?: number; scheduledAt?: string; reminderTimezone?: string };
 
 export type PendingRow = { requisitionId: string; requisitionNumber: string; requisitionLineId: string; projectName: string | null; department: string | null; serialNo: string; description: string; unit: string; requested: number; approved: number; rfq: number; quoted: number; selected: number; ordered: number; received: number; accepted: number; rejected: number; cancelled: number; toOrder: number; pending: number; suppliers: string[]; expectedDate: string | null };
 export type PendingGroup = { key: string; lines: number; approved: number; ordered: number; accepted: number; pending: number; toOrder: number };

@@ -4,6 +4,7 @@ import { api, ApiError } from '../../../shared/api/apiClient';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { colors, spacing } from '../../../shared/designSystem';
 import type { User } from '../../auth/types';
+import { playNotificationSound } from './NotificationAlert';
 
 // The person's own switch for approval e-mails (Q1). Phone and in-app notifications are not affected.
 export function EmailPreference() {
@@ -29,15 +30,19 @@ export function EmailPreference() {
 export function SoundPreference() {
   const { user, setCurrentUser } = useAuth();
   const [busy, setBusy] = useState(false);
+  const [testResult, setTestResult] = useState('');
   if (!user) return null;
   const toggle = async (value: boolean) => {
     setBusy(true);
     try { setCurrentUser(await api<User>('/auth/me/preferences', { method: 'PATCH', body: { notificationSound: value } })); } finally { setBusy(false); }
   };
+  const testSound = async () => setTestResult(await playNotificationSound() ? 'Sound played.' : 'Browser blocked sound. Click Test sound again after allowing audio.');
   return (
     <View style={styles.row}>
       <Switch value={user.notificationSound !== false} onValueChange={toggle} disabled={busy} testID="sound-pref" accessibilityLabel="Play a sound for new alerts" />
       <Text style={styles.text}>Play a sound for new alerts</Text>
+      <Text onPress={() => void testSound()} style={styles.test} accessibilityRole="button" testID="sound-test">Test sound</Text>
+      {testResult ? <Text style={styles.text}>{testResult}</Text> : null}
     </View>
   );
 }
@@ -46,4 +51,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
   text: { color: colors.textMuted },
   error: { color: colors.danger },
+  test: { color: colors.primary, fontWeight: '700' },
 });

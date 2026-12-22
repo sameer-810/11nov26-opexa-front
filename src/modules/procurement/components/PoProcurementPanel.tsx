@@ -19,6 +19,7 @@ export function PoProcurementPanel({ id, onChanged }: { id: string; onChanged: (
   const fetcher = useCallback(() => procurementApi.po(id), [id]);
   const { data: po, error, reload } = useLoad(fetcher);
   const [mode, setMode] = useState<'' | 'revise' | 'followup' | 'invoice'>('');
+  const [editingFollowUp, setEditingFollowUp] = useState('');
   const [problem, setProblem] = useState('');
   const done = () => { setMode(''); void reload(); onChanged(); };
   if (error) return <ErrorBanner message={error} />;
@@ -60,6 +61,13 @@ export function PoProcurementPanel({ id, onChanged }: { id: string; onChanged: (
           {po.followUps.map((f) => <Text key={f.id} style={styles.muted}>{formatDate(f.followUpDate)} · {f.method} · {label(f.status)} · {f.remarks}{f.supplierResponse ? ` — ${f.supplierResponse}` : ''}{f.nextFollowUpDate ? ` · next ${formatDate(f.nextFollowUpDate)}` : ''} ({f.responsible.name})</Text>)}
         </Section>
       ) : null}
+      {po.followUps.length ? <Section title="Reminder schedule">
+        {po.followUps.map((f) => <View key={`reminder-${f.id}`} style={styles.list}>
+          <Text style={styles.muted}>Owner: {f.responsible.name || '—'} · {f.reminderMode === 'repeating' ? `every ${f.repeatMinutes} min` : f.reminderMode === 'scheduled' ? `scheduled ${formatDate(f.scheduledAt)}` : 'not set'} · {label(f.reminderStatus)}{f.nextReminderAt ? ` · next ${formatDate(f.nextReminderAt)}` : ''}{f.lastNotificationAt ? ` · last notified ${formatDate(f.lastNotificationAt)}` : ''}</Text>
+          <View style={styles.row}><Button title="Edit reminder" variant="ghost" onPress={() => setEditingFollowUp(f.id)} testID={`fu-edit-${f.id}`} />{f.reminderStatus === 'active' ? <><Button title="Acknowledge" variant="ghost" onPress={() => void procurementApi.reminderAction(f.id, 'acknowledge').then(done).catch((e) => setProblem(errorText(e)))} /><Button title="Cancel reminder" variant="ghost" onPress={() => void procurementApi.reminderAction(f.id, 'cancel').then(done).catch((e) => setProblem(errorText(e)))} /></> : null}</View>
+          {editingFollowUp === f.id ? <FollowUpForm purchaseOrderId={id} existing={f} onSaved={() => { setEditingFollowUp(''); done(); }} onCancel={() => setEditingFollowUp('')} /> : null}
+        </View>)}
+      </Section> : null}
       <History rows={po.history} />
     </View>
   );
