@@ -17,6 +17,14 @@ export async function pickAttachment(): Promise<PickedFile | null> {
   return { name: a.name, file: Platform.OS === 'web' && a.file ? a.file : { uri: a.uri, name: a.name, type: a.mimeType ?? 'application/octet-stream' } };
 }
 
+// Per-line reference is intentionally image-only; the API independently enforces the same rule.
+export async function pickImage(): Promise<PickedFile | null> {
+  const res = await DocumentPicker.getDocumentAsync({ type: ['image/jpeg', 'image/png', 'image/webp'], copyToCacheDirectory: true });
+  if (res.canceled || !res.assets?.[0]) return null;
+  const a = res.assets[0];
+  return { name: a.name, file: Platform.OS === 'web' && a.file ? a.file : { uri: a.uri, name: a.name, type: a.mimeType ?? 'application/octet-stream' } };
+}
+
 type FormProps = { picked: PickedFile[]; onPick: (v: PickedFile[]) => void; existing?: Attachment[]; onRemoveExisting?: (a: Attachment) => void };
 
 // Form part: files already on the request (edit) plus new ones, uploaded after the request is saved.

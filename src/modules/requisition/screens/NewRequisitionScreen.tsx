@@ -7,6 +7,7 @@ import { formatNumber, parseNumber } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { Button } from '../../../shared/ui/Button';
 import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
+import { SelectField } from '../../../shared/ui/SelectField';
 import { TextField } from '../../../shared/ui/TextField';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { ErrorState } from '../../../shared/ui/ErrorState';
@@ -18,7 +19,7 @@ import { submitOrQueue } from '../../../shared/offline/outbox';
 import { projectApi } from '../../project/api/projectApi';
 import type { Project } from '../../project/types';
 import { PackageMaterialLines, packageLinesFor, type PackageLine } from '../../inventory/components/PackageMaterialLines';
-import { BoqLines, type BoqEntry } from '../components/BoqLines';
+import { MrSpreadsheet, newMrGridRow, type MrGridRow } from '../components/MrSpreadsheet';
 import { ExtraMaterialLines, extraLinesFor, type ExtraLine } from '../components/ExtraMaterialLines';
 import { RequestSummary, type SummaryLine } from '../components/RequestSummary';
 import { AttachmentPicker } from '../components/Attachments';
@@ -38,8 +39,9 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [rows, setRows] = useState<BalanceRow[] | null>(null);
   const [loadError, setLoadError] = useState('');
-  const [boq, setBoq] = useState<Record<string, BoqEntry>>({});
+  const [mrRows, setMrRows] = useState<MrGridRow[]>([newMrGridRow()]);
   const [search, setSearch] = useState('');
+  const [boqId, setBoqId] = useState('');
   const [extras, setExtras] = useState<PackageLine[]>([]);
   const [others, setOthers] = useState<ExtraLine[]>([]);
   const [address, setAddress] = useState('');
@@ -95,15 +97,17 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
       setRemarks(r.remarks ?? r.note ?? '');
       setApproverId(r.approver?.id ?? '');
       setExisting(r.attachments ?? []);
-      setBoq(Object.fromEntries(r.lines.filter((l) => l.workOrderItemId && l.billable !== false).map((l) => [l.workOrderItemId as string, { qty: String(l.qtyRequested), specification: l.specification ?? '', make: l.make ?? '', remark: l.remark ?? '' }])));
-      setExtras(r.lines.filter((l) => l.workOrderItemId && l.billable === false && l.materialId).map((l) => ({ workOrderItemId: l.workOrderItemId as string, materialId: l.materialId as string, label: `${l.description} (${l.unit}) for S.No ${l.serialNo}`, unit: l.unit, qty: String(l.qtyRequested), ...(l.extraWorkItemId ? { extraWorkItemId: l.extraWorkItemId } : {}) })));
-      setOthers(r.lines.filter((l) => !l.workOrderItemId && l.materialId).map((l) => ({ materialId: l.materialId as string, label: `${l.serialNo} · ${l.description}`, unit: l.unit, qty: String(l.qtyRequested), specification: l.specification ?? '', make: l.make ?? '', remark: l.remark ?? '', isNew: Boolean(l.newMaterial) })));
+      const editableLines = r.status === 'open' ? r.lines.filter((l) => l.status === 'rejected') : r.lines;
+      setMrRows(editableLines.filter((l) => l.workOrderItemId && l.billable !== false).map((l) => ({ key: l.id, boqId: l.boqId ?? '', workOrderItemId: l.workOrderItemId as string, qty: String(l.qtyRequested), specification: l.specification ?? '', make: l.make ?? '', remark: l.remark ?? '', images: [] })) || [newMrGridRow()]);
+      setExtras(r.status === 'open' ? [] : r.lines.filter((l) => l.workOrderItemId && l.billable === false && l.materialId).map((l) => ({ workOrderItemId: l.workOrderItemId as string, materialId: l.materialId as string, label: `${l.description} (${l.unit}) for S.No ${l.serialNo}`, unit: l.unit, qty: String(l.qtyRequested), ...(l.extraWorkItemId ? { extraWorkItemId: l.extraWorkItemId } : {}) })));
+      setOthers(r.status === 'open' ? [] : r.lines.filter((l) => !l.workOrderItemId && l.materialId).map((l) => ({ materialId: l.materialId as string, label: `${l.serialNo} · ${l.description}`, unit: l.unit, qty: String(l.qtyRequested), specification: l.specification ?? '', make: l.make ?? '', remark: l.remark ?? '', isNew: Boolean(l.newMaterial) })));
     }).catch((e) => setLoadError(message(e)));
   }, [requisitionId]);
 
-  const chosen = Object.entries(boq).map(([id, v]) => ({ id, qty: parseNumber(v.qty), specification: v.specification.trim(), extra: makeRemarkOf(v) })).filter((x): x is { id: string; qty: number; specification: string; extra: ReturnType<typeof makeRemarkOf> } => x.qty !== null && x.qty > 0);
-  const badQty = [...Object.values(boq).map((v) => v.qty), ...extras.map((v) => v.qty), ...others.map((v) => v.qty)].some((q) => q.trim() !== '' && !((parseNumber(q) ?? 0) > 0));
-  const visible = (rows ?? []).filter((r) => !search.trim() || `${r.serialNo} ${r.description}`.toLowerCase().includes(search.trim().toLowerCase()));
+  const chosen = mrRows.map((v) => ({ id: v.workOrderItemId, qty: parseNumber(v.qty), specification: v.specification.trim(), extra: makeRemarkOf(v) })).filter((x): x is { id: string; qty: number; specification: string; extra: ReturnType<typeof makeRemarkOf> } => Boolean(x.id) && x.qty !== null && x.qty > 0);
+  const badQty = [...mrRows.map((v) => v.qty), ...extras.map((v) => v.qty), ...others.map((v) => v.qty)].some((q) => q.trim() !== '' && !((parseNumber(q) ?? 0) > 0));
+  const boqOptions = [...new Map((rows ?? []).map((r) => [r.boqId ?? '', r.boqNumber ?? 'BOQ-001'])).entries()].filter(([value]) => value).map(([value, label]) => ({ value, label }));
+  const visible = (rows ?? []).filter((r) => (!boqId || r.boqId === boqId) && (!search.trim() || `${r.boqNumber ?? ''} ${r.serialNo} ${r.description}`.toLowerCase().includes(search.trim().toLowerCase())));
   const current = projects.find((p) => p.id === projectId);
   const summary: SummaryLine[] = [
     ...chosen.map((c) => {
@@ -118,32 +122,39 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
   const chooseProject = (id: string) => {
     if (id === projectId) return;
     setProjectId(id);
-    setBoq({});
+    setMrRows([newMrGridRow()]);
+    setBoqId('');
     setExtras([]);
     setOver(null);
   };
   const edited = () => { setOver(null); setReviewing(false); };
 
-  const upload = async (id: string) => {
+  const upload = async (saved: Requisition) => {
     let failed = 0;
     for (const f of picked) {
-      try { await requisitionApi.addAttachment(id, f); } catch { failed += 1; }
+      try { await requisitionApi.addAttachment(saved.id, f); } catch { failed += 1; }
+    }
+    for (const row of mrRows) {
+      const line = saved.lines.find((l) => l.workOrderItemId === row.workOrderItemId);
+      if (!line) continue;
+      for (const image of row.images) try { await requisitionApi.addLineImage(saved.id, line.id, image); } catch { failed += 1; }
     }
     return failed;
   };
 
   // The form's own checks, shown next to the buttons before anything is sent.
-  const problem = (): string => {
+  const problem = (asDraft = false): string => {
     if (badQty) return 'Quantities must be numbers above 0. Clear any box you do not need.';
     if (!count) return 'Enter a quantity for at least one item.';
     if (neededBy.trim() && !DATE.test(neededBy.trim())) return 'Required date must be YYYY-MM-DD';
     if ((parentId || loaded?.parentId) && whyMore.trim().length < 3) return 'Say why the additional material is needed.';
+    if (!asDraft && !approverId) return 'Choose the Owner or Project Manager who will approve this request.';
     return '';
   };
 
   const send = async (withReason?: string, asDraft = false) => {
     setError('');
-    const p = problem();
+    const p = problem(asDraft);
     if (p) return setError(p);
     const body: NewRequisition = {
       lines: [
@@ -172,7 +183,7 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
         }
         saved = r.data;
       }
-      const attachFailed = await upload(saved.id);
+      const attachFailed = await upload(saved);
       navigation.replace('RequisitionDetail', { id: saved.id, ...(asDraft ? { draftSaved: true } : { justCreated: true }), ...(attachFailed ? { attachFailed } : {}) });
     } catch (e) {
       if (e instanceof ApiError && e.code === 'OVER_BOQ') setOver(e.details as unknown as OverBoqLine[]);
@@ -198,7 +209,7 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
     send(reason.trim());
   };
 
-  const title = parentId ? `Additional material${parent ? ` for ${parent.number}` : ''}` : isDraft ? `Draft ${loaded?.number ?? ''}` : editing ? 'Change and resubmit request' : 'New material request';
+  const title = parentId ? `Additional material${parent ? ` for ${parent.number}` : ''}` : isDraft ? `Draft ${loaded?.number ?? ''}` : loaded?.status === 'open' ? 'Correct rejected material lines' : editing ? 'Change and resubmit request' : 'New material request';
   const back = () => (requisitionId ? navigation.navigate('RequisitionDetail', { id: requisitionId }) : parentId ? navigation.navigate('RequisitionDetail', { id: parentId }) : navigation.navigate('ProjectDetail', { id: projectId }));
   if (loadError) return <AppScreen title={title} onBack={back}><ErrorState message={loadError} /></AppScreen>;
   if (!rows) return <AppScreen title={title} onBack={back}><ActivityIndicator /></AppScreen>;
@@ -254,7 +265,8 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
         </View>
       ) : null}
       {rows.length > 5 ? <TextField label="Search BOQ items" value={search} onChangeText={setSearch} placeholder="S.No or description" testID="req-search" /> : null}
-      <BoqLines rows={visible} value={boq} onChange={(id, entry) => { setBoq((b) => ({ ...b, [id]: entry })); edited(); }} />
+      {boqOptions.length > 1 ? <SelectField label="BOQ number" placeholder="All approved BOQs" options={[{ value: '', label: 'All approved BOQs' }, ...boqOptions]} value={boqId} onChange={setBoqId} testID="req-boq-filter" /> : null}
+      <MrSpreadsheet items={rows} value={mrRows} onChange={(next) => { setMrRows(next); edited(); }} />
 
       <View style={styles.extraSection} testID="req-extra-section">
         <Text style={styles.section}>3B. Extra / non-BOQ material (for execution)</Text>
@@ -268,7 +280,7 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
           label="Send for approval to"
           value={approverId}
           onChange={setApproverId}
-          options={[{ value: '', label: 'Company approval rules' }, ...approvers.map((a) => ({ value: a.id, label: `${a.name} · ${a.label}` }))]}
+          options={approvers.map((a) => ({ value: a.id, label: `${a.name} · ${a.label}` }))}
           testID="req-approver"
         />
       ) : null}

@@ -13,7 +13,7 @@ test('Phase C - the engineer sends the material request to the project manager',
   api.addUser({ email: 'owner@airtech.in', password: 'Owner12345' });
   const eng = api.addUser({ email: 'salman@airtech.in', password: 'Salman123', role: 'engineer', name: 'Salman' });
   api.projects.push({ id: 'p1', code: 'P-001', name: 'ABC Mall', clientName: 'ABC', status: 'active', siteAddress: 'Ground Floor', clientPoNumber: null, poDate: null, location: null, geofenceRadiusM: 200, memberIds: [eng.id] });
-  api.boq.push({ id: 'i1', projectId: 'p1', serialNo: '1', quantity: 100, rate: 700, amount: 70000 });
+  api.boq.push({ id: 'i1', projectId: 'p1', boqId: 'boq-1', boqNumber: 'BOQ-001', serialNo: '1', quantity: 100, rate: 700, amount: 70000 });
   api.approverOptions.push({ id: 'md', name: 'Ehtesham', role: 'owner', label: 'MD' }, { id: 'pm', name: 'Ahmed', role: 'project_manager', label: 'Project Manager' });
 
   await renderApp({ showLanding: false });
@@ -24,8 +24,11 @@ test('Phase C - the engineer sends the material request to the project manager',
   await fireEvent.press(await screen.findByTestId('project-P-001'));
   await fireEvent.press(await screen.findByTestId('ws-menu-boq'));
   await fireEvent.press(await screen.findByTestId('project-new-requisition'));
-  await fireEvent.changeText(await screen.findByTestId('req-qty-1'), '10');
-  expect(await screen.findByTestId('req-approver-')).toHaveTextContent('Company approval rules');
+  await fireEvent(screen.getByTestId('mr-boq-1'), 'focus');
+  await fireEvent.press(await screen.findByText('BOQ-001'));
+  await fireEvent(screen.getByTestId('mr-material-1'), 'focus');
+  await fireEvent.press(await screen.findByText('1 · Item 1'));
+  await fireEvent.changeText(screen.getByTestId('mr-qty-1'), '10');
   await fireEvent.press(screen.getByTestId('req-approver-pm'));
   await fireEvent.press(screen.getByTestId('req-review-open'));
   await fireEvent.press(screen.getByTestId('req-submit'));

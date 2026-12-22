@@ -39,6 +39,10 @@ const project = (a: PendingApproval) => (a.projectCode ? `${a.projectCode} ${a.p
 const level = (a: PendingApproval) => (a.currentLevel ? `Level ${a.currentLevel.sequence}${a.currentLevel.role ? ` · ${role(a.currentLevel.role)}` : ''}` : a.status === 'pending' ? `Level ${a.currentSequence}` : '—');
 const statusTone = (s: string) => (s === 'approved' ? 'success' : s === 'rejected' ? 'danger' : s === 'sent_back' ? 'warning' : 'info');
 const day = (d: string) => (d ? d.slice(0, 10) : '');
+const waitingDuration = (d: string) => {
+  const minutes = Math.max(0, Math.floor((Date.now() - new Date(d).getTime()) / 60000));
+  return minutes < 60 ? `${minutes}m` : minutes < 1440 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${Math.floor(minutes / 1440)}d`;
+};
 
 export function ApprovalsScreen({ navigation, route }: Props) {
   const projectId = route.params?.projectId; // project workspace: this project's approvals only
@@ -98,6 +102,8 @@ export function ApprovalsScreen({ navigation, route }: Props) {
     { key: 'project', label: 'Project', width: 170, render: project, sort: project, search: project },
     { key: 'by', label: 'Requested by', width: 140, render: (a) => a.requesterName ?? '—', sort: (a) => a.requesterName, search: (a) => a.requesterName },
     { key: 'date', label: 'Request date', width: 110, render: (a) => (a.submittedAt ? formatDate(a.submittedAt) : '—'), sort: (a) => a.submittedAt },
+    { key: 'waiting', label: 'Waiting', width: 90, render: (a) => a.status === 'pending' ? waitingDuration(a.submittedAt) : '—', sort: (a) => a.submittedAt },
+    { key: 'lines', label: 'Pending lines', width: 100, align: 'right', render: (a) => a.pendingLineCount == null ? '—' : String(a.pendingLineCount), sort: (a) => a.pendingLineCount ?? -1 },
     { key: 'level', label: 'Current level', width: 170, render: level, sort: (a) => a.currentSequence },
     { key: 'approver', label: 'Approver', width: 140, render: (a) => a.currentLevel?.approverName ?? (a.currentLevel?.role ? role(a.currentLevel.role) : '—') },
     { key: 'amount', label: 'Amount', width: 120, align: 'right', render: (a) => (a.amount == null ? '—' : formatMoney(a.amount)), sort: (a) => a.amount ?? 0, total: (rs) => (rs.some((a) => a.amount == null) ? '—' : formatMoney(rs.reduce((x, a) => x + (a.amount ?? 0), 0))) },

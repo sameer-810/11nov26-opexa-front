@@ -34,4 +34,7 @@ export const requisitionApi = {
   addAttachment: (id: string, picked: PickedFile) => api<Requisition>(`/requisitions/${id}/attachments`, { method: 'POST', body: attachmentForm(picked) }),
   removeAttachment: (id: string, attachmentId: string) => api<Requisition>(`/requisitions/${id}/attachments/${attachmentId}`, { method: 'DELETE' }),
   downloadAttachment: (id: string, a: Pick<Attachment, 'id'>) => apiBlob(`/requisitions/${id}/attachments/${a.id}`),
+  addLineImage: (id: string, lineId: string, picked: PickedFile) => api<Requisition>(`/requisitions/${id}/lines/${lineId}/images`, { method: 'POST', body: attachmentForm(picked) }),
+  removeLineImage: (id: string, lineId: string, imageId: string) => api<Requisition>(`/requisitions/${id}/lines/${lineId}/images/${imageId}`, { method: 'DELETE' }),
+  downloadLineImage: (id: string, lineId: string, imageId: string) => apiBlob(`/requisitions/${id}/lines/${lineId}/images/${imageId}`),
 };

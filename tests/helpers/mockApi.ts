@@ -11,7 +11,7 @@ export function installMockApi() {
   const projects: MockProject[] = [];
   // Phase 2 access: sites per project id (none = the project has only its main site, not listed).
   const sites: Record<string, { id: string; projectId: string; code: string; name: string; address: string; location: null; geofenceRadiusM: number; isMain: boolean; isActive: boolean }[]> = {};
-  const boq: { id: string; projectId: string; serialNo: string; quantity: number; rate: number; amount: number; tendered?: boolean; additionalStatus?: string | null }[] = [];
+  const boq: { id: string; projectId: string; boqId?: string; boqNumber?: string; serialNo: string; quantity: number; rate: number; amount: number; tendered?: boolean; additionalStatus?: string | null }[] = [];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const reqs: any[] = [];
   // Workflow Phase C: people a requester may send a request to.
@@ -178,7 +178,7 @@ export function installMockApi() {
     if (bal) {
       return ok(boq.filter((i) => i.projectId === bal[1]).map((i) => {
         const requested = reqs.filter((r) => r.status === 'open').flatMap((r) => r.lines).filter((l) => l.workOrderItemId === i.id).reduce((s, l) => s + l.qtyRequested, 0);
-        return { workOrderItemId: i.id, serialNo: i.serialNo, description: `Item ${i.serialNo}`, unit: 'Nos', boqQty: i.quantity, requested, balance: i.quantity - requested, tendered: i.tendered !== false, additionalStatus: i.additionalStatus ?? null };
+        return { workOrderItemId: i.id, boqId: i.boqId ?? i.id, boqNumber: i.boqNumber ?? 'BOQ-001', serialNo: i.serialNo, description: `Item ${i.serialNo}`, unit: 'Nos', boqQty: i.quantity, requested, balance: i.quantity - requested, tendered: i.tendered !== false, additionalStatus: i.additionalStatus ?? null };
       }));
     }
     const newReq = path.match(/^\/projects\/([^/]+)\/requisitions$/);

@@ -31,6 +31,7 @@ export function BoqLines({ rows, value, onChange }: Props) {
           <View key={r.workOrderItemId} style={[styles.item, n > 0 && styles.itemOn]} testID={`req-item-${r.serialNo}`}>
             <View style={styles.head}>
               <Text style={[styles.itemTitle, styles.flex]}>{r.serialNo}. {r.description}</Text>
+              <Text style={styles.boqTag}>{r.boqNumber ?? 'BOQ-001'}</Text>
               <Text style={styles.tag}>BOQ material</Text>
             </View>
             <View style={styles.body}>
@@ -88,6 +89,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   itemTitle: { fontSize: 15, fontWeight: '700', color: colors.text },
   tag: { fontSize: 12, fontWeight: '700', color: '#003B5C', backgroundColor: '#CCE9F2', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
+  boqTag: { fontSize: 12, fontWeight: '700', color: '#5B21B6', backgroundColor: '#EDE9FE', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
   body: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, alignItems: 'stretch' },
   figures: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, flexGrow: 1, flexBasis: 320 },
   figure: { minWidth: 104, flexGrow: 1, paddingVertical: 6, paddingHorizontal: 8, borderRadius: radius.md, backgroundColor: colors.surfaceAlt },

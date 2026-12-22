@@ -10,6 +10,7 @@ import { ErrorBanner } from '../../shared/ui/Banner';
 import { ErrorState } from '../../shared/ui/ErrorState';
 import { StatusChip } from '../../shared/ui/StatusChip';
 import { TextField } from '../../shared/ui/TextField';
+import { SelectField } from '../../shared/ui/SelectField';
 import { useAuth } from '../../shared/store/useAuthStore';
 import { can, canEditBoq, PERMS } from '../../shared/permissions';
 import { s, useAction, useData } from '../inventory/ui';
@@ -18,6 +19,7 @@ import { BoqProfitTab } from './BoqProfitTab';
 import { ChangeRequestsTab } from './ChangeRequestsTab';
 import { ExtraMaterialsTab } from './ExtraMaterialsTab';
 import { LINE_CATS, LUMP_CATS, projectFinanceApi } from './projectFinanceApi';
+import { requisitionApi } from '../requisition/api/requisitionApi';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ProjectFinance'>;
 const pct = (v: number | null) => (v == null ? '—' : `${v}%`);
@@ -82,11 +84,14 @@ function EstimateTab({ id, editable }: { id: string; editable: boolean }) {
 }
 
 function BoqChanges({ id }: { id: string }) {
-  const { user } = useAuth();
-  const fetcher = useCallback(async () => ({ reg: await projectFinanceApi.regularisation(id), revs: await projectFinanceApi.revisions(id), est: await projectFinanceApi.estimate(id), crs: await projectFinanceApi.changeRequests(id) }), [id]);
+  const fetcher = useCallback(async () => {
+    const [reg, revs, est, crs, approvers] = await Promise.all([projectFinanceApi.regularisation(id), projectFinanceApi.revisions(id), projectFinanceApi.estimate(id), projectFinanceApi.changeRequests(id), requisitionApi.approvers(id)]);
+    return { reg, revs, est, crs, approvers };
+  }, [id]);
   const { data, error, reload } = useData(fetcher);
   const { busy, problem, run } = useAction(() => void reload());
   const [refs, setRefs] = useState<Record<string, string>>({});
+  const [approverId, setApproverId] = useState('');
   if (error) return <ErrorState message={error} onRetry={reload} />;
   if (!data) return null;
   return (
@@ -94,8 +99,9 @@ function BoqChanges({ id }: { id: string }) {
       {problem ? <ErrorBanner message={problem} /> : null}
       <View style={s.row}>
         <StatusChip label={data.est.boqLocked ? `BOQ approved & locked · revision ${data.est.boqRevision}` : 'BOQ not approved yet'} tone={data.est.boqLocked ? 'success' : 'warning'} />
-        {!data.est.boqLocked ? <Button title={user?.role === 'owner' ? 'Approve & lock BOQ' : 'Submit BOQ for MD approval'} variant="outline" onPress={() => run('lock', () => projectFinanceApi.lock(id))} testID="boq-lock" /> : null}
+        {!data.est.boqLocked ? <Button title="Submit BOQ for approval" variant="outline" onPress={() => run('lock', () => approverId ? projectFinanceApi.lock(id, approverId) : Promise.reject(new Error('Select one Owner/MD or Project Manager before submitting the BOQ.')))} testID="boq-lock" /> : null}
       </View>
+      {!data.est.boqLocked ? <SelectField label="Approver" placeholder="Search Owner/MD or Project Manager" options={data.approvers.map((a) => ({ value: a.id, label: a.name, hint: a.label }))} value={approverId} onChange={setApproverId} testID="pf-boq-approver" /> : null}
       <Text style={s.title} testID="reg-summary">Excess {data.reg.summary.excessLines} line(s) {formatMoney(data.reg.summary.excessValue)} · additional work {data.reg.summary.additionalLines} line(s) {formatMoney(data.reg.summary.additionalValue)} · awaiting client confirmation {data.reg.summary.unconfirmedAdditional}</Text>
       {data.reg.rows.filter((r) => !r.tendered || r.excess > 0).map((r) => (
         <View key={r.workOrderItemId} style={s.card}>

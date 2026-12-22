@@ -16,7 +16,7 @@ import { ErrorState } from '../../../shared/ui/ErrorState';
 import { colors, radius, spacing } from '../../../shared/designSystem';
 import { requisitionApi } from '../api/requisitionApi';
 import { LINE_STATUS_LABEL, PURCHASE_LABEL, REQ_STATUS_LABEL, type Requisition } from '../types';
-import { AttachmentList } from '../components/Attachments';
+import { AttachmentList, pickImage } from '../components/Attachments';
 import { RequisitionTimeline } from '../components/RequisitionTimeline';
 import { CloseRequest } from '../components/CloseRequest';
 import { openPrint } from '../../invoice/invoiceApi';
@@ -79,7 +79,7 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
       setError(e instanceof ApiError ? e.message : 'Could not open the print');
     }
   };
-  const canResubmit = req.status === 'sent_back' && req.raisedBy.id === user?.id && can(user, PERMS.REQUISITION_CREATE);
+  const canResubmit = (req.status === 'sent_back' || (req.status === 'open' && req.lines.some((l) => l.status === 'rejected'))) && req.raisedBy.id === user?.id && can(user, PERMS.REQUISITION_CREATE);
 
   const doCancel = async () => {
     if (reason.trim().length < 3) return setReasonError('Give a reason');
@@ -94,6 +94,17 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
       setBusy(false);
     }
   };
+  const addLineImage = async (lineId: string) => {
+    const image = await pickImage();
+    if (!image) return;
+    setError('');
+    try { setReq(await requisitionApi.addLineImage(req.id, lineId, image)); } catch (e) { setError(e instanceof ApiError ? e.message : 'Could not upload image'); }
+  };
+  const removeLineImage = async (lineId: string, imageId: string) => {
+    setError('');
+    try { setReq(await requisitionApi.removeLineImage(req.id, lineId, imageId)); } catch (e) { setError(e instanceof ApiError ? e.message : 'Could not remove image'); }
+  };
+  const canEditLineImages = mine && ['draft', 'pending_approval', 'sent_back'].includes(req.status);
 
   return (
     <AppScreen
@@ -155,8 +166,8 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
       </View>
       {canResubmit ? (
         <View style={styles.backBox}>
-          <Text style={styles.backText}>An approver sent this request back. See the history below, change it and resubmit.</Text>
-          <Button title="Change and resubmit" onPress={() => navigation.navigate('NewRequisition', { projectId: req.projectId, requisitionId: req.id })} testID="req-resubmit" style={styles.self} />
+          <Text style={styles.backText}>{req.status === 'open' ? 'Only rejected material lines can be corrected. Approved lines stay locked.' : 'An approver sent this request back. See the history below, change it and resubmit.'}</Text>
+          <Button title={req.status === 'open' ? 'Correct rejected lines' : 'Change and resubmit'} onPress={() => navigation.navigate('NewRequisition', { projectId: req.projectId, requisitionId: req.id })} testID="req-resubmit" style={styles.self} />
         </View>
       ) : null}
       {req.status === 'cancelled' ? <Text style={styles.cancelled}>Cancelled: {req.cancelReason}</Text> : null}
@@ -194,6 +205,8 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
                 {(l.shortClosedQty ?? 0) > 0 ? <Text style={styles.muted}>Closed short by {formatNumber(l.shortClosedQty ?? 0)} {l.unit}</Text> : null}
                 {l.overrideReason ? <Text style={styles.reason}>Reason: {l.overrideReason}</Text> : null}
                 {l.rejectReason ? <Text style={styles.reason}>Rejected: {l.rejectReason}</Text> : null}
+                {l.attachments?.length ? <AttachmentList items={l.attachments} onError={setError} fetchFile={(a) => requisitionApi.downloadLineImage(req.id, l.id, a.id)} /> : null}
+                {canEditLineImages ? <View style={styles.row}><Button title="+ Image" variant="ghost" onPress={() => void addLineImage(l.id)} testID={`req-line-image-${l.id}`} />{l.attachments?.map((a) => <Button key={a.id} title={`Remove ${a.name}`} variant="ghost" onPress={() => void removeLineImage(l.id, a.id)} />)}</View> : null}
               </View>
               <Text style={[styles.td, { width: W[2] }]}>{l.unit}</Text>
               <Text style={[styles.td, styles.right, { width: W[3] }]}>{formatNumber(l.boqQty)}</Text>

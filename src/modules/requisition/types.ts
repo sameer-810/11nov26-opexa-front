@@ -1,5 +1,5 @@
 // Workflow Phase C: approved BOQ qty (once the MD approved the BOQ), delivered to site so far and still pending.
-export type BalanceRow = { workOrderItemId: string; serialNo: string; description: string; unit: string; boqQty: number; approvedBoqQty?: number | null; delivered?: number; pending?: number; requested: number; approved?: number; ordered?: number; balance: number; tendered?: boolean; additionalStatus?: string | null };
+export type BalanceRow = { workOrderItemId: string; serialNo: string; description: string; unit: string; boqId?: string | null; boqNumber?: string; boqQty: number; approvedBoqQty?: number | null; delivered?: number; pending?: number; requested: number; approved?: number; ordered?: number; balance: number; tendered?: boolean; additionalStatus?: string | null };
 
 // Someone who may approve requests for a project; label = MD, Project Manager or their role.
 export type ApproverOption = { id: string; name: string; role: string; label: string };
@@ -9,12 +9,15 @@ export type LineStatus = 'approved' | 'reduced' | 'rejected';
 export type RequisitionLine = {
   id: string;
   workOrderItemId: string | null; // null: non-BOQ material from the master (not billed)
+  boqId?: string | null;
+  boqNumber?: string;
   materialId?: string | null;
   billable?: boolean;
   extraWorkItemId?: string | null; // extra material billed to the client through this approved extra-work item
   newMaterial?: boolean; // material added from a request, not yet verified by the purchaser
   status?: LineStatus | null;
   rejectReason?: string | null;
+  attachments?: Attachment[];
   serialNo: string;
   description: string;
   unit: string;

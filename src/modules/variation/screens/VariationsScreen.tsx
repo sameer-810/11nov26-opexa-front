@@ -12,12 +12,16 @@ import { ErrorBanner } from '../../../shared/ui/Banner';
 import { colors } from '../../../shared/designSystem';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { TextField } from '../../../shared/ui/TextField';
+import { SelectField } from '../../../shared/ui/SelectField';
 import { projectApi } from '../../project/api/projectApi';
 import type { BoqViewLine } from '../../project/types';
 import { errText, s, useData } from '../../inventory/ui';
 import { BoqQuantityRows } from '../components/BoqQuantityRows';
 import { VariationCard } from '../components/VariationCard';
 import { variationApi } from '../variationApi';
+import { projectFinanceApi } from '../../projectFinance/projectFinanceApi';
+import { requisitionApi } from '../../requisition/api/requisitionApi';
+import type { ApproverOption } from '../../requisition/types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ProjectVariations'>;
 const FILTERS = [{ value: 'open', label: 'Waiting' }, { value: '', label: 'All' }];
@@ -30,8 +34,8 @@ export function VariationsScreen({ navigation, route }: Props) {
   const { user } = useAuth();
   const [filter, setFilter] = useState('open');
   const fetcher = useCallback(async () => {
-    const [project, boq, variations] = await Promise.all([projectApi.get(id), projectApi.boqView(id), variationApi.list(id, filter === 'open' ? 'open' : undefined)]);
-    return { project, boq, variations };
+    const [project, boq, variations, approvers] = await Promise.all([projectApi.get(id), projectApi.boqView(id), variationApi.list(id, filter === 'open' ? 'open' : undefined), requisitionApi.approvers(id)]);
+    return { project, boq, variations, approvers };
   }, [id, filter]);
   const { data, error, reload } = useData(fetcher);
   const [line, setLine] = useState<BoqViewLine | null>(null);
@@ -42,6 +46,7 @@ export function VariationsScreen({ navigation, route }: Props) {
   const [remarks, setRemarks] = useState('');
   const [changedQty, setChangedQty] = useState('');
   const [newRate, setNewRate] = useState('');
+  const [approverId, setApproverId] = useState('');
   const [busy, setBusy] = useState('');
   const [problem, setProblem] = useState('');
   const [message, setMessage] = useState('');
@@ -60,15 +65,20 @@ export function VariationsScreen({ navigation, route }: Props) {
   const submit = () => run('create', async () => {
     const v = await variationApi.create(id, { workOrderItemId: line!.id, reason: reason.trim(), ...(vtype ? { type: vtype } : {}), ...(vname.trim() ? { name: vname.trim() } : {}), ...(remarks.trim() ? { engineerRemarks: remarks.trim() } : {}), ...(vtype === 'changed' ? { changedQty: parseNumber(changedQty) ?? 0, revisedRate: parseNumber(newRate) ?? 0 } : { extraQty: extra ?? 0 }) });
     setLine(null); setQty(''); setReason(''); setVtype(''); setVname(''); setRemarks(''); setChangedQty(''); setNewRate('');
-    setMessage(`${v.number} sent for approval: ${v.extraQty > 0 ? '+' : ''}${formatNumber(v.extraQty)} ${v.unit} on S.No ${v.serialNo}. It counts only once approved.`);
+    setMessage(`${v.number} saved as a draft. Select an approver and submit it when ready.`);
   }, '');
+  const requireApprover = () => {
+    if (approverId) return true;
+    setProblem('Select one Owner/MD or Project Manager before submitting the variation.');
+    return false;
+  };
 
   return (
     <AppScreen
       title="BOQ variations" subtitle={`${data.project.code} ${data.project.name}`} onBack={back} testID="variations-screen" scrollRef={scrollRef}
       crumbs={[{ label: 'Projects', onPress: () => navigation.navigate('Projects') }, { label: data.project.name, onPress: back }, { label: 'BOQ variations' }]}
     >
-      <Text style={s.muted}>More than the approved BOQ quantity needs a separate variation, approved by the MD or an authorized project manager, before anything extra is requested, bought or billed.</Text>
+      <Text style={s.muted}>Variations can be drafted anytime. They can be sent for approval only after the Tendering BOQ is approved; approved variations alone affect procurement and contract value.</Text>
       {problem ? <ErrorBanner message={problem} testID="variation-error" /> : null}
       {message ? <Text style={{ color: colors.success, fontWeight: '600' }} testID="variation-message">{message}</Text> : null}
 
@@ -87,7 +97,7 @@ export function VariationsScreen({ navigation, route }: Props) {
           <TextField label="Engineer remarks" value={remarks} onChangeText={setRemarks} placeholder="What the site engineer found" testID="variation-remarks" />
           <TextField label="Reason / remark" value={reason} onChangeText={setReason} placeholder="e.g. Server room needs one more unit; client confirmed by mail" testID="variation-reason" />
           <View style={s.row}>
-            <Button title="Send for approval" disabled={(vtype === 'changed' ? !(parseNumber(changedQty) && parseNumber(newRate) !== null) : !extra) || reason.trim().length < 5} loading={busy === 'create'} onPress={submit} testID="variation-save" />
+            <Button title="Save variation" disabled={(vtype === 'changed' ? !(parseNumber(changedQty) && parseNumber(newRate) !== null) : !extra) || reason.trim().length < 5} loading={busy === 'create'} onPress={submit} testID="variation-save" />
             <Button title="Close" variant="ghost" onPress={() => setLine(null)} />
           </View>
         </View>
@@ -95,16 +105,21 @@ export function VariationsScreen({ navigation, route }: Props) {
 
       <Text style={s.title}>Variations</Text>
       <ChoiceChips label="Show" options={FILTERS} value={filter} onChange={setFilter} testID="variation-filter" />
+      {data.variations.some((v) => v.requestedBy?.id === user?.id && ['draft', 'sent_back'].includes(v.status)) ? <SelectField label="Approver for submission" placeholder="Search Owner/MD or Project Manager" options={data.approvers.map((a: ApproverOption) => ({ value: a.id, label: a.name, hint: a.label }))} value={approverId} onChange={setApproverId} testID="variation-approver" /> : null}
       {data.variations.length === 0 ? <Text style={s.muted}>{filter === 'open' ? 'Nothing waiting for approval.' : 'No variations yet.'}</Text> : null}
       {data.variations.map((v) => {
         const mine = v.requestedBy?.id === user?.id;
-        const open = ['pending_approval', 'sent_back'].includes(v.status);
+        const open = ['draft', 'pending_approval', 'sent_back'].includes(v.status);
         return (
           <VariationCard
             key={v.id} v={v} busy={busy === v.id}
             mayCancel={open && (mine || can(user, PERMS.PROJECT_MANAGE))} mayResubmit={v.status === 'sent_back' && mine && !v.requisition}
+            maySubmit={v.status === 'draft' && mine}
+            mayCreateMr={v.status === 'approved' && !v.requisition}
             onCancel={(why) => run(v.id, () => variationApi.cancel(id, v.id, why), `${v.number} cancelled`)}
-            onResubmit={(q, why) => run(v.id, () => variationApi.resubmit(id, v.id, { extraQty: q, reason: why }), `${v.number} sent for approval again`)}
+            onResubmit={(q, why) => { if (requireApprover()) void run(v.id, () => variationApi.resubmit(id, v.id, { extraQty: q, reason: why, approverId }), `${v.number} sent for approval again`); }}
+            onSubmit={() => { if (requireApprover()) void run(v.id, () => variationApi.submit(id, v.id, approverId), `${v.number} submitted for approval`); }}
+            onCreateMr={() => run(v.id, async () => { const mr = await projectFinanceApi.generateRequirement(id, { variationId: v.id }); navigation.navigate('RequisitionDetail', { id: mr.id }); }, '')}
             onOpenRequest={(reqId) => navigation.navigate('RequisitionDetail', { id: reqId })}
             mayAttach={(mine || can(user, PERMS.PROJECT_MANAGE)) && !['cancelled', 'rejected'].includes(v.status)}
             onAttach={(f) => run(v.id, () => variationApi.addAttachment(id, v.id, f), 'Document added')}

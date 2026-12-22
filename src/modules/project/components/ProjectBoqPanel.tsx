@@ -10,9 +10,12 @@ import { Button } from '../../../shared/ui/Button';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { ErrorBanner } from '../../../shared/ui/Banner';
+import { SelectField } from '../../../shared/ui/SelectField';
 import { colors, radius, spacing } from '../../../shared/designSystem';
 import { projectApi } from '../api/projectApi';
 import { projectFinanceApi, type Revision } from '../../projectFinance/projectFinanceApi';
+import { requisitionApi } from '../../requisition/api/requisitionApi';
+import type { ApproverOption } from '../../requisition/types';
 import { openPrint } from '../../invoice/invoiceApi';
 import { BoqTable } from './BoqTable';
 import { BOQ_WIDE_MIN, BoqGroupedTable } from './BoqGroupedTable';
@@ -56,6 +59,8 @@ export function ProjectBoqPanel({ project, navigation, onChanged }: Props) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [reason, setReason] = useState('');
+  const [approvers, setApprovers] = useState<ApproverOption[]>([]);
+  const [approverId, setApproverId] = useState('');
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Reads the BOQ again without clearing what is on screen (totals, other people's changes).
@@ -69,6 +74,12 @@ export function ProjectBoqPanel({ project, navigation, onChanged }: Props) {
     }
   }, [id]);
   useEffect(() => { setEditing(null); setColumnsOpen(false); setView(null); setViewError(''); void load(); }, [load]);
+  useEffect(() => {
+    let live = true;
+    setApproverId('');
+    requisitionApi.approvers(id).then((rows) => { if (live) setApprovers(rows); }).catch(() => { if (live) setApprovers([]); });
+    return () => { live = false; };
+  }, [id]);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   // After cell edits: one quiet reload a moment later, for the totals.
   const refreshSoon = useCallback(() => {
@@ -94,7 +105,7 @@ export function ProjectBoqPanel({ project, navigation, onChanged }: Props) {
     onChanged();
   };
   const format = project.boqFormat ?? 'sitc';
-  // Workflow Phase B: the PM submits the BOQ for MD approval (the MD's own submission locks it at once).
+  // Tendering BOQs remain drafts until a single Owner/MD or project manager is selected for approval.
   const boqStatus = view?.boqStatus ?? (project.boqLocked ? 'approved' : 'draft');
   const openBoq = boqStatus === 'draft' && !project.boqLocked;
   const isMd = user?.role === 'owner';
@@ -125,7 +136,10 @@ export function ProjectBoqPanel({ project, navigation, onChanged }: Props) {
       setBusy('');
     }
   };
-  const submitBoq = () => run('submit', async () => { await projectFinanceApi.lock(id); await afterChange(); }, 'Could not submit the BOQ');
+  const submitBoq = () => {
+    if (!approverId) { setViewError('Select one Owner/MD or Project Manager before submitting the BOQ.'); return; }
+    void run('submit', async () => { await projectFinanceApi.lock(id, approverId); await afterChange(); }, 'Could not submit the BOQ');
+  };
   const exportBoq = (kind: 'xlsx' | 'csv') => run(kind, async () => {
     if (!saveBlob(await projectApi.exportBoq(id, kind), `${project.code}-boq.${kind}`)) setViewError('Export the BOQ from the web app on a computer.');
   }, 'Export failed');
@@ -156,11 +170,12 @@ export function ProjectBoqPanel({ project, navigation, onChanged }: Props) {
           {items.length ? <Button title="Print / PDF" variant="ghost" onPress={printBoq} loading={busy === 'print'} testID="print-boq" /> : null}
           {editBoq && items.length && boqStatus !== 'submitted' ? <Button title="Update from CSV" variant="outline" onPress={() => navigation.navigate('BoqImport', { id, format, mode: 'upsert' })} testID="update-boq-csv" /> : null}
           {editBoq && openBoq ? <Button title="Import from Excel" variant="outline" onPress={() => navigation.navigate('BoqImport', { id, format })} testID="import-boq" /> : null}
-          {manage && openBoq && items.length ? <Button title={isMd ? 'Approve & lock BOQ' : 'Submit BOQ for MD approval'} onPress={submitBoq} loading={busy === 'submit'} testID="boq-submit" /> : null}
+          {manage && openBoq && items.length ? <Button title="Submit BOQ for approval" onPress={submitBoq} loading={busy === 'submit'} testID="boq-submit" /> : null}
         </View>
       </View>
       {viewError ? <ErrorBanner message={viewError} testID="boq-view-error" /> : null}
       {notice ? <Text style={styles.notice} testID="boq-notice">{notice}</Text> : null}
+      {manage && openBoq && items.length ? <SelectField label="Approver" placeholder="Search Owner/MD or Project Manager" options={approvers.map((a) => ({ value: a.id, label: a.name, hint: a.label }))} value={approverId} onChange={setApproverId} testID="boq-approver" /> : null}
       {boqStatus === 'submitted' ? <Text style={styles.banner} testID="boq-readonly">This BOQ is with the company owner for approval. It is read-only until it is approved or sent back.</Text> : null}
       {pendingRevision ? <Text style={styles.banner} testID="boq-readonly">Revision {pendingRevision.revisionNo} is waiting for approval. The BOQ below is the approved one and cannot be changed until the revision is decided.</Text> : null}
       {columnsOpen ? (

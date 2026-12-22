@@ -10,7 +10,7 @@ export type PendingApproval = {
   id: string; transactionNumber: string; transactionType: string; amount?: number; status: string; currentSequence: number; submittedAt: string;
   history?: HistoryEntry[];
   // List rows (approvals table): project, who asked and who holds the current level.
-  projectId?: string | null; projectCode?: string | null; projectName?: string | null; requesterName?: string | null;
+  projectId?: string | null; projectCode?: string | null; projectName?: string | null; requesterName?: string | null; pendingLineCount?: number | null;
   currentLevel?: { sequence: number; role: string | null; approverName: string | null } | null;
 };
 export type ApprovalLine = {
