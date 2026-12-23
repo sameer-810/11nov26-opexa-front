@@ -118,6 +118,7 @@ export function BoqImportScreen({ navigation, route }: Props) {
               : upsert ? `${preview.newCount ?? 0} new, ${preview.updateCount ?? 0} changed, ${preview.sameCount ?? 0} unchanged${preview.locked ? ' · will go as a BOQ revision for approval' : ''}`
                 : `All ${preview.rows.length} rows are fine · Total ${formatMoney(total)}`}
           </Text>
+          {preview.headingCount ? <Text style={styles.summary} testID="import-headings">{`${preview.headingCount} heading, text and total rows were read as context: a heading is added to the items numbered under it, and its text becomes their specification.`}</Text> : null}
           <ScrollView horizontal>
             <View style={styles.table}>
               <View style={[styles.tr, styles.head]}>

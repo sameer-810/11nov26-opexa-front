@@ -23,10 +23,17 @@ export function MaterialsTab() {
   const [category, setCategory] = useState('');
   const [min, setMin] = useState('');
   const [mergeCode, setMergeCode] = useState<Record<string, string>>({});
+  // The material whose own conversion is being set (1 of its unit = factor of another category's unit).
+  const [conv, setConv] = useState<{ id: string; unit: string; factor: string } | null>(null);
   if (error) return <ErrorState message={error} onRetry={reload} />;
   if (!data) return null;
   const pending = data.adjustments.filter((a) => a.status === 'pending');
   const unverified = data.materials.filter((m) => m.verification === 'pending' && m.isActive);
+  const saveConv = (id: string) => {
+    const factor = parseNumber(conv?.factor ?? '');
+    if (conv?.unit.trim() && !(factor && factor > 0)) return setProblem('Enter how many of that unit one makes');
+    return run(`c-${id}`, async () => { await inventoryApi.updateMaterial(id, { conversions: conv?.unit.trim() && factor ? [{ unit: conv.unit.trim(), factor }] : [] }); setConv(null); });
+  };
   const merge = (id: string) => {
     const code = (mergeCode[id] ?? '').trim().toUpperCase();
     const into = data.materials.find((m) => m.code.toUpperCase() === code && m.id !== id);
@@ -78,10 +85,22 @@ export function MaterialsTab() {
         <Button title="Save material" onPress={() => run('add', async () => { await inventoryApi.createMaterial({ name, unit, category: category || undefined, minStock: parseNumber(min) ?? undefined }); setName(''); setUnit(''); setCategory(''); setMin(''); })} loading={busy === 'add'} testID="mat-save" />
       </View>
       {data.materials.map((m) => (
-        <Pressable key={m.id} style={s.card} onPress={() => navigation.navigate('MaterialHistory', { id: m.id })} accessibilityRole="link" accessibilityHint="Opens the product history" testID={`material-${m.code}`}>
-          <View style={s.row}><Text style={s.title}>{m.code} · {m.name}</Text>{!m.isActive ? <StatusChip label="Inactive" tone="neutral" /> : null}{m.verification === 'pending' && m.isActive ? <StatusChip label="New – verify" tone="warning" /> : null}</View>
-          <Text style={s.muted}>{m.unit}{m.category ? ` · ${m.category}` : ''}{m.minStock ? ` · minimum ${formatNumber(m.minStock)}` : ''}</Text>
-        </Pressable>
+        <View key={m.id} style={s.card}>
+          <Pressable onPress={() => navigation.navigate('MaterialHistory', { id: m.id })} accessibilityRole="link" accessibilityHint="Opens the product history" testID={`material-${m.code}`}>
+            <View style={s.row}><Text style={s.title}>{m.code} · {m.name}</Text>{!m.isActive ? <StatusChip label="Inactive" tone="neutral" /> : null}{m.verification === 'pending' && m.isActive ? <StatusChip label="New – verify" tone="warning" /> : null}</View>
+            <Text style={s.muted}>{m.unit}{m.category ? ` · ${m.category}` : ''}{m.minStock ? ` · minimum ${formatNumber(m.minStock)}` : ''}{(m.conversions ?? []).map((c) => ` · 1 ${m.unit} = ${formatNumber(c.factor)} ${c.unit}`).join('')}</Text>
+          </Pressable>
+          {conv?.id === m.id ? (
+            <View style={s.row}>
+              <View style={s.cell}><UnitField label={`1 ${m.unit} is also measured in`} value={conv.unit} onChangeText={(t) => setConv({ ...conv, unit: t })} placeholder="Sqft, Kg" testID={`mat-conv-unit-${m.code}`} /></View>
+              <View style={s.cell}><TextField label={`How many in 1 ${m.unit}`} value={conv.factor} onChangeText={(t) => setConv({ ...conv, factor: t })} keyboardType="decimal-pad" testID={`mat-conv-factor-${m.code}`} /></View>
+              <Button title="Save" onPress={() => saveConv(m.id)} loading={busy === `c-${m.id}`} testID={`mat-conv-save-${m.code}`} />
+              <Button title="Cancel" variant="ghost" onPress={() => setConv(null)} />
+            </View>
+          ) : (
+            <Button title={m.conversions?.length ? 'Change conversion' : 'Set conversion'} variant="ghost" onPress={() => setConv({ id: m.id, unit: m.conversions?.[0]?.unit ?? '', factor: m.conversions?.[0] ? String(m.conversions[0].factor) : '' })} testID={`mat-conv-${m.code}`} />
+          )}
+        </View>
       ))}
     </View>
   );

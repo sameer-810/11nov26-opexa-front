@@ -3,6 +3,7 @@ import { ApiError } from '../../../shared/api/apiClient';
 import { parseNumber } from '../../../shared/format';
 import { validateItemForm, type ItemErrors, type ItemForm } from '../project.validation';
 import type { BoqFormat, BoqItemInput } from '../types';
+import { convertsTo, useUnits } from '../../../shared/units';
 import type { BoqLine } from './BoqTable';
 
 type Options = { initial?: BoqLine; format?: BoqFormat; suggestedSerial?: string; onSave: (input: BoqItemInput) => Promise<void> };
@@ -23,6 +24,8 @@ export function useBoqItemDraft({ initial, format = 'sitc', suggestedSerial, onS
     remarks: initial?.remarks ?? '',
     specification: initial?.specification ?? '',
   });
+  // A saved line whose unit changes to one of the same category: the server converts its quantity and rates.
+  const converts = !!initial && convertsTo(useUnits(), initial.unit, form.unit);
   const [errors, setErrors] = useState<ItemErrors>({});
   const [error, setError] = useState('');
   const [busy, setBusy] = useState<'' | 'save' | 'delete'>('');
@@ -51,6 +54,7 @@ export function useBoqItemDraft({ initial, format = 'sitc', suggestedSerial, onS
           ? { supplyRate: parseNumber(form.supplyRate) ?? 0, installationRate: parseNumber(form.installationRate) ?? 0 }
           : { rate: parseNumber(form.rate) ?? 0 }),
         remarks: form.remarks.trim(),
+        ...(converts ? { convertUnit: true } : {}),
       });
     } catch (e) {
       if (e instanceof ApiError) {
@@ -65,5 +69,5 @@ export function useBoqItemDraft({ initial, format = 'sitc', suggestedSerial, onS
     }
   };
 
-  return { form, set, errors, error, setError, busy, setBusy, save, split };
+  return { form, set, errors, error, setError, busy, setBusy, save, split, converts };
 }

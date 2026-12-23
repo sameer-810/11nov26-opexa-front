@@ -35,6 +35,11 @@ export function useUnits(): Unit[] {
 
 export const sameUnit = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 export const findUnit = (units: Unit[], text: string) => units.find((u) => sameUnit(u.code, text));
+// Two units the catalogue can convert between: both set up, in one category. The server does the arithmetic.
+export function convertsTo(units: Unit[], from: string, to: string) {
+  const a = findUnit(units, from); const b = findUnit(units, to);
+  return !!a && !!b && a !== b && a.dimension === b.dimension && a.factorToBase != null && b.factorToBase != null;
+}
 export const titleCase = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 // Codes to offer, plus the one a saved record already carries (it may be switched off or older than the catalogue).
 export const unitCodes = (units: Unit[], current = '') => (current && !findUnit(units, current) ? [...units.map((u) => u.code), current] : units.map((u) => u.code));

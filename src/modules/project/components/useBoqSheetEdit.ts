@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { parseNumber } from '../../../shared/format';
-import { findUnit, sameUnit, useUnits } from '../../../shared/units';
+import { convertsTo, findUnit, sameUnit, useUnits } from '../../../shared/units';
 import { projectApi } from '../api/projectApi';
 import { projectFinanceApi, type Revision } from '../../projectFinance/projectFinanceApi';
 import type { BoqItem, BoqItemInput, BoqViewLine } from '../types';
@@ -41,6 +41,7 @@ export function useBoqSheetEdit({ projectId, mode, money, split, lines, nextSeri
     return key === 'quantity' || key === 'rate' || key === 'description' || key === 'remarks'; // approved: unit, numbers and codes are fixed
   }, [mode, money, split]);
 
+  const units = useUnits();
   const commit = useCallback(async (line: BoqViewLine, key: SheetKey, typed: string) => {
     if (isDraftRow(line)) {
       // The row is being created by an earlier cell: wait for it, then save this cell on the created line.
@@ -68,7 +69,9 @@ export function useBoqSheetEdit({ projectId, mode, money, split, lines, nextSeri
       return;
     }
     if (mode === 'direct' || key === 'remarks') {
-      const saved = await projectApi.updateItem(projectId, line.id, { [key]: value(key, typed) } as Partial<BoqItemInput>);
+      // A unit of the same category converts the saved quantity and rate with it (100 Sqft becomes 9.29 Sqm at the same amount).
+      const convert = key === 'unit' && convertsTo(units, line.unit, typed) ? { convertUnit: true } : {};
+      const saved = await projectApi.updateItem(projectId, line.id, { [key]: value(key, typed), ...convert } as Partial<BoqItemInput>);
       patchLine(line.id, saved);
       return;
     }
@@ -80,7 +83,7 @@ export function useBoqSheetEdit({ projectId, mode, money, split, lines, nextSeri
       if (Object.keys(row).length) next[line.id] = row; else delete next[line.id];
       return next;
     });
-  }, [mode, money, split, projectId, patchLine, addLine, refresh]);
+  }, [mode, money, split, projectId, patchLine, addLine, refresh, units]);
 
   const addRow = useCallback(() => {
     count.current += 1;
@@ -111,7 +114,6 @@ export function useBoqSheetEdit({ projectId, mode, money, split, lines, nextSeri
   }, [staged, projectId, discard, onRevision]);
 
   // A draft BOQ line needs a quantity above 0 (an approved one may be revised down to 0).
-  const units = useUnits();
   const check = useCallback((line: BoqViewLine, key: SheetKey, typed: string) => {
     if (key === 'quantity' && mode === 'direct' && !((parseNumber(typed) ?? 0) > 0)) return 'Quantity must be more than 0';
     // A unit comes from the central catalogue; the one already on the line stays valid.

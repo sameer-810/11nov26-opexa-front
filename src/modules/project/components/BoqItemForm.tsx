@@ -23,7 +23,7 @@ type Props = {
 };
 
 export function BoqItemForm({ initial, format = 'sitc', suggestedSerial, onSave, onCancel, onDelete, onDuplicate }: Props) {
-  const { form, set, errors, error, setError, busy, setBusy, save, split } = useBoqItemDraft({ initial, format, suggestedSerial, onSave });
+  const { form, set, errors, error, setError, busy, setBusy, save, split, converts } = useBoqItemDraft({ initial, format, suggestedSerial, onSave });
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [unitOpen, setUnitOpen] = useState(false);
   // Where the Unit cell sits (inside the sideways-scrolling table), so its list opens right under it.
@@ -82,6 +82,7 @@ export function BoqItemForm({ initial, format = 'sitc', suggestedSerial, onSave,
     <View style={styles.box} testID="boq-item-form">
       <Text style={styles.title}>{initial ? `Edit item ${initial.serialNo}` : 'Add BOQ item'}</Text>
       {error ? <ErrorBanner message={error} testID="boq-item-error" /> : null}
+      {converts && initial ? <Text testID="boq-item-converts" style={styles.placeholder}>{`Quantity and rate will be converted from ${initial.unit} to ${form.unit} when you save, keeping the amount. Type a new quantity to set your own.`}</Text> : null}
       <View style={styles.tableWrap}>
       <ScrollView horizontal onScroll={(e) => setScrollX(e.nativeEvent.contentOffset.x)} scrollEventThrottle={16}>
         <View style={styles.table}>

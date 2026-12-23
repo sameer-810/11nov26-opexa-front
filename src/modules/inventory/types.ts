@@ -1,5 +1,7 @@
-export type Material = { id: string; code: string; name: string; unit: string; category: string | null; minStock: number; isActive: boolean; description?: string; specifications?: string; verification?: 'pending' | 'verified'; mergedInto?: string | null };
-export type MaterialInput = { name: string; unit: string; category?: string; minStock?: number; description?: string; specifications?: string };
+export type Material = { id: string; code: string; name: string; unit: string; category: string | null; minStock: number; isActive: boolean; description?: string; specifications?: string; verification?: 'pending' | 'verified'; mergedInto?: string | null; conversions?: MaterialConversion[] };
+// 1 of the material's own unit = factor of `unit`, for a unit of another category (a tile in Nos covering 2 Sqft).
+export type MaterialConversion = { unit: string; factor: number };
+export type MaterialInput = { name: string; unit: string; category?: string; minStock?: number; description?: string; specifications?: string; conversions?: MaterialConversion[] };
 // Main store (Phase 4): store name + location name (what people pick), who manages it. label = "Location (Store name)".
 export type Warehouse = { id: string; code: string; name: string; locationName: string; label: string; address: string; isCentral: boolean; managerIds: string[]; managers: { id: string; name: string }[]; isActive: boolean };
 export type WarehouseInput = { name: string; locationName: string; code?: string; address?: string; managerIds?: string[]; isActive?: boolean };
