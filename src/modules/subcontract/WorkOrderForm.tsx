@@ -4,6 +4,7 @@ import { parseNumber } from '../../shared/format';
 import { Button } from '../../shared/ui/Button';
 import { ChoiceChips } from '../../shared/ui/ChoiceChips';
 import { TextField } from '../../shared/ui/TextField';
+import { UnitField } from '../../shared/ui/UnitField';
 import { projectApi } from '../project/api/projectApi';
 import type { BoqItem } from '../project/types';
 import { s } from '../inventory/ui';
@@ -41,7 +42,7 @@ export function WorkOrderForm({ agreements, onSave, busy }: { agreements: Agreem
         <>
           <View style={s.row}>
             <View style={s.cell}><TextField label="Free-text line (work with no BOQ item)" value={free.description} onChangeText={(v) => setFree({ ...free, description: v })} testID="wo-free-desc" /></View>
-            <TextField label="Unit" value={free.unit} onChangeText={(v) => setFree({ ...free, unit: v })} testID="wo-free-unit" />
+            <UnitField label="Unit" value={free.unit} onChangeText={(v) => setFree({ ...free, unit: v })} testID="wo-free-unit" />
             <TextField label="Qty" value={free.qty} onChangeText={(v) => setFree({ ...free, qty: v })} keyboardType="decimal-pad" testID="wo-free-qty" />
             <TextField label="Rate ₹" value={free.rate} onChangeText={(v) => setFree({ ...free, rate: v })} keyboardType="decimal-pad" testID="wo-free-rate" />
           </View>

@@ -8,6 +8,7 @@ import { ErrorBanner } from '../../../shared/ui/Banner';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { TextField } from '../../../shared/ui/TextField';
+import { UnitField } from '../../../shared/ui/UnitField';
 import { inventoryApi } from '../api/inventoryApi';
 import { s, useAction, useData } from '../ui';
 
@@ -70,7 +71,7 @@ export function MaterialsTab() {
         <Text style={s.title}>Add material</Text>
         <View style={s.row}>
           <View style={s.cell}><TextField label="Name" value={name} onChangeText={setName} testID="mat-name" /></View>
-          <View style={s.cell}><TextField label="Unit" value={unit} onChangeText={setUnit} placeholder="Rmt, Nos, Kg" testID="mat-unit" /></View>
+          <View style={s.cell}><UnitField label="Unit" value={unit} onChangeText={setUnit} placeholder="Rmt, Nos, Kg" testID="mat-unit" /></View>
           <View style={s.cell}><TextField label="Category" value={category} onChangeText={setCategory} /></View>
           <View style={s.cell}><TextField label="Minimum stock (store)" value={min} onChangeText={setMin} keyboardType="decimal-pad" /></View>
         </View>

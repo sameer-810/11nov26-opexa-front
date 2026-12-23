@@ -8,6 +8,7 @@ import { AppScreen } from '../../../shared/ui/AppScreen';
 import { Button } from '../../../shared/ui/Button';
 import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { TextField } from '../../../shared/ui/TextField';
+import { UnitField } from '../../../shared/ui/UnitField';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { colors, radius, spacing } from '../../../shared/designSystem';
 import { quoteTotals, salesApi } from '../salesApi';
@@ -81,7 +82,7 @@ export function QuoteFormScreen({ navigation, route }: Props) {
           </View>
           <TextField label="Description" value={r.description} onChangeText={setRow(i, 'description')} testID={`qf-desc-${i}`} />
           <View style={styles.row}>
-            <View style={styles.small}><TextField label="Unit" value={r.unit} onChangeText={setRow(i, 'unit')} testID={`qf-unit-${i}`} /></View>
+            <View style={styles.small}><UnitField label="Unit" value={r.unit} onChangeText={setRow(i, 'unit')} testID={`qf-unit-${i}`} /></View>
             <View style={styles.small}><TextField label="Qty" value={r.qty} onChangeText={setRow(i, 'qty')} keyboardType="decimal-pad" testID={`qf-qty-${i}`} /></View>
             <View style={styles.small}><TextField label="Rate (₹)" value={r.rate} onChangeText={setRow(i, 'rate')} keyboardType="decimal-pad" testID={`qf-rate-${i}`} /></View>
             <Text style={styles.amount}>{formatMoney(parsed[i].qty * parsed[i].rate)}</Text>

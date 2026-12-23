@@ -62,10 +62,10 @@ describe('1A.6 / X2 - Activity', () => {
     expect(screen.getByTestId('activity-a0-change-0')).toBeTruthy();
   });
 
-  test('project detail links to the activity; an empty project says so', async () => {
+  test('project workspace links to the activity; an empty project says so', async () => {
     setup();
-    await openAs('ravi@airtech.in', 'Ravi12345', { name: 'ProjectDetail', params: { id: 'p1' } });
-    await fireEvent.press(await screen.findByTestId('project-activity'));
+    await openAs('ravi@airtech.in', 'Ravi12345', { name: 'ProjectWorkspace', params: { id: 'p1' } });
+    await fireEvent.press(await screen.findByTestId('ws-menu-activity'));
     expect(await screen.findByTestId('project-activity-screen')).toBeTruthy();
     expect(await screen.findByText('No activity found')).toBeTruthy();
   });

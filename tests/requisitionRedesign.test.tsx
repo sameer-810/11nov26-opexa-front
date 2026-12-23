@@ -1,12 +1,14 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react-native';
 import { installMockApi } from './helpers/mockApi';
 import { renderApp } from './helpers/renderApp';
+import { selectMrApprover, selectMrItem } from './helpers/mrWorkflow';
 import { RequisitionLineDecisions } from '../src/modules/approval/components/RequisitionLineDecisions';
 
 jest.mock('expo-location', () => ({ Accuracy: { High: 4 }, requestForegroundPermissionsAsync: jest.fn(), getCurrentPositionAsync: jest.fn() }));
 
 function setup() {
   const api = installMockApi();
+  api.approverOptions.push({ id: 'md', name: 'Owner', role: 'owner', label: 'MD' });
   api.addUser({ email: 'owner@airtech.in', password: 'Owner12345' });
   const eng = api.addUser({ email: 'ravi@airtech.in', password: 'Ravi12345', role: 'engineer', name: 'Ravi Kumar' });
   api.projects.push({ id: 'p1', code: 'P-001', name: 'Worli', clientName: 'Lodha', status: 'active', siteAddress: null, clientPoNumber: null, poDate: null, location: null, geofenceRadiusM: 200, memberIds: [eng.id] });
@@ -22,20 +24,21 @@ async function openNewRequest() {
   await fireEvent.press(await screen.findByTestId('tile-projects'));
   await fireEvent.press(await screen.findByTestId('project-P-001'));
   await fireEvent.press(await screen.findByTestId('ws-menu-boq'));
-  await fireEvent.press(await screen.findByTestId('project-new-requisition'));
+  await fireEvent.press(await screen.findByTestId('project-requisitions'));
+  await fireEvent.press(await screen.findByTestId('new-requisition'));
   await screen.findByTestId('new-requisition-screen');
+  await selectMrItem();
 }
 
 test('each BOQ item shows its figures and one clearly marked box; the summary and a review come before sending', async () => {
   const api = setup();
   await openNewRequest();
-  expect(screen.getByTestId('req-item-1')).toHaveTextContent(/BOQ material/);
-  expect(screen.getByTestId('req-boq-1')).toHaveTextContent(/BOQ qty\s*8 Nos/);
-  expect(screen.getByTestId('req-item-1')).toHaveTextContent(/Quantity to request/);
+  expect(screen.getByTestId('mr-boq-1').props.value).toBe('BOQ-001');
+  expect(screen.getByTestId('mr-material-1').props.value).toContain('Item 1');
   expect(screen.getByTestId('req-extra-section')).toHaveTextContent(/Extra \/ non-BOQ material/);
 
-  await fireEvent.changeText(screen.getByTestId('req-qty-1'), '5');
-  expect(screen.getByTestId('req-after-1')).toHaveTextContent('Balance after this: 3 Nos');
+  await fireEvent.changeText(screen.getByTestId('mr-qty-1'), '5');
+  await selectMrApprover();
   expect(screen.getByTestId('sum-boq-count')).toHaveTextContent('1');
   expect(screen.getByTestId('sum-boq-qty')).toHaveTextContent('5 Nos');
   expect(screen.getByTestId('sum-extra-count')).toHaveTextContent('0');
@@ -46,7 +49,7 @@ test('each BOQ item shows its figures and one clearly marked box; the summary an
   expect(screen.getByTestId('review-boq-1')).toHaveTextContent(/BOQ\s*5 Nos/);
   expect(api.reqs).toHaveLength(0);
   // Changing a quantity goes back to editing; the review must be opened again.
-  await fireEvent.changeText(screen.getByTestId('req-qty-1'), '6');
+  await fireEvent.changeText(screen.getByTestId('mr-qty-1'), '6');
   expect(screen.queryByTestId('req-submit')).toBeNull();
   await fireEvent.press(screen.getByTestId('req-review-open'));
   await fireEvent.press(screen.getByTestId('req-submit'));
@@ -57,7 +60,7 @@ test('each BOQ item shows its figures and one clearly marked box; the summary an
 test('save as a draft, come back to it and send it', async () => {
   const api = setup();
   await openNewRequest();
-  await fireEvent.changeText(screen.getByTestId('req-qty-1'), '2');
+  await fireEvent.changeText(screen.getByTestId('mr-qty-1'), '2');
   await fireEvent.press(screen.getByTestId('req-save-draft'));
   expect(await screen.findByTestId('req-draft-saved')).toBeTruthy();
   expect(screen.getByTestId('req-draft-box')).toHaveTextContent(/only you can see it/);
@@ -65,7 +68,8 @@ test('save as a draft, come back to it and send it', async () => {
   expect(api.reqs[0].status).toBe('draft');
 
   await fireEvent.press(screen.getByTestId('req-continue-draft'));
-  await waitFor(() => expect(screen.getByTestId('req-qty-1').props.value).toBe('2'));
+  await waitFor(() => expect(screen.getByTestId('mr-qty-1').props.value).toBe('2'));
+  await selectMrApprover();
   await fireEvent.press(screen.getByTestId('req-review-open'));
   await fireEvent.press(screen.getByTestId('req-submit'));
   await screen.findByTestId('req-created');
@@ -76,14 +80,17 @@ test('save as a draft, come back to it and send it', async () => {
 test('additional material on a sent request: needs a reason, goes as a new request linked to the first', async () => {
   const api = setup();
   await openNewRequest();
-  await fireEvent.changeText(screen.getByTestId('req-qty-1'), '4');
+  await fireEvent.changeText(screen.getByTestId('mr-qty-1'), '4');
+  await selectMrApprover();
   await fireEvent.press(screen.getByTestId('req-review-open'));
   await fireEvent.press(screen.getByTestId('req-submit'));
   await screen.findByTestId('req-created');
 
   await fireEvent.press(screen.getByTestId('req-add-more'));
   expect(await screen.findByTestId('req-additional-info')).toHaveTextContent(/linked to MR-0001/);
-  await fireEvent.changeText(screen.getByTestId('req-qty-1'), '1');
+  await selectMrItem();
+  await selectMrApprover();
+  await fireEvent.changeText(screen.getByTestId('mr-qty-1'), '1');
   await fireEvent.press(screen.getByTestId('req-review-open'));
   expect(screen.getByTestId('req-error')).toHaveTextContent(/why the additional material is needed/);
 

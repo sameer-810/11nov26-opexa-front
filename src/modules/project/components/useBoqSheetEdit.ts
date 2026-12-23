@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { parseNumber } from '../../../shared/format';
+import { findUnit, sameUnit, useUnits } from '../../../shared/units';
 import { projectApi } from '../api/projectApi';
 import { projectFinanceApi, type Revision } from '../../projectFinance/projectFinanceApi';
 import type { BoqItem, BoqItemInput, BoqViewLine } from '../types';
@@ -110,7 +111,13 @@ export function useBoqSheetEdit({ projectId, mode, money, split, lines, nextSeri
   }, [staged, projectId, discard, onRevision]);
 
   // A draft BOQ line needs a quantity above 0 (an approved one may be revised down to 0).
-  const check = useCallback((_line: BoqViewLine, key: SheetKey, typed: string) => (key === 'quantity' && mode === 'direct' && !((parseNumber(typed) ?? 0) > 0) ? 'Quantity must be more than 0' : ''), [mode]);
-  const edit: SheetEdit | undefined = useMemo(() => (mode === 'none' ? undefined : { canEdit, commit, check, staged, focus, onSelect: setSelected }), [mode, canEdit, commit, check, staged, focus]);
+  const units = useUnits();
+  const check = useCallback((line: BoqViewLine, key: SheetKey, typed: string) => {
+    if (key === 'quantity' && mode === 'direct' && !((parseNumber(typed) ?? 0) > 0)) return 'Quantity must be more than 0';
+    // A unit comes from the central catalogue; the one already on the line stays valid.
+    if (key === 'unit' && typed.trim() && units.length && !findUnit(units, typed) && !sameUnit(typed, line.unit ?? '')) return 'Pick a unit from the unit list (Unit management)';
+    return '';
+  }, [mode, units]);
+  const edit: SheetEdit | undefined = useMemo(() => (mode === 'none' ? undefined : { canEdit, commit: (line, key, typed) => commit(line, key, key === 'unit' ? findUnit(units, typed)?.code ?? typed : typed), check, staged, focus, onSelect: setSelected }), [mode, canEdit, commit, check, staged, focus, units]);
   return { edit, drafts, addRow, dropRow, discard, selected, setSelected, changeCount, pendingDrafts, submitRevision };
 }

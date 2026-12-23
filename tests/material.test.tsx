@@ -1,6 +1,9 @@
 import { screen, fireEvent } from '@testing-library/react-native';
 import { installMockApi } from './helpers/mockApi';
 import { renderApp } from './helpers/renderApp';
+import { projectApi } from '../src/modules/project/api/projectApi';
+
+afterEach(() => jest.restoreAllMocks());
 
 jest.mock('expo-location', () => ({ Accuracy: { High: 4 }, requestForegroundPermissionsAsync: jest.fn(), getCurrentPositionAsync: jest.fn() }));
 
@@ -25,7 +28,6 @@ async function signIn(email: string, pw: string) {
 async function openProject() {
   await fireEvent.press(await screen.findByTestId('tile-projects'));
   await fireEvent.press(await screen.findByTestId('project-P-001'));
-  await fireEvent.press(await screen.findByTestId('ws-menu-boq'));
 }
 
 describe('Phase 7 - Site side', () => {
@@ -33,7 +35,7 @@ describe('Phase 7 - Site side', () => {
     const api = setup();
     await signIn('sunil@airtech.in', 'Sunil12345');
     await openProject();
-    await fireEvent.press(await screen.findByTestId('project-usage'));
+    await fireEvent.press(await screen.findByTestId('ws-menu-execution'));
     await fireEvent.press(await screen.findByTestId('usage-add'));
     await fireEvent.changeText(screen.getByTestId('usage-search'), 'split');
     await fireEvent.press(screen.getByTestId('usage-search-pick-1'));
@@ -51,9 +53,14 @@ describe('Phase 7 - Site side', () => {
   test('stock count: a difference needs a reason', async () => {
     const api = setup();
     api.materialRows[0].atSite = 2;
+    jest.spyOn(projectApi, 'engineer').mockResolvedValue({ projectId: 'p1', engineer: null, engineerHistory: [] });
+    jest.spyOn(projectApi, 'boqUsage').mockResolvedValue([]);
+    jest.spyOn(projectApi, 'boqView').mockResolvedValue({ projectId: 'p1', lines: [], totals: {} } as never);
+    jest.spyOn(projectApi, 'workflow').mockResolvedValue({ projectId: 'p1', projectStatus: 'active', current: 'execution', steps: [{ key: 'execution', label: 'Execution', owner: 'Supervisor', status: 'active', summary: 'Record work at site' }] });
     await signIn('sunil@airtech.in', 'Sunil12345');
     await openProject();
-    await fireEvent.press(await screen.findByTestId('project-stock-count'));
+    await fireEvent.press(await screen.findByTestId('ws-menu-store'));
+    await fireEvent.press(await screen.findByTestId('wf-next-stock-count'));
     await fireEvent.press(await screen.findByTestId('sc-start'));
     expect(screen.getByTestId('sc-count-1')).toHaveProp('value', '2');
     await fireEvent.changeText(screen.getByTestId('sc-count-1'), '1');
@@ -70,7 +77,7 @@ describe('Phase 7 - Site side', () => {
     api.vendors.push({ id: 'v1', name: 'Cool Traders', phone: null, gstin: null, address: '', isActive: true });
     await signIn('sunil@airtech.in', 'Sunil12345');
     await openProject();
-    await fireEvent.press(await screen.findByTestId('project-returns'));
+    await fireEvent.press(await screen.findByTestId('ws-menu-returns'));
     await fireEvent.press(await screen.findByTestId('return-new'));
     await screen.findByTestId('new-return-screen');
     await fireEvent.press(await screen.findByText('Back to vendor'));

@@ -15,6 +15,7 @@ beforeEach(() => forceDefaultUiMode(null)); // these tests use the real role rul
 
 function setup() {
   const api = installMockApi();
+  api.approverOptions.push({ id: 'md', name: 'Owner', role: 'owner', label: 'MD' });
   api.addUser({ email: 'owner@airtech.in', password: 'Owner12345' });
   const eng = api.addUser({ email: 'ravi@airtech.in', password: 'Ravi12345', role: 'engineer', name: 'Ravi Kumar' });
   api.addUser({ email: 'buyer@airtech.in', password: 'Buyer12345', role: 'purchaser', name: 'Priya Shah' });
@@ -52,6 +53,7 @@ async function toReview() {
   await screen.findByTestId('simple-step-delivery');
   await fireEvent.press(screen.getByTestId('simple-next'));
   await screen.findByTestId('simple-step-review');
+  await fireEvent.press(await screen.findByTestId('simple-approver-md'));
 }
 
 test('a site engineer starts in Simple Mode; a purchaser starts in the full app; each can switch', async () => {
@@ -91,10 +93,14 @@ test('Test 1: choose the project, add two materials and submit without technical
   expect(screen.queryByText(TECHNICAL)).toBeNull();
 
   await fireEvent.press(screen.getByTestId('simple-submit'));
+  expect(screen.getByTestId('simple-problem')).toHaveTextContent(/Choose the Owner or Project Manager/);
+  expect(api.reqs).toHaveLength(0);
+  await fireEvent.press(await screen.findByTestId('simple-approver-md'));
+  await fireEvent.press(screen.getByTestId('simple-submit'));
   expect(await screen.findByTestId('simple-success')).toHaveTextContent('Your material request has been submitted successfully.');
   expect(screen.getByTestId('simple-done-number')).toHaveTextContent('MR-0001');
   expect(api.reqs).toHaveLength(1);
-  expect(api.reqs[0]).toMatchObject({ deliveryAddress: 'Worli Sea Face, Mumbai', neededBy: dateIn(1), overBoq: false });
+  expect(api.reqs[0]).toMatchObject({ approverId: 'md', deliveryAddress: 'Worli Sea Face, Mumbai', neededBy: dateIn(1), overBoq: false });
   expect(api.reqs[0].lines.map((l: { workOrderItemId: string | null; materialId?: string; qtyRequested: number }) => [l.workOrderItemId, l.materialId ?? null, l.qtyRequested])).toEqual([['i1', null, 3], [null, 'm1', 15]]);
 });
 

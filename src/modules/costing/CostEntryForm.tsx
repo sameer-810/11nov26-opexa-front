@@ -5,6 +5,7 @@ import { Button } from '../../shared/ui/Button';
 import { ChoiceChips } from '../../shared/ui/ChoiceChips';
 import { ErrorBanner } from '../../shared/ui/Banner';
 import { TextField } from '../../shared/ui/TextField';
+import { UnitField } from '../../shared/ui/UnitField';
 import { AttachmentList, AttachmentPicker } from '../requisition/components/Attachments';
 import type { PickedFile } from '../requisition/api/requisitionApi';
 import { errText, s } from '../inventory/ui';
@@ -53,7 +54,7 @@ export function CostEntryForm({ projectId, entryId, onDone, onCancel }: Props) {
       <TextField label="Description" value={f.description} onChangeText={set('description')} testID="ce-desc" />
       <View style={s.row}>
         <View style={s.cell}><TextField label="Qty" value={f.qty} onChangeText={set('qty')} testID="ce-qty" /></View>
-        <View style={s.cell}><TextField label="Unit" value={f.unit} onChangeText={set('unit')} testID="ce-unit" /></View>
+        <View style={s.cell}><UnitField label="Unit" value={f.unit} onChangeText={set('unit')} testID="ce-unit" /></View>
         <View style={s.cell}><TextField label="Rate ₹" value={f.rate} onChangeText={set('rate')} testID="ce-rate" /></View>
         <View style={s.cell}><TextField label="Amount ₹ (if no qty x rate)" value={f.amount} onChangeText={set('amount')} editable={!(qty && rate)} testID="ce-amount" /></View>
       </View>

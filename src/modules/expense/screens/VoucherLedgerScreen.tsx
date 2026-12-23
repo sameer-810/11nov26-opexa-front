@@ -22,7 +22,7 @@ type Option = { value: string; label: string };
 type Tab = 'general' | 'project' | 'lp';
 type GeneralView = 'office' | 'all' | 'mine';
 // Who works with local purchases (approve, receive, pay, check): the same people as the old Local purchases page.
-export const canSeeLocalPurchases = (u: Parameters<typeof can>[0]) => [PERMS.PURCHASE_MANAGE, PERMS.PROJECT_MANAGE, PERMS.INVOICE_CREATE, PERMS.INVOICE_EDIT, PERMS.SUPPLIER_INVOICE_VERIFY].some((p) => can(u, p));
+export const canSeeLocalPurchases = (u: Parameters<typeof can>[0]) => [PERMS.PURCHASE_MANAGE, PERMS.PROJECT_MANAGE, PERMS.RECEIVING_RECORD, PERMS.INVOICE_CREATE, PERMS.INVOICE_EDIT, PERMS.SUPPLIER_INVOICE_VERIFY].some((p) => can(u, p));
 
 // Vouchers: General (office / company ledger, every voucher, my own), Project (all projects or one project,
 // with "+ Create project voucher" asking the project), and Local Purchase (the local purchases list).

@@ -78,7 +78,7 @@ describe('1A.3 - Schedule milestones', () => {
     expect(screen.queryByTestId('ms-form')).toBeNull();
   });
 
-  test('project detail shows the project manager and schedule progress, with links to schedule and activity', async () => {
+  test('project detail shows the project manager and the schedule remains available from reports', async () => {
     const { api, mock } = setup();
     const pm = api.addUser({ email: 'pm@airtech.in', password: 'Pm1234567', role: 'engineer', name: 'Sameer PM', permissions: ['project.manage', 'attendance.self'] });
     mock.setManager('p1', pm.id);
@@ -86,8 +86,11 @@ describe('1A.3 - Schedule milestones', () => {
     mock.milestones.push({ id: 'm2', projectId: 'p1', name: 'Piping', plannedDate: '2026-11-10', actualDate: null, startedAt: null, status: 'planned', ownerId: null, ownerName: null, remarks: null });
     await openAs('pm@airtech.in', 'Pm1234567', { name: 'ProjectDetail', params: { id: 'p1' } });
     expect(await screen.findByTestId('fact-pm')).toHaveTextContent('Sameer PM');
-    expect(screen.getByTestId('fact-schedule')).toHaveTextContent('50% (1 of 2 milestones), 1 delayed');
-    await fireEvent.press(screen.getByTestId('project-milestones'));
+    expect(screen.queryByTestId('fact-schedule')).toBeNull();
+    await fireEvent.press(screen.getByTestId('back'));
+    await fireEvent.press(await screen.findByTestId('project-P-001'));
+    await fireEvent.press(await screen.findByTestId('ws-menu-reports'));
+    await fireEvent.press(await screen.findByTestId('report-schedule'));
     expect(await screen.findByTestId('milestones-screen')).toBeTruthy();
     // The project's own manager may edit.
     expect(screen.getByTestId('ms-add')).toBeTruthy();

@@ -13,9 +13,6 @@ import { StatusChip } from '../../../shared/ui/StatusChip';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { colors, radius, spacing } from '../../../shared/designSystem';
 import { projectApi } from '../api/projectApi';
-import { ProjectSitesPanel } from '../components/ProjectSitesPanel';
-import { ProjectQuickLinks } from '../components/ProjectQuickLinks';
-import { FinanceSummary } from '../components/FinanceSummary';
 import { BoqListPanel } from '../components/BoqListPanel';
 import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { ProjectCostingTab } from '../../costing/ProjectCostingTab';
@@ -65,22 +62,13 @@ export function ProjectDetailScreen({ navigation, route }: Props) {
       {canSeeCosting(user) ? <ChoiceChips label="Project" value={tab} onChange={setTab} options={[{ value: 'overview', label: 'Overview & BOQ' }, { value: 'costing', label: 'Project Costing' }]} testID="project-tab" /> : null}
       {tab === 'costing' && canSeeCosting(user) ? <ProjectCostingTab projectId={id} onOpenStatement={() => navigation.navigate('ProjectCostLedger', { id })} /> : (<>
       <View style={styles.facts}>
-        <Fact label="Site" value={project.siteAddress || '—'} />
-        <Fact label="Client PO" value={project.clientPoNumber || '—'} />
-        <Fact label="Site location" value={project.location ? `${project.location.lat.toFixed(5)}, ${project.location.lng.toFixed(5)} (${project.geofenceRadiusM} m)` : 'Not set'} testID="fact-location" />
+        <Fact label="Client" value={project.clientName || '—'} />
         <Fact label="Project manager" value={project.projectManager?.name ?? 'Not set'} testID="fact-pm" />
-        <Fact label="Work areas" value={project.workAreas?.filter((a) => a.isActive).map((a) => a.name).join(', ') || '—'} onPress={() => navigation.navigate('SiteDetail', { projectId: id })} testID="fact-sites" />
         <Fact label="Team" value={`${project.memberIds.length} member${project.memberIds.length === 1 ? '' : 's'}`} />
-        <Fact label="Schedule" value={project.milestones?.total ? `${project.milestones.progressPct}% (${project.milestones.done} of ${project.milestones.total} milestones)${project.milestones.delayed ? `, ${project.milestones.delayed} delayed` : ''}` : 'No milestones'} testID="fact-schedule" />
         {project.boqValue !== undefined ? <Fact label="BOQ value" value={formatMoney(project.boqValue)} testID="fact-boq-value" /> : null}
         <Fact label="BOQ format" value={`${BOQ_FORMAT_LABEL[format]}${project.boqLocked ? ' · locked' : ''}`} testID="fact-boq-format" />
-        {format === 'supply_installation' && project.boqSupplyValue !== undefined ? (
-          <Fact label="Supply / Installation" value={`${formatMoney(project.boqSupplyValue ?? 0)} / ${formatMoney(project.boqInstallationValue ?? 0)}`} testID="fact-boq-split" />
-        ) : null}
       </View>
-      <ProjectSitesPanel projectId={id} onOpen={() => navigation.navigate('SiteDetail', { projectId: id })} />
-      <FinanceSummary navigation={navigation} user={user} projectId={id} />
-      <ProjectQuickLinks navigation={navigation} user={user} projectId={id} canRequest={can(user, PERMS.REQUISITION_CREATE) && project.status !== 'closed' && project.boqItemCount > 0} />
+      <Button title="MR" variant="outline" onPress={() => navigation.navigate('Requisitions', { projectId: id })} testID="project-requisitions" />
 
       <BoqListPanel project={project} navigation={navigation} onChanged={() => void load()} />
       </>)}
@@ -100,8 +88,8 @@ function Fact({ label, value, testID, onPress }: { label: string; value: string;
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center', flexWrap: 'wrap' },
-  facts: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
-  fact: { flexGrow: 1, flexBasis: 180, backgroundColor: colors.surfaceAlt, borderRadius: radius.md, padding: spacing.md, gap: 2 },
+  facts: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  fact: { flexGrow: 1, flexBasis: 140, backgroundColor: colors.surfaceAlt, borderRadius: radius.md, padding: spacing.sm, gap: 2 },
   factLabel: { fontSize: 12, fontWeight: '700', color: colors.textMuted, textTransform: 'uppercase' },
   factValue: { fontSize: 15, color: colors.text, fontWeight: '600' },
 });

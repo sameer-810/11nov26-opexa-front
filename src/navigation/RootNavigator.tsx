@@ -268,7 +268,7 @@ export function RootNavigator({ showLanding = Platform.OS === 'web', transparent
         {canSeeExpenseReport(user) && <Stack.Screen name="ExpenseReport" component={ExpenseReportScreen} options={{ title: pageTitle('Expense report') }} />}
         <Stack.Screen name="Vouchers" component={VoucherLedgerScreen} options={{ title: pageTitle('Vouchers') }} />
         {can(user, PERMS.SETTINGS_MANAGE) && <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: pageTitle('Settings') }} />}
-        <Stack.Screen name="Units" component={UnitsScreen} options={{ title: pageTitle('Unit conversion') }} />
+        <Stack.Screen name="Units" component={UnitsScreen} options={{ title: pageTitle('Unit management') }} />
         {can(user, PERMS.SETTINGS_MANAGE) && <Stack.Screen name="ExpenseCategories" component={ExpenseCategoriesScreen} options={{ title: pageTitle('Expense categories') }} />}
         <Stack.Screen name="ProjectDocuments" component={ProjectDocumentsScreen} options={{ title: pageTitle('Project documents') }} />
         <Stack.Screen name="ProjectQuantities" component={QuantityViewScreen} options={{ title: pageTitle('Quantities') }} />

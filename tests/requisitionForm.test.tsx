@@ -1,11 +1,13 @@
 import { screen, fireEvent, waitFor } from '@testing-library/react-native';
 import { installMockApi } from './helpers/mockApi';
 import { renderApp } from './helpers/renderApp';
+import { selectMrApprover, selectMrItem } from './helpers/mrWorkflow';
 
 jest.mock('expo-location', () => ({ Accuracy: { High: 4 }, requestForegroundPermissionsAsync: jest.fn(), getCurrentPositionAsync: jest.fn() }));
 
 function setup() {
   const api = installMockApi();
+  api.approverOptions.push({ id: 'md', name: 'Owner', role: 'owner', label: 'MD' });
   api.addUser({ email: 'owner@airtech.in', password: 'Owner12345' });
   const eng = api.addUser({ email: 'ravi@airtech.in', password: 'Ravi12345', role: 'engineer', name: 'Ravi Kumar' });
   api.projects.push({ id: 'p1', code: 'P-001', name: 'Worli', clientName: 'Lodha', status: 'active', siteAddress: 'Worli Sea Face, Mumbai', clientPoNumber: null, poDate: null, location: null, geofenceRadiusM: 200, memberIds: [eng.id] });
@@ -32,13 +34,16 @@ describe('1B - Material request form', () => {
   test('address from the site, BOQ line with spec, master material, new material for verification, date and remarks', async () => {
     const { api } = setup();
     await openProject();
-    await fireEvent.press(await screen.findByTestId('project-new-requisition'));
+    await fireEvent.press(await screen.findByTestId('project-requisitions'));
+    await fireEvent.press(await screen.findByTestId('new-requisition'));
     await waitFor(() => expect(screen.getByTestId('req-address').props.value).toBe('Worli Sea Face, Mumbai'));
     // One project only: the project is still shown first (1B.1 field order).
     expect(await screen.findByTestId('req-project-fixed')).toHaveTextContent(/1\. Project: P-001 · Worli/);
 
-    await fireEvent.changeText(screen.getByTestId('req-qty-1'), '2');
-    await fireEvent.changeText(screen.getByTestId('req-spec-1'), 'Inverter, 5 star');
+    await selectMrItem();
+    await selectMrApprover();
+    await fireEvent.changeText(screen.getByTestId('mr-qty-1'), '2');
+    await fireEvent.changeText(screen.getByTestId('mr-spec-1'), 'Inverter, 5 star');
     await fireEvent.press(screen.getByTestId('extra-open'));
     await fireEvent.press(await screen.findByTestId('extra-mat-MAT-00001'));
     await fireEvent.changeText(screen.getByTestId('extra-qty-0'), '30');
@@ -75,7 +80,7 @@ describe('1B - Material request form', () => {
     api.reqs.push({
       id: 'r1', number: 'MR-0001', projectId: 'p1', projectName: 'Worli', projectCode: 'P-001', raisedBy: { id: eng.id, name: 'Ravi Kumar' }, note: 'First try', remarks: 'First try', deliveryAddress: 'Gate 2', neededBy: null,
       status: 'sent_back', cancelReason: null, createdAt: at, overBoq: false, attachments: [],
-      lines: [{ id: 'l1', workOrderItemId: 'i1', serialNo: '1', description: 'Item 1', unit: 'Nos', boqQty: 8, previouslyRequested: 0, qtyRequested: 5, overBy: 0, overrideReason: null, specification: '', status: null, rejectReason: null }],
+      lines: [{ id: 'l1', workOrderItemId: 'i1', boqId: 'i1', boqNumber: 'BOQ-001', serialNo: '1', description: 'Item 1', unit: 'Nos', boqQty: 8, previouslyRequested: 0, qtyRequested: 5, overBy: 0, overrideReason: null, specification: '', status: null, rejectReason: null }],
       timeline: [
         { type: 'created', at, by: { id: eng.id, name: 'Ravi Kumar', role: 'engineer' }, comment: '' },
         { type: 'sent_back', at, by: { id: 'u9', name: 'Meera', role: 'project_manager' }, comment: 'Reduce to 4 for now', level: 1, levelRole: 'project_manager' },
@@ -87,9 +92,10 @@ describe('1B - Material request form', () => {
     expect(await screen.findByTestId('req-timeline')).toHaveTextContent(/Sent back for changes.*level 1 \(Project Manager\).*Reduce to 4 for now/);
 
     await fireEvent.press(screen.getByTestId('req-resubmit'));
-    await waitFor(() => expect(screen.getByTestId('req-qty-1').props.value).toBe('5'));
+    await waitFor(() => expect(screen.getByTestId('mr-qty-1').props.value).toBe('5'));
     expect(screen.getByTestId('req-address').props.value).toBe('Gate 2');
-    await fireEvent.changeText(screen.getByTestId('req-qty-1'), '4');
+    await fireEvent.changeText(screen.getByTestId('mr-qty-1'), '4');
+    await selectMrApprover();
     await fireEvent.press(screen.getByTestId('req-review-open'));
     await fireEvent.press(screen.getByTestId('req-submit'));
     expect(await screen.findByTestId('req-created')).toBeTruthy();
@@ -136,10 +142,13 @@ describe('1B - Material request form', () => {
 test('one project = one site: no site to choose, the request goes to the project with the address typed', async () => {
   const { api } = setup();
   await openProject();
-  await fireEvent.press(await screen.findByTestId('project-new-requisition'));
+  await fireEvent.press(await screen.findByTestId('project-requisitions'));
+  await fireEvent.press(await screen.findByTestId('new-requisition'));
   expect(screen.queryByTestId('req-site')).toBeNull();
   await fireEvent.changeText(await screen.findByTestId('req-address'), 'Tower B gate 2, Worli');
-  await fireEvent.changeText(screen.getByTestId('req-qty-1'), '2');
+  await selectMrItem();
+  await selectMrApprover();
+  await fireEvent.changeText(screen.getByTestId('mr-qty-1'), '2');
   await fireEvent.press(screen.getByTestId('req-review-open'));
   await fireEvent.press(screen.getByTestId('req-submit'));
   expect(await screen.findByTestId('req-created')).toBeTruthy();

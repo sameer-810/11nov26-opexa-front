@@ -50,3 +50,11 @@ afterEach(() => require('../src/shared/api/apiClient').clearApiMemory());
 
 // Existing tests drive the full (Advanced Mode) screens; Simple Mode tests opt back in with forceDefaultUiMode(null).
 beforeEach(() => require('../src/shared/uiMode').forceDefaultUiMode('advanced'));
+
+// The central unit catalogue comes from the server; tests get the standard set.
+jest.mock('../src/shared/units', () => {
+  const real = jest.requireActual('../src/shared/units');
+  const units = [['m', 'Metre', 'length'], ['Rmt', 'Running metre', 'length'], ['kg', 'Kilogram', 'mass'], ['L', 'Litre', 'volume'], ['Sqm', 'Square metre', 'area'], ['Sqft', 'Square foot', 'area'], ['Nos', 'Numbers', 'count'], ['Set', 'Set', 'count']]
+    .map(([code, name, dimension], i) => ({ id: `u${i}`, code, name, dimension, description: '', isSystem: true, isActive: true, factorToBase: 1, conversionConfigured: true, baseUnit: code, conversionFactor: 1 }));
+  return { ...real, useUnits: () => units, loadUnits: async () => units, refreshUnits: async () => units };
+});

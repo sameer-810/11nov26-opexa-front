@@ -184,6 +184,8 @@ export function installMockApi() {
     const newReq = path.match(/^\/projects\/([^/]+)\/requisitions$/);
     const editReq = path.match(/^\/requisitions\/([^/]+)$/);
     if ((newReq && method === 'POST') || (editReq && method === 'PUT')) {
+      if (!body.draft && !body.approverId) return fail(422, 'APPROVER_REQUIRED', 'Choose the Owner or Project Manager before submitting');
+      if (!body.draft && !approverOptions.some((a) => a.id === body.approverId && ['owner', 'project_manager'].includes(a.role))) return fail(422, 'NOT_ELIGIBLE_APPROVER', 'Choose an eligible approver');
       const lines = body.lines.map((l: { workOrderItemId?: string; qty: number; reason?: string; billable?: boolean; materialId?: string; specification?: string; extraWorkItemId?: string }) => {
         if (!l.workOrderItemId) {
           const m = inventory.materials.find((x) => x.id === l.materialId);
@@ -193,13 +195,14 @@ export function installMockApi() {
         if (l.billable === false) return { id: `l${Math.random()}`, workOrderItemId: item.id, materialId: l.materialId, billable: false, extraWorkItemId: l.extraWorkItemId ?? null, serialNo: item.serialNo, description: 'package', unit: 'Rmt', boqQty: 0, previouslyRequested: 0, qtyRequested: l.qty, overBy: 0, overrideReason: null };
         const prev = reqs.filter((r) => r.status === 'open').flatMap((r) => r.lines).filter((x) => x.workOrderItemId === item.id).reduce((s, x) => s + x.qtyRequested, 0);
         const overBy = Math.min(l.qty, Math.max(0, prev + l.qty - item.quantity));
-        return { id: `l${Math.random()}`, workOrderItemId: item.id, serialNo: item.serialNo, description: `Item ${item.serialNo}`, unit: 'Nos', boqQty: item.quantity, previouslyRequested: prev, qtyRequested: l.qty, overBy, overrideReason: overBy ? l.reason ?? null : null, specification: l.specification ?? '' };
+        return { id: `l${Math.random()}`, workOrderItemId: item.id, boqId: item.boqId ?? item.id, boqNumber: item.boqNumber ?? 'BOQ-001', serialNo: item.serialNo, description: `Item ${item.serialNo}`, unit: 'Nos', boqQty: item.quantity, previouslyRequested: prev, qtyRequested: l.qty, overBy, overrideReason: overBy ? l.reason ?? null : null, specification: l.specification ?? '' };
       });
       const missing = lines.filter((l: { overBy: number; overrideReason: string | null }) => l.overBy > 0 && !l.overrideReason);
       if (missing.length) {
         return fail(422, 'OVER_BOQ', 'Some items go beyond the work order (BOQ).', missing.map((l: { workOrderItemId: string; serialNo: string; boqQty: number; previouslyRequested: number; qtyRequested: number; overBy: number }) => ({ field: l.workOrderItemId, message: 'over', serialNo: l.serialNo, boqQty: l.boqQty, previouslyRequested: l.previouslyRequested, qtyRequested: l.qtyRequested, overBy: l.overBy })));
       }
-      const header = { approverId: body.approverId ?? null, siteId: body.siteId ?? null, note: body.remarks ?? body.note ?? '', remarks: body.remarks ?? body.note ?? '', deliveryAddress: body.deliveryAddress ?? '', neededBy: body.neededBy ?? null, parentId: body.parentRequisitionId ?? null, additionalReason: body.additionalReason ?? null, overBoq: lines.some((l: { overBy: number }) => l.overBy > 0), lines };
+      const selectedApprover = approverOptions.find((a) => a.id === body.approverId);
+      const header = { approverId: body.approverId ?? null, approver: selectedApprover ? { id: selectedApprover.id, name: selectedApprover.name } : null, siteId: body.siteId ?? null, note: body.remarks ?? body.note ?? '', remarks: body.remarks ?? body.note ?? '', deliveryAddress: body.deliveryAddress ?? '', neededBy: body.neededBy ?? null, parentId: body.parentRequisitionId ?? null, additionalReason: body.additionalReason ?? null, overBoq: lines.some((l: { overBy: number }) => l.overBy > 0), lines };
       if (editReq) {
         const r = reqs.find((x) => x.id === editReq[1]);
         if (!['sent_back', 'draft'].includes(r.status)) return fail(409, 'NOT_SENT_BACK', 'Only a draft or a request sent back for changes can be edited');
@@ -262,6 +265,13 @@ export function installMockApi() {
         hit.l.receiptNotes = body.notes ?? '';
       }
       return ok(lotDto(hit.p, hit.l));
+    }
+    const boqList = path.match(/^\/projects\/([^/]+)\/boqs$/);
+    if (boqList && method === 'GET') {
+      const project = projects.find((p) => p.id === boqList[1]);
+      if (!project) return fail(404, 'NOT_FOUND', 'Project not found');
+      const items = boq.filter((b) => b.projectId === project.id);
+      return ok([{ id: `tender-${project.id}`, number: 'BOQ-001', name: 'Tender BOQ', type: 'tender', status: 'boqLocked' in project && project.boqLocked ? 'approved' : 'draft', itemCount: items.length, finalValue: items.reduce((sum, item) => sum + (item.amount || 0), 0), createdAt: '2026-01-01T00:00:00Z', createdBy: null, revisionNo: 0 }]);
     }
     const field = fieldRoutes({ sales, service, payroll, attendance, projects, overview, users, perms }, path, method, body, init, me);
     if (field) return field;

@@ -39,6 +39,7 @@ describe('Phase 4 - package material on a material request (engineer)', () => {
     const api = installMockApi();
     api.addUser({ email: 'owner@airtech.in', password: 'Owner12345' });
     const eng = api.addUser({ email: 'eng@airtech.in', password: 'Eng12345', role: 'engineer', name: 'Ravi' });
+    api.approverOptions.push({ id: 'md', name: 'Owner', role: 'owner', label: 'MD' });
     api.projects.push({ id: 'p1', code: 'P-001', name: 'Worli', clientName: 'Lodha', status: 'active', siteAddress: null, clientPoNumber: null, poDate: null, location: null, geofenceRadiusM: 200, memberIds: [eng.id] });
     api.boq.push({ id: 'i1', projectId: 'p1', serialNo: '1.1', quantity: 2, rate: 90000, amount: 180000 });
     api.inventory.materials.push({ id: 'm1', code: 'MAT-00001', name: 'Copper pipe 3/8', unit: 'Rmt', category: null, minStock: 0, isActive: true });
@@ -46,11 +47,13 @@ describe('Phase 4 - package material on a material request (engineer)', () => {
     await fireEvent.press(screen.getByTestId('tile-projects'));
     await fireEvent.press(await screen.findByTestId('project-P-001'));
     await fireEvent.press(await screen.findByTestId('ws-menu-boq'));
-    await fireEvent.press(await screen.findByTestId('project-new-requisition'));
+    await fireEvent.press(await screen.findByTestId('project-requisitions'));
+    await fireEvent.press(await screen.findByTestId('new-requisition'));
     await fireEvent.press(await screen.findByTestId('pkg-open'));
     await fireEvent.press(screen.getByTestId('pkg-parent-i1'));
     await fireEvent.press(await screen.findByTestId('pkg-mat-MAT-00001'));
     await fireEvent.changeText(screen.getByTestId('pkg-qty-0'), '120');
+    await fireEvent.press(await screen.findByTestId('req-approver-md'));
     await fireEvent.press(screen.getByTestId('req-review-open'));
     await fireEvent.press(screen.getByTestId('req-submit'));
     await screen.findByTestId('requisition-detail-screen');
@@ -60,6 +63,7 @@ describe('Phase 4 - package material on a material request (engineer)', () => {
     const api = installMockApi();
     api.addUser({ email: 'owner@airtech.in', password: 'Owner12345' });
     const eng = api.addUser({ email: 'eng@airtech.in', password: 'Eng12345', role: 'engineer', name: 'Ravi' });
+    api.approverOptions.push({ id: 'md', name: 'Owner', role: 'owner', label: 'MD' });
     api.projects.push({ id: 'p1', code: 'P-001', name: 'Worli', clientName: 'Lodha', status: 'active', siteAddress: null, clientPoNumber: null, poDate: null, location: null, geofenceRadiusM: 200, memberIds: [eng.id] });
     api.boq.push({ id: 'i1', projectId: 'p1', serialNo: '1.1', quantity: 2, rate: 90000, amount: 180000 });
     api.boq.push({ id: 'a1', projectId: 'p1', serialNo: 'A1', quantity: 30, rate: 700, amount: 21000, tendered: false, additionalStatus: 'approved' });
@@ -69,7 +73,8 @@ describe('Phase 4 - package material on a material request (engineer)', () => {
     await fireEvent.press(screen.getByTestId('tile-projects'));
     await fireEvent.press(await screen.findByTestId('project-P-001'));
     await fireEvent.press(await screen.findByTestId('ws-menu-boq'));
-    await fireEvent.press(await screen.findByTestId('project-new-requisition'));
+    await fireEvent.press(await screen.findByTestId('project-requisitions'));
+    await fireEvent.press(await screen.findByTestId('new-requisition'));
     await fireEvent.press(await screen.findByTestId('pkg-open'));
     await fireEvent.press(screen.getByTestId('pkg-parent-i1'));
     await fireEvent.press(await screen.findByTestId('pkg-mat-MAT-00001'));
@@ -78,6 +83,7 @@ describe('Phase 4 - package material on a material request (engineer)', () => {
     expect(screen.getByTestId('pkg-bill-0-a1')).toBeTruthy();
     expect(screen.queryByTestId('pkg-bill-0-a2')).toBeNull();
     await fireEvent.press(screen.getByTestId('pkg-bill-0-a1'));
+    await fireEvent.press(await screen.findByTestId('req-approver-md'));
     await fireEvent.press(screen.getByTestId('req-review-open'));
     await fireEvent.press(screen.getByTestId('req-submit'));
     await screen.findByTestId('requisition-detail-screen');

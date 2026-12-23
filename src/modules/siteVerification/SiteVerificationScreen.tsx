@@ -11,6 +11,7 @@ import { ErrorState } from '../../shared/ui/ErrorState';
 import { SelectField } from '../../shared/ui/SelectField';
 import { StatusChip } from '../../shared/ui/StatusChip';
 import { TextField } from '../../shared/ui/TextField';
+import { UnitField } from '../../shared/ui/UnitField';
 import { colors } from '../../shared/designSystem';
 import { projectApi } from '../project/api/projectApi';
 import { AttachmentList, pickAttachment } from '../requisition/components/Attachments';
@@ -73,7 +74,7 @@ export function SiteVerificationScreen({ navigation, route }: Props) {
         <ChoiceChips label="What did you find?" options={OUTCOMES} value={outcome} onChange={(v) => setOutcome(v as VerificationOutcome)} testID="sv-outcome" />
         {extra ? (<>
           <TextField label="Material" value={matDesc} onChangeText={setMatDesc} testID="sv-mat-desc" />
-          <TextField label="Unit" value={matUnit} onChangeText={setMatUnit} testID="sv-mat-unit" />
+          <UnitField label="Unit" value={matUnit} onChangeText={setMatUnit} testID="sv-mat-unit" />
           <TextField label="Quantity needed" value={matQty} onChangeText={setMatQty} keyboardType="decimal-pad" testID="sv-mat-qty" />
         </>) : (
           <SelectField label="BOQ item" value={itemId} onChange={setItemId} placeholder="Choose the item" testID="sv-item" options={data.items.map((i) => ({ value: i.id, label: `${i.serialNo} · ${i.description}`, hint: `${formatNumber(i.quantity)} ${i.unit}` }))} />

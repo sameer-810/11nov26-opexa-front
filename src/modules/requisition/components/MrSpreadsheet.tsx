@@ -33,7 +33,7 @@ export function MrSpreadsheet({ items, value, onChange }: Props) {
   const drop = (key: string) => onChange(rows.length === 1 ? [newMrGridRow()] : rows.filter((r) => r.key !== key));
   const add = () => onChange([...rows, newMrGridRow()]);
   const focus = (row: MrGridRow, col: string, back = false) => {
-    const index = rows.findIndex((r) => r.key === row.key); const columns = ['boq', 'material', 'make', 'qty', 'remark']; const at = columns.indexOf(col);
+    const index = rows.findIndex((r) => r.key === row.key); const columns = ['boq', 'material', 'specification', 'make', 'qty', 'remark']; const at = columns.indexOf(col);
     const next = at + (back ? -1 : 1);
     if (next >= 0 && next < columns.length) refs.current[row.key]?.[columns[next]]?.focus();
     else if (!back) refs.current[rows[index + 1]?.key ?? '']?.boq?.focus();
@@ -49,7 +49,10 @@ export function MrSpreadsheet({ items, value, onChange }: Props) {
       return <View key={r.key} style={[styles.tr, excess && styles.excess]} testID={`mr-grid-row-${index + 1}`}>
         <Text style={styles.serial}>{index + 1}</Text>
         <CellPicker inputRef={setRef('boq')} value={boqs.find((b) => b.id === r.boqId)?.label ?? ''} placeholder="Search BOQ" options={boqs} onPick={(id) => put(r.key, { boqId: id, workOrderItemId: '' })} onNext={(back) => focus(r, 'boq', back)} testID={`mr-boq-${index + 1}`} />
-        <CellPicker inputRef={setRef('material')} value={item ? `${item.serialNo} · ${item.description}` : ''} placeholder={r.boqId ? 'Search material' : 'Select BOQ first'} options={materialOptions} onPick={(id) => put(r.key, { workOrderItemId: id })} onNext={(back) => focus(r, 'material', back)} testID={`mr-material-${index + 1}`} />
+        <View style={styles.cellPicker}>
+          <CellPicker inputRef={setRef('material')} value={item ? `${item.serialNo} · ${item.description}` : ''} placeholder={r.boqId ? 'Search material' : 'Select BOQ first'} options={materialOptions} onPick={(id) => put(r.key, { workOrderItemId: id })} onNext={(back) => focus(r, 'material', back)} testID={`mr-material-${index + 1}`} />
+          <TextInput ref={setRef('specification')} value={r.specification} onChangeText={(specification) => put(r.key, { specification })} onKeyPress={(e) => { if (e.nativeEvent.key === 'Enter' || e.nativeEvent.key === 'Tab') focus(r, 'specification', Boolean((e.nativeEvent as unknown as { shiftKey?: boolean }).shiftKey)); }} placeholder="Specification" accessibilityLabel={`Specification for row ${index + 1}`} style={styles.input} testID={`mr-spec-${index + 1}`} />
+        </View>
         <TextInput ref={setRef('make')} value={r.make} onChangeText={(make) => put(r.key, { make })} onKeyPress={(e) => { if (e.nativeEvent.key === 'Enter' || e.nativeEvent.key === 'Tab') focus(r, 'make', Boolean((e.nativeEvent as unknown as { shiftKey?: boolean }).shiftKey)); }} style={styles.input} placeholder="Make" testID={`mr-make-${index + 1}`} />
         <Text style={styles.unit}>{item?.unit ?? '—'}</Text>
         <View><TextInput ref={setRef('qty')} value={r.qty} onChangeText={(qty) => put(r.key, { qty })} keyboardType="decimal-pad" onKeyPress={(e) => { if (e.nativeEvent.key === 'Enter' || e.nativeEvent.key === 'Tab') focus(r, 'qty', Boolean((e.nativeEvent as unknown as { shiftKey?: boolean }).shiftKey)); }} style={[styles.input, excess && styles.qtyExcess]} placeholder="0" testID={`mr-qty-${index + 1}`} />{excess ? <Text style={styles.over}>{formatNumber((parseNumber(r.qty) ?? 0) - Math.max(0, item?.balance ?? 0))} over</Text> : null}</View>

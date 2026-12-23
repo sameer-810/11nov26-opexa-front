@@ -40,7 +40,7 @@ export function SettingsScreen({ navigation }: Props) {
           <AttendanceSection data={data} busy={busy} run={run} setProblem={setProblem} />
           <PayrollPolicy data={data} busy={busy} run={run} setProblem={setProblem} />
           <View style={s.row}>
-            <Button title="Unit conversion" variant="ghost" onPress={() => navigation.navigate('Units')} />
+            <Button title="Unit management" variant="ghost" onPress={() => navigation.navigate('Units')} />
             <Button title="Expense categories" variant="ghost" onPress={() => navigation.navigate('ExpenseCategories')} />
             <Button title="Approval settings" variant="ghost" onPress={() => navigation.navigate('ApprovalSettings')} />
           </View>

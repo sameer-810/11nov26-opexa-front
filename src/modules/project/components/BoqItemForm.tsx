@@ -6,7 +6,8 @@ import { Button } from '../../../shared/ui/Button';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { colors, radius, spacing } from '../../../shared/designSystem';
 import type { ItemForm } from '../project.validation';
-import { BOQ_UNITS, LINE_APPROVAL_LABEL, type BoqFormat, type BoqItemInput } from '../types';
+import { LINE_APPROVAL_LABEL, type BoqFormat, type BoqItemInput } from '../types';
+import { unitCodes, useUnits } from '../../../shared/units';
 import type { BoqLine } from './BoqTable';
 import { BoqLineHistory } from './BoqLineHistory';
 import { useBoqItemDraft } from './useBoqItemDraft';
@@ -42,8 +43,8 @@ export function BoqItemForm({ initial, format = 'sitc', suggestedSerial, onSave,
     }
   };
 
-  // An item imported with a unit outside the list keeps it as a choice.
-  const unitOptions = form.unit && !BOQ_UNITS.includes(form.unit) ? [...BOQ_UNITS, form.unit] : BOQ_UNITS;
+  // The central unit catalogue; an item saved with a unit outside it (imported, or since switched off) keeps it as a choice.
+  const unitOptions = unitCodes(useUnits(), form.unit);
   const qty = parseNumber(form.quantity) ?? 0;
   const amt = (r: string) => formatMoney(qty * (parseNumber(r) ?? 0));
   const input = (k: keyof ItemForm, label: string, testID: string, width: number, num = false) => ({ k, label, testID, width, num });

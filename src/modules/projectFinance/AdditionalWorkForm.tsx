@@ -5,6 +5,7 @@ import { Button } from '../../shared/ui/Button';
 import { ChoiceChips } from '../../shared/ui/ChoiceChips';
 import { ErrorBanner } from '../../shared/ui/Banner';
 import { TextField } from '../../shared/ui/TextField';
+import { UnitField } from '../../shared/ui/UnitField';
 import { s, useAction } from '../inventory/ui';
 import { projectFinanceApi } from './projectFinanceApi';
 
@@ -28,7 +29,7 @@ export function AdditionalWorkForm({ projectId, showRate, changeRequests = [], o
       <View style={s.row}>
         <View style={s.cell}><TextField label="S.No" value={w.serialNo} onChangeText={set('serialNo')} testID="aw-serial" /></View>
         <View style={s.cell}><TextField label="Description" value={w.description} onChangeText={set('description')} testID="aw-desc" /></View>
-        <View style={s.cell}><TextField label="Unit" value={w.unit} onChangeText={set('unit')} testID="aw-unit" /></View>
+        <View style={s.cell}><UnitField label="Unit" value={w.unit} onChangeText={set('unit')} testID="aw-unit" /></View>
         <View style={s.cell}><TextField label="Quantity" value={w.quantity} onChangeText={set('quantity')} keyboardType="decimal-pad" testID="aw-qty" /></View>
         {showRate ? <View style={s.cell}><TextField label="Rate ₹" value={w.rate} onChangeText={set('rate')} keyboardType="decimal-pad" testID="aw-rate" /></View> : null}
       </View>

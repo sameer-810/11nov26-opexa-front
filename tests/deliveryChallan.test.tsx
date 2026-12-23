@@ -156,7 +156,9 @@ describe('1C/1D - Material received and delivery challan', () => {
     // MR -> requests -> project -> its challans.
     await fireEvent.press(screen.getByTestId('back'));
     await fireEvent.press(await screen.findByTestId('back'));
-    await fireEvent.press(await screen.findByTestId('project-challans'));
+    await fireEvent.press(await screen.findByTestId('back'));
+    await fireEvent.press(await screen.findByTestId('project-P-001'));
+    await fireEvent.press(await screen.findByTestId('ws-menu-challans'));
     expect(await screen.findByTestId('dc-DC-0001')).toBeTruthy();
     expect(screen.getByTestId('dc-DC-0002')).toBeTruthy();
     await fireEvent.changeText(screen.getByTestId('dc-search'), 'dc-0001');

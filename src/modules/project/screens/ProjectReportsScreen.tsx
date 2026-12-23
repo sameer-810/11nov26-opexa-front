@@ -22,6 +22,7 @@ export function ProjectReportsScreen({ navigation, route }: Props) {
     { key: 'quantities', title: 'Quantities', body: 'BOQ quantity against variation and execution quantities.', open: () => navigation.navigate('ProjectQuantities', { id }), show: true },
     { key: 'closing', title: 'Closing check', body: 'Stock, tools and material in custody that must be cleared before the project closes.', open: () => navigation.navigate('ProjectClosing', { id }), show: true },
     { key: 'activity', title: 'Activity history', body: 'Who did what on this project, with Excel export.', open: () => navigation.navigate('ProjectActivity', { id }), show: true },
+    { key: 'schedule', title: 'Schedule milestones', body: 'Review project milestones and progress.', open: () => navigation.navigate('ProjectMilestones', { id }), show: true },
     { key: 'cost', title: 'Cost statement', body: 'Every cost row of the project with its source, Excel and print.', open: () => navigation.navigate('ProjectCostLedger', { id }), show: money },
     { key: 'profit', title: 'Estimate and profit', body: 'Estimated against actual cost, BOQ-wise profitability.', open: () => navigation.navigate('ProjectFinance', { id }), show: money && (can(user, PERMS.PROJECT_MANAGE) || can(user, PERMS.REPORTS_VIEW)) },
   ];

@@ -6,6 +6,7 @@ import { Button } from '../../../shared/ui/Button';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { TextField } from '../../../shared/ui/TextField';
+import { UnitField } from '../../../shared/ui/UnitField';
 import { colors, radius, spacing } from '../../../shared/designSystem';
 import { inventoryApi } from '../../inventory/api/inventoryApi';
 import type { Material } from '../../inventory/types';
@@ -90,7 +91,7 @@ export function ExtraMaterialLines({ value, onChange }: { value: ExtraLine[]; on
               <Text style={styles.item}>New material (the purchaser will verify it)</Text>
               <View style={styles.row}>
                 <View style={styles.flex}><TextField label="Name" value={draft.name} onChangeText={(t) => setDraft({ ...draft, name: t })} testID="extra-new-name" /></View>
-                <View style={styles.qty}><TextField label="Unit" value={draft.unit} onChangeText={(t) => setDraft({ ...draft, unit: t })} placeholder="Nos, Rmt, Kg" testID="extra-new-unit" /></View>
+                <View style={styles.qty}><UnitField label="Unit" value={draft.unit} onChangeText={(t) => setDraft({ ...draft, unit: t })} placeholder="Nos, Rmt, Kg" testID="extra-new-unit" /></View>
                 <View style={styles.flex}><TextField label="Category" value={draft.category} onChangeText={(t) => setDraft({ ...draft, category: t })} testID="extra-new-category" /></View>
               </View>
               <TextField label="Description" value={draft.description} onChangeText={(t) => setDraft({ ...draft, description: t })} maxLength={500} testID="extra-new-description" />

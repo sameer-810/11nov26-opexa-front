@@ -3,13 +3,13 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ApiError } from '../../../shared/api/apiClient';
 import { colors, radius, spacing } from '../../../shared/designSystem';
 import { parseNumber } from '../../../shared/format';
+import { useUnits } from '../../../shared/units';
 import { BigButton, ChoiceCard, Field, Notice, QtyStepper } from '../../../shared/ui/simple';
 import { inventoryApi } from '../../inventory/api/inventoryApi';
 import type { Material } from '../../inventory/types';
 import type { BalanceRow } from '../types';
 import { keyOf, type SimpleLine } from './simpleLines';
 
-const UNITS = ['Nos', 'Mtr', 'Rmt', 'Kg', 'Ltr', 'Set', 'Box'];
 
 // Searches the material list while the person types (2 letters or more). Active materials only.
 export function useMaterialSearch(q: string) {
@@ -66,6 +66,7 @@ export function AddExtraMaterial({ rows, onAdd, onCancel }: { rows: BalanceRow[]
 export function AddNewMaterial({ initialName, onAdd, onCancel }: { initialName: string; onAdd: (l: SimpleLine) => void; onCancel: () => void }) {
   const [name, setName] = useState(initialName);
   const [unit, setUnit] = useState('');
+  const units = useUnits(); // the company's unit catalogue, active units only
   const [qty, setQty] = useState('1');
   const [description, setDescription] = useState('');
   const [specification, setSpecification] = useState('');
@@ -98,13 +99,12 @@ export function AddNewMaterial({ initialName, onAdd, onCancel }: { initialName: 
       <Field label="Material name" hint="Example: Copper pipe 5/8 inch" value={name} onChangeText={setName} maxLength={120} testID="simple-new-name" />
       <Text style={styles.label}>Unit</Text>
       <View style={styles.units}>
-        {UNITS.map((u) => (
+        {units.map(({ code: u }) => (
           <Pressable key={u} accessibilityRole="radio" accessibilityState={{ selected: unit === u }} onPress={() => setUnit(u)} style={[styles.unit, unit === u && styles.unitOn]} testID={`simple-new-unit-${u}`}>
             <Text style={[styles.unitText, unit === u && styles.unitTextOn]}>{u}</Text>
           </Pressable>
         ))}
       </View>
-      <Field label="Other unit" hint="Only if your unit is not shown above" value={UNITS.includes(unit) ? '' : unit} onChangeText={setUnit} maxLength={20} testID="simple-new-unit" />
       <Text style={styles.label}>Quantity</Text>
       <QtyStepper value={qty} onChange={setQty} unit={unit || 'units'} testID="simple-new-qty" />
       <Field label="Description (optional)" hint="What is it used for?" value={description} onChangeText={setDescription} maxLength={500} testID="simple-new-description" />

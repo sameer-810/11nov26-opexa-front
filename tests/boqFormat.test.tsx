@@ -40,6 +40,7 @@ describe('Q18 - BOQ format choice', () => {
     expect(api.projects[0]).toMatchObject({ boqFormat: 'supply_installation' });
     expect(screen.getByTestId('fact-boq-format')).toHaveTextContent('Supply + Installation');
 
+    await fireEvent.press(await screen.findByTestId('boq-open-BOQ-001'));
     await fireEvent.press(screen.getByTestId('add-boq-item'));
     expect(screen.queryByTestId('bi-rate')).toBeNull();
     await fireEvent.changeText(screen.getByTestId('bi-desc'), 'Ductable AC 8.5 TR');
@@ -104,6 +105,7 @@ describe('Q19 - BOQ columns', () => {
     await fireEvent.press(await screen.findByTestId('project-P-001'));
     await fireEvent.press(await screen.findByTestId('ws-menu-boq'));
 
+    await fireEvent.press(await screen.findByTestId('boq-open-BOQ-001'));
     await fireEvent.press(await screen.findByTestId('boq-layout-columns'));
     await screen.findByTestId('boq-over-summary');
     expect(headers().slice(0, 2)).toEqual(['boq-col-description', 'boq-col-serialNo']);
@@ -155,13 +157,14 @@ describe('Q19 - BOQ columns', () => {
 
 describe('BOQ unit dropdown', () => {
   test('offers the company units, and keeps an imported unit that is not in the list', async () => {
-    const item = { id: 'i1', projectId: 'p1', serialNo: '1', description: 'Duct', unit: 'Set', quantity: 1, rate: 10, amount: 10 };
+    const item = { id: 'i1', projectId: 'p1', serialNo: '1', description: 'Duct', unit: 'Lot', quantity: 1, rate: 10, amount: 10 };
     await render(<BoqItemForm initial={item} onSave={async () => undefined} onCancel={() => undefined} />);
     expect(screen.queryByTestId('bi-unit-menu')).toBeNull();
     await fireEvent.press(screen.getByTestId('bi-unit'));
-    for (const u of ['Nos', 'RMT', 'sqmtr', 'Rmtr', 'kg', 'Sq.mtr', 'Lot', 'No', 'Set']) expect(screen.getByTestId(`bi-unit-${u}`)).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('bi-unit-RMT'));
+    // The central catalogue (see tests/setup.ts), then the line's own unit, which is not in it.
+    for (const u of ['Nos', 'Rmt', 'kg', 'Sqm', 'Sqft', 'Set', 'Lot']) expect(screen.getByTestId(`bi-unit-${u}`)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('bi-unit-Rmt'));
     expect(screen.queryByTestId('bi-unit-menu')).toBeNull();
-    expect(screen.getByTestId('bi-unit')).toHaveTextContent(/RMT/);
+    expect(screen.getByTestId('bi-unit')).toHaveTextContent(/Rmt/);
   });
 });

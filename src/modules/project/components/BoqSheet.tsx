@@ -4,7 +4,12 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, typ
 import { ApiError } from '../../../shared/api/apiClient';
 import { colors, radius } from '../../../shared/designSystem';
 import { formatMoney, formatNumber, parseNumber } from '../../../shared/format';
+import { listRef, UnitDatalist } from '../../../shared/ui/UnitField';
+import { useUnits } from '../../../shared/units';
 import type { BoqViewLine } from '../types';
+
+// The Unit cell suggests the central unit catalogue through this list.
+const UNIT_LIST = 'boq-unit-list';
 
 export type SheetKey = 'serialNo' | 'description' | 'unit' | 'quantity' | 'rate' | 'itemCode' | 'remarks';
 export type SheetCol = { key: keyof BoqViewLine; label: string; width: number; kind: 'text' | 'qty' | 'money' };
@@ -80,6 +85,7 @@ const Row = memo(function Row({ line, index, cols, selCol, editing, cells, stage
             <View key={c.key} style={[...base, styles.cellEditing]}>
               <TextInput
                 testID="boqg-input"
+                ref={c.key === 'unit' ? listRef(UNIT_LIST) : undefined}
                 accessibilityLabel={`${c.label}, Sr. No. ${line.serialNo}`}
                 value={editing.value}
                 onChangeText={onType}
@@ -314,6 +320,7 @@ export function BoqSheet({ lines, groups, edit, onStatus }: Props) {
     </View>
   );
 
+  const units = useUnits();
   return (
     <View style={styles.wrap}>
       {/* Like a spreadsheet's formula bar: the whole text of the selected cell, and why it was not saved. */}
@@ -328,6 +335,7 @@ export function BoqSheet({ lines, groups, edit, onStatus }: Props) {
       ) : (
         <ScrollView horizontal testID="boq-grouped-table">{table}</ScrollView>
       )}
+      {edit ? <UnitDatalist id={UNIT_LIST} units={units} /> : null}
     </View>
   );
 }

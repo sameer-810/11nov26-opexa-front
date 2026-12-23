@@ -36,7 +36,9 @@ describe('Phase 3 - Projects (owner)', () => {
 
     expect(await screen.findByTestId('project-detail-screen')).toBeTruthy();
     expect(api.projects[0]).toMatchObject({ name: 'Worli Tower HVAC', location: { lat: 19.0176, lng: 72.8172 } });
-    expect(screen.getByTestId('fact-location')).toHaveTextContent(/19\.01760/);
+    expect(screen.queryByTestId('fact-location')).toBeNull();
+    expect(screen.getByText('Lodha Developers')).toBeTruthy();
+    await fireEvent.press(await screen.findByTestId('boq-open-BOQ-001'));
 
     await fireEvent.press(screen.getByTestId('add-boq-item'));
     await fireEvent.changeText(screen.getByTestId('bi-desc'), 'Split AC 2 TR');
@@ -58,6 +60,7 @@ describe('Phase 3 - Projects (owner)', () => {
     await fireEvent.press(screen.getByTestId('tile-projects'));
     await fireEvent.press(await screen.findByTestId('project-P-001'));
     await fireEvent.press(await screen.findByTestId('ws-menu-boq'));
+    await fireEvent.press(await screen.findByTestId('boq-open-BOQ-001'));
     await fireEvent.press(await screen.findByTestId('add-boq-item'));
     await fireEvent.press(screen.getByTestId('bi-save'));
     expect(screen.getByTestId('bi-qty-error')).toHaveTextContent('Qty: More than 0');

@@ -7,6 +7,7 @@ import { Button } from '../../../shared/ui/Button';
 import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { TextField } from '../../../shared/ui/TextField';
+import { UnitField } from '../../../shared/ui/UnitField';
 import type { BoqItem } from '../../project/types';
 import { pickAttachment } from '../../requisition/components/Attachments';
 import type { PickedFile } from '../../requisition/api/requisitionApi';
@@ -100,7 +101,7 @@ export function LocalPurchaseForm({ projectId, items, onSaved, onCancel }: Props
       )) : (
         <View style={styles.two}>
           <View style={styles.wide}><TextField label="Material name" value={material.name} onChangeText={(v) => setMaterial((m) => ({ ...m, name: v }))} error={errors.material} placeholder="e.g. Brazing rod" testID="lp-material" /></View>
-          <View style={styles.half}><TextField label="Unit" value={material.unit} onChangeText={(v) => setMaterial((m) => ({ ...m, unit: v }))} error={errors.unit} placeholder="Kg, Nos, Rmt" testID="lp-unit" /></View>
+          <View style={styles.half}><UnitField label="Unit" value={material.unit} onChangeText={(v) => setMaterial((m) => ({ ...m, unit: v }))} error={errors.unit} placeholder="Kg, Nos, Rmt" testID="lp-unit" /></View>
         </View>
       )}
       <TextField label="Item description (optional)" value={f.itemDescription} onChangeText={set('itemDescription')} placeholder="Size, make, grade as on the bill" testID="lp-desc" />
