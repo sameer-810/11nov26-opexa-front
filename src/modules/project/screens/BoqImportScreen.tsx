@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
@@ -13,21 +13,14 @@ import { colors, radius, spacing } from '../../../shared/designSystem';
 import { projectApi } from '../api/projectApi';
 import type { ImportResult, ImportRow } from '../types';
 import { brandFile } from '../../../shared/brand';
+import { toForm, XLSX_TYPE as XLSX } from '../../import/importApi';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'BoqImport'>;
 type Picked = DocumentPicker.DocumentPickerAsset;
 
-const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const TYPES = [XLSX, 'text/csv', 'text/comma-separated-values', 'application/vnd.ms-excel', '.csv'];
 const FIELD: Record<string, string> = { quantity: 'Qty', rate: 'Rate', supplyRate: 'Supply rate', installationRate: 'Install. rate', description: 'Description', unit: 'Unit', itemCode: 'BOQ No.', remarks: 'Remarks' };
 const change = (r: ImportRow) => (r.action === 'new' ? 'New line' : r.action === 'same' ? 'No change' : (r.changes ?? []).map((c) => `${FIELD[c.field] ?? c.field}: ${c.old} → ${c.new}`).join('; '));
-
-function toForm(file: Picked): FormData {
-  const form = new FormData();
-  if (Platform.OS === 'web' && file.file) form.append('file', file.file, file.name);
-  else form.append('file', { uri: file.uri, name: file.name, type: file.mimeType ?? XLSX } as unknown as Blob);
-  return form;
-}
 
 export function BoqImportScreen({ navigation, route }: Props) {
   const { id } = route.params;

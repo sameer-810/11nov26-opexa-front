@@ -228,6 +228,7 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
         <View style={styles.actions}>
           <Button title="Request quotations (RFQ)" onPress={() => navigation.navigate('NewRfq', { requisitionId: req.id })} testID="create-rfq" />
           <Button title="Create purchase order" variant="outline" onPress={() => navigation.navigate('NewPurchaseOrder', { requisitionId: req.id })} testID="create-po" />
+          <Button title="Compare supplier prices" variant="outline" onPress={() => navigation.navigate('SupplierPrices', { requisitionId: req.id })} testID="compare-prices" />
         </View>
       ) : null}
 

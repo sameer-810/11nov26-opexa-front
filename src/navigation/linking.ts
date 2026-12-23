@@ -89,6 +89,8 @@ export const linking: LinkingOptions<RootStackParamList> = {
       Procurement: 'app/procurement',
       PendingQuantities: 'app/procurement/pending',
       Rfqs: 'app/rfqs',
+      SupplierPrices: 'app/supplier-prices',
+      PurchasePlan: 'app/purchase-plans/:id',
       NewRfq: 'app/requisitions/:requisitionId/rfq/new',
       RfqDetail: { path: 'app/rfqs/:id', stringify: { links: () => '' } },
       RfqComparison: 'app/rfqs/:id/comparison',

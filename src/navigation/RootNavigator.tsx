@@ -40,6 +40,8 @@ import { RfqComparisonScreen } from '../modules/procurement/screens/RfqCompariso
 import { SelectionDetailScreen } from '../modules/procurement/screens/SelectionDetailScreen';
 import { FollowUpsScreen } from '../modules/procurement/screens/FollowUpsScreen';
 import { SupplierInvoicesScreen } from '../modules/procurement/screens/SupplierInvoicesScreen';
+import { SupplierPricesScreen } from '../modules/supplierPrice/screens/SupplierPricesScreen';
+import { PurchasePlanScreen } from '../modules/supplierPrice/screens/PurchasePlanScreen';
 import { SupplierInvoiceDetailScreen } from '../modules/procurement/screens/SupplierInvoiceDetailScreen';
 import { StoreScreen } from '../modules/inventory/screens/StoreScreen';
 import { MaterialHistoryScreen } from '../modules/inventory/screens/MaterialHistoryScreen';
@@ -249,6 +251,8 @@ export function RootNavigator({ showLanding = Platform.OS === 'web', transparent
         {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="SelectionDetail" component={SelectionDetailScreen} options={{ title: pageTitle('Supplier selection') }} />}
         {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="FollowUps" component={FollowUpsScreen} options={{ title: pageTitle('Pending deliveries') }} />}
         {(can(user, PERMS.PURCHASE_MANAGE) || can(user, PERMS.SUPPLIER_INVOICE_VERIFY)) && <Stack.Screen name="SupplierInvoices" component={SupplierInvoicesScreen} options={{ title: pageTitle('Supplier invoices') }} />}
+        {[PERMS.PURCHASE_MANAGE, PERMS.SUPPLIER_INVOICE_VERIFY].some((p) => can(user, p)) && <Stack.Screen name="SupplierPrices" component={SupplierPricesScreen} options={{ title: pageTitle('Supplier price comparison') }} />}
+        {([PERMS.PURCHASE_MANAGE, PERMS.SUPPLIER_INVOICE_VERIFY, PERMS.APPROVAL_ACT].some((p) => can(user, p))) && <Stack.Screen name="PurchasePlan" component={PurchasePlanScreen} options={{ title: pageTitle('Purchase plan') }} />}
         {[PERMS.PROJECT_MANAGE, PERMS.PURCHASE_MANAGE, PERMS.SUPPLIER_INVOICE_VERIFY, PERMS.RECEIVING_RECORD, PERMS.REPORTS_VIEW].some((p) => can(user, p)) && <Stack.Screen name="Subcontract" component={SubcontractScreen} options={{ title: pageTitle('Subcontractors') }} />}
         {[PERMS.PROJECT_MANAGE, PERMS.PURCHASE_MANAGE, PERMS.SUPPLIER_INVOICE_VERIFY, PERMS.RECEIVING_RECORD, PERMS.REPORTS_VIEW].some((p) => can(user, p)) && (
           <>

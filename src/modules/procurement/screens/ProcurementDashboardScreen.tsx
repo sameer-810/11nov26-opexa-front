@@ -36,7 +36,7 @@ export function ProcurementDashboardScreen({ navigation, route }: Props) {
 
   return (
     <AppScreen title="Purchase" subtitle="Requests to RFQ, quotations, POs, deliveries and supplier invoices" onBack={() => navigation.navigate('Dashboard')} testID="procurement-screen"
-      right={<Button title="Pending quantities" variant="outline" onPress={go('PendingQuantities')} testID="go-pending" />}>
+      right={<View style={styles.row}><Button title="Compare supplier prices" variant="outline" onPress={() => navigation.navigate('SupplierPrices')} testID="go-supplier-prices" /><Button title="Pending quantities" variant="outline" onPress={go('PendingQuantities')} testID="go-pending" /></View>}>
       <CreateNew title="+ Create purchase order" testID="create-po" pickRequest onGo={({ requisitionId }) => requisitionId && navigation.navigate('NewPurchaseOrder', { requisitionId })} />
       <ChoiceChips label="Period (PO date)" options={RANGES} value={range} onChange={setRange} testID="proc-range" />
       <Loading error={error} onRetry={reload} loaded={Boolean(data)} />
