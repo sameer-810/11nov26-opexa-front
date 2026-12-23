@@ -1,6 +1,7 @@
 import { screen, fireEvent } from '@testing-library/react-native';
 import { installMockApi } from './helpers/mockApi';
 import { renderApp } from './helpers/renderApp';
+import { openModule } from './helpers/phoneMenu';
 
 jest.mock('expo-location', () => ({
   Accuracy: { High: 4 },
@@ -21,7 +22,7 @@ describe('Phase 3 - Projects (owner)', () => {
     const api = installMockApi();
     api.addUser({ email: 'owner@airtech.in', password: 'Owner12345' });
     await signInAs('owner@airtech.in', 'Owner12345');
-    await fireEvent.press(screen.getByTestId('tile-projects'));
+    await openModule('projects');
     await fireEvent.press(await screen.findByTestId('new-project'));
     await screen.findByTestId('project-form-screen');
 
@@ -57,7 +58,7 @@ describe('Phase 3 - Projects (owner)', () => {
     api.projects.push({ id: 'p1', code: 'P-001', name: 'Worli', clientName: 'Lodha', status: 'active', siteAddress: null, clientPoNumber: null, poDate: null, location: null, geofenceRadiusM: 200, memberIds: [] });
     api.boq.push({ id: 'i1', projectId: 'p1', serialNo: '1', quantity: 8, rate: 0, amount: 0 });
     await signInAs('owner@airtech.in', 'Owner12345');
-    await fireEvent.press(screen.getByTestId('tile-projects'));
+    await openModule('projects');
     await fireEvent.press(await screen.findByTestId('project-P-001'));
     await fireEvent.press(await screen.findByTestId('ws-menu-boq'));
     await fireEvent.press(await screen.findByTestId('boq-open-BOQ-001'));
@@ -84,7 +85,7 @@ describe('Phase 3 - Projects (engineer)', () => {
       { id: 'p2', code: 'P-002', name: 'Bandra', clientName: 'Phoenix', status: 'active', siteAddress: null, clientPoNumber: null, poDate: null, location: null, geofenceRadiusM: 200, memberIds: [] },
     );
     await signInAs('ravi@airtech.in', 'Ravi12345');
-    await fireEvent.press(screen.getByTestId('tile-projects'));
+    await openModule('projects');
     expect(await screen.findByTestId('project-P-001')).toBeTruthy();
     expect(screen.queryByTestId('project-P-002')).toBeNull();
     expect(screen.queryByTestId('new-project')).toBeNull();

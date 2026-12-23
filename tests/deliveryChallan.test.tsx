@@ -4,6 +4,7 @@ import { act, screen, fireEvent, waitFor } from '@testing-library/react-native';
 import { installMockApi } from './helpers/mockApi';
 import { installChallanMock } from './helpers/mockChallanApi';
 import { renderApp } from './helpers/renderApp';
+import { openModule } from './helpers/phoneMenu';
 
 jest.mock('expo-location', () => ({ Accuracy: { High: 4 }, requestForegroundPermissionsAsync: jest.fn(), getCurrentPositionAsync: jest.fn() }));
 
@@ -31,7 +32,7 @@ async function signIn(email: string, password: string) {
 }
 
 async function openRequest() {
-  await fireEvent.press(await screen.findByTestId('tile-projects'));
+  await openModule('projects');
   await fireEvent.press(await screen.findByTestId('project-P-001'));
   await fireEvent.press(await screen.findByTestId('ws-menu-boq'));
   await fireEvent.press(await screen.findByTestId('project-requisitions'));

@@ -2,6 +2,7 @@ import { Linking } from 'react-native';
 import { screen, fireEvent, waitFor } from '@testing-library/react-native';
 import { installMockApi } from './helpers/mockApi';
 import { renderApp } from './helpers/renderApp';
+import { openModule } from './helpers/phoneMenu';
 import { ok } from './helpers/mockApiShared';
 
 jest.mock('expo-location', () => ({ Accuracy: { High: 4 }, requestForegroundPermissionsAsync: jest.fn(), getCurrentPositionAsync: jest.fn() }));
@@ -46,7 +47,7 @@ test('Q29 - PM marks the project complete, fills the checklist and an install da
     return null;
   });
   await signIn('owner@airtech.in', 'Owner12345');
-  await fireEvent.press(await screen.findByTestId('tile-projects'));
+  await openModule('projects');
   await fireEvent.press(await screen.findByTestId('project-P-001'));
   await fireEvent.press(await screen.findByTestId('ws-menu-handover'));
   expect(await screen.findByTestId('ho-completion')).toHaveTextContent('Not marked complete');
@@ -83,7 +84,7 @@ test('5C - AMC coverage badge, service invoice once, report print and feedback o
   });
   const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
   await signIn('ravi@airtech.in', 'Ravi123456');
-  await fireEvent.press(screen.getByTestId('tile-service'));
+  await openModule('service');
   expect(await screen.findByTestId('svc-cover-SR-0001')).toHaveTextContent('AMC');
   await fireEvent.press(screen.getByTestId('svc-row-SR-0001'));
   expect(await screen.findByTestId('tk-warranty')).toHaveTextContent('AMC - labour free, parts chargeable');
@@ -106,7 +107,7 @@ test('Q28 - Service Head and HR in the role picker; HR sees the team read-only',
   api.addUser({ email: 'owner@airtech.in', password: 'Owner12345' });
   api.addUser({ email: 'hr@airtech.in', password: 'Hr12345678', role: 'hr', name: 'Hema', permissions: ['attendance.viewAll', 'payroll.manage', 'attendance.self', 'team.view'] });
   await signIn('owner@airtech.in', 'Owner12345');
-  await fireEvent.press(await screen.findByTestId('tile-team'));
+  await openModule('team');
   await fireEvent.press(await screen.findByTestId('add-member'));
   expect(await screen.findByTestId('member-role-service_head')).toHaveTextContent(/Service Head/);
   expect(screen.getByTestId('member-role-hr')).toHaveTextContent(/HR/);
@@ -117,7 +118,7 @@ test('Q28 - HR opens the team list without add or edit', async () => {
   api.addUser({ email: 'hr@airtech.in', password: 'Hr12345678', role: 'hr', name: 'Hema', permissions: ['attendance.viewAll', 'payroll.manage', 'attendance.self', 'team.view'] });
   extend(api, (path) => (path === '/users' ? ok([...api.users.values()].map((u) => ({ id: u.id, name: u.name, email: u.email, phone: u.phone, role: u.role, permissions: u.permissions, isActive: true, mustChangePassword: false }))) : null));
   await signIn('hr@airtech.in', 'Hr12345678');
-  await fireEvent.press(await screen.findByTestId('tile-team'));
+  await openModule('team');
   expect(await screen.findByTestId('member-hr@airtech.in')).toHaveTextContent(/HR/);
   expect(screen.queryByTestId('add-member')).toBeNull();
 });

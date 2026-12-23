@@ -1,6 +1,7 @@
 import { screen, fireEvent, waitFor } from '@testing-library/react-native';
 import { installMockApi } from './helpers/mockApi';
 import { renderApp } from './helpers/renderApp';
+import { openMenu, openModule } from './helpers/phoneMenu';
 
 async function signInAs(email: string, password: string) {
   await renderApp({ showLanding: false });
@@ -14,7 +15,7 @@ describe('Phase 2 - Team management (owner)', () => {
     const api = installMockApi();
     api.addUser({ email: 'owner@airtech.in', password: 'Owner12345', name: 'Ehtesham Salik' });
     await signInAs('owner@airtech.in', 'Owner12345');
-    await fireEvent.press(await screen.findByTestId('tile-team'));
+    await openModule('team');
     await fireEvent.press(await screen.findByTestId('add-member'));
     await screen.findByTestId('add-member-screen');
 
@@ -41,7 +42,7 @@ describe('Phase 2 - Team management (owner)', () => {
     api.addUser({ email: 'owner@airtech.in', password: 'Owner12345' });
     const eng = api.addUser({ email: 'ravi@airtech.in', password: 'Temp12345', role: 'engineer', name: 'Ravi' });
     await signInAs('owner@airtech.in', 'Owner12345');
-    await fireEvent.press(await screen.findByTestId('tile-team'));
+    await openModule('team');
     await fireEvent.press(await screen.findByTestId('member-ravi@airtech.in'));
     await screen.findByTestId('permission-editor');
     await fireEvent(screen.getByTestId('perm-reports.view'), 'valueChange', true);
@@ -55,7 +56,7 @@ describe('Phase 2 - Team management (owner)', () => {
     api.addUser({ email: 'owner@airtech.in', password: 'Owner12345' });
     const eng = api.addUser({ email: 'ravi@airtech.in', password: 'Temp12345', role: 'engineer', name: 'Ravi' });
     await signInAs('owner@airtech.in', 'Owner12345');
-    await fireEvent.press(await screen.findByTestId('tile-team'));
+    await openModule('team');
     await fireEvent.press(await screen.findByTestId('member-ravi@airtech.in'));
     await fireEvent.press(await screen.findByTestId('deactivate'));
     expect(eng.isActive).toBe(true);
@@ -73,7 +74,9 @@ describe('Phase 2 - Access by role', () => {
     await signInAs('ravi@airtech.in', 'Ravi12345');
     expect(await screen.findByTestId('dashboard-screen')).toBeTruthy();
     expect(screen.getByTestId('dashboard-user')).toHaveTextContent(/Project Engineer/);
-    expect(screen.queryByTestId('tile-team')).toBeNull();
+    await openMenu();
+    expect(screen.getByTestId('menu-expenses')).toBeTruthy();
+    expect(screen.queryByTestId('menu-team')).toBeNull();
   });
 
   test('a new member must replace the temporary password before using the app', async () => {

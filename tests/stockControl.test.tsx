@@ -2,6 +2,7 @@ import { screen, fireEvent, waitFor } from '@testing-library/react-native';
 import { installMockApi } from './helpers/mockApi';
 import { installStockControlMock } from './helpers/mockStockControlApi';
 import { renderApp } from './helpers/renderApp';
+import { openModule } from './helpers/phoneMenu';
 
 jest.mock('expo-location', () => ({ Accuracy: { High: 4 }, requestForegroundPermissionsAsync: jest.fn(), getCurrentPositionAsync: jest.fn() }));
 
@@ -13,7 +14,7 @@ async function signIn(email: string, password: string) {
   await fireEvent.changeText(await screen.findByTestId('signin-email'), email);
   await fireEvent.changeText(screen.getByTestId('signin-password'), password);
   await fireEvent.press(screen.getByTestId('signin-submit'));
-  await fireEvent.press(await screen.findByTestId('tile-store'));
+  await openModule('store');
 }
 function setup() {
   const api = installMockApi();

@@ -2,6 +2,7 @@ import { act, screen, fireEvent, waitFor } from '@testing-library/react-native';
 import { installMockApi } from './helpers/mockApi';
 import { installStockPlanMock } from './helpers/mockStockPlanApi';
 import { renderApp } from './helpers/renderApp';
+import { openModule } from './helpers/phoneMenu';
 import { forceDefaultUiMode, defaultUiMode } from '../src/shared/uiMode';
 import { requestBody, overBalance, dateIn, type SimpleLine } from '../src/modules/requisition/simple/simpleLines';
 import { stockSentence } from '../src/modules/requisition/simple/Submitted';
@@ -61,11 +62,11 @@ test('a site engineer starts in Simple Mode; a purchaser starts in the full app;
   await signIn('ravi@airtech.in', 'Ravi12345');
   expect(await screen.findByTestId('simple-home-hello')).toHaveTextContent('Hello, Ravi');
   expect(screen.getByTestId('simple-home-request')).toBeTruthy();
-  expect(screen.queryByTestId('tile-procurement')).toBeNull();
+  expect(screen.queryByTestId('dashboard-screen')).toBeNull();
 
   await fireEvent.press(screen.getByTestId('simple-home-full'));
-  expect(await screen.findByTestId('tile-projects')).toBeTruthy();
-  await fireEvent.press(screen.getByTestId('tile-simple-mode'));
+  expect(await screen.findByTestId('dashboard-screen')).toBeTruthy();
+  await openModule('simple-mode');
   expect(await screen.findByTestId('simple-home')).toBeTruthy();
 
   expect(defaultUiMode({ role: 'purchaser' })).toBe('advanced');

@@ -1,6 +1,7 @@
 import { screen, fireEvent } from '@testing-library/react-native';
 import { installMockApi } from './helpers/mockApi';
 import { renderApp } from './helpers/renderApp';
+import { openMenu, openModule } from './helpers/phoneMenu';
 
 jest.mock('expo-location', () => ({ Accuracy: { High: 4 }, requestForegroundPermissionsAsync: jest.fn(), getCurrentPositionAsync: jest.fn() }));
 
@@ -29,8 +30,9 @@ describe('Phase 6 - Site receiving (supervisor)', () => {
   test('dashboard shows the lot; checking it in short tells what came', async () => {
     const api = setup();
     await signIn();
+    await openMenu();
     expect(await screen.findByText('Deliveries to check in (1)')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('tile-receive'));
+    await openModule('receive');
     expect(await screen.findByTestId('lot-status-1')).toHaveTextContent('On the way');
     await fireEvent.press(screen.getByTestId('project-lot-1'));
     await screen.findByTestId('lot-detail-screen');
@@ -58,7 +60,7 @@ describe('Phase 6 - Site receiving (supervisor)', () => {
   test('local purchase (Phase 5): BOQ item, bill no. and reason required; sent for approval with payment details', async () => {
     const api = setup();
     await signIn();
-    await fireEvent.press(await screen.findByTestId('tile-projects'));
+    await openModule('projects');
     await fireEvent.press(await screen.findByTestId('project-P-001'));
     await fireEvent.press(await screen.findByTestId('ws-menu-vouchers'));
     await fireEvent.press(await screen.findByTestId('vl-tab-lp'));

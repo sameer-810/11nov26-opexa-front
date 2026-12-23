@@ -1,6 +1,7 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react-native';
 import { installMockApi } from './helpers/mockApi';
 import { renderApp } from './helpers/renderApp';
+import { openModule } from './helpers/phoneMenu';
 import { selectMrApprover, selectMrItem } from './helpers/mrWorkflow';
 import { RequisitionLineDecisions } from '../src/modules/approval/components/RequisitionLineDecisions';
 
@@ -21,7 +22,7 @@ async function openNewRequest() {
   await fireEvent.changeText(await screen.findByTestId('signin-email'), 'ravi@airtech.in');
   await fireEvent.changeText(screen.getByTestId('signin-password'), 'Ravi12345');
   await fireEvent.press(screen.getByTestId('signin-submit'));
-  await fireEvent.press(await screen.findByTestId('tile-projects'));
+  await openModule('projects');
   await fireEvent.press(await screen.findByTestId('project-P-001'));
   await fireEvent.press(await screen.findByTestId('ws-menu-boq'));
   await fireEvent.press(await screen.findByTestId('project-requisitions'));

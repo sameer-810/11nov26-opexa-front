@@ -1,6 +1,7 @@
 import { screen, fireEvent } from '@testing-library/react-native';
 import { installMockApi } from './helpers/mockApi';
 import { renderApp } from './helpers/renderApp';
+import { openModule } from './helpers/phoneMenu';
 
 jest.mock('expo-location', () => ({ Accuracy: { High: 4 }, requestForegroundPermissionsAsync: jest.fn(), getCurrentPositionAsync: jest.fn() }));
 
@@ -18,8 +19,8 @@ describe('Phase 4 - Store (store in-charge)', () => {
     api.addUser({ email: 'owner@airtech.in', password: 'Owner12345' });
     api.addUser({ email: 'store@airtech.in', password: 'Store12345', role: 'store_incharge', name: 'Store' });
     api.inventory.stock.push({ materialId: 'm1', code: 'MAT-00001', name: 'Copper pipe', unit: 'Rmt', location: { kind: 'warehouse', id: 'w1', name: 'Central Store' }, onHand: 40, reserved: 10, available: 30, value: 20000, avgRate: 500, minStock: 100, low: true });
-    await signIn('store@airtech.in', 'Store12345', 'tile-store');
-    await fireEvent.press(screen.getByTestId('tile-store'));
+    await signIn('store@airtech.in', 'Store12345', 'dashboard-screen');
+    await openModule('store');
     expect(await screen.findByTestId('stock-MAT-00001-warehouse')).toHaveTextContent(/Central Store.*Copper pipe.*MAT-00001.*Rmt.*30.*10.*40.*Below minimum 100/); // main store table: available, reserved, on hand
     expect(screen.getByTestId('stock-total')).toHaveTextContent(/20,000/);
 
@@ -43,8 +44,8 @@ describe('Phase 4 - package material on a material request (engineer)', () => {
     api.projects.push({ id: 'p1', code: 'P-001', name: 'Worli', clientName: 'Lodha', status: 'active', siteAddress: null, clientPoNumber: null, poDate: null, location: null, geofenceRadiusM: 200, memberIds: [eng.id] });
     api.boq.push({ id: 'i1', projectId: 'p1', serialNo: '1.1', quantity: 2, rate: 90000, amount: 180000 });
     api.inventory.materials.push({ id: 'm1', code: 'MAT-00001', name: 'Copper pipe 3/8', unit: 'Rmt', category: null, minStock: 0, isActive: true });
-    await signIn('eng@airtech.in', 'Eng12345', 'tile-projects');
-    await fireEvent.press(screen.getByTestId('tile-projects'));
+    await signIn('eng@airtech.in', 'Eng12345', 'dashboard-screen');
+    await openModule('projects');
     await fireEvent.press(await screen.findByTestId('project-P-001'));
     await fireEvent.press(await screen.findByTestId('ws-menu-boq'));
     await fireEvent.press(await screen.findByTestId('project-requisitions'));
@@ -69,8 +70,8 @@ describe('Phase 4 - package material on a material request (engineer)', () => {
     api.boq.push({ id: 'a1', projectId: 'p1', serialNo: 'A1', quantity: 30, rate: 700, amount: 21000, tendered: false, additionalStatus: 'approved' });
     api.boq.push({ id: 'a2', projectId: 'p1', serialNo: 'A2', quantity: 5, rate: 700, amount: 3500, tendered: false, additionalStatus: 'pending_approval' });
     api.inventory.materials.push({ id: 'm1', code: 'MAT-00001', name: 'Copper pipe 3/8', unit: 'Rmt', category: null, minStock: 0, isActive: true });
-    await signIn('eng@airtech.in', 'Eng12345', 'tile-projects');
-    await fireEvent.press(screen.getByTestId('tile-projects'));
+    await signIn('eng@airtech.in', 'Eng12345', 'dashboard-screen');
+    await openModule('projects');
     await fireEvent.press(await screen.findByTestId('project-P-001'));
     await fireEvent.press(await screen.findByTestId('ws-menu-boq'));
     await fireEvent.press(await screen.findByTestId('project-requisitions'));

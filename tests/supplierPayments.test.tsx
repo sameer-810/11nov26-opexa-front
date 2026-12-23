@@ -2,6 +2,7 @@ import { screen, fireEvent, waitFor } from '@testing-library/react-native';
 import { installMockApi } from './helpers/mockApi';
 import { installSupplierPaymentMock } from './helpers/mockSupplierPaymentApi';
 import { renderApp } from './helpers/renderApp';
+import { openModule } from './helpers/phoneMenu';
 
 jest.mock('expo-location', () => ({ Accuracy: { High: 4 }, requestForegroundPermissionsAsync: jest.fn(), getCurrentPositionAsync: jest.fn() }));
 
@@ -26,7 +27,7 @@ describe('4X - Supplier payables and payments', () => {
   test('payables show outstanding, overdue, advances and ageing by invoice or due date', async () => {
     const { sp } = setup();
     await signIn('meena@airtech.in', 'Meena12345');
-    await fireEvent.press(await screen.findByTestId('tile-payables'));
+    await openModule('payables');
     const card = await screen.findByTestId('payable-Cool Traders');
     expect(card).toHaveTextContent(/₹15,000.*₹10,000.*₹1,000.*₹14,000/); // outstanding, overdue, advance not adjusted, net
     expect(screen.getByTestId('payables-ageing')).toHaveTextContent(/0-30 days ₹5,000(\.00)? · 61-90 days ₹10,000/);
@@ -40,7 +41,7 @@ describe('4X - Supplier payables and payments', () => {
   test('a buyer sees payables but cannot record a payment', async () => {
     setup();
     await signIn('buyer@airtech.in', 'Buyer12345');
-    await fireEvent.press(await screen.findByTestId('tile-payables'));
+    await openModule('payables');
     await screen.findByTestId('payable-Cool Traders');
     expect(screen.queryByTestId('new-supplier-payment')).toBeNull();
     expect(screen.queryByTestId('pay-vendor-Cool Traders')).toBeNull();
@@ -49,7 +50,7 @@ describe('4X - Supplier payables and payments', () => {
   test('payment form: shows the payable cap, refuses more than can be paid, records the rest as an advance and submits', async () => {
     const { sp } = setup();
     await signIn('meena@airtech.in', 'Meena12345');
-    await fireEvent.press(await screen.findByTestId('tile-payables'));
+    await openModule('payables');
     await fireEvent.press(await screen.findByTestId('pay-vendor-Cool Traders'));
     const inv = await screen.findByTestId('spay-inv-CT/101');
     expect(inv).toHaveTextContent(/can pay now ₹8,000/);

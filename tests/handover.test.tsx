@@ -1,6 +1,7 @@
 import { screen, fireEvent, waitFor } from '@testing-library/react-native';
 import { installMockApi } from './helpers/mockApi';
 import { renderApp } from './helpers/renderApp';
+import { openModule } from './helpers/phoneMenu';
 
 jest.mock('expo-location', () => ({ Accuracy: { High: 4 }, requestForegroundPermissionsAsync: jest.fn(), getCurrentPositionAsync: jest.fn() }));
 
@@ -13,7 +14,7 @@ test('Phase 9 - service head ticks every serial before accepting the handover', 
   await fireEvent.changeText(await screen.findByTestId('signin-email'), 'owner@airtech.in');
   await fireEvent.changeText(screen.getByTestId('signin-password'), 'Owner12345');
   await fireEvent.press(screen.getByTestId('signin-submit'));
-  await fireEvent.press(await screen.findByTestId('tile-projects'));
+  await openModule('projects');
   await fireEvent.press(await screen.findByTestId('project-P-001'));
   await fireEvent.press(await screen.findByTestId('ws-menu-handover'));
   expect(await screen.findByTestId('ho-accept')).toHaveTextContent('Accept (0/2 verified)');
@@ -34,7 +35,7 @@ test('5B - an expired AMC is renewed from the project with a new end date and va
   await fireEvent.changeText(await screen.findByTestId('signin-email'), 'owner@airtech.in');
   await fireEvent.changeText(screen.getByTestId('signin-password'), 'Owner12345');
   await fireEvent.press(screen.getByTestId('signin-submit'));
-  await fireEvent.press(await screen.findByTestId('tile-projects'));
+  await openModule('projects');
   await fireEvent.press(await screen.findByTestId('project-P-001'));
   await fireEvent.press(await screen.findByTestId('ws-menu-handover'));
   await fireEvent.changeText(await screen.findByTestId('amc-renew-end-AMC-0001'), '2027-11-19');
@@ -53,7 +54,7 @@ test('5B - Accounts opens Handover & AMC read only and can invoice an instalment
   await fireEvent.changeText(await screen.findByTestId('signin-email'), 'kavita@airtech.in');
   await fireEvent.changeText(screen.getByTestId('signin-password'), 'Kavita12345');
   await fireEvent.press(screen.getByTestId('signin-submit'));
-  await fireEvent.press(await screen.findByTestId('tile-projects'));
+  await openModule('projects');
   await fireEvent.press(await screen.findByTestId('project-P-001'));
   await fireEvent.press(await screen.findByTestId('ws-menu-handover'));
   expect(await screen.findByTestId('amc-bill-AMC-0001-2026-11-20')).toBeTruthy();

@@ -1,6 +1,7 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react-native';
 import { installMockApi } from './helpers/mockApi';
 import { renderApp } from './helpers/renderApp';
+import { openModule } from './helpers/phoneMenu';
 import { BoqLines } from '../src/modules/requisition/components/BoqLines';
 import { ForwardApproval } from '../src/modules/approval/components/ForwardApproval';
 import { approvalApi } from '../src/modules/approval/api/approvalApi';
@@ -20,7 +21,7 @@ test('Phase C - the engineer sends the material request to the project manager',
   await fireEvent.changeText(await screen.findByTestId('signin-email'), 'salman@airtech.in');
   await fireEvent.changeText(screen.getByTestId('signin-password'), 'Salman123');
   await fireEvent.press(screen.getByTestId('signin-submit'));
-  await fireEvent.press(await screen.findByTestId('tile-projects'));
+  await openModule('projects');
   await fireEvent.press(await screen.findByTestId('project-P-001'));
   await fireEvent.press(await screen.findByTestId('ws-menu-boq'));
   await fireEvent.press(await screen.findByTestId('project-requisitions'));

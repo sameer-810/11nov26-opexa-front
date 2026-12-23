@@ -69,7 +69,7 @@ export function AppNavigator() {
           <RootNavigator transparent />
         </WebShell>
       ) : isSignedIn && !user?.mustChangePassword ? (
-        <PhoneShell route={route} go={(name) => (navigationRef.navigate as (n: string) => void)(name)}>
+        <PhoneShell route={route} go={(name, params) => (navigationRef.navigate as (n: string, p?: object) => void)(name, params)}>
           <RootNavigator />
         </PhoneShell>
       ) : <RootNavigator />}

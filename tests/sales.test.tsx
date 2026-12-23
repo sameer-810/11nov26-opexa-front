@@ -1,6 +1,7 @@
 import { screen, fireEvent, waitFor } from '@testing-library/react-native';
 import { installMockApi } from './helpers/mockApi';
 import { renderApp } from './helpers/renderApp';
+import { openMenu, openModule } from './helpers/phoneMenu';
 import { quoteTotals } from '../src/modules/sales/salesApi';
 import { routeForLink } from '../src/navigation/routeForLink';
 
@@ -22,7 +23,9 @@ describe('Phase 16 - Sales screens', () => {
     await fireEvent.changeText(screen.getByTestId('signin-password'), 'Raju123456');
     await fireEvent.press(screen.getByTestId('signin-submit'));
     await screen.findByTestId('dashboard-screen');
-    expect(screen.queryByTestId('tile-sales')).toBeNull();
+    await openMenu();
+    expect(screen.getByTestId('menu-expenses')).toBeTruthy();
+    expect(screen.queryByTestId('menu-sales')).toBeNull();
     expect(routeForLink('/app/sales/aaaaaaaaaaaaaaaaaaaaaaaa', null)).toBeNull();
   });
 
@@ -35,7 +38,7 @@ describe('Phase 16 - Sales screens', () => {
     await fireEvent.changeText(screen.getByTestId('signin-password'), 'Owner12345');
     await fireEvent.press(screen.getByTestId('signin-submit'));
     await screen.findByTestId('dashboard-screen');
-    await fireEvent.press(screen.getByTestId('tile-sales'));
+    await openModule('sales');
     expect(await screen.findByTestId('sl-due')).toHaveTextContent(/1/);
     const row = await screen.findByTestId('sl-row-EN-0001');
     expect(row).toHaveTextContent(/Follow up \(due/);

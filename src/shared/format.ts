@@ -35,3 +35,10 @@ export function todayLocal(d = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
+
+// Display only: the word "Demo" is left out of company, client and project names on screen
+// ("Demo Climate Systems" reads "Climate Systems"). Stored names are never changed; forms still edit the real name.
+export const brandName = (name: string | null | undefined): string => {
+  const raw = name ?? '';
+  return raw.replace(/\bdemo\b[\s:–-]*/gi, '').replace(/\s{2,}/g, ' ').trim() || raw;
+};

@@ -2,6 +2,7 @@ import { screen, fireEvent, waitFor } from '@testing-library/react-native';
 import { installMockApi } from './helpers/mockApi';
 import { installExpenseMock } from './helpers/mockExpenseApi';
 import { renderApp } from './helpers/renderApp';
+import { openModule } from './helpers/phoneMenu';
 
 jest.mock('expo-location', () => ({ Accuracy: { High: 4 }, requestForegroundPermissionsAsync: jest.fn(), getCurrentPositionAsync: jest.fn() }));
 
@@ -26,7 +27,7 @@ describe('1G - Expense vouchers', () => {
   test('employee fills the form, is told to attach the receipt, takes a photo and submits for approval', async () => {
     const { exp } = setup();
     await signIn('ravi@airtech.in', 'Ravi12345');
-    await fireEvent.press(await screen.findByTestId('tile-expenses'));
+    await openModule('expenses');
     expect(screen.queryByTestId('open-expenses-to-pay')).toBeNull(); // not accounts
     await fireEvent.press(await screen.findByTestId('exp-new'));
 
@@ -54,7 +55,7 @@ describe('1G - Expense vouchers', () => {
     const { exp } = setup();
     exp.vouchers.push({ id: 'e9', number: 'EXP-0009', status: 'sent_back', direct: false, date: '2026-11-20', amount: 900, category: 'Conveyance', categoryId: 'c2', note: 'Auto', billNo: '', projectId: null, projectName: null, projectCode: null, employee: { id: 'u2', name: 'Ravi Kumar' }, attachments: [], reviewComment: 'Amount is 700', approvalRequestId: 'r1', submittedAt: null, payment: null, voided: null, createdAt: '2026-11-20T10:00:00Z', kind: 'general', entryType: 'expense', side: 'debit', payee: '', remarks: '', paymentStatus: 'unpaid', allocatedFromId: null });
     await signIn('ravi@airtech.in', 'Ravi12345');
-    await fireEvent.press(await screen.findByTestId('tile-expenses'));
+    await openModule('expenses');
     expect(await screen.findByTestId('exp-EXP-0009')).toHaveTextContent(/Sent back: Amount is 700/);
     await fireEvent.press(screen.getByTestId('exp-EXP-0009'));
     expect(await screen.findByTestId('exp-review-comment')).toHaveTextContent('Approver: Amount is 700');
@@ -69,7 +70,7 @@ describe('1G - Expense vouchers', () => {
     const { exp } = setup();
     exp.vouchers.push({ id: 'e1', number: 'EXP-0001', status: 'approved', direct: false, date: '2026-11-20', amount: 1250, category: 'Travel', categoryId: 'c1', note: 'Train', billNo: '', projectId: 'p1', projectName: 'Worli', projectCode: 'P-001', employee: { id: 'u2', name: 'Ravi Kumar' }, attachments: [{ id: 'a1', name: 'ticket.pdf', contentType: 'application/pdf', size: 4096 }], reviewComment: '', approvalRequestId: 'r1', submittedAt: null, payment: null, voided: null, createdAt: '2026-11-20T10:00:00Z', kind: 'project', entryType: 'expense', side: 'debit', payee: '', remarks: '', paymentStatus: 'unpaid', allocatedFromId: null });
     await signIn('meena@airtech.in', 'Meena12345');
-    await fireEvent.press(await screen.findByTestId('tile-expenses'));
+    await openModule('expenses');
     await fireEvent.press(await screen.findByTestId('open-expenses-to-pay'));
     expect(await screen.findByTestId('pay-EXP-0001')).toHaveTextContent(/Ravi Kumar · Travel/);
     expect(screen.getByText(/ticket\.pdf/)).toBeTruthy();

@@ -1,6 +1,7 @@
-import { screen, fireEvent } from '@testing-library/react-native';
+import { screen, fireEvent, waitFor } from '@testing-library/react-native';
 import { installMockApi } from './helpers/mockApi';
 import { renderApp } from './helpers/renderApp';
+import { openModule } from './helpers/phoneMenu';
 import { projectApi } from '../src/modules/project/api/projectApi';
 
 afterEach(() => jest.restoreAllMocks());
@@ -26,7 +27,7 @@ async function signIn(email: string, pw: string) {
   await screen.findByTestId('dashboard-screen');
 }
 async function openProject() {
-  await fireEvent.press(await screen.findByTestId('tile-projects'));
+  await openModule('projects');
   await fireEvent.press(await screen.findByTestId('project-P-001'));
 }
 
@@ -104,8 +105,8 @@ describe('Phase 7 - Manager side', () => {
       lines: [{ id: 'l1', workOrderItemId: 'i1', serialNo: '1', description: 'Split AC', unit: 'Nos', qty: 1, toWorkOrderItemId: null, toSerialNo: null }],
     });
     await signIn('owner@airtech.in', 'Owner12345');
-    expect(await screen.findByText('Returns to confirm (1)')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('tile-returns'));
+    await waitFor(() => expect(screen.getByTestId('hero-card')).toHaveTextContent(/Returns\s*1/)); // the count stays on the dashboard
+    await openModule('returns');
     await fireEvent.press(await screen.findByTestId('return-RTN-0001'));
     await fireEvent.press(await screen.findByTestId('return-reject'));
     expect(screen.getByTestId('return-error')).toHaveTextContent(/Write why/);

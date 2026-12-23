@@ -6,7 +6,7 @@ import type { RootStackParamList } from '../../../navigation/types';
 import { ApiError } from '../../../shared/api/apiClient';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { can, canSeeCosting, PERMS } from '../../../shared/permissions';
-import { formatMoney } from '../../../shared/format';
+import { brandName, formatMoney } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { Button } from '../../../shared/ui/Button';
 import { StatusChip } from '../../../shared/ui/StatusChip';
@@ -47,10 +47,10 @@ export function ProjectDetailScreen({ navigation, route }: Props) {
 
   return (
     <AppScreen
-      title={project.name}
-      subtitle={`${project.code} · ${project.clientName}`}
+      title={brandName(project.name)}
+      subtitle={`${project.code} · ${brandName(project.clientName)}`}
       onBack={back}
-      crumbs={[{ label: 'Projects', onPress: back }, { label: project.name }]}
+      crumbs={[{ label: 'Projects', onPress: back }, { label: brandName(project.name) }]}
       right={
         <View style={styles.row}>
           <StatusChip label={STATUS_LABEL[project.status]} tone={project.status === 'active' ? 'success' : 'warning'} />
@@ -62,7 +62,7 @@ export function ProjectDetailScreen({ navigation, route }: Props) {
       {canSeeCosting(user) ? <ChoiceChips label="Project" value={tab} onChange={setTab} options={[{ value: 'overview', label: 'Overview & BOQ' }, { value: 'costing', label: 'Project Costing' }]} testID="project-tab" /> : null}
       {tab === 'costing' && canSeeCosting(user) ? <ProjectCostingTab projectId={id} onOpenStatement={() => navigation.navigate('ProjectCostLedger', { id })} /> : (<>
       <View style={styles.facts}>
-        <Fact label="Client" value={project.clientName || '—'} />
+        <Fact label="Client" value={brandName(project.clientName) || '—'} />
         <Fact label="Project manager" value={project.projectManager?.name ?? 'Not set'} testID="fact-pm" />
         <Fact label="Team" value={`${project.memberIds.length} member${project.memberIds.length === 1 ? '' : 's'}`} />
         {project.boqValue !== undefined ? <Fact label="BOQ value" value={formatMoney(project.boqValue)} testID="fact-boq-value" /> : null}

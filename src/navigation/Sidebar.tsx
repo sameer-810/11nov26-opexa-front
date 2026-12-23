@@ -8,6 +8,7 @@ import { BRAND } from '../shared/brand';
 import { activeItem, NAV_ITEMS } from './navItems';
 import { activeProjectItem, PROJECT_NAV } from './projectNav';
 import { useEffect, useState } from 'react';
+import { brandName } from '../shared/format';
 import { projectApi } from '../modules/project/api/projectApi';
 
 // The open project's code and name, for the project menu and the top bar.
@@ -16,7 +17,7 @@ export function useProjectTitle(projectId?: string | null) {
   useEffect(() => {
     let live = true;
     setProject(null);
-    if (projectId) projectApi.get(projectId).then((p) => { if (live) setProject({ code: p.code, name: p.name }); }).catch(() => undefined);
+    if (projectId) projectApi.get(projectId).then((p) => { if (live) setProject({ code: p.code, name: brandName(p.name) }); }).catch(() => undefined);
     return () => { live = false; };
   }, [projectId]);
   return project;
@@ -93,7 +94,7 @@ export function Sidebar({ route, go, projectId, project }: Props) {
         {collapsed ? null : (
           <View style={styles.flex}>
             <Text style={styles.brandName} numberOfLines={2}>{BRAND.name}</Text>
-            <Text style={styles.org} numberOfLines={1}>{organization?.name ?? 'HVAC projects'}</Text>
+            <Text style={styles.org} numberOfLines={1}>{brandName(organization?.name) || 'HVAC projects'}</Text>
           </View>
         )}
       </View>

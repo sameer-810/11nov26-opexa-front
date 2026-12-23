@@ -1,6 +1,7 @@
 import { screen, fireEvent, act } from '@testing-library/react-native';
 import { installMockApi } from './helpers/mockApi';
 import { renderApp } from './helpers/renderApp';
+import { openModule } from './helpers/phoneMenu';
 import { flushOutbox } from '../src/shared/offline/outbox';
 
 jest.mock('expo-location', () => ({ Accuracy: { High: 4 }, requestForegroundPermissionsAsync: jest.fn(), getCurrentPositionAsync: jest.fn() }));
@@ -26,7 +27,7 @@ describe('Phase 9 - Offline mode', () => {
     await fireEvent.changeText(await screen.findByTestId('signin-email'), 'sunil@airtech.in');
     await fireEvent.changeText(screen.getByTestId('signin-password'), 'Sunil12345');
     await fireEvent.press(screen.getByTestId('signin-submit'));
-    await fireEvent.press(await screen.findByTestId('tile-receive'));
+    await openModule('receive');
     await fireEvent.press(await screen.findByTestId('project-lot-1'));
     await screen.findByTestId('rcv-good-1');
 
@@ -60,7 +61,7 @@ describe('Phase 9 - Offline mode', () => {
     await fireEvent.changeText(await screen.findByTestId('signin-email'), 'sunil@airtech.in');
     await fireEvent.changeText(screen.getByTestId('signin-password'), 'Sunil12345');
     await fireEvent.press(screen.getByTestId('signin-submit'));
-    await fireEvent.press(await screen.findByTestId('tile-receive'));
+    await openModule('receive');
     await screen.findByTestId('project-lot-1');
     await fireEvent.press(screen.getByTestId('back')); // project details (online)
     await fireEvent.press(await screen.findByTestId('back'));
@@ -78,7 +79,7 @@ describe('Phase 9 - Offline mode', () => {
     await fireEvent.changeText(await screen.findByTestId('signin-email'), 'sunil@airtech.in');
     await fireEvent.changeText(screen.getByTestId('signin-password'), 'Sunil12345');
     await fireEvent.press(screen.getByTestId('signin-submit'));
-    await fireEvent.press(await screen.findByTestId('tile-receive'));
+    await openModule('receive');
     await fireEvent.press(await screen.findByTestId('project-lot-1'));
     await screen.findByTestId('rcv-good-1');
     api.net.offline = true;

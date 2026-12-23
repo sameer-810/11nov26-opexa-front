@@ -8,13 +8,15 @@ const boards: Record<string, Board> = {
     kpis: [
       { key: 'estimatedProfit', label: 'Estimated profit (open jobs)', value: 1520000, format: 'money', drill: { screen: 'Costing' } },
       { key: 'clientOutstanding', label: 'Client outstanding', value: 250000, format: 'money', drill: { screen: 'ClientReceipts' } },
+      { key: 'forecastProfit', label: 'Profit at today\'s cost forecast', value: 1470000, format: 'money', drill: { screen: 'Costing' } },
+      { key: 'retention', label: 'Retention to recover', value: 10400, format: 'money', drill: { screen: 'Commitments' } },
       { key: 'bgExpiring', label: 'Bank guarantees expiring', value: 1, sub: '0 expired, not closed', drill: { screen: 'Commitments' } },
     ],
-    projects: [{ id: 'p1', code: 'P-001', name: 'Worli', contract: 1520000, estimatedProfit: 1520000, forecastProfit: 1470000, actualCost: 50000, billed: 300000, overrun: true }],
+    projects: [{ id: 'p1', code: 'P-001', name: 'Demo Worli Tower', contract: 1520000, estimatedProfit: 1520000, forecastProfit: 1470000, actualCost: 50000, billed: 300000, overrun: true }],
     cashFlow: [{ days: 30, receipts: 250000, payables: 50000, payroll: 80000, net: 120000 }, { days: 60, receipts: 0, payables: 0, payroll: 80000, net: -80000 }, { days: 90, receipts: 0, payables: 0, payroll: 80000, net: -80000 }],
     notes: ['Client receipts are expected 30 days after the invoice date.'],
   },
-  store: { role: 'store', label: 'Store', asOf: '2026-11-23T10:00:00.000Z', kpis: [{ key: 'returns', label: 'Returns to confirm', value: 2, drill: { screen: 'Returns' } }] },
+  store: { role: 'store', label: 'Store', asOf: '2026-11-23T10:00:00.000Z', kpis: [{ key: 'returns', label: 'Returns to confirm', value: 2, drill: { screen: 'Returns' } }, { key: 'retention', label: 'Retention to recover', value: 5, drill: { screen: 'Commitments' } }] },
 };
 
 function mock(list: RoleList) {
@@ -30,15 +32,17 @@ function mock(list: RoleList) {
 }
 const all: { key: RoleKey; label: string }[] = [{ key: 'director', label: 'Director' }, { key: 'store', label: 'Store' }, { key: 'hr', label: 'HR' }];
 
-test('5E - director sees their dashboard, cash flow and profit, and switches to another role', async () => {
+test('5E - director sees their dashboard without the forecast, retention, guarantee and cash flow sections, and switches to another role', async () => {
   const asked = mock({ default: 'director', dashboards: all });
   const onDrill = jest.fn();
   await render(<RoleDashboard onDrill={onDrill} />);
   expect(await screen.findByTestId('role-title')).toHaveTextContent('Director dashboard');
   expect(screen.getByTestId('role-kpi-clientOutstanding')).toHaveTextContent(/₹2\.5 L/);
-  expect(screen.getByTestId('role-kpi-bgExpiring')).toHaveTextContent(/0 expired, not closed/);
-  expect(screen.getByTestId('cash-30')).toHaveTextContent(/Next 30 days/);
-  expect(screen.getByTestId('role-project-P-001')).toHaveTextContent(/over estimate/);
+  expect(screen.getByTestId('role-kpi-estimatedProfit')).toHaveTextContent(/Estimated profit/);
+  // Removed from the director dashboard, even though the server still sends them.
+  for (const id of ['role-kpi-forecastProfit', 'role-kpi-retention', 'role-kpi-bgExpiring', 'role-cashflow', 'cash-30']) expect(screen.queryByTestId(id)).toBeNull();
+  expect(screen.queryByText(/Cash flow, next 90 days|Client receipts are expected/)).toBeNull();
+  expect(screen.getByTestId('role-project-P-001')).toHaveTextContent(/P-001 · Worli Tower.*over estimate/); // "Demo" is not displayed
 
   await fireEvent.press(screen.getByTestId('role-kpi-clientOutstanding'));
   expect(onDrill).toHaveBeenCalledWith({ screen: 'ClientReceipts' });
@@ -48,6 +52,7 @@ test('5E - director sees their dashboard, cash flow and profit, and switches to 
   await fireEvent.press(screen.getByTestId('role-picker-store'));
   await waitFor(() => expect(screen.getByTestId('role-title')).toHaveTextContent('Store dashboard'));
   expect(screen.getByTestId('role-kpi-returns')).toHaveTextContent(/Returns to confirm2/);
+  expect(screen.getByTestId('role-kpi-retention')).toBeTruthy(); // only the director dashboard drops it
   expect(asked).toContain('/dashboard/roles/store');
 });
 
@@ -62,6 +67,16 @@ test('5E - no dashboard for this user: nothing is shown', async () => {
   mock({ default: null, dashboards: [] });
   await render(<RoleDashboard onDrill={jest.fn()} />);
   await waitFor(() => expect(screen.queryByTestId('role-dashboard')).toBeNull());
+});
+
+test('display names leave out the word Demo and nothing else', () => {
+  const { brandName } = jest.requireActual('../src/shared/format');
+  expect(brandName('Demo Climate Systems')).toBe('Climate Systems');
+  expect(brandName('Climate Systems Demo')).toBe('Climate Systems');
+  expect(brandName('DEMO - Worli Tower')).toBe('Worli Tower');
+  expect(brandName('Demolition Works')).toBe('Demolition Works');
+  expect(brandName('Demo')).toBe('Demo'); // never an empty name
+  expect(brandName(undefined)).toBe('');
 });
 
 test('short money puts the minus before the rupee sign', () => {

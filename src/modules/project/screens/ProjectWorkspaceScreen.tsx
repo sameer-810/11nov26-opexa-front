@@ -6,7 +6,7 @@ import { PROJECT_NAV } from '../../../navigation/projectNav';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { can, PERMS } from '../../../shared/permissions';
 import { colors, glass, radius, spacing } from '../../../shared/designSystem';
-import { formatDate, formatMoney, formatNumber } from '../../../shared/format';
+import { brandName, formatDate, formatMoney, formatNumber } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { Button } from '../../../shared/ui/Button';
 import { ErrorState } from '../../../shared/ui/ErrorState';
@@ -73,8 +73,8 @@ export function ProjectWorkspaceScreen({ navigation, route }: Props) {
   const p = w?.project;
 
   return (
-    <AppScreen title={p?.name ?? 'Project'} subtitle={p ? `${p.code} · ${p.clientName}` : undefined} testID="project-workspace-screen"
-      crumbs={[{ label: 'Projects', onPress: () => navigation.navigate('Projects') }, { label: p?.name ?? 'Project' }]}
+    <AppScreen title={p ? brandName(p.name) : 'Project'} subtitle={p ? `${p.code} · ${brandName(p.clientName)}` : undefined} testID="project-workspace-screen"
+      crumbs={[{ label: 'Projects', onPress: () => navigation.navigate('Projects') }, { label: p ? brandName(p.name) : 'Project' }]}
       right={p ? <View style={styles.right}><StatusChip label={p.status} tone={p.status === 'active' ? 'success' : 'neutral'} />{can(user, PERMS.PROJECT_MANAGE) ? <Button title="Edit" variant="outline" onPress={() => navigation.navigate('EditProject', { id })} testID="workspace-edit" /> : null}</View> : undefined}>
       {error ? <ErrorState message={error} onRetry={reload} /> : null}
       {!w && !error ? <Text style={styles.muted}>Loading…</Text> : null}
@@ -82,7 +82,7 @@ export function ProjectWorkspaceScreen({ navigation, route }: Props) {
         <View style={styles.grid}>
           <Panel icon="folder" title="Project information" style={styles.wide} testID="ws-info">
             <Figures rows={[
-              ['Client', p.clientName], ['Project manager', p.projectManager?.name ?? 'Not set'], ['Project engineer', p.engineer?.name ?? 'Not set'],
+              ['Client', brandName(p.clientName)], ['Project manager', p.projectManager?.name ?? 'Not set'], ['Project engineer', p.engineer?.name ?? 'Not set'],
               ['Start date', p.startDate ? formatDate(p.startDate) : 'Not set'], ['Expected completion', p.completionDate ? formatDate(p.completionDate) : 'Not set'],
             ]} />
             <Text style={styles.address}>{p.address || 'No address entered'}{p.workAreas.length ? ` · Work areas: ${p.workAreas.join(', ')}` : ''}</Text>

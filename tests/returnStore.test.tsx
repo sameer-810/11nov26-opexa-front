@@ -3,6 +3,7 @@ import { screen, fireEvent, waitFor } from '@testing-library/react-native';
 import { installMockApi } from './helpers/mockApi';
 import { installChallanMock } from './helpers/mockChallanApi';
 import { renderApp } from './helpers/renderApp';
+import { openModule } from './helpers/phoneMenu';
 
 jest.mock('expo-location', () => ({ Accuracy: { High: 4 }, requestForegroundPermissionsAsync: jest.fn(), getCurrentPositionAsync: jest.fn() }));
 
@@ -28,7 +29,7 @@ describe('1E - Return to store', () => {
   test('site sends material back to a chosen store as returnable, with vehicle no.', async () => {
     const { api } = setup();
     await signIn('sunil@airtech.in', 'Sunil12345');
-    await fireEvent.press(await screen.findByTestId('tile-projects'));
+    await openModule('projects');
     await fireEvent.press(await screen.findByTestId('project-P-001'));
     await fireEvent.press(await screen.findByTestId('ws-menu-returns'));
     await fireEvent.press(await screen.findByTestId('return-new'));
@@ -61,7 +62,7 @@ describe('1E - Return to store', () => {
       lines: [{ id: 'l1', workOrderItemId: 'i1', serialNo: '1', description: 'Split AC', unit: 'Nos', qty: 3, toWorkOrderItemId: null, toSerialNo: null }],
     });
     await signIn('store@airtech.in', 'Store12345');
-    await fireEvent.press(await screen.findByTestId('tile-returns'));
+    await openModule('returns');
     await fireEvent.press(await screen.findByTestId('return-RTN-0001'));
     expect(await screen.findByTestId('return-store-info')).toHaveTextContent('Returnable · gate pass GP-00001 · vehicle MH04XY9876');
     await fireEvent.press(screen.getByTestId('return-print-gatepass'));

@@ -6,7 +6,7 @@ import type { RootStackParamList } from '../../../navigation/types';
 import { ApiError } from '../../../shared/api/apiClient';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { can, PERMS } from '../../../shared/permissions';
-import { formatMoney } from '../../../shared/format';
+import { brandName, formatMoney } from '../../../shared/format';
 import { useUiMode } from '../../../shared/uiMode';
 import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { TextField } from '../../../shared/ui/TextField';
@@ -24,8 +24,8 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Projects'>;
 const tone = (p: Project) => (p.status === 'active' ? 'success' : p.status === 'closing' ? 'warning' : 'neutral');
 const COLS: Column<Project>[] = [
   { key: 'code', label: 'Code', width: 90, render: (p) => p.code, sort: (p) => p.code, search: (p) => p.code },
-  { key: 'name', label: 'Project', width: 240, render: (p) => p.name, sort: (p) => p.name, search: (p) => p.name },
-  { key: 'client', label: 'Client', width: 180, render: (p) => p.clientName, sort: (p) => p.clientName, search: (p) => `${p.clientName} ${p.siteAddress ?? ''}` },
+  { key: 'name', label: 'Project', width: 240, render: (p) => brandName(p.name), sort: (p) => p.name, search: (p) => p.name },
+  { key: 'client', label: 'Client', width: 180, render: (p) => brandName(p.clientName), sort: (p) => p.clientName, search: (p) => `${p.clientName} ${p.siteAddress ?? ''}` },
   { key: 'site', label: 'Site', width: 220, render: (p) => p.siteAddress ?? '—' },
   { key: 'boq', label: 'BOQ items', width: 90, align: 'right', render: (p) => String(p.boqItemCount), sort: (p) => p.boqItemCount },
   { key: 'value', label: 'BOQ value', width: 130, align: 'right', render: (p) => (p.boqValue !== undefined ? formatMoney(p.boqValue) : '—'), sort: (p) => p.boqValue ?? 0, total: (rows) => formatMoney(rows.reduce((s, p) => s + (p.boqValue ?? 0), 0)) },
@@ -82,8 +82,8 @@ export function ProjectsScreen({ navigation }: Props) {
               <Text style={styles.code}>{p.code}</Text>
               <StatusChip label={STATUS_LABEL[p.status]} tone={tone(p)} />
             </View>
-            <Text style={styles.name}>{p.name}</Text>
-            <Text style={styles.muted}>{p.clientName}{p.siteAddress ? ` · ${p.siteAddress}` : ''}</Text>
+            <Text style={styles.name}>{brandName(p.name)}</Text>
+            <Text style={styles.muted}>{brandName(p.clientName)}{p.siteAddress ? ` · ${p.siteAddress}` : ''}</Text>
             <Text style={styles.meta}>
               {p.boqItemCount} BOQ item{p.boqItemCount === 1 ? '' : 's'}{p.boqValue !== undefined ? ` · ${formatMoney(p.boqValue)}` : ''} · {p.memberIds.length} in team
             </Text>

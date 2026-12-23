@@ -2,6 +2,7 @@ import { screen, fireEvent, waitFor } from '@testing-library/react-native';
 import { installMockApi } from './helpers/mockApi';
 import { installApprovalMock } from './helpers/mockApprovalApi';
 import { renderApp } from './helpers/renderApp';
+import { openModule } from './helpers/phoneMenu';
 
 jest.mock('expo-location', () => ({ Accuracy: { High: 4 }, requestForegroundPermissionsAsync: jest.fn(), getCurrentPositionAsync: jest.fn() }));
 
@@ -19,7 +20,7 @@ async function openSettings(email: string, password: string) {
   await fireEvent.changeText(await screen.findByTestId('signin-email'), email);
   await fireEvent.changeText(screen.getByTestId('signin-password'), password);
   await fireEvent.press(screen.getByTestId('signin-submit'));
-  await fireEvent.press(await screen.findByTestId('tile-approvals'));
+  await openModule('approvals');
   await fireEvent.press(await screen.findByTestId('open-approval-settings'));
   await screen.findByTestId('approval-settings-screen');
 }
@@ -83,7 +84,7 @@ describe('1F.1 - Approval settings screen', () => {
     await fireEvent.changeText(await screen.findByTestId('signin-email'), 'hod@airtech.in');
     await fireEvent.changeText(screen.getByTestId('signin-password'), 'Hod12345');
     await fireEvent.press(screen.getByTestId('signin-submit'));
-    await fireEvent.press(await screen.findByTestId('tile-approvals'));
+    await openModule('approvals');
     await screen.findByTestId('approvals-screen');
     expect(screen.queryByTestId('open-approval-settings')).toBeNull();
     expect(screen.getByTestId('open-delegations')).toBeTruthy();

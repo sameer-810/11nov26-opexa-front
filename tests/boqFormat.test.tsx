@@ -3,6 +3,7 @@ import { render, screen, fireEvent, within } from '@testing-library/react-native
 import { installMockApi } from './helpers/mockApi';
 import { installBoqMock } from './helpers/mockBoqApi';
 import { renderApp } from './helpers/renderApp';
+import { openModule } from './helpers/phoneMenu';
 import { BoqTable } from '../src/modules/project/components/BoqTable';
 import { BoqItemForm } from '../src/modules/project/components/BoqItemForm';
 import type { BoqColumn } from '../src/modules/project/types';
@@ -29,7 +30,7 @@ describe('Q18 - BOQ format choice', () => {
     const boqMock = installBoqMock(api);
     api.addUser({ email: 'owner@airtech.in', password: 'Owner12345' });
     await signInAsOwner();
-    await fireEvent.press(screen.getByTestId('tile-projects'));
+    await openModule('projects');
     await fireEvent.press(await screen.findByTestId('new-project'));
     await fireEvent.changeText(await screen.findByTestId('pf-name'), 'Bandra Mall');
     await fireEvent.changeText(screen.getByTestId('pf-client'), 'Oberoi');
@@ -74,7 +75,7 @@ describe('Q18 - BOQ format choice', () => {
     api.projects.push(project());
     Object.assign(api.projects[0], { boqLocked: true });
     await signInAsOwner();
-    await fireEvent.press(screen.getByTestId('tile-projects'));
+    await openModule('projects');
     await fireEvent.press(await screen.findByTestId('project-P-001'));
     await fireEvent.press(await screen.findByTestId('ws-menu-boq'));
     expect(await screen.findByTestId('fact-boq-format')).toHaveTextContent('SITC (one rate) · locked');
@@ -101,7 +102,7 @@ describe('Q19 - BOQ columns', () => {
       { key: 'remarks', label: 'Notes', visible: false, order: 99 },
     ]);
     await signInAsOwner();
-    await fireEvent.press(screen.getByTestId('tile-projects'));
+    await openModule('projects');
     await fireEvent.press(await screen.findByTestId('project-P-001'));
     await fireEvent.press(await screen.findByTestId('ws-menu-boq'));
 

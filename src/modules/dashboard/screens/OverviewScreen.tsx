@@ -6,7 +6,7 @@ import type { RootStackParamList } from '../../../navigation/types';
 import { routeForLink } from '../../../navigation/routeForLink';
 import { ApiError } from '../../../shared/api/apiClient';
 import { useAuth } from '../../../shared/store/useAuthStore';
-import { formatDateTime, formatShortMoney } from '../../../shared/format';
+import { brandName, formatDateTime, formatShortMoney } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { colors, radius, spacing } from '../../../shared/designSystem';
@@ -78,7 +78,7 @@ export function OverviewScreen({ navigation }: Props) {
               </View>
               {data.projectRows.map((r) => (
                 <Pressable key={r.id} onPress={() => navigation.navigate('ProjectDetail', { id: r.id })} style={styles.tr} testID={`ov-row-${r.code}`}>
-                  <Text style={[styles.td, { width: COLS[0][1] }]}>{r.code} {r.name}</Text>
+                  <Text style={[styles.td, { width: COLS[0][1] }]}>{r.code} {brandName(r.name)}</Text>
                   <Text style={[styles.td, styles.num, { width: COLS[1][1] }]}>{short(r.boqValue)}</Text>
                   <Text style={[styles.td, styles.num, { width: COLS[2][1] }]}>{short(r.suppliedValue)}</Text>
                   <View style={[styles.td, { width: COLS[3][1] }]}>
@@ -135,7 +135,7 @@ function CompanyBlock({ c, series, onSeries, onProject }: { c: Company; series: 
             { label: `${p.code} estimate`, value: p.estimate, display: short(p.estimate), icon: 'pie' as const, color: colors.textMuted },
             { label: `${p.code} actual`, value: p.actual, display: short(p.actual), icon: 'rupee' as const, color: p.overrun ? colors.danger : colors.success },
           ])} />
-          <View style={styles.tiles}>{c.costComparison.map((p) => <Pressable key={p.id} onPress={() => onProject(p.id)} testID={`co-project-${p.code}`}><Text style={styles.link}>{p.code} {p.name} ›</Text></Pressable>)}</View>
+          <View style={styles.tiles}>{c.costComparison.map((p) => <Pressable key={p.id} onPress={() => onProject(p.id)} testID={`co-project-${p.code}`}><Text style={styles.link}>{p.code} {brandName(p.name)} ›</Text></Pressable>)}</View>
         </>
       ) : null}
     </View>

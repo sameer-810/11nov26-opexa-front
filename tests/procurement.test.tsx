@@ -1,6 +1,7 @@
 import { screen, fireEvent } from '@testing-library/react-native';
 import { installMockApi } from './helpers/mockApi';
 import { renderApp } from './helpers/renderApp';
+import { openModule } from './helpers/phoneMenu';
 
 jest.mock('expo-location', () => ({ Accuracy: { High: 4 }, requestForegroundPermissionsAsync: jest.fn(), getCurrentPositionAsync: jest.fn() }));
 
@@ -24,14 +25,14 @@ async function signInAsBuyer() {
   await fireEvent.changeText(await screen.findByTestId('signin-email'), 'buyer@airtech.in');
   await fireEvent.changeText(screen.getByTestId('signin-password'), 'Buyer12345');
   await fireEvent.press(screen.getByTestId('signin-submit'));
-  await screen.findByTestId('tile-procurement');
+  await screen.findByTestId('dashboard-screen');
 }
 
 describe('Phase 3 - RFQ from a material request (buyer)', () => {
   test('choose suppliers, send the RFQ, and get one private link per supplier', async () => {
     const api = setup();
     await signInAsBuyer();
-    await fireEvent.press(screen.getByTestId('tile-requisitions'));
+    await openModule('requisitions');
     await fireEvent.press(await screen.findByTestId('req-MR-0001'));
     await fireEvent.press(await screen.findByTestId('create-rfq'));
     await screen.findByTestId('new-rfq-screen');
@@ -56,7 +57,7 @@ describe('Phase 3 - RFQ from a material request (buyer)', () => {
     const api = setup();
     api.pos.push({ id: 'po1', number: 'PO-0001', status: 'issued', projectId: 'p1', projectName: 'Worli', projectCode: 'P-001', vendor: { id: 'v1', name: 'Cool Traders', phone: null }, expectedDate: null, notes: '', cancelReason: null, createdAt: new Date().toISOString(), lots: [], lines: [{ id: 'pl1', requisitionId: 'r1', requisitionLineId: 'rl1', serialNo: '1', description: 'Copper pipe', unit: 'Rmt', qty: 10, rate: 500, dispatched: 4 }] });
     await signInAsBuyer();
-    await fireEvent.press(screen.getByTestId('tile-pos'));
+    await openModule('pos');
     await fireEvent.press(await screen.findByTestId('po-PO-0001'));
     expect(await screen.findByTestId('po-delivery-1')).toHaveTextContent(/ordered 10 · sent 4 · in transit 4 · accepted 0/);
     expect(screen.getByTestId('po-revise')).toBeTruthy();

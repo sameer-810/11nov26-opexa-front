@@ -1,16 +1,19 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { notificationApi } from '../modules/notification/api/notificationApi';
+import { receivingApi } from '../modules/receiving/api/receivingApi';
 import { glass } from '../shared/designSystem';
-import { can, PERMS } from '../shared/permissions';
+import { can, canSeeApprovals, PERMS } from '../shared/permissions';
 import { useAuth } from '../shared/store/useAuthStore';
-import { useUiMode } from '../shared/uiMode';
+import { setUiMode, useUiMode } from '../shared/uiMode';
 import { lit } from '../shared/ui/Glass';
 import { Icon, type IconName } from '../shared/ui/Icon';
 import { activeItem } from './navItems';
+import { phoneMenu } from './phoneMenu';
 
-type Props = { route?: string; go: (route: string) => void; children: ReactNode };
+type Props = { route?: string; go: (route: string, params?: object) => void; children: ReactNode };
+type Action = { id?: string; label: string; icon: IconName; route: string; params?: object };
 
 const TABS: { route: string; label: string; icon: IconName }[] = [
   { route: 'Dashboard', label: 'Home', icon: 'home' },
@@ -19,27 +22,42 @@ const TABS: { route: string; label: string; icon: IconName }[] = [
   { route: 'Notifications', label: 'Alerts', icon: 'bell' },
 ];
 
-// Phone / narrow-window frame: page above, bottom tab bar with a floating "+" for quick actions.
+// Phone / narrow-window frame: page above, bottom tab bar with a floating "+" that opens the quick actions and the
+// list of modules (phones have no sidebar).
 export function PhoneShell({ route, go, children }: Props) {
-  const { user } = useAuth();
+  const { user, organization } = useAuth();
   const mode = useUiMode(user);
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
   const [unread, setUnread] = useState(0);
+  const [lotProjects, setLotProjects] = useState<string[] | null>(null); // projects with a delivery on the way
+  const site = can(user, PERMS.RECEIVING_RECORD);
   const current = route === 'Notifications' ? 'Notifications' : activeItem(route);
 
   useEffect(() => {
     notificationApi.list().then((r) => setUnread(r.unread)).catch(() => undefined);
+    if (site) receivingApi.toReceive().then((lots) => setLotProjects(lots.map((l) => l.projectId))).catch(() => undefined);
     setOpen(false);
-  }, [route]);
+  }, [route, site]);
 
+  const oneSite = lotProjects && new Set(lotProjects).size === 1 ? lotProjects[0] : null;
   const actions = [
-    can(user, PERMS.ATTENDANCE_SELF) && { label: 'Check in / out', icon: 'clock' as IconName, route: 'Attendance' },
-    can(user, PERMS.REQUISITION_CREATE) && { label: 'New material request', icon: 'clipboard' as IconName, route: mode === 'simple' ? 'RequestMaterials' : 'Projects' },
-    can(user, PERMS.RECEIVING_RECORD) && { label: 'Deliveries to check in', icon: 'truck' as IconName, route: 'Projects' },
-    can(user, PERMS.SERVICE_MANAGE) && { label: 'New complaint', icon: 'tool' as IconName, route: 'NewTicket' },
-    can(user, PERMS.APPROVAL_ACT) && { label: 'My approvals', icon: 'check' as IconName, route: 'Approvals' },
-  ].filter(Boolean) as { label: string; icon: IconName; route: string }[];
+    can(user, PERMS.ATTENDANCE_SELF) && { label: 'Check in / out', icon: 'clock', route: 'Attendance' },
+    can(user, PERMS.REQUISITION_CREATE) && { label: 'New material request', icon: 'clipboard', route: mode === 'simple' ? 'RequestMaterials' : 'Projects' },
+    // One site with lots on the way: straight to its deliveries; otherwise pick the project first.
+    site && { id: 'receive', label: lotProjects?.length ? `Deliveries to check in (${lotProjects.length})` : 'Deliveries to check in', icon: 'truck', ...(oneSite ? { route: 'ProjectLots', params: { id: oneSite } } : { route: 'Projects' }) },
+    can(user, PERMS.SERVICE_MANAGE) && { label: 'New complaint', icon: 'tool', route: 'NewTicket' },
+    canSeeApprovals(user) && { label: 'My approvals', icon: 'check', route: 'Approvals' },
+  ].filter(Boolean) as Action[];
+  const modules = phoneMenu(user, organization);
+
+  const row = (a: Action, testID: string, onPress = () => go(a.route, a.params)) => (
+    <Pressable key={testID} onPress={onPress} style={(s) => [styles.action, lit(s) && styles.lit]} accessibilityRole="button" testID={testID}>
+      <View style={styles.actionIcon}><Icon name={a.icon} size={18} color={glass.indigo} /></View>
+      <Text style={styles.actionText}>{a.label}</Text>
+      <Icon name="chevronRight" size={16} color={glass.inkMuted} />
+    </Pressable>
+  );
 
   const tab = (t: (typeof TABS)[number]) => {
     const active = current === t.route;
@@ -58,24 +76,24 @@ export function PhoneShell({ route, go, children }: Props) {
     <View style={styles.root}>
       <View style={styles.flex}>{children}</View>
       {open ? (
-        <Pressable style={styles.scrim} onPress={() => setOpen(false)} accessibilityLabel="Close quick actions" testID="quick-close">
-          <View style={[styles.sheet, { marginBottom: 74 + insets.bottom }]}>
-            <Text style={styles.sheetTitle}>Quick actions</Text>
-            {actions.length === 0 ? <Text style={styles.label}>Nothing to add for your role.</Text> : null}
-            {actions.map((a) => (
-              <Pressable key={a.label} onPress={() => go(a.route)} style={(s) => [styles.action, lit(s) && styles.lit]} accessibilityRole="button" testID={`quick-${a.route}`}>
-                <View style={styles.actionIcon}><Icon name={a.icon} size={18} color={glass.indigo} /></View>
-                <Text style={styles.actionText}>{a.label}</Text>
-                <Icon name="chevronRight" size={16} color={glass.inkMuted} />
-              </Pressable>
-            ))}
+        <Pressable style={styles.scrim} onPress={() => setOpen(false)} accessibilityLabel="Close menu" testID="quick-close">
+          <View style={[styles.sheet, { marginBottom: 74 + insets.bottom }]} testID="phone-menu">
+            <ScrollView showsVerticalScrollIndicator={false}>
+              {actions.length ? <Text style={styles.sheetTitle} accessibilityRole="header">Quick actions</Text> : null}
+              {actions.map((a) => row(a, `quick-${a.id ?? a.route}`))}
+              <Text style={[styles.sheetTitle, actions.length ? styles.sheetNext : null]} accessibilityRole="header">All modules</Text>
+              {modules.map((m) => row(m, `menu-${m.id}`))}
+              {user && mode !== 'simple' && can(user, PERMS.REQUISITION_CREATE)
+                ? row({ label: 'Simple view', icon: 'sliders', route: 'Dashboard' }, 'menu-simple-mode', () => { void setUiMode(user.id, 'simple'); go('Dashboard'); })
+                : null}
+            </ScrollView>
           </View>
         </Pressable>
       ) : null}
       <View style={[styles.bar, { paddingBottom: 8 + insets.bottom }]} testID="phone-tabbar">
         {TABS.slice(0, 2).map(tab)}
         <View style={styles.fabSlot}>
-          <Pressable onPress={() => setOpen((o) => !o)} style={styles.fab} accessibilityRole="button" accessibilityLabel="Quick actions" testID="tab-fab">
+          <Pressable onPress={() => setOpen((o) => !o)} style={styles.fab} accessibilityRole="button" accessibilityLabel={open ? 'Close menu' : 'Menu and quick actions'} accessibilityState={{ expanded: open }} testID="tab-fab">
             <Text style={styles.fabPlus}>{open ? '×' : '+'}</Text>
           </Pressable>
         </View>
@@ -99,8 +117,9 @@ const styles = StyleSheet.create({
   fab: { width: 58, height: 58, borderRadius: 29, marginTop: -30, backgroundColor: glass.green, alignItems: 'center', justifyContent: 'center', borderWidth: 5, borderColor: glass.canvas, boxShadow: '0px 8px 18px rgba(16,185,129,0.40)' },
   fabPlus: { color: '#fff', fontSize: 30, fontWeight: '700', lineHeight: 32 },
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(17,24,39,0.35)', justifyContent: 'flex-end', paddingHorizontal: 16, zIndex: 5 },
-  sheet: { backgroundColor: '#fff', borderRadius: 22, padding: 16, gap: 4 },
+  sheet: { backgroundColor: '#fff', borderRadius: 22, padding: 16, maxHeight: '78%' },
   sheetTitle: { fontSize: 16, fontWeight: '800', color: glass.ink, marginBottom: 6 },
+  sheetNext: { marginTop: 14 },
   action: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
   actionIcon: { width: 36, height: 36, borderRadius: 12, backgroundColor: 'rgba(0,127,163,0.10)', alignItems: 'center', justifyContent: 'center' },
   actionText: { flex: 1, fontSize: 15, fontWeight: '600', color: glass.ink },

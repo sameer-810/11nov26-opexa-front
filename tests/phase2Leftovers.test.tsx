@@ -3,6 +3,7 @@ import { installMockApi } from './helpers/mockApi';
 import { installSupplierPaymentMock } from './helpers/mockSupplierPaymentApi';
 import { installStockControlMock } from './helpers/mockStockControlApi';
 import { renderApp } from './helpers/renderApp';
+import { openModule } from './helpers/phoneMenu';
 
 jest.mock('expo-location', () => ({ Accuracy: { High: 4 }, requestForegroundPermissionsAsync: jest.fn(), getCurrentPositionAsync: jest.fn() }));
 jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn(async () => ({ canceled: false, assets: [{ name: 'bank-advice.pdf', uri: 'file:///bank-advice.pdf', mimeType: 'application/pdf' }] })) }));
@@ -28,7 +29,7 @@ describe('Phase 2 leftovers', () => {
       lots: [{ id: 'lot1', lotNo: 1, challanNo: 'CH-9', dispatchDate: '2026-11-10', vehicleNo: null, receivedAt: null, lines: [{ id: 'dl1', poLineId: 'pl1', serialNo: '1', description: 'Split AC', unit: 'Nos', qty: 6 }] }],
     });
     await signIn('sunil@airtech.in', 'Sunil12345');
-    await fireEvent.press(screen.getByTestId('tile-receive'));
+    await openModule('receive');
     await fireEvent.press(await screen.findByTestId('project-lot-1'));
     await fireEvent.changeText(await screen.findByTestId('rcv-good-1'), '8');
     expect(screen.getByTestId('rcv-over-reason')).toBeTruthy();
@@ -56,7 +57,7 @@ describe('Phase 2 leftovers', () => {
     });
     installStockControlMock(api);
     await signIn('buyer@airtech.in', 'Buyer12345');
-    await fireEvent.press(screen.getByTestId('tile-requisitions'));
+    await openModule('requisitions');
     await fireEvent.press(await screen.findByTestId('req-MR-0001'));
     await fireEvent.press(await screen.findByTestId('create-po'));
     await fireEvent.press(await screen.findByTestId('po-custody-w2'));
@@ -74,7 +75,7 @@ describe('Phase 2 leftovers', () => {
     const sp = installSupplierPaymentMock(api);
     const mock = installStockControlMock(api, { payments: sp.payments });
     await signIn('meena@airtech.in', 'Meena12345');
-    await fireEvent.press(await screen.findByTestId('tile-payables'));
+    await openModule('payables');
     await fireEvent.press(await screen.findByTestId('pay-vendor-Cool Traders'));
     await screen.findByTestId('spay-inv-CT/101');
     await fireEvent.changeText(screen.getByTestId('spay-amount'), '5000');

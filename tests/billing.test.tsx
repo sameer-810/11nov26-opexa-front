@@ -1,6 +1,7 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react-native';
 import { installMockApi } from './helpers/mockApi';
 import { renderApp } from './helpers/renderApp';
+import { openModule } from './helpers/phoneMenu';
 import { GstSummary, SlabNotes } from '../src/modules/invoice/components/InvoiceBilling';
 import type { Invoice } from '../src/modules/invoice/invoiceApi';
 
@@ -17,7 +18,7 @@ test('Phase 7 - full high-side slab billed with 1 AHU pending; the true position
   await fireEvent.changeText(await screen.findByTestId('signin-email'), 'owner@airtech.in');
   await fireEvent.changeText(screen.getByTestId('signin-password'), 'Owner12345');
   await fireEvent.press(screen.getByTestId('signin-submit'));
-  await fireEvent.press(await screen.findByTestId('tile-projects'));
+  await openModule('projects');
   await fireEvent.press(await screen.findByTestId('project-P-001'));
   await fireEvent.press(await screen.findByTestId('ws-menu-billing'));
   const slab = await screen.findByTestId('slab-pos-High-side delivery');

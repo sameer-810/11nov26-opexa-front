@@ -1,6 +1,7 @@
 import { screen, fireEvent } from '@testing-library/react-native';
 import { installMockApi } from './helpers/mockApi';
 import { renderApp } from './helpers/renderApp';
+import { openModule } from './helpers/phoneMenu';
 
 jest.mock('expo-location', () => ({ Accuracy: { High: 4 }, requestForegroundPermissionsAsync: jest.fn(), getCurrentPositionAsync: jest.fn() }));
 
@@ -23,14 +24,14 @@ async function signInAsBuyer() {
   await fireEvent.changeText(await screen.findByTestId('signin-email'), 'buyer@airtech.in');
   await fireEvent.changeText(screen.getByTestId('signin-password'), 'Buyer12345');
   await fireEvent.press(screen.getByTestId('signin-submit'));
-  await screen.findByTestId('tile-pos');
+  await screen.findByTestId('dashboard-screen');
 }
 
 describe('Phase 5 - Purchase orders and dispatch lots (buyer)', () => {
   test('split one request across two vendors, then record a partial lot', async () => {
     const api = setup();
     await signInAsBuyer();
-    await fireEvent.press(screen.getByTestId('tile-requisitions'));
+    await openModule('requisitions');
     await fireEvent.press(await screen.findByTestId('req-MR-0001'));
     await fireEvent.press(await screen.findByTestId('create-po'));
     await screen.findByTestId('new-po-screen');
@@ -75,7 +76,7 @@ describe('Phase 5 - Purchase orders and dispatch lots (buyer)', () => {
       lines: [{ id: 'pl1', requisitionId: 'r1', requisitionLineId: 'rl1', serialNo: '1', description: 'Item 1', unit: 'Nos', qty: 3, rate: 500, dispatched: 0 }],
     });
     await signInAsBuyer();
-    await fireEvent.press(screen.getByTestId('tile-pos'));
+    await openModule('pos');
     await fireEvent.press(await screen.findByTestId('po-PO-0001'));
     await fireEvent.press(await screen.findByTestId('record-dispatch'));
     await fireEvent.changeText(screen.getByTestId('d-challan'), 'CH-1');

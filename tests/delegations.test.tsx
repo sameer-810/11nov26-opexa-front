@@ -2,6 +2,7 @@ import { screen, fireEvent, waitFor } from '@testing-library/react-native';
 import { installMockApi } from './helpers/mockApi';
 import { installApprovalMock } from './helpers/mockApprovalApi';
 import { renderApp } from './helpers/renderApp';
+import { openModule } from './helpers/phoneMenu';
 
 jest.mock('expo-location', () => ({ Accuracy: { High: 4 }, requestForegroundPermissionsAsync: jest.fn(), getCurrentPositionAsync: jest.fn() }));
 
@@ -19,7 +20,7 @@ async function openApprovals() {
   await fireEvent.changeText(await screen.findByTestId('signin-email'), 'pm@airtech.in');
   await fireEvent.changeText(screen.getByTestId('signin-password'), 'Pm1234567');
   await fireEvent.press(screen.getByTestId('signin-submit'));
-  await fireEvent.press(await screen.findByTestId('tile-approvals'));
+  await openModule('approvals');
   await screen.findByTestId('approvals-screen');
 }
 

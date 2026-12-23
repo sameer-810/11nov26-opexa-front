@@ -1,6 +1,7 @@
 import { screen, fireEvent } from '@testing-library/react-native';
 import { installMockApi } from './helpers/mockApi';
 import { renderApp } from './helpers/renderApp';
+import { openModule } from './helpers/phoneMenu';
 import { routeForLink } from '../src/navigation/routeForLink';
 
 jest.mock('expo-location', () => ({ Accuracy: { High: 4 }, requestForegroundPermissionsAsync: jest.fn(), getCurrentPositionAsync: jest.fn() }));
@@ -37,7 +38,7 @@ describe('Phase 8 - Owner overview', () => {
     await fireEvent.changeText(await screen.findByTestId('signin-email'), 'owner@airtech.in');
     await fireEvent.changeText(screen.getByTestId('signin-password'), 'Owner12345');
     await fireEvent.press(screen.getByTestId('signin-submit'));
-    await fireEvent.press(await screen.findByTestId('tile-overview'));
+    await openModule('overview');
     expect(await screen.findByTestId('kpi-boq')).toHaveTextContent(/₹3\.25 Cr/);
     expect(screen.getByTestId('kpi-month')).toHaveTextContent(/₹12\.6 L/);
     expect(screen.getByTestId('kpi-late')).toHaveTextContent(/1 \/ 3/);

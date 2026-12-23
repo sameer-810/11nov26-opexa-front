@@ -2,6 +2,7 @@ import { screen, fireEvent } from '@testing-library/react-native';
 import * as Location from 'expo-location';
 import { installMockApi } from './helpers/mockApi';
 import { renderApp } from './helpers/renderApp';
+import { openModule } from './helpers/phoneMenu';
 
 jest.mock('expo-location', () => ({
   Accuracy: { High: 4, Highest: 6 },
@@ -20,7 +21,7 @@ async function techSignIn() {
   await fireEvent.changeText(await screen.findByTestId('signin-email'), 'raju@airtech.in');
   await fireEvent.changeText(screen.getByTestId('signin-password'), 'Raju123456');
   await fireEvent.press(screen.getByTestId('signin-submit'));
-  await fireEvent.press(await screen.findByTestId('tile-attendance'));
+  await openModule('attendance');
   await screen.findByTestId('att-check-in');
   return api;
 }
@@ -59,7 +60,7 @@ test('one project = one site: check-in asks no site and sends none', async () =>
   await fireEvent.changeText(await screen.findByTestId('signin-email'), 'raju@airtech.in');
   await fireEvent.changeText(screen.getByTestId('signin-password'), 'Raju123456');
   await fireEvent.press(screen.getByTestId('signin-submit'));
-  await fireEvent.press(await screen.findByTestId('tile-attendance'));
+  await openModule('attendance');
   gps(19.0177);
   await fireEvent.press(await screen.findByTestId('att-check-in'));
   await screen.findByTestId('att-message');

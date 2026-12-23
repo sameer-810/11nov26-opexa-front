@@ -1,6 +1,7 @@
 import { screen, fireEvent, waitFor } from '@testing-library/react-native';
 import { installMockApi } from './helpers/mockApi';
 import { renderApp } from './helpers/renderApp';
+import { openMenu, openModule } from './helpers/phoneMenu';
 import { routeForLink } from '../src/navigation/routeForLink';
 import { splitSerials } from '../src/modules/service/api/serviceApi';
 
@@ -36,8 +37,9 @@ describe('Phase 14 - Service screens', () => {
     api.addUser({ email: 'raju@airtech.in', password: 'Raju123456', role: 'staff', name: 'Raju' });
     api.service.tickets.push(ticket());
     await signIn('ravi@airtech.in', 'Ravi123456');
-    expect(screen.getByTestId('tile-service')).toHaveTextContent(/Service & warranty/);
-    await fireEvent.press(screen.getByTestId('tile-service'));
+    await openMenu();
+    expect(screen.getByTestId('menu-service')).toHaveTextContent(/Service & warranty/);
+    await openModule('service');
     const row = await screen.findByTestId('svc-row-SR-0001');
     expect(row).toHaveTextContent(/Urgent/);
     expect(row).toHaveTextContent(/In warranty/);
@@ -59,8 +61,9 @@ describe('Phase 14 - Service screens', () => {
     const raju = api.byEmail('raju@airtech.in')!;
     api.service.tickets.push(ticket({ status: 'assigned', assignedTo: { id: raju.id, name: 'Raju' } }), ticket({ id: 'bbbbbbbbbbbbbbbbbbbbbbbb', number: 'SR-0002', assignedTo: { id: 'other', name: 'Amit' } }));
     await signIn('raju@airtech.in', 'Raju123456');
-    expect(screen.getByTestId('tile-service')).toHaveTextContent(/My service jobs/);
-    await fireEvent.press(screen.getByTestId('tile-service'));
+    await openMenu();
+    expect(screen.getByTestId('menu-service')).toHaveTextContent(/My service jobs/);
+    await openModule('service');
     await screen.findByTestId('svc-row-SR-0001');
     expect(screen.queryByTestId('svc-row-SR-0002')).toBeNull();
     expect(screen.queryByTestId('svc-new')).toBeNull();

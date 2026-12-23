@@ -1,6 +1,7 @@
 import { screen, fireEvent, waitFor } from '@testing-library/react-native';
 import { installMockApi } from './helpers/mockApi';
 import { renderApp } from './helpers/renderApp';
+import { openModule } from './helpers/phoneMenu';
 import { selectMrApprover, selectMrItem } from './helpers/mrWorkflow';
 
 jest.mock('expo-location', () => ({ Accuracy: { High: 4 }, requestForegroundPermissionsAsync: jest.fn(), getCurrentPositionAsync: jest.fn() }));
@@ -25,7 +26,7 @@ async function signIn(email: string, password: string) {
 
 async function openProject() {
   await signIn('ravi@airtech.in', 'Ravi12345');
-  await fireEvent.press(await screen.findByTestId('tile-projects'));
+  await openModule('projects');
   await fireEvent.press(await screen.findByTestId('project-P-001'));
   await fireEvent.press(await screen.findByTestId('ws-menu-boq'));
 }
@@ -118,7 +119,7 @@ describe('1B - Material request form', () => {
       },
     });
     await signIn('hod@airtech.in', 'Hod12345');
-    await fireEvent.press(await screen.findByTestId('tile-approvals'));
+    await openModule('approvals');
     await fireEvent.press(await screen.findByTestId('review-a1'));
     expect(await screen.findByTestId('approve-new-MAT-00002')).toBeTruthy();
     expect(screen.getByTestId('approve-line-MAT-00002')).toHaveTextContent(/Spec: SS 304/);

@@ -1,6 +1,7 @@
 import { screen, fireEvent } from '@testing-library/react-native';
 import { installMockApi } from './helpers/mockApi';
 import { renderApp } from './helpers/renderApp';
+import { openModule } from './helpers/phoneMenu';
 
 jest.mock('expo-location', () => ({ Accuracy: { High: 4 }, requestForegroundPermissionsAsync: jest.fn(), getCurrentPositionAsync: jest.fn() }));
 
@@ -18,7 +19,7 @@ test('Phase 5 - owner sees estimated vs forecast margin and saves a line estimat
   await fireEvent.changeText(await screen.findByTestId('signin-email'), 'owner@airtech.in');
   await fireEvent.changeText(screen.getByTestId('signin-password'), 'Owner12345');
   await fireEvent.press(screen.getByTestId('signin-submit'));
-  await fireEvent.press(await screen.findByTestId('tile-projects'));
+  await openModule('projects');
   await fireEvent.press(await screen.findByTestId('project-P-001'));
   await fireEvent.press(await screen.findByTestId('ws-menu-reports'));
   await fireEvent.press(await screen.findByTestId('report-profit'));
@@ -40,7 +41,7 @@ test('Phase 5 - a report viewer sees the estimate read only, with no save button
   await fireEvent.changeText(await screen.findByTestId('signin-email'), 'kavita@airtech.in');
   await fireEvent.changeText(screen.getByTestId('signin-password'), 'Kavita12345');
   await fireEvent.press(screen.getByTestId('signin-submit'));
-  await fireEvent.press(await screen.findByTestId('tile-projects'));
+  await openModule('projects');
   await fireEvent.press(await screen.findByTestId('project-P-001'));
   await fireEvent.press(await screen.findByTestId('ws-menu-reports'));
   await fireEvent.press(await screen.findByTestId('report-profit'));

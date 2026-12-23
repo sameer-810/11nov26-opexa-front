@@ -2,6 +2,7 @@ import { screen, fireEvent } from '@testing-library/react-native';
 import { installMockApi } from './helpers/mockApi';
 import { installStockPlanMock } from './helpers/mockStockPlanApi';
 import { renderApp } from './helpers/renderApp';
+import { openModule } from './helpers/phoneMenu';
 
 jest.mock('expo-location', () => ({ Accuracy: { High: 4 }, requestForegroundPermissionsAsync: jest.fn(), getCurrentPositionAsync: jest.fn() }));
 
@@ -23,7 +24,7 @@ async function openRequest() {
   await fireEvent.changeText(await screen.findByTestId('signin-email'), 'buyer@airtech.in');
   await fireEvent.changeText(screen.getByTestId('signin-password'), 'Buyer12345');
   await fireEvent.press(screen.getByTestId('signin-submit'));
-  await fireEvent.press(await screen.findByTestId('tile-requisitions'));
+  await openModule('requisitions');
   await fireEvent.press(await screen.findByTestId('req-MR-0001'));
   await screen.findByTestId('stock-plan');
 }
