@@ -5,6 +5,7 @@ import { ApiError } from '../../shared/api/apiClient';
 import { colors, radius, spacing } from '../../shared/designSystem';
 import { ErrorBanner } from '../../shared/ui/Banner';
 import { Button } from '../../shared/ui/Button';
+import { ChoiceChips } from '../../shared/ui/ChoiceChips';
 import { SelectField } from '../../shared/ui/SelectField';
 import { importApi, toForm, XLSX_TYPE, type ImportDocType, type ImportMapping, type ImportPreview, type ImportRowBase, type Picked } from './importApi';
 
@@ -28,14 +29,15 @@ export function ExcelImportPanel<R extends ImportRowBase, X = unknown>({ docType
   const [file, setFile] = useState<Picked | null>(null);
   const [preview, setPreview] = useState<ImportPreview<R, X> | null>(null);
   const [mapping, setMapping] = useState<ImportMapping | null>(null);
+  const [sheet, setSheet] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState<'' | 'check' | 'import'>('');
 
-  const check = async (f: Picked, map: ImportMapping | null) => {
+  const check = async (f: Picked, map: ImportMapping | null, sheetName = sheet) => {
     setError('');
     setBusy('check');
     try {
-      setPreview(await importApi.run<R, X>(docType, toForm(f, { ...fields, mapping: map }), true));
+      setPreview(await importApi.run<R, X>(docType, toForm(f, { ...fields, mapping: map, sheet: sheetName }), true));
     } catch (e) {
       setPreview(null);
       setError(message(e, 'Could not read the file'));
@@ -48,14 +50,15 @@ export function ExcelImportPanel<R extends ImportRowBase, X = unknown>({ docType
     if (res.canceled || !res.assets?.[0]) return;
     setFile(res.assets[0]);
     setMapping(null);
-    await check(res.assets[0], null);
+    setSheet('');
+    await check(res.assets[0], null, '');
   };
   const confirm = async () => {
     if (!file || !preview) return;
     setError('');
     setBusy('import');
     try {
-      const done = await importApi.run<R, X>(docType, toForm(file, { ...fields, mapping, allowDuplicate: preview.duplicateOf ? 'true' : undefined }), false);
+      const done = await importApi.run<R, X>(docType, toForm(file, { ...fields, mapping, sheet, allowDuplicate: preview.duplicateOf ? 'true' : undefined }), false);
       setFile(null);
       setPreview(null);
       onDone(done);
@@ -82,6 +85,10 @@ export function ExcelImportPanel<R extends ImportRowBase, X = unknown>({ docType
       </View>
       {disabled ? <Text style={styles.muted}>{disabled}</Text> : null}
       {error ? <ErrorBanner message={error} testID="import-error" /> : null}
+      {file && preview && preview.sheets.length > 1 ? (
+        <ChoiceChips label="Sheet" options={preview.sheets.map((s) => ({ value: s, label: s }))} value={preview.sheet} testID="import-sheet"
+          onChange={(s) => { setSheet(s); setMapping(null); void check(file, null, s); }} />
+      ) : null}
 
       {preview?.needsMapping ? (
         <View style={styles.box} testID="import-mapping">

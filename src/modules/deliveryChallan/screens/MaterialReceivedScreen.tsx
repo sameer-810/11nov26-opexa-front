@@ -15,6 +15,7 @@ import { requisitionApi, type PickedFile } from '../../requisition/api/requisiti
 import { AttachmentPicker } from '../../requisition/components/Attachments';
 import type { Requisition, RequisitionLine } from '../../requisition/types';
 import { challanApi } from '../api/challanApi';
+import { CHALLAN_TYPES } from '../types';
 import { useIsSimple } from '../../../shared/uiMode';
 import { BigButton, Notice, QtyStepper } from '../../../shared/ui/simple';
 
@@ -38,6 +39,10 @@ export function MaterialReceivedScreen({ navigation, route }: Props) {
   const [vehicleNo, setVehicleNo] = useState('');
   const [receivedByName, setReceivedByName] = useState(user?.name ?? '');
   const [remarks, setRemarks] = useState('');
+  const [rejected, setRejected] = useState<Record<string, { qty: string; reason: string }>>({});
+  const [challanType, setChallanType] = useState('normal');
+  const setRej = (id: string, k: 'qty' | 'reason', v: string) => setRejected((s) => ({ ...s, [id]: { ...(s[id] ?? { qty: '', reason: '' }), [k]: v } }));
+  const rejectedQty = (id: string) => parseNumber(rejected[id]?.qty ?? '') ?? 0;
   const [picked, setPicked] = useState<PickedFile[]>([]);
   const [lineErrors, setLineErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
@@ -53,7 +58,7 @@ export function MaterialReceivedScreen({ navigation, route }: Props) {
   if (!req) return <AppScreen title="Material received" onBack={back}>{error ? <ErrorBanner message={error} /> : <ActivityIndicator />}</AppScreen>;
 
   const lines = req.lines.filter((l) => l.status !== 'rejected');
-  const entered = lines.map((l) => ({ l, q: parseNumber(qty[l.id] ?? '') ?? 0 })).filter((x) => x.q > 0);
+  const entered = lines.map((l) => ({ l, q: parseNumber(qty[l.id] ?? '') ?? 0, r: rejectedQty(l.id) })).filter((x) => x.q > 0 || x.r > 0);
 
   const check = () => {
     setError('');
@@ -63,6 +68,7 @@ export function MaterialReceivedScreen({ navigation, route }: Props) {
       const q = raw ? parseNumber(raw) : 0;
       if (q === null || q < 0) le[l.id] = 'Enter a quantity (0 if nothing came)';
       else if (q > receivable(l) + 1e-9) le[l.id] = `Only ${formatNumber(receivable(l))} ${l.unit} pending`;
+      else if (rejectedQty(l.id) > 0 && (rejected[l.id]?.reason ?? '').trim().length < 3) le[l.id] = 'Say why it was rejected';
     }
     setLineErrors(le);
     if (Object.keys(le).length) return setError('Please fix the highlighted quantities');
@@ -77,7 +83,8 @@ export function MaterialReceivedScreen({ navigation, route }: Props) {
       const vendor = vendors.find((v) => v.id === vendorId);
       const dc = await challanApi.create({
         requisitionId,
-        lines: entered.map((x) => ({ lineId: x.l.id, qty: x.q })),
+        lines: entered.map((x) => ({ lineId: x.l.id, qty: x.q, ...(x.r > 0 ? { rejectedQty: x.r, rejectReason: rejected[x.l.id].reason.trim() } : {}) })),
+        ...(challanType === 'returnable' ? { challanType: 'returnable' as const } : {}),
         ...(vendor ? { vendorId: vendor.id } : {}),
         supplierName: supplierName.trim() || vendor?.name || undefined,
         vendorChallanNo: vendorChallanNo.trim() || undefined,
@@ -117,7 +124,7 @@ export function MaterialReceivedScreen({ navigation, route }: Props) {
         {entered.map(({ l, q }) => (
           <View key={l.id} style={styles.card} testID={`mr-confirm-${l.serialNo}`}>
             <Text style={styles.title}>{l.serialNo}. {l.description}</Text>
-            <Text style={styles.text}>Received now {formatNumber(q)} {l.unit} · still to receive after this {formatNumber(Math.max(0, receivable(l) - q))}</Text>
+            <Text style={styles.text}>Received now {formatNumber(q)} {l.unit}{rejectedQty(l.id) > 0 ? ` · rejected ${formatNumber(rejectedQty(l.id))}` : ''} · still to receive after this {formatNumber(Math.max(0, receivable(l) - q))}</Text>
           </View>
         ))}
         <Text style={styles.muted}>{[supplierName || vendors.find((v) => v.id === vendorId)?.name, vendorChallanNo && `supplier challan ${vendorChallanNo}`, vehicleNo && `vehicle ${vehicleNo}`, picked.length ? `${picked.length} attachment(s)` : null].filter(Boolean).join(' · ')}</Text>
@@ -199,9 +206,17 @@ export function MaterialReceivedScreen({ navigation, route }: Props) {
               style={styles.input} testID={`mr-recv-qty-${l.serialNo}`} accessibilityLabel={`Quantity received for ${l.description}`} />
             <Text style={styles.muted}>{l.unit} received now (up to {formatNumber(receivable(l))})</Text>
           </View>
+          {receivable(l) > 0 ? (
+            <View style={styles.row}>
+              <TextInput value={rejected[l.id]?.qty ?? ''} onChangeText={(v) => setRej(l.id, 'qty', v)} keyboardType="decimal-pad" inputMode="decimal" placeholder="0" style={styles.input} testID={`mr-recv-rej-${l.serialNo}`} accessibilityLabel={`Quantity rejected for ${l.description}`} />
+              <Text style={styles.muted}>{l.unit} rejected (not received, stays pending)</Text>
+              {rejectedQty(l.id) > 0 ? <TextInput value={rejected[l.id]?.reason ?? ''} onChangeText={(v) => setRej(l.id, 'reason', v)} placeholder="Why rejected" maxLength={300} style={[styles.input, styles.reason]} testID={`mr-recv-rej-reason-${l.serialNo}`} accessibilityLabel={`Reason for rejecting ${l.description}`} /> : null}
+            </View>
+          ) : null}
           {lineErrors[l.id] ? <Text style={styles.err}>{lineErrors[l.id]}</Text> : null}
         </View>
       ))}
+      <ChoiceChips label="Challan type" options={CHALLAN_TYPES} value={challanType} onChange={setChallanType} testID="mr-recv-type" />
       {deliveryDetails}
       <AttachmentPicker picked={picked} onPick={setPicked} />
       {error ? <ErrorBanner message={error} testID="mr-recv-error" /> : null}
@@ -221,4 +236,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
   input: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.sm, paddingHorizontal: 10, paddingVertical: 8, fontSize: 15, minWidth: 110, color: colors.text },
   self: { alignSelf: 'flex-start' },
+  reason: { flexGrow: 1, minWidth: 180 },
 });

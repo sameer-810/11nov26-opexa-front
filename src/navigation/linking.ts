@@ -29,6 +29,8 @@ export const linking: LinkingOptions<RootStackParamList> = {
       RequestMaterials: 'app/request-materials',
       RequisitionDetail: { path: 'app/requisitions/:id', stringify: { justCreated: () => '', draftSaved: () => '', attachFailed: () => '' } },
       MaterialReceived: 'app/requisitions/:requisitionId/received',
+      MrImport: 'app/projects/:projectId/requisitions/upload',
+      ChallanImport: 'app/requisitions/:requisitionId/challan-upload',
       Challans: 'app/delivery-challans',
       ChallanDetail: { path: 'app/delivery-challans/:id', stringify: { justCreated: () => '', attachFailed: () => '' } },
       Notifications: 'app/notifications',

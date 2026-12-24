@@ -104,6 +104,8 @@ export function ChallanDetailScreen({ navigation, route }: Props) {
         <Text style={styles.text}>Supplier: {dc.supplierName || '—'}{dc.vendorChallanNo ? ` · supplier challan ${dc.vendorChallanNo}` : ''}{dc.vehicleNo ? ` · vehicle ${dc.vehicleNo}` : ''}</Text>
         <Text style={styles.text}>Prepared by {dc.preparedBy?.name ?? '—'} · received by {dc.receivedByName || '—'}</Text>
         {dc.confirmedBy ? <Text style={styles.text} testID="dc-confirmed-by">Confirmed by {dc.confirmedBy.name} · {formatDateTime(dc.confirmedAt)}</Text> : null}
+        {dc.challanType === 'returnable' ? <Text style={styles.text} testID="dc-returnable">Returnable challan{dc.returnBy ? ` · to be returned by ${dc.returnBy.slice(0, 10)}` : ''}</Text> : null}
+        {dc.lines.filter((l) => (l.qtyRejected ?? 0) > 0).map((l) => <Text key={l.id} style={styles.text} testID={`dc-rejected-${l.serialNo}`}>Rejected: {formatNumber(l.qtyRejected ?? 0)} {l.unit} of {l.description} ({l.rejectReason}). It stays pending on the request.</Text>)}
         {dc.remarks ? <Text style={styles.text}>Remarks: {dc.remarks}</Text> : null}
       </View>
       <ScrollView horizontal>

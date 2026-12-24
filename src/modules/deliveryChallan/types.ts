@@ -18,6 +18,8 @@ export type ChallanLine = {
   pending: number;
   poQty: number;
   directQty: number;
+  qtyRejected?: number;
+  rejectReason?: string;
 };
 
 export type DeliveryChallan = {
@@ -36,6 +38,8 @@ export type DeliveryChallan = {
   vendorChallanNo: string;
   vehicleNo: string;
   remarks: string;
+  challanType?: 'normal' | 'returnable';
+  returnBy?: string | null;
   receivedByName: string;
   preparedBy: Person;
   confirmedBy: Person;
@@ -57,8 +61,12 @@ export type NewChallan = {
   vehicleNo?: string;
   remarks?: string;
   receivedByName?: string;
-  lines: { lineId: string; qty: number }[];
+  challanType?: 'normal' | 'returnable';
+  returnBy?: string;
+  lines: { lineId: string; qty: number; rejectedQty?: number; rejectReason?: string }[];
 };
+
+export const CHALLAN_TYPES = [{ value: 'normal', label: 'Normal' }, { value: 'returnable', label: 'Returnable (goes back)' }];
 
 // D4: a challan adds stock only once the store / PM confirms it.
 export const CHALLAN_STATUS = {

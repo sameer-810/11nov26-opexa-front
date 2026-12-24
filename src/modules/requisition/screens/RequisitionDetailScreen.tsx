@@ -138,6 +138,7 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
         <View style={styles.backBox} testID="req-draft-box">
           <Text style={styles.backText}>Draft: not sent for approval, and only you can see it. It holds no BOQ balance until it is sent.</Text>
           <Button title="Continue and send" onPress={() => navigation.navigate('NewRequisition', { projectId: req.projectId, requisitionId: req.id })} testID="req-continue-draft" style={styles.self} />
+          {can(user, PERMS.REQUISITION_CREATE) ? <Button title="Update from Excel" variant="outline" onPress={() => navigation.navigate('MrImport', { projectId: req.projectId, requisitionId: req.id })} testID="req-upload-excel" style={styles.self} /> : null}
         </View>
       ) : null}
       {req.parent ? (
@@ -235,6 +236,7 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
       <View style={styles.actions}>
         {canReceive && simple ? <BigButton title="Material arrived: record it" icon="truck" onPress={() => navigation.navigate('MaterialReceived', { requisitionId: req.id })} testID="req-material-received" /> : null}
         {canReceive && !simple ? <Button title="Material received" onPress={() => navigation.navigate('MaterialReceived', { requisitionId: req.id })} testID="req-material-received" /> : null}
+        {canReceive ? <Button title="Upload supplier challan (Excel)" variant="outline" onPress={() => navigation.navigate('ChallanImport', { requisitionId: req.id })} testID="req-challan-upload" /> : null}
         {req.status !== 'draft' ? <Button title="Print MR" variant="outline" onPress={print} testID="req-print" /> : null}
       </View>
       {canClose ? <CloseRequest req={req} onClosed={setReq} /> : null}

@@ -114,6 +114,8 @@ import { NewLeadScreen } from '../modules/sales/screens/NewLeadScreen';
 import { LeadDetailScreen } from '../modules/sales/screens/LeadDetailScreen';
 import { QuoteFormScreen } from '../modules/sales/screens/QuoteFormScreen';
 import { MaterialReceivedScreen } from '../modules/deliveryChallan/screens/MaterialReceivedScreen';
+import { ChallanImportScreen } from '../modules/deliveryChallan/screens/ChallanImportScreen';
+import { MrImportScreen } from '../modules/requisition/screens/MrImportScreen';
 import { ChallansScreen } from '../modules/deliveryChallan/screens/ChallansScreen';
 import { ChallanDetailScreen } from '../modules/deliveryChallan/screens/ChallanDetailScreen';
 import { CHALLAN_VIEWERS } from './navItems';
@@ -180,6 +182,8 @@ export function RootNavigator({ showLanding = Platform.OS === 'web', transparent
         {can(user, PERMS.REQUISITION_CREATE) && <Stack.Screen name="RequestMaterials" component={RequestMaterialsScreen} options={{ title: pageTitle('Request materials') }} />}
         <Stack.Screen name="RequisitionDetail" component={RequisitionDetailScreen} options={{ title: pageTitle('Material request') }} />
         {[PERMS.RECEIVING_RECORD, PERMS.STORE_MANAGE, PERMS.PROJECT_MANAGE].some((p) => can(user, p)) && <Stack.Screen name="MaterialReceived" component={MaterialReceivedScreen} options={{ title: pageTitle('Material received') }} />}
+        {[PERMS.RECEIVING_RECORD, PERMS.STORE_MANAGE, PERMS.PROJECT_MANAGE].some((p) => can(user, p)) && <Stack.Screen name="ChallanImport" component={ChallanImportScreen} options={{ title: pageTitle('Supplier challan from Excel') }} />}
+        {can(user, PERMS.REQUISITION_CREATE) && <Stack.Screen name="MrImport" component={MrImportScreen} options={{ title: pageTitle('Material request from Excel') }} />}
         {CHALLAN_VIEWERS.some((p) => can(user, p)) && <Stack.Screen name="Challans" component={ChallansScreen} options={{ title: pageTitle('Delivery challans') }} />}
         <Stack.Screen name="ChallanDetail" component={ChallanDetailScreen} options={{ title: pageTitle('Delivery challan') }} />
         <Stack.Screen name="Notifications" component={NotificationsScreen} options={{ title: pageTitle('Notifications') }} />

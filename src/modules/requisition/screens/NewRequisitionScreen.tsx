@@ -235,6 +235,7 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
           <TextField label="Why is more material needed? (required)" value={whyMore} onChangeText={(v) => { setWhyMore(v); setError(''); }} maxLength={300} placeholder="e.g. Second server room added; clamps short for floor 3" testID="req-additional-reason" />
         </View>
       ) : null}
+      {!editing && !parentId && projectId ? <Button title="Upload the request from Excel" variant="outline" onPress={() => navigation.navigate('MrImport', { projectId })} testID="req-upload-excel" style={{ alignSelf: 'flex-start' }} /> : null}
       {!editing && !parentId && projects.length > 1 ? (
         <ChoiceChips label="1. Project" options={projects.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }))} value={projectId} onChange={chooseProject} testID="req-project" />
       ) : current ? (
