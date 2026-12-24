@@ -35,7 +35,7 @@ test('Finance tabs: Tally export, retention and supplier invoices only for the p
   for (const role of ['supervisor', 'staff', 'hr', 'engineer'] as Role[]) expect(finance(role)).toEqual([]);
   // A contractor login has no Vouchers entry: My expenses is its one Finance tab.
   expect(finance('contractor')).toEqual(['MyExpenses']);
-  expect(sidebar('contractor')).toEqual(['Dashboard', 'Projects', 'Finance', 'Unit management']);
+  expect(sidebar('contractor')).toEqual(['Dashboard', 'Projects', 'Reminders', 'Finance', 'Unit management']);
 });
 
 test('HR & Payroll tabs: my payslips and team attendance', () => {

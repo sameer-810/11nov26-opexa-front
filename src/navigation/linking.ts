@@ -110,6 +110,7 @@ export const linking: LinkingOptions<RootStackParamList> = {
       SubcontractCertificate: 'app/subcontract/certificates/:id',
       ProjectBilling: 'app/projects/:id/billing',
       Commitments: 'app/commitments',
+      Reminders: 'app/reminders',
       ProjectDocuments: 'app/projects/:id/documents',
       ProjectQuantities: 'app/projects/:id/quantities',
       HandoverAmc: 'app/projects/:id/handover',

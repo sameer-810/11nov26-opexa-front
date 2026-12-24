@@ -28,6 +28,7 @@ export const NAV_ITEMS: NavItem[] = [
   { route: 'Boqs', label: 'BOQ', icon: 'table', show: (u) => any(u, MATERIAL_USERS) },
   { route: 'Requisitions', label: 'Material requests', icon: 'clipboard', show: (u) => any(u, MATERIAL_USERS), also: ['NewRequisition', 'RequisitionDetail', 'MaterialReceived'] },
   { route: 'Challans', label: 'Delivery challans', icon: 'receipt', show: (u) => any(u, CHALLAN_VIEWERS), also: ['ChallanDetail'] },
+  { route: 'Reminders', label: 'Reminders', icon: 'clock', show: (u) => Boolean(u) },
   { route: 'Approvals', label: 'Approvals', icon: 'check', show: canSeeApprovals, also: ['ApprovalSettings', 'Delegations'] },
   { route: 'Procurement', label: 'Purchase', icon: 'cart', show: (u) => can(u, PERMS.PURCHASE_MANAGE), also: ['Rfqs', 'NewRfq', 'RfqDetail', 'RfqComparison', 'SelectionDetail', 'FollowUps', 'PendingQuantities', 'PurchaseOrders', 'PurchaseOrderDetail', 'NewPurchaseOrder', 'Vendors', 'VendorDetail', 'VendorRanking'] },
   { route: 'Store', label: 'Store', icon: 'box', show: (u) => any(u, [PERMS.STORE_MANAGE, PERMS.PURCHASE_MANAGE, PERMS.PROJECT_MANAGE]) },

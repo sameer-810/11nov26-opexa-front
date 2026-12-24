@@ -15,6 +15,7 @@ import { TextField } from '../../../shared/ui/TextField';
 import { projectFinanceApi, type BoqHeader, type BoqHeaderDetail, type BoqHistory } from '../../projectFinance/projectFinanceApi';
 import { projectApi } from '../api/projectApi';
 import { ProjectBoqPanel } from './ProjectBoqPanel';
+import { SetReminder } from '../../reminder/SetReminder';
 import { BoqItemForm } from './BoqItemForm';
 import type { Project } from '../types';
 
@@ -80,6 +81,7 @@ export function BoqListPanel({ project, navigation, onChanged }: Props) {
         </View>
       ) : null}
       <DataTable columns={cols} rows={boqs ?? []} keyOf={(b) => b.id} testID="boq-list" cardTestID="boq-list-cards" rowTestID={(b) => `boq-list-row-${b.number}`} empty="No BOQs yet." />
+      {opened ? <SetReminder key={`rem-${opened.id}`} module="boq" recordId={opened.id} recordLabel={`${opened.number} ${opened.name}`} onOpenAll={() => navigation.navigate('Reminders')} testID="boq-reminder" /> : null}
       {tenderOpen ? <ProjectBoqPanel project={project} navigation={navigation} onChanged={() => { void load(); onChanged(); }} /> : null}
       {opened && !tenderOpen ? <BoqDetail key={opened.id} project={project} boqId={opened.id} onChanged={() => { void load(); onChanged(); }} /> : null}
       {!opened ? <Text style={styles.muted}>Open a BOQ to see and edit its items.</Text> : null}

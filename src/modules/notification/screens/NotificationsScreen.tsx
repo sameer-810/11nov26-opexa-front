@@ -51,6 +51,7 @@ export function NotificationsScreen({ navigation }: Props) {
       right={items?.some((i) => !i.read) ? <Button title="Mark all read" variant="ghost" onPress={readAll} testID="read-all" /> : null}
       testID="notifications-screen"
     >
+      <Button title="Reminders" variant="outline" onPress={() => navigation.navigate('Reminders')} testID="open-reminders" />
       <EmailPreference />
       <SoundPreference />
       {error ? <ErrorState message={error} onRetry={load} /> : null}

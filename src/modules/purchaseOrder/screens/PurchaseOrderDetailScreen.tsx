@@ -8,6 +8,7 @@ import { AppScreen } from '../../../shared/ui/AppScreen';
 import { Button } from '../../../shared/ui/Button';
 import { TextField } from '../../../shared/ui/TextField';
 import { StatusChip } from '../../../shared/ui/StatusChip';
+import { SetReminder } from '../../reminder/SetReminder';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { colors, radius, spacing } from '../../../shared/designSystem';
@@ -103,6 +104,7 @@ export function PurchaseOrderDetailScreen({ navigation, route }: Props) {
       right={<StatusChip label={DELIVERY_LABEL[po.deliveryStatus]} tone={tone} testID="po-status" />}
       testID="po-detail-screen"
     >
+      <SetReminder module="purchase_order" recordId={po.id} recordLabel={po.number} onOpenAll={() => navigation.navigate('Reminders')} testID="po-reminder" />
       {message ? <View style={styles.ok} testID="po-message"><Text style={styles.okText}>{message}</Text></View> : null}
       {po.status === 'cancelled' ? <Text style={styles.cancelled}>Cancelled: {po.cancelReason}</Text> : null}
       {po.custodyWarehouseName ? <Text style={styles.muted} testID="po-custody">Custody store for site deliveries: {po.custodyWarehouseName}</Text> : null}

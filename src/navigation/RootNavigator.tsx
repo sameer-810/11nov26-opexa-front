@@ -26,6 +26,7 @@ import { NewRequisitionScreen } from '../modules/requisition/screens/NewRequisit
 import { RequestMaterialsScreen } from '../modules/requisition/screens/RequestMaterialsScreen';
 import { RequisitionDetailScreen } from '../modules/requisition/screens/RequisitionDetailScreen';
 import { NotificationsScreen } from '../modules/notification/screens/NotificationsScreen';
+import { RemindersScreen } from '../modules/reminder/RemindersScreen';
 import { ApprovalsScreen } from '../modules/approval/screens/ApprovalsScreen';
 import { ApprovalSettingsScreen } from '../modules/approval/screens/ApprovalSettingsScreen';
 import { DelegationsScreen } from '../modules/approval/screens/DelegationsScreen';
@@ -187,6 +188,7 @@ export function RootNavigator({ showLanding = Platform.OS === 'web', transparent
         {CHALLAN_VIEWERS.some((p) => can(user, p)) && <Stack.Screen name="Challans" component={ChallansScreen} options={{ title: pageTitle('Delivery challans') }} />}
         <Stack.Screen name="ChallanDetail" component={ChallanDetailScreen} options={{ title: pageTitle('Delivery challan') }} />
         <Stack.Screen name="Notifications" component={NotificationsScreen} options={{ title: pageTitle('Notifications') }} />
+        <Stack.Screen name="Reminders" component={RemindersScreen} options={{ title: pageTitle('Reminders') }} />
         {canSeeApprovals(user) && <Stack.Screen name="Approvals" component={ApprovalsScreen} options={{ title: pageTitle('My approvals') }} />}
         {canSeeApprovals(user) && <Stack.Screen name="Delegations" component={DelegationsScreen} options={{ title: pageTitle('Delegate approvals') }} />}
         {can(user, PERMS.APPROVAL_MANAGE) && <Stack.Screen name="ApprovalSettings" component={ApprovalSettingsScreen} options={{ title: pageTitle('Approval settings') }} />}

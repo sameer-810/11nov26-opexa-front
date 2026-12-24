@@ -10,6 +10,7 @@ import { AppScreen } from '../../../shared/ui/AppScreen';
 import { Button } from '../../../shared/ui/Button';
 import { TextField } from '../../../shared/ui/TextField';
 import { StatusChip } from '../../../shared/ui/StatusChip';
+import { SetReminder } from '../../reminder/SetReminder';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { colors, radius, spacing } from '../../../shared/designSystem';
@@ -83,6 +84,7 @@ export function ChallanDetailScreen({ navigation, route }: Props) {
       right={<StatusChip label={CHALLAN_STATUS[dc.status].label} tone={cancelled ? 'danger' : CHALLAN_STATUS[dc.status].tone} testID="dc-status" />}
       testID="challan-detail-screen"
     >
+      <SetReminder module="delivery_challan" recordId={dc.id} recordLabel={dc.number} onOpenAll={() => navigation.navigate('Reminders')} testID="dc-reminder" />
       {justCreated ? <Text style={styles.ok} testID="dc-created">Challan {dc.number} created. {pending ? 'Stock is added once the store or project manager confirms it.' : 'Stock at site is updated.'}</Text> : null}
       {pending ? (
         <View style={styles.waitBox} testID="dc-awaiting">

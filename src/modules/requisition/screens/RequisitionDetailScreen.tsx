@@ -11,6 +11,7 @@ import { AppScreen } from '../../../shared/ui/AppScreen';
 import { Button } from '../../../shared/ui/Button';
 import { TextField } from '../../../shared/ui/TextField';
 import { StatusChip } from '../../../shared/ui/StatusChip';
+import { SetReminder } from '../../reminder/SetReminder';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { colors, radius, spacing } from '../../../shared/designSystem';
@@ -160,6 +161,7 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
         <Button title="+ Add additional material" variant="outline" onPress={() => navigation.navigate('NewRequisition', { projectId: req.projectId, parentId: req.id })} testID="req-add-more" style={styles.self} />
       ) : null}
       {attachFailed ? <ErrorBanner message="The request was saved, but some attachments could not be uploaded." testID="req-attach-failed" /> : null}
+      {req.status !== 'draft' ? <SetReminder module="requisition" recordId={req.id} recordLabel={req.number} onOpenAll={() => navigation.navigate('Reminders')} testID="req-reminder" /> : null}
       <View style={styles.info} testID="req-info">
         {req.deliveryAddress ? <Text style={styles.note}>Deliver to: {req.deliveryAddress}</Text> : null}
         {req.neededBy ? <Text style={styles.note}>Required by: {formatDate(req.neededBy)}</Text> : null}

@@ -25,6 +25,7 @@ export function routeForLink(link: string | null | undefined, user: User | null)
   if (l.startsWith('/app/store') && (can(user, PERMS.STORE_MANAGE) || can(user, PERMS.PURCHASE_MANAGE) || can(user, PERMS.PROJECT_MANAGE))) return { name: 'Store', params: undefined };
   if (/^\/app\/approvals(\/[a-f0-9]{24})?$/.test(l) && canSeeApprovals(user)) return { name: 'Approvals', params: undefined };
   if (l === '/app/subcontract') return { name: 'Subcontract', params: undefined };
+  if (l === '/app/reminders') return { name: 'Reminders', params: undefined };
   if (l === '/app/commitments') return { name: 'Commitments', params: undefined };
   if (l === '/app/procurement' && can(user, PERMS.PURCHASE_MANAGE)) return { name: 'Procurement', params: undefined };
   if ((m = l.match(/^\/app\/service\/([a-f0-9]{24})$/))) return { name: 'TicketDetail', params: { id: m[1] } };

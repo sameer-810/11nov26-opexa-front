@@ -21,9 +21,9 @@ test('sidebar shows each role only what it can use', () => {
   expect(menu('supervisor')).not.toContain('Service & AMC');
   expect(menu('store_incharge')).toEqual(expect.arrayContaining(['Store', 'Material requests', 'BOQ']));
   expect(menu('store_incharge')).not.toContain('Service & AMC');
-  expect(menu('hr')).toEqual(['Dashboard', 'Projects', 'Approvals', 'My service jobs', 'Vouchers', 'HR & Payroll', 'Team', 'Unit management']); // P6-P7: HR approves corrections; attendance and payroll in the menu
+  expect(menu('hr')).toEqual(['Dashboard', 'Projects', 'Reminders', 'Approvals', 'My service jobs', 'Vouchers', 'HR & Payroll', 'Team', 'Unit management']); // P6-P7: HR approves corrections; attendance and payroll in the menu
   // Unit management is open to everyone; Settings only to settings.manage.
   // A contractor claims expenses from Finance > My expenses (no Vouchers entry).
-  expect(menu('contractor')).toEqual(['Dashboard', 'Projects', 'Finance', 'Unit management']);
+  expect(menu('contractor')).toEqual(['Dashboard', 'Projects', 'Reminders', 'Finance', 'Unit management']);
   expect(menu('hr')).not.toContain('Settings');
 });
