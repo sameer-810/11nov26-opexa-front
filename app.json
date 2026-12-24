@@ -40,7 +40,11 @@
       [
         "expo-notifications",
         {
-          "color": "#0B5FFF"
+          "color": "#0B5FFF",
+          "sounds": [
+            "./public/sounds/notification-short.wav",
+            "./public/sounds/reminder-alert.wav"
+          ]
         }
       ],
       [

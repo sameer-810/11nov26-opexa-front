@@ -5,6 +5,7 @@ import Constants from 'expo-constants';
 import { api } from '../api/apiClient';
 import { kvStore } from '../offline/kvStore';
 import { BRAND } from '../brand';
+import { SOUNDS } from '../sound/alertSounds';
 
 const KEY = 'opexa.pushToken';
 const isPhone = Platform.OS === 'ios' || Platform.OS === 'android';
@@ -23,6 +24,11 @@ export async function registerForPush(): Promise<string | null> {
   try {
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync('default', { name: BRAND.name, importance: Notifications.AndroidImportance.HIGH });
+      // One channel per alert sound (Android fixes a channel's sound when it is created). The person can still
+      // silence or change either one in the phone's own settings.
+      for (const s of Object.values(SOUNDS)) {
+        await Notifications.setNotificationChannelAsync(s.channelId, { name: s.channelName, importance: Notifications.AndroidImportance.HIGH, sound: s.file });
+      }
     }
     let { status } = await Notifications.getPermissionsAsync();
     if (status !== 'granted') status = (await Notifications.requestPermissionsAsync()).status;
@@ -33,7 +39,7 @@ export async function registerForPush(): Promise<string | null> {
       return null;
     }
     const token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
-    await api('/notifications/push-token', { method: 'POST', body: { token, platform: Platform.OS } });
+    await api('/notifications/push-token', { method: 'POST', body: { token, platform: Platform.OS, sounds: true } });
     await kvStore.set(KEY, token);
     return token;
   } catch (e) {

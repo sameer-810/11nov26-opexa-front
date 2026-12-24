@@ -4,7 +4,7 @@ import { api, ApiError } from '../../../shared/api/apiClient';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { colors, spacing } from '../../../shared/designSystem';
 import type { User } from '../../auth/types';
-import { playNotificationSound } from './NotificationAlert';
+import { playSound, type PlayResult, type SoundName } from '../../../shared/sound/alertSounds';
 
 // The person's own switch for approval e-mails (Q1). Phone and in-app notifications are not affected.
 export function EmailPreference() {
@@ -36,13 +36,21 @@ export function SoundPreference() {
     setBusy(true);
     try { setCurrentUser(await api<User>('/auth/me/preferences', { method: 'PATCH', body: { notificationSound: value } })); } finally { setBusy(false); }
   };
-  const testSound = async () => setTestResult(await playNotificationSound() ? 'Sound played.' : 'Browser blocked sound. Click Test sound again after allowing audio.');
+  // Says what really happened: a browser can refuse sound, and a phone plays it with the notification itself.
+  const RESULT: Record<PlayResult, string> = {
+    played: 'Sound played.',
+    busy: 'An alert sound is already playing.',
+    blocked: 'The browser blocked the sound. Allow sound for this site, then try again.',
+    unsupported: 'On a phone the sound comes with the notification itself.',
+  };
+  const testSound = async (name: SoundName) => setTestResult(RESULT[await playSound(name)]);
   return (
     <View style={styles.row}>
       <Switch value={user.notificationSound !== false} onValueChange={toggle} disabled={busy} testID="sound-pref" accessibilityLabel="Play a sound for new alerts" />
       <Text style={styles.text}>Play a sound for new alerts</Text>
-      <Text onPress={() => void testSound()} style={styles.test} accessibilityRole="button" testID="sound-test">Test sound</Text>
-      {testResult ? <Text style={styles.text}>{testResult}</Text> : null}
+      <Text onPress={() => void testSound('notification-short')} style={styles.test} accessibilityRole="button" testID="sound-test">Test sound</Text>
+      <Text onPress={() => void testSound('reminder-alert')} style={styles.test} accessibilityRole="button" testID="sound-test-reminder">Test reminder sound</Text>
+      {testResult ? <Text style={styles.text} testID="sound-test-result">{testResult}</Text> : null}
     </View>
   );
 }
