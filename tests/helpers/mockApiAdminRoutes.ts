@@ -23,6 +23,7 @@ export function adminRoutes(st: AdminState, path: string, method: string, body: 
       return { ...p, boqItemCount: items.length, boqValue: items.reduce((s, i) => s + i.amount, 0) };
     };
     if (path === '/projects' && method === 'GET') return ok(projects.filter(visible).map(withTotals));
+    if (path === '/projects/assignable-users') return ok([...users.values()].filter((u) => u.isActive).map((u) => ({ id: u.id, name: u.name, email: u.email, role: u.role })));
     if (path === '/projects' && method === 'POST') {
       if (!manage) return fail(403, 'FORBIDDEN', 'You do not have access to this');
       const p: MockProject = {
@@ -59,9 +60,15 @@ export function adminRoutes(st: AdminState, path: string, method: string, body: 
     const target = m ? byId(m[1]) : undefined;
     if (!target) return fail(404, 'NOT_FOUND', 'User not found');
     if (m?.[2]) {
-      target.password = body.password;
+      target.password = body.password ?? 'GENR2345ab';
       target.mustChangePassword = true;
-      return ok(dto(target));
+      return ok({ ...(dto(target) as object), ...(body.password ? {} : { temporaryPassword: target.password }) });
+    }
+    if (method === 'DELETE') {
+      if (me?.role !== 'owner') return fail(403, 'OWNER_ONLY', 'Only the owner can delete a user');
+      users.delete(target.email);
+      projects.forEach((p) => { p.memberIds = p.memberIds.filter((x) => x !== target.id); });
+      return ok({ deleted: true, id: target.id, replacementUserId: body.replacementUserId ?? null });
     }
     if (method === 'GET') return ok(dto(target));
     if (method === 'PATCH') {

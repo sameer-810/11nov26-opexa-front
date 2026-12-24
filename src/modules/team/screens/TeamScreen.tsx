@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -15,6 +15,7 @@ import { useAuth } from '../../../shared/store/useAuthStore';
 import { can, PERMS } from '../../../shared/permissions';
 import { teamApi } from '../api/teamApi';
 import { ROLE_LABEL, type TeamMember } from '../types';
+import { UserActions } from '../components/UserActions';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Team'>;
 
@@ -43,6 +44,12 @@ export function TeamScreen({ navigation }: Props) {
     }
   }, []);
 
+  // Edit, reset password and (owner only) delete, on every row.
+  const columns = useMemo<Column<TeamMember>[]>(
+    () => (manage ? [...COLS, { key: 'actions', label: 'Actions', width: 140, noExport: true, render: (m) => <UserActions target={m} onEdit={() => navigation.navigate('MemberDetail', { id: m.id })} onDeleted={load} /> }] : COLS),
+    [manage, navigation, load],
+  );
+
   // Reload whenever the screen is shown (e.g. after adding or editing someone).
   useFocusEffect(
     useCallback(() => {
@@ -63,7 +70,7 @@ export function TeamScreen({ navigation }: Props) {
       {members && members.length <= 1 ? (
         <EmptyState title="Only you so far" body="Add your purchaser, engineers and supervisors so they can use the app." />
       ) : null}
-      {members?.length ? <DataTable exportName="Employees" columns={COLS} rows={members} keyOf={(m) => m.id} testID="team" serial search={q} rowTestID={(m) => `member-${m.email}`} onRowPress={manage ? (m) => navigation.navigate('MemberDetail', { id: m.id }) : undefined}
+      {members?.length ? <DataTable exportName="Employees" columns={columns} rows={members} keyOf={(m) => m.id} testID="team" serial search={q} rowTestID={(m) => `member-${m.email}`} onRowPress={manage ? (m) => navigation.navigate('MemberDetail', { id: m.id }) : undefined}
         toolbar={<View><TextField label="Search" value={q} onChangeText={setQ} placeholder="Name, email, designation, role" testID="team-search" /></View>} /> : null}
     </AppScreen>
   );

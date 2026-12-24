@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { ApiError } from '../../../shared/api/apiClient';
@@ -8,7 +8,10 @@ import { Button } from '../../../shared/ui/Button';
 import { TextField } from '../../../shared/ui/TextField';
 import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { ErrorBanner } from '../../../shared/ui/Banner';
-import { spacing } from '../../../shared/designSystem';
+import { colors, spacing } from '../../../shared/designSystem';
+import type { Role } from '../../auth/types';
+import { PermissionEditor } from '../components/PermissionEditor';
+import { useTeamMeta } from '../hooks/useTeamMeta';
 import { teamApi } from '../api/teamApi';
 import { ROLE_HINT, ROLE_LABEL, type NewMemberInput } from '../types';
 import { generateTempPassword, validateNewMember, type MemberErrors } from '../team.validation';
@@ -18,6 +21,9 @@ const ROLES = ['project_manager', 'engineer', 'supervisor', 'purchaser', 'store_
 
 export function AddMemberScreen({ navigation }: Props) {
   const [form, setForm] = useState<NewMemberInput>({ name: '', email: '', phone: '', role: '', password: generateTempPassword() });
+  const { meta } = useTeamMeta();
+  // null = untouched: the account gets the role's own defaults.
+  const [perms, setPerms] = useState<string[] | null>(null);
   const [errors, setErrors] = useState<MemberErrors>({});
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -40,7 +46,7 @@ export function AddMemberScreen({ navigation }: Props) {
     setBusy(true);
     try {
       const { subcontractorId, ...rest } = form;
-      const member = await teamApi.create({ ...rest, email: form.email.trim(), ...(form.role === 'contractor' && subcontractorId ? { subcontractorId } : {}) });
+      const member = await teamApi.create({ ...rest, email: form.email.trim(), ...(perms ? { permissions: perms } : {}), ...(form.role === 'contractor' && subcontractorId ? { subcontractorId } : {}) });
       navigation.replace('MemberDetail', { id: member.id, tempPassword: form.password });
     } catch (e) {
       if (e instanceof ApiError) {
@@ -66,13 +72,22 @@ export function AddMemberScreen({ navigation }: Props) {
           label="Role"
           testID="member-role"
           value={form.role}
-          onChange={set('role')}
+          onChange={(r) => { set('role')(r); setPerms(null); }}
           error={errors.role}
           options={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r], hint: ROLE_HINT[r] }))}
         />
         {form.role === 'contractor' ? (
           <ChoiceChips label="Subcontractor" testID="member-subcontractor" value={form.subcontractorId ?? ''} onChange={set('subcontractorId')} error={errors.subcontractorId} options={subcontractors.map((s) => ({ value: s.id, label: s.name }))} />
         ) : null}
+      </View>
+      {form.role && meta ? (
+        <View style={styles.access}>
+          <Text style={styles.section}>Access</Text>
+          <Text style={styles.muted}>These are the defaults for this role. Switch any of them on or off for this person.</Text>
+          <PermissionEditor catalog={meta.permissions} value={perms ?? meta.roleDefaults[form.role as Role] ?? []} onChange={setPerms} />
+        </View>
+      ) : null}
+      <View style={styles.form}>
         <TextField label="Temporary password" testID="member-password" value={form.password} onChangeText={set('password')} error={errors.password} autoCapitalize="characters" />
         <Button title="Generate a new password" variant="ghost" onPress={() => set('password')(generateTempPassword())} testID="member-generate" />
         <Button title="Add member" onPress={submit} loading={busy} testID="member-submit" />
@@ -81,4 +96,9 @@ export function AddMemberScreen({ navigation }: Props) {
   );
 }
 
-const styles = StyleSheet.create({ form: { gap: spacing.md, maxWidth: 560 } });
+const styles = StyleSheet.create({
+  form: { gap: spacing.md, maxWidth: 560 },
+  access: { gap: spacing.sm },
+  section: { fontSize: 18, fontWeight: '700', color: colors.text },
+  muted: { fontSize: 14, color: colors.textMuted },
+});

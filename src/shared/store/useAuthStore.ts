@@ -22,6 +22,8 @@ type AuthState = {
   signIn: (input: SignInInput) => Promise<void>;
   signOut: () => Promise<void>;
   setCurrentUser: (user: User) => void;
+  // After a password change the server signs every device out and hands this one a new session.
+  setSession: (tokens: { accessToken: string; refreshToken: string }, user: User) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -116,10 +118,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [status, userId]);
 
   const setCurrentUser = useCallback((u: User) => setUser(u), []);
+  const setSession = useCallback(async (tokens: { accessToken: string; refreshToken: string }, u: User) => {
+    accessToken.current = tokens.accessToken;
+    await kvStore.set(REFRESH_KEY, tokens.refreshToken);
+    setUser(u);
+    await localStore.set(ME_KEY, { user: u, organization });
+  }, [organization]);
 
   const value = useMemo(
-    () => ({ status, isSignedIn: status === 'signedIn', user, organization, signIn, signOut, setCurrentUser }),
-    [status, user, organization, signIn, signOut, setCurrentUser],
+    () => ({ status, isSignedIn: status === 'signedIn', user, organization, signIn, signOut, setCurrentUser, setSession }),
+    [status, user, organization, signIn, signOut, setCurrentUser, setSession],
   );
   return createElement(AuthContext.Provider, { value }, children);
 }

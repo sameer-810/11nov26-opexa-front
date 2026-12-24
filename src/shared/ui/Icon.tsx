@@ -48,6 +48,8 @@ const PATHS = {
   flag: 'M5 21V4 M5 4h11l-2 4 2 4H5',
   activity: 'M3 12h4l3-8 4 16 3-8h4',
   key: 'M15 9a4 4 0 1 0-3.5 4L8 16.5V19H5.5v2H3v-3l6.6-6.6 M16 8h.01',
+  edit: 'M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4',
+  trash: 'M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v6 M14 11v6',
 } as const;
 
 export type IconName = keyof typeof PATHS;

@@ -149,9 +149,11 @@ export function installMockApi() {
     if (!me) return fail(401, 'UNAUTHENTICATED', 'Please sign in');
     if (path === '/auth/change-password') {
       if (body.currentPassword !== me.password) return fail(400, 'WRONG_PASSWORD', 'Current password is incorrect', [{ field: 'currentPassword', message: 'Incorrect password' }]);
+      if (body.newPassword === me.password) return fail(400, 'SAME_PASSWORD', 'Choose a different password', [{ field: 'newPassword', message: 'Must differ from the current one' }]);
       me.password = body.newPassword;
       me.mustChangePassword = false;
-      return ok(dto(me));
+      const fresh = session(me.email);
+      return ok({ ...dto(me), accessToken: fresh.accessToken, refreshToken: fresh.refreshToken });
     }
     if (path === '/notifications' || path.startsWith('/notifications?')) return ok({ items: [], unread: 0 });
     // Project workspace dashboard: enough for the overview page to draw; tests of the figures mock the API directly.

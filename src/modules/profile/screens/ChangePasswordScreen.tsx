@@ -16,7 +16,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'ChangePassword' | 'SetP
 type Form = { currentPassword: string; newPassword: string; confirm: string };
 
 export function ChangePasswordScreen({ navigation }: Props) {
-  const { user, setCurrentUser, signOut } = useAuth();
+  const { user, setCurrentUser, setSession, signOut } = useAuth();
   const forced = Boolean(user?.mustChangePassword);
   const [form, setForm] = useState<Form>({ currentPassword: '', newPassword: '', confirm: '' });
   const [errors, setErrors] = useState<Partial<Form>>({});
@@ -40,10 +40,12 @@ export function ChangePasswordScreen({ navigation }: Props) {
     if (Object.keys(e).length) return;
     setBusy(true);
     try {
-      const updated = await authApi.changePassword({ currentPassword: form.currentPassword, newPassword: form.newPassword });
+      const { accessToken, refreshToken, ...updated } = await authApi.changePassword({ currentPassword: form.currentPassword, newPassword: form.newPassword });
       setDone(true);
       setForm({ currentPassword: '', newPassword: '', confirm: '' });
-      setCurrentUser(updated);
+      // The old session (and the temporary password) stopped working with this change; carry on with the new one.
+      if (accessToken && refreshToken) await setSession({ accessToken, refreshToken }, updated);
+      else setCurrentUser(updated);
     } catch (err) {
       if (err instanceof ApiError) {
         const fe: Partial<Form> = {};

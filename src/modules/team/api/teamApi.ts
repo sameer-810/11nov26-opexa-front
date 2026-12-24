@@ -1,6 +1,6 @@
 import { api, apiBlob } from '../../../shared/api/apiClient';
 import { attachmentForm, type PickedFile } from '../../requisition/api/requisitionApi';
-import type { AssignmentInput, AssignmentOptions, Assignments, EmployeeDoc, MemberUpdate, NewMemberInput, TeamMember, TeamMeta } from '../types';
+import type { AssignmentInput, AssignmentOptions, Assignments, DeletedUser, EmployeeDoc, MemberUpdate, NewMemberInput, TeamMember, TeamMeta } from '../types';
 
 export const teamApi = {
   meta: () => api<TeamMeta>('/users/meta'),
@@ -8,7 +8,10 @@ export const teamApi = {
   get: (id: string) => api<TeamMember>(`/users/${id}`),
   create: (body: NewMemberInput) => api<TeamMember>('/users', { method: 'POST', body }),
   update: (id: string, body: MemberUpdate) => api<TeamMember>(`/users/${id}`, { method: 'PATCH', body }),
-  resetPassword: (id: string, password: string) => api<TeamMember>(`/users/${id}/reset-password`, { method: 'POST', body: { password } }),
+  // No password = the server makes the temporary one and returns it once (temporaryPassword).
+  resetPassword: (id: string, password?: string) => api<TeamMember & { temporaryPassword?: string }>(`/users/${id}/reset-password`, { method: 'POST', body: password ? { password } : {} }),
+  // Owner only, permanent. The replacement (optional) takes over what the person was responsible for.
+  remove: (id: string, replacementUserId?: string | null) => api<DeletedUser>(`/users/${id}`, { method: 'DELETE', body: { replacementUserId: replacementUserId || null } }),
   assignmentOptions: () => api<AssignmentOptions>('/users/assignment-options'),
   assignments: (id: string) => api<Assignments>(`/users/${id}/assignments`),
   documents: (id: string) => api<EmployeeDoc[]>(`/users/${id}/documents`),

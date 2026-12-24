@@ -7,5 +7,5 @@ export const authApi = {
   signOut: (refreshToken: string) => api<{ signedOut: boolean }>('/auth/signout', { method: 'POST', body: { refreshToken }, auth: false }),
   me: () => api<{ user: User; organization: Organization }>('/auth/me'),
   changePassword: (body: { currentPassword: string; newPassword: string }) =>
-    api<User>('/auth/change-password', { method: 'POST', body }),
+    api<User & { accessToken?: string; refreshToken?: string }>('/auth/change-password', { method: 'POST', body }),
 };
