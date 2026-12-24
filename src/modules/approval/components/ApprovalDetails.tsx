@@ -25,6 +25,7 @@ export function ApprovalDetails({ d, onOpenLp }: { d: ApprovalDetail['details'];
     const v = d as unknown as Variation & { projectCode?: string; projectName?: string };
     return (
       <View style={styles.gap} testID="approval-variation">
+        {(v.revision ?? 1) > 1 ? <Text style={styles.text} testID="approval-variation-revision">Revision {v.revision}: changed after it was first sent. You are deciding this latest revision; earlier requests are superseded.</Text> : null}
         <Text style={styles.text}>{v.projectCode} {v.projectName} · S.No {v.serialNo} {v.description}: +{formatNumber(v.extraQty)} {v.unit} over the approved {formatNumber(v.boqQty)}{v.approvedBefore ? ` (approved extra so far ${formatNumber(v.approvedBefore)})` : ''}</Text>
         <Text style={styles.text}>Why: {v.reason}{v.requisition ? ` · raised by material request ${v.requisition.number}` : ''} · by {v.requestedBy?.name ?? '—'}</Text>
         <Text style={styles.text}>The approved BOQ quantity stays as it is; once approved this extra may be requested, bought and billed.</Text>

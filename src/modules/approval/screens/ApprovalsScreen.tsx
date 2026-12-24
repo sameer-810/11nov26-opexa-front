@@ -92,7 +92,7 @@ export function ApprovalsScreen({ navigation, route }: Props) {
     const lines = d?.id === id && action === 'approve' ? decisionsFor(d.details?.lines ?? [], drafts) : [];
     if (typeof lines === 'string') return setProblem(lines);
     setActing(`${id}:${action}`); setProblem('');
-    try { await approvalApi.act(id, action, comment.trim() || undefined, lines.length ? lines : undefined); setOpen(null); await load(); } catch (e) { setProblem(message(e, 'Try again')); } finally { setActing(''); }
+    try { await approvalApi.act(id, action, comment.trim() || undefined, lines.length ? lines : undefined, d?.id === id && d.details?.kind === 'boq_variation' ? d.details.revision : undefined); setOpen(null); await load(); } catch (e) { setProblem(message(e, 'Try again')); if (e instanceof ApiError && e.code === 'STALE_REVISION') { setOpen(null); await load(); } } finally { setActing(''); }
   };
   const set = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
 

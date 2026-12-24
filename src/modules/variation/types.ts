@@ -6,11 +6,13 @@ export type Variation = {
   extraQty: number; boqQty: number; approvedBefore: number; rate?: number; amount?: number; // amounts only for Owner/MD and commercial PMs
   reason: string; status: VariationStatus; requisition: { id: string; number: string } | null;
   requestedBy: Person; approvedBy: Person; approvedAt: string | null; decisionNote: string; createdAt: string; approver?: Person;
-  history: { action: string; by: Person; at: string; from: string; to: string; note: string }[];
+  history: { action: string; by: Person; at: string; from: string; to: string; note: string; revision?: number }[];
+  revision?: number; reapprovalRequired?: boolean; approvalRequestId?: string | null; // a change during or after approval makes a new revision
   attachments?: { id: string; name: string; contentType: string; size: number; uploadedAt: string }[];
   name?: string; type?: 'additional' | 'reduced' | 'changed'; boqNumber?: string; originalQty?: number; additionalQty?: number; reducedQty?: number; revisedQty?: number;
   changedQty?: number | null; originalRate?: number; revisedRate?: number | null; changeKind?: string | null; changeNote?: string; engineerRemarks?: string; submittedAt?: string;
 };
+export type VariationRevision = { extraQty?: number; reason?: string; engineerRemarks?: string };
 export type VariationType = 'additional' | 'reduced' | 'changed';
 export type VariationInput = { workOrderItemId: string; extraQty?: number; reason: string; type?: VariationType; name?: string; engineerRemarks?: string; changedQty?: number; revisedRate?: number; changeKind?: string; changeNote?: string };
 
@@ -19,3 +21,8 @@ export const VARIATION_STATUS: Record<VariationStatus, { label: string; tone: 'w
   pending_approval: { label: 'Waiting for approval', tone: 'warning' }, sent_back: { label: 'Sent back', tone: 'warning' },
   approved: { label: 'Approved', tone: 'success' }, rejected: { label: 'Rejected', tone: 'danger' }, cancelled: { label: 'Cancelled', tone: 'neutral' },
 };
+
+// BOQ sheet wording: Draft, Approving, Approved, and a changed variation that waits for approval again.
+export const variationChip = (v: Pick<Variation, 'status' | 'reapprovalRequired'>): { label: string; tone: 'warning' | 'success' | 'danger' | 'neutral' } =>
+  v.reapprovalRequired ? { label: 'Updated – Reapproval Required', tone: 'warning' }
+    : v.status === 'pending_approval' ? { label: 'Approving', tone: 'warning' } : VARIATION_STATUS[v.status];

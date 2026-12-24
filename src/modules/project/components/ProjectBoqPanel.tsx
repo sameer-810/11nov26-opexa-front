@@ -24,6 +24,7 @@ import { BoqColumnsSheet } from './BoqColumnsSheet';
 import { BoqLineHistory } from './BoqLineHistory';
 import { BoqAdditionalWorkPanel } from './BoqAdditionalWorkPanel';
 import { BoqRevisionsPanel } from './BoqRevisionsPanel';
+import { BoqVariationPanel } from './BoqVariationPanel';
 import { isDraftRow, useBoqSheetEdit, type SheetMode } from './useBoqSheetEdit';
 import { BOQ_FORMAT_LABEL, DEFAULT_BOQ_COLUMNS, type BoqItem, type BoqView, type BoqViewLine, type Project } from '../types';
 
@@ -264,6 +265,7 @@ export function ProjectBoqPanel({ project, navigation, onChanged }: Props) {
           <BoqTable columns={columns} lines={view?.lines ?? items} onPressItem={formLayout && openBoq ? (i) => setEditing(i) : undefined} />
         </>
       )}
+      <BoqVariationPanel projectId={id} onChanged={() => { void load(); onChanged(); }} onReview={() => navigation.navigate('Approvals')} onOpenAll={() => navigation.navigate('ProjectVariations', { id })} />
       {boqStatus === 'approved' ? <BoqAdditionalWorkPanel projectId={id} canAdd={editBoq} showRate={money} onChanged={() => { void load(); onChanged(); }} /> : null}
       <BoqRevisionsPanel revisions={revisions} />
     </View>

@@ -27,7 +27,7 @@ export type ApprovalDetail = PendingApproval & {
   details: null | {
     kind: 'requisition' | 'supplier_selection' | 'po_revision' | 'expense' | 'over_receipt' | 'supplier_payment' | 'early_billing' | 'credit_note' | 'local_purchase' | 'closure_exception' | 'boq_variation' | 'attendance_correction' | 'boq_revision' | 'additional_work';
     // Tender BOQ revision / additional work: each line as approved and as asked for (rate only for those who may see it).
-    revisionNo?: number; clientApprovalRef?: string; boqChanges?: { action: string; before: BoqChangeSide | null; after: BoqChangeSide | null }[];
+    revisionNo?: number; revision?: number; clientApprovalRef?: string; boqChanges?: { action: string; before: BoqChangeSide | null; after: BoqChangeSide | null }[];
     // Attendance correction (P6): the times asked for against what was recorded.
     user?: { id: string; name?: string }; original?: { checkIn: string; checkOut: string | null } | null; proposed?: { checkIn: string; checkOut: string; place: string | null };
     expenseId?: string; number?: string | null; amount?: number; category?: string; date?: string; billNo?: string;
@@ -74,8 +74,9 @@ export const approvalApi = {
   // Workflow Phase C: hand the current level to another approver of the project.
   forwardOptions: (id: string) => api<{ id: string; name: string; label: string }[]>(`/approvals/${id}/forward-options`),
   forward: (id: string, toUserId: string, comment: string) => api<ApprovalDetail>(`/approvals/${id}/forward`, { method: 'POST', body: { toUserId, comment } }),
-  act: (id: string, action: ApprovalAction, comment?: string, approvedLines?: LineDecision[]) =>
-    api<ApprovalDetail>(`/approvals/${id}/action`, { method: 'POST', body: { action, comment, approvedLines } }),
+  // revision: the variation revision on screen; the server refuses the decision when a newer one exists.
+  act: (id: string, action: ApprovalAction, comment?: string, approvedLines?: LineDecision[], revision?: number) =>
+    api<ApprovalDetail>(`/approvals/${id}/action`, { method: 'POST', body: { action, comment, approvedLines, revision } }),
   workflows: () => api<Workflow[]>('/approvals/workflows'),
   saveWorkflow: (body: WorkflowInput, id?: string) => api<Workflow>(id ? `/approvals/workflows/${id}` : '/approvals/workflows', { method: id ? 'PUT' : 'POST', body }),
   restoreDefault: () => api<Workflow[]>('/approvals/workflows/restore-default', { method: 'POST' }),
