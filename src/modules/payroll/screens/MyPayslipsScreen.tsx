@@ -8,6 +8,7 @@ import { Button } from '../../../shared/ui/Button';
 import { openPrint } from '../../invoice/invoiceApi';
 import { formatMoney } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
+import { HubTabs } from '../../../shared/ui/HubTabs';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { colors, radius, spacing } from '../../../shared/designSystem';
@@ -31,6 +32,7 @@ export function MyPayslipsScreen({ navigation }: Props) {
   const row = (label: string, value: number, minus = false) => (value ? <View style={styles.line}><Text style={styles.text}>{label}</Text><Text style={styles.text}>{minus ? '− ' : ''}{formatMoney(value)}</Text></View> : null);
   return (
     <AppScreen title="My payslips" onBack={() => navigation.navigate('Dashboard')} testID="payslips-screen">
+      <HubTabs hub="hr" />
       {error ? <ErrorState message={error} onRetry={load} /> : null}
       {!data && !error ? <ActivityIndicator /> : null}
       {data && data.advanceOutstanding ? <Text style={styles.muted} testID="payslip-advance">Advance still to recover: {formatMoney(data.advanceOutstanding)}</Text> : null}

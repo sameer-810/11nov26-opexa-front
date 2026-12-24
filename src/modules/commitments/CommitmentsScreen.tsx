@@ -7,6 +7,7 @@ import { saveBlob } from '../../shared/download';
 import { openPrint } from '../invoice/invoiceApi';
 import { formatDate, formatMoney, parseNumber, todayLocal } from '../../shared/format';
 import { AppScreen } from '../../shared/ui/AppScreen';
+import { HubTabs } from '../../shared/ui/HubTabs';
 import { Button } from '../../shared/ui/Button';
 import { ChoiceChips } from '../../shared/ui/ChoiceChips';
 import { ErrorBanner } from '../../shared/ui/Banner';
@@ -44,6 +45,7 @@ export function CommitmentsScreen({ navigation }: Props) {
 
   return (
     <AppScreen title="Retention & guarantees" subtitle="Retention held by clients and bank guarantees, with release and expiry reminders" onBack={() => navigation.navigate('Dashboard')} testID="commitments-screen">
+      <HubTabs hub="finance" />
       <ChoiceChips label="Section" options={[{ value: 'retention', label: 'Retention' }, { value: 'bg', label: 'Bank guarantees' }]} value={tab} onChange={setTab} testID="cm-tab" />
       {problem ? <ErrorBanner message={problem} testID="cm-problem" /> : null}
       {data && tab === 'retention' ? (

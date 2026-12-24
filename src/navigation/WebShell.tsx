@@ -3,7 +3,9 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { notificationApi } from '../modules/notification/api/notificationApi';
 import { ROLE_LABEL } from '../modules/team/types';
 import { colors, glass } from '../shared/designSystem';
+import { can, PERMS } from '../shared/permissions';
 import { useAuth } from '../shared/store/useAuthStore';
+import { setUiMode, useUiMode } from '../shared/uiMode';
 import { lit, Backdrop } from '../shared/ui/Glass';
 import { Icon } from '../shared/ui/Icon';
 import { Sidebar, useProjectTitle } from './Sidebar';
@@ -15,6 +17,7 @@ const initials = (name = '') => name.split(/\s+/).filter(Boolean).slice(0, 2).ma
 // Wide-screen web frame: glass sidebar, top bar (date, notifications, account) and the page.
 export function WebShell({ route, go, projectId, children }: Props) {
   const { user, signOut } = useAuth();
+  const mode = useUiMode(user);
   const [unread, setUnread] = useState(0);
   const [menu, setMenu] = useState(false);
   const project = useProjectTitle(projectId);
@@ -69,6 +72,11 @@ export function WebShell({ route, go, projectId, children }: Props) {
                 <Pressable style={(s) => [styles.menuItem, lit(s) && styles.menuHover]} onPress={() => go('ChangePassword')}>
                   <Icon name="lock" size={16} color={glass.ink} /><Text style={styles.menuText}>Change password</Text>
                 </Pressable>
+                {user && mode !== 'simple' && can(user, PERMS.REQUISITION_CREATE) ? (
+                  <Pressable style={(s) => [styles.menuItem, lit(s) && styles.menuHover]} onPress={() => { setMenu(false); void setUiMode(user.id, 'simple'); go('Dashboard'); }} testID="topbar-simple-mode">
+                    <Icon name="sliders" size={16} color={glass.ink} /><Text style={styles.menuText}>Simple view</Text>
+                  </Pressable>
+                ) : null}
                 <Pressable style={(s) => [styles.menuItem, lit(s) && styles.menuHover]} onPress={() => void signOut()} testID="topbar-signout">
                   <Icon name="logout" size={16} color={glass.pink} /><Text style={[styles.menuText, { color: glass.pink }]}>Sign out</Text>
                 </Pressable>

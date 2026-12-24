@@ -6,6 +6,7 @@ import { api, apiBlob } from '../../shared/api/apiClient';
 import { saveBlob } from '../../shared/download';
 import { formatDate, formatMoney, parseNumber, todayLocal } from '../../shared/format';
 import { AppScreen } from '../../shared/ui/AppScreen';
+import { HubTabs } from '../../shared/ui/HubTabs';
 import { Button } from '../../shared/ui/Button';
 import { ChoiceChips } from '../../shared/ui/ChoiceChips';
 import { ErrorBanner } from '../../shared/ui/Banner';
@@ -42,6 +43,7 @@ export function TallyScreen({ navigation }: Props) {
   const download = (e: Exp) => run(`dl-${e.id}`, async () => { saveBlob(await apiBlob(`/tally/exports/${e.id}/file`), `${BRAND.filePrefix}-tally-${e.kind}-${e.from}-to-${e.to}.xml`); });
   return (
     <AppScreen title="Tally export" subtitle="Vouchers are checked to balance before export; each document goes to Tally once" onBack={() => navigation.navigate('Dashboard')} testID="tally-screen">
+      <HubTabs hub="finance" />
       {problem ? <ErrorBanner message={problem} testID="tally-problem" /> : null}
       <View style={s.form}>
         <ChoiceChips label="Vouchers" options={[{ value: 'sales', label: 'Sales (client invoices)' }, { value: 'purchase', label: 'Purchase (supplier invoices)' }, { value: 'receipt', label: 'Receipts (client)' }, { value: 'notes', label: 'Credit / debit notes' }, { value: 'expense', label: 'Payments (paid expenses)' }, { value: 'supplier_payment', label: 'Payments (supplier payments)' }, { value: 'subcontract_payment', label: 'Payments (subcontractors)' }]} value={kind} onChange={setKind} testID="tally-kind" />

@@ -4,6 +4,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { formatDate, formatMoney } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
+import { HubTabs } from '../../../shared/ui/HubTabs';
 import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { StatusChip } from '../../../shared/ui/StatusChip';
@@ -19,7 +20,8 @@ export function SupplierInvoicesScreen({ navigation }: Props) {
   const fetcher = useCallback(() => procurementApi.invoices({ status }), [status]);
   const { data, error, reload } = useLoad(fetcher);
   return (
-    <AppScreen title="Supplier invoices" subtitle="Each invoice is matched against its PO and accepted goods receipts" onBack={() => navigation.navigate('Procurement')} testID="sinv-screen">
+    <AppScreen title="Supplier invoices" subtitle="Each invoice is matched against its PO and accepted goods receipts" onBack={() => navigation.navigate(navigation.getState().routeNames.includes('Procurement') ? 'Procurement' : 'Dashboard')} testID="sinv-screen">
+      <HubTabs hub="finance" />
       <ChoiceChips label="Status" options={FILTERS} value={status} onChange={setStatus} />
       <Loading error={error} onRetry={reload} loaded={Boolean(data)} />
       {data?.length === 0 ? <EmptyState title="No supplier invoices" body="Open a purchase order and choose 'Book supplier invoice'." /> : null}

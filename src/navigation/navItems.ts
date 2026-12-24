@@ -33,6 +33,8 @@ export const NAV_ITEMS: NavItem[] = [
   { route: 'Store', label: 'Store', icon: 'box', show: (u) => any(u, [PERMS.STORE_MANAGE, PERMS.PURCHASE_MANAGE, PERMS.PROJECT_MANAGE]) },
   { route: 'Subcontract', label: 'Subcontractors', icon: 'hardhat', show: (u) => any(u, [PERMS.PROJECT_MANAGE, PERMS.PURCHASE_MANAGE, PERMS.SUPPLIER_INVOICE_VERIFY, PERMS.RECEIVING_RECORD, PERMS.REPORTS_VIEW]) },
   { route: 'Service', label: 'Service & AMC', icon: 'tool', show: (u) => any(u, SERVICE_USERS), also: ['TicketDetail', 'NewTicket', 'ServiceAssets', 'HandoverAmc', 'Customers'] },
+  // Staff outside the service team still get the complaints assigned to them.
+  { id: 'MyServiceJobs', route: 'Service', label: 'My service jobs', icon: 'tool', show: (u) => can(u, PERMS.ATTENDANCE_SELF) && !any(u, SERVICE_USERS), also: ['TicketDetail'] },
   // Vouchers: General, Project and Local Purchase tabs (my expenses, expenses to pay, the expense report and local
   // purchases all open from it). Finance and HR & Payroll group their pages as tabs (see hubs.ts).
   { route: 'Vouchers', label: 'Vouchers', icon: 'wallet', show: (u) => Boolean(u) && u?.role !== 'contractor', also: ['MyExpenses', 'NewExpense', 'ExpenseForm', 'ExpenseCategories', 'ExpensesToPay', 'ExpenseReport', 'AllLocalPurchases', 'LocalPurchaseDetail'] },
