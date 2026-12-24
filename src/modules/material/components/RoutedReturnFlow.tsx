@@ -6,6 +6,7 @@ import { can, PERMS } from '../../../shared/permissions';
 import { colors, radius, spacing } from '../../../shared/designSystem';
 import { formatDateTime, formatNumber, parseNumber } from '../../../shared/format';
 import { Button } from '../../../shared/ui/Button';
+import { useEnterNav } from '../../../shared/ui/enterNav';
 import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { TextField } from '../../../shared/ui/TextField';
@@ -22,6 +23,8 @@ const ACTIONS = [{ value: 'found', label: 'Arrived later' }, { value: 'shortage'
 // on the server (who may do it, and that it has not been done already).
 export function RoutedReturnFlow({ r, onChange }: Props) {
   const { user } = useAuth();
+  // Enter moves through the quantity boxes, row after row (it only moves the cursor).
+  const nav = useEnterNav();
   const [stores, setStores] = useState<WarehouseChoice[]>([]);
   const [store, setStore] = useState(r.warehouseId ?? '');
   const [qty, setQty] = useState<Record<string, string>>({});
@@ -75,10 +78,10 @@ export function RoutedReturnFlow({ r, onChange }: Props) {
       {r.status === 'routed' ? (sender ? (
         <View style={styles.box} testID="return-dispatch">
           <Text style={styles.h}>Record the dispatch to {r.warehouseName ?? 'the store'}</Text>
-          {r.lines.map((l) => (
+          {r.lines.map((l, i) => (
             <View key={l.id} style={styles.row}>
               <Text style={[styles.text, styles.flex]}>{l.serialNo}. {l.description}: {formatNumber(l.qty)} {l.unit} asked</Text>
-              <TextInput value={qty[l.id] ?? ''} onChangeText={(v) => setQty((q) => ({ ...q, [l.id]: v }))} placeholder={formatNumber(l.qty)} keyboardType="decimal-pad" inputMode="decimal" style={styles.input} accessibilityLabel={`Quantity sent of ${l.description}`} testID={`return-send-${l.serialNo}`} />
+              <TextInput {...nav.cell(i, 0)} value={qty[l.id] ?? ''} onChangeText={(v) => setQty((q) => ({ ...q, [l.id]: v }))} placeholder={formatNumber(l.qty)} keyboardType="decimal-pad" inputMode="decimal" style={styles.input} accessibilityLabel={`Quantity sent of ${l.description}`} testID={`return-send-${l.serialNo}`} />
             </View>
           ))}
           <TextField label="Vehicle no." value={vehicle} onChangeText={setVehicle} placeholder="MH04AB1234" testID="return-vehicle" />
@@ -91,11 +94,11 @@ export function RoutedReturnFlow({ r, onChange }: Props) {
         <View style={styles.box} testID="return-receive">
           <Text style={styles.h}>Confirm what arrived at {r.warehouseName}</Text>
           <Text style={styles.muted}>Second box: how many of those arrived damaged (they wait in the damaged area, not on the shelf).</Text>
-          {r.lines.map((l) => (
+          {r.lines.map((l, i) => (
             <View key={l.id} style={styles.row}>
               <Text style={[styles.text, styles.flex]}>{l.serialNo}. {l.description}: {formatNumber(l.qtyDispatched ?? 0)} {l.unit} sent</Text>
-              <TextInput value={qty[l.id] ?? ''} onChangeText={(v) => setQty((q) => ({ ...q, [l.id]: v }))} placeholder={formatNumber(l.qtyDispatched ?? 0)} keyboardType="decimal-pad" inputMode="decimal" style={styles.input} accessibilityLabel={`Quantity received of ${l.description}`} testID={`return-got-${l.serialNo}`} />
-              <TextInput value={dmg[l.id] ?? ''} onChangeText={(v) => setDmg((q) => ({ ...q, [l.id]: v }))} placeholder="damaged 0" keyboardType="decimal-pad" inputMode="decimal" style={styles.input} accessibilityLabel={`Of which damaged, ${l.description}`} testID={`return-damaged-${l.serialNo}`} />
+              <TextInput {...nav.cell(i, 0)} value={qty[l.id] ?? ''} onChangeText={(v) => setQty((q) => ({ ...q, [l.id]: v }))} placeholder={formatNumber(l.qtyDispatched ?? 0)} keyboardType="decimal-pad" inputMode="decimal" style={styles.input} accessibilityLabel={`Quantity received of ${l.description}`} testID={`return-got-${l.serialNo}`} />
+              <TextInput {...nav.cell(i, 1)} value={dmg[l.id] ?? ''} onChangeText={(v) => setDmg((q) => ({ ...q, [l.id]: v }))} placeholder="damaged 0" keyboardType="decimal-pad" inputMode="decimal" style={styles.input} accessibilityLabel={`Of which damaged, ${l.description}`} testID={`return-damaged-${l.serialNo}`} />
             </View>
           ))}
           <TextField label="Note (optional)" value={note} onChangeText={setNote} testID="return-receive-note" />

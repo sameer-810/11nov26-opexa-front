@@ -6,6 +6,7 @@ import { api, ApiError } from '../../../shared/api/apiClient';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { formatNumber, parseNumber } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
+import { useEnterNav } from '../../../shared/ui/enterNav';
 import { Button } from '../../../shared/ui/Button';
 import { TextField } from '../../../shared/ui/TextField';
 import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
@@ -29,6 +30,8 @@ export function MaterialReceivedScreen({ navigation, route }: Props) {
   const { requisitionId } = route.params;
   const { user } = useAuth();
   const simple = useIsSimple();
+  // Enter moves through the quantity boxes, row after row (it only moves the cursor).
+  const nav = useEnterNav();
   const [details, setDetails] = useState(false);
   const [req, setReq] = useState<Requisition | null>(null);
   const [vendors, setVendors] = useState<Vendor[]>([]);
@@ -192,7 +195,7 @@ export function MaterialReceivedScreen({ navigation, route }: Props) {
   return (
     <AppScreen title="Material received" subtitle={`${req.number} · ${req.projectCode} ${req.projectName}`} onBack={back} testID="material-received-screen">
       {req.deliveryAddress ? <Text style={styles.text}>Delivered to: {req.deliveryAddress}</Text> : null}
-      {lines.map((l) => (
+      {lines.map((l, i) => (
         <View key={l.id} style={styles.card} testID={`mr-recv-line-${l.serialNo}`}>
           <Text style={styles.title}>{l.serialNo}. {l.description}</Text>
           {l.specification ? <Text style={styles.muted}>Spec: {l.specification}</Text> : null}
@@ -202,15 +205,15 @@ export function MaterialReceivedScreen({ navigation, route }: Props) {
           {(l.inTransit ?? 0) > 0 ? <Text style={styles.muted}>{formatNumber(l.inTransit ?? 0)} {l.unit} is on the way on a supplier lot: check it in on the lot.</Text> : null}
           {(l.awaitingConfirmation ?? 0) > 0 ? <Text style={styles.muted} testID={`mr-recv-awaiting-${l.serialNo}`}>{formatNumber(l.awaitingConfirmation ?? 0)} {l.unit} is on a challan waiting for confirmation.</Text> : null}
           <View style={styles.row}>
-            <TextInput value={qty[l.id] ?? ''} onChangeText={(v) => setQty((s) => ({ ...s, [l.id]: v }))} keyboardType="decimal-pad" inputMode="decimal" placeholder="0" editable={receivable(l) > 0}
+            <TextInput {...nav.cell(i, 0)} value={qty[l.id] ?? ''} onChangeText={(v) => setQty((s) => ({ ...s, [l.id]: v }))} keyboardType="decimal-pad" inputMode="decimal" placeholder="0" editable={receivable(l) > 0}
               style={styles.input} testID={`mr-recv-qty-${l.serialNo}`} accessibilityLabel={`Quantity received for ${l.description}`} />
             <Text style={styles.muted}>{l.unit} received now (up to {formatNumber(receivable(l))})</Text>
           </View>
           {receivable(l) > 0 ? (
             <View style={styles.row}>
-              <TextInput value={rejected[l.id]?.qty ?? ''} onChangeText={(v) => setRej(l.id, 'qty', v)} keyboardType="decimal-pad" inputMode="decimal" placeholder="0" style={styles.input} testID={`mr-recv-rej-${l.serialNo}`} accessibilityLabel={`Quantity rejected for ${l.description}`} />
+              <TextInput {...nav.cell(i, 1)} value={rejected[l.id]?.qty ?? ''} onChangeText={(v) => setRej(l.id, 'qty', v)} keyboardType="decimal-pad" inputMode="decimal" placeholder="0" style={styles.input} testID={`mr-recv-rej-${l.serialNo}`} accessibilityLabel={`Quantity rejected for ${l.description}`} />
               <Text style={styles.muted}>{l.unit} rejected (not received, stays pending)</Text>
-              {rejectedQty(l.id) > 0 ? <TextInput value={rejected[l.id]?.reason ?? ''} onChangeText={(v) => setRej(l.id, 'reason', v)} placeholder="Why rejected" maxLength={300} style={[styles.input, styles.reason]} testID={`mr-recv-rej-reason-${l.serialNo}`} accessibilityLabel={`Reason for rejecting ${l.description}`} /> : null}
+              {rejectedQty(l.id) > 0 ? <TextInput {...nav.cell(i, 2)} value={rejected[l.id]?.reason ?? ''} onChangeText={(v) => setRej(l.id, 'reason', v)} placeholder="Why rejected" maxLength={300} style={[styles.input, styles.reason]} testID={`mr-recv-rej-reason-${l.serialNo}`} accessibilityLabel={`Reason for rejecting ${l.description}`} /> : null}
             </View>
           ) : null}
           {lineErrors[l.id] ? <Text style={styles.err}>{lineErrors[l.id]}</Text> : null}

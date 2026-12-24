@@ -1,3 +1,4 @@
+import { TextInput } from 'react-native';
 import { screen, fireEvent } from '@testing-library/react-native';
 import { installMockApi } from './helpers/mockApi';
 import { renderApp } from './helpers/renderApp';
@@ -50,6 +51,13 @@ describe('Phase 5 - Purchase orders and dispatch lots (buyer)', () => {
 
     expect(screen.getByLabelText(/^Quantity to order for 1\. /)).toBe(screen.getByTestId('po-qty-1'));
     expect(screen.getByLabelText(/^Rate in rupees for 1\. /)).toBe(screen.getByTestId('po-rate-1'));
+    // Enter in the quantity box moves the cursor to the rate box of the same line: nothing is changed or sent.
+    const focus = jest.spyOn(TextInput.prototype as unknown as { focus: () => void }, 'focus');
+    await fireEvent(screen.getByTestId('po-qty-1'), 'keyPress', { nativeEvent: { key: 'Enter' } });
+    expect((focus.mock.contexts[focus.mock.contexts.length - 1] as { props: { testID: string } }).props.testID).toBe('po-rate-1');
+    expect(screen.getByTestId('po-qty-1').props.value).toBe('12');
+    expect(api.pos).toHaveLength(0);
+    focus.mockRestore();
     await fireEvent.changeText(screen.getByTestId('po-qty-1'), '6');
     await fireEvent.press(screen.getByTestId('po-submit'));
     await screen.findByTestId('po-detail-screen');

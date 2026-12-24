@@ -9,7 +9,7 @@ import type { SheetEdit, SheetKey } from './BoqSheet';
 // 'direct': a draft BOQ, each cell is saved as it is typed. 'revise': an approved BOQ, changes are collected and sent
 // together as one revision for approval. 'none': read-only (awaiting approval, or no edit rights).
 export type SheetMode = 'direct' | 'revise' | 'none';
-type Options = { projectId: string; mode: SheetMode; money: boolean; split: boolean; lines: BoqViewLine[]; nextSerial: string; patchLine: (id: string, item: Partial<BoqItem>) => void; addLine: (line: BoqViewLine) => void; refresh: () => void; onRevision: (r: Revision) => void };
+type Options = { projectId: string; mode: SheetMode; money: boolean; split: boolean; lines: BoqViewLine[]; nextSerial: string; appendOnEnter?: boolean; patchLine: (id: string, item: Partial<BoqItem>) => void; addLine: (line: BoqViewLine) => void; refresh: () => void; onRevision: (r: Revision) => void };
 type Staged = Record<string, Partial<Record<SheetKey, string>>>;
 
 const NEW = 'new-row-';
@@ -23,7 +23,7 @@ const value = (key: SheetKey, v: string) => (key === 'quantity' || key === 'rate
 
 // Everything the BOQ sheet needs to be edited: which cells take input, where a typed value goes, the rows being added
 // and the revision being prepared.
-export function useBoqSheetEdit({ projectId, mode, money, split, lines, nextSerial, patchLine, addLine, refresh, onRevision }: Options) {
+export function useBoqSheetEdit({ projectId, mode, money, split, lines, nextSerial, appendOnEnter, patchLine, addLine, refresh, onRevision }: Options) {
   const [drafts, setDrafts] = useState<BoqViewLine[]>([]);
   const [staged, setStaged] = useState<Staged>({});
   const [focus, setFocus] = useState<SheetEdit['focus']>(null);
@@ -120,6 +120,6 @@ export function useBoqSheetEdit({ projectId, mode, money, split, lines, nextSeri
     if (key === 'unit' && typed.trim() && units.length && !findUnit(units, typed) && !sameUnit(typed, line.unit ?? '')) return 'Pick a unit from the unit list (Unit management)';
     return '';
   }, [mode, units]);
-  const edit: SheetEdit | undefined = useMemo(() => (mode === 'none' ? undefined : { canEdit, commit: (line, key, typed) => commit(line, key, key === 'unit' ? findUnit(units, typed)?.code ?? typed : typed), check, staged, focus, onSelect: setSelected }), [mode, canEdit, commit, check, staged, focus, units]);
+  const edit: SheetEdit | undefined = useMemo(() => (mode === 'none' ? undefined : { canEdit, commit: (line, key, typed) => commit(line, key, key === 'unit' ? findUnit(units, typed)?.code ?? typed : typed), check, staged, focus, onSelect: setSelected, onPastEnd: appendOnEnter ? addRow : undefined }), [mode, canEdit, commit, check, staged, focus, units, appendOnEnter, addRow]);
   return { edit, drafts, addRow, dropRow, discard, selected, setSelected, changeCount, pendingDrafts, submitRevision };
 }

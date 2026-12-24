@@ -5,6 +5,7 @@ import type { RootStackParamList } from '../../../navigation/types';
 import { ApiError } from '../../../shared/api/apiClient';
 import { formatDate, formatMoney, formatNumber, parseNumber, todayLocal } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
+import { useEnterNav } from '../../../shared/ui/enterNav';
 import { Button } from '../../../shared/ui/Button';
 import { TextField } from '../../../shared/ui/TextField';
 import { StatusChip } from '../../../shared/ui/StatusChip';
@@ -21,6 +22,8 @@ const today = () => todayLocal();
 
 export function PurchaseOrderDetailScreen({ navigation, route }: Props) {
   const { id } = route.params;
+  // Enter moves through the quantity boxes, row after row (it only moves the cursor).
+  const nav = useEnterNav();
   const [po, setPo] = useState<PurchaseOrder | null>(null);
   const [loadError, setLoadError] = useState('');
   const [mode, setMode] = useState<'' | 'dispatch' | 'cancel'>('');
@@ -157,14 +160,14 @@ export function PurchaseOrderDetailScreen({ navigation, route }: Props) {
             <View style={styles.cell}><TextField label="Date (YYYY-MM-DD)" value={date} onChangeText={setDate} testID="d-date" /></View>
             <View style={styles.cell}><TextField label="Vehicle no. (optional)" value={vehicle} onChangeText={setVehicle} autoCapitalize="characters" /></View>
           </View>
-          {pendingLines.map((l) => (
+          {pendingLines.map((l, i) => (
             <View key={l.id} style={styles.dline}>
               <View style={styles.flex}>
                 <Text style={styles.itemTitle}>{l.serialNo}. {l.description}</Text>
                 <Text style={styles.muted}>Pending {formatNumber(l.pending)} {l.unit}</Text>
                 {lineErrors[l.id] ? <Text style={styles.err}>{lineErrors[l.id]}</Text> : null}
               </View>
-              <TextInput value={qtys[l.id] ?? ''} onChangeText={(v) => setQtys((q) => ({ ...q, [l.id]: v }))} keyboardType="decimal-pad" inputMode="decimal" style={styles.input} testID={`d-qty-${l.serialNo}`} />
+              <TextInput {...nav.cell(i, 0)} value={qtys[l.id] ?? ''} onChangeText={(v) => setQtys((q) => ({ ...q, [l.id]: v }))} keyboardType="decimal-pad" inputMode="decimal" style={styles.input} testID={`d-qty-${l.serialNo}`} />
             </View>
           ))}
           {error ? <ErrorBanner message={error} testID="dispatch-error" /> : null}

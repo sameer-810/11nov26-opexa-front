@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { formatNumber } from '../../shared/format';
 import { TextField } from '../../shared/ui/TextField';
+import { useEnterNav } from '../../shared/ui/enterNav';
 import { colors, radius, spacing } from '../../shared/designSystem';
 
 export type PickItem = { id: string; serialNo: string; description: string; unit: string; available?: number };
@@ -32,9 +33,11 @@ export function LineList({ lines, items, onQty, onRemove, errors = {}, testID, r
   lines: Line[]; items: PickItem[]; onQty: (id: string, v: string) => void; onRemove: (id: string) => void; errors?: Record<string, string>; testID: string;
   renderExtra?: (line: Line) => React.ReactNode;
 }) {
+  // Enter moves to the next line's quantity (it only moves the cursor).
+  const nav = useEnterNav();
   return (
     <View style={styles.gap}>
-      {lines.map((l) => {
+      {lines.map((l, n) => {
         const i = items.find((x) => x.id === l.itemId)!;
         return (
           <View key={l.itemId} style={styles.line} testID={`${testID}-line-${i.serialNo}`}>
@@ -43,7 +46,7 @@ export function LineList({ lines, items, onQty, onRemove, errors = {}, testID, r
               <Pressable onPress={() => onRemove(l.itemId)} testID={`${testID}-remove-${i.serialNo}`}><Text style={styles.remove}>Remove</Text></Pressable>
             </View>
             <View style={styles.row}>
-              <TextInput value={l.qty} onChangeText={(v) => onQty(l.itemId, v)} keyboardType="decimal-pad" inputMode="decimal" placeholder="Qty" style={styles.input} testID={`${testID}-qty-${i.serialNo}`} />
+              <TextInput {...nav.cell(n, 0)} value={l.qty} onChangeText={(v) => onQty(l.itemId, v)} keyboardType="decimal-pad" inputMode="decimal" placeholder="Qty" style={styles.input} testID={`${testID}-qty-${i.serialNo}`} />
               <Text style={styles.muted}>{i.unit}{i.available !== undefined ? ` · at site ${formatNumber(i.available)}` : ''}</Text>
             </View>
             {renderExtra ? renderExtra(l) : null}

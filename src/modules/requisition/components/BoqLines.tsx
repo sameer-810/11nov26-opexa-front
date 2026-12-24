@@ -1,6 +1,7 @@
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { formatNumber, parseNumber } from '../../../shared/format';
 import { TextField } from '../../../shared/ui/TextField';
+import { useEnterNav } from '../../../shared/ui/enterNav';
 import { colors, radius, spacing } from '../../../shared/designSystem';
 import type { BalanceRow } from '../types';
 import { MakeRemarkFields, type MakeRemark } from './MakeRemarkFields';
@@ -12,9 +13,11 @@ type Props = { rows: BalanceRow[]; value: Record<string, BoqEntry>; onChange: (i
 // One BOQ item: what has happened to it so far (each figure labelled, with its unit) and, set apart, the one box the
 // engineer fills in: the quantity to request now. Once a quantity is entered, its specification.
 export function BoqLines({ rows, value, onChange }: Props) {
+  // Enter moves through the quantity and specification boxes, row after row (it only moves the cursor).
+  const nav = useEnterNav();
   return (
     <View style={styles.list}>
-      {rows.map((r) => {
+      {rows.map((r, i) => {
         const entry = value[r.workOrderItemId] ?? { qty: '', specification: '' };
         const n = parseNumber(entry.qty) ?? 0;
         const left = Math.max(r.balance, 0);
@@ -51,6 +54,7 @@ export function BoqLines({ rows, value, onChange }: Props) {
                 <Text style={styles.askLabel} nativeID={`ask-${r.workOrderItemId}`}>Quantity to request</Text>
                 <View style={styles.qtyRow}>
                   <TextInput
+                    {...nav.cell(i, 0)}
                     value={entry.qty}
                     onChangeText={(v) => onChange(r.workOrderItemId, { ...entry, qty: v })}
                     keyboardType="decimal-pad"
@@ -70,7 +74,7 @@ export function BoqLines({ rows, value, onChange }: Props) {
             </View>
             {n > 0 ? (
               <>
-                <TextField label="Specification (optional)" value={entry.specification} onChangeText={(v) => onChange(r.workOrderItemId, { ...entry, specification: v })} placeholder="Size, grade…" maxLength={500} testID={`req-spec-${r.serialNo}`} />
+                <TextField {...nav.cell(i, 1)} label="Specification (optional)" value={entry.specification} onChangeText={(v) => onChange(r.workOrderItemId, { ...entry, specification: v })} placeholder="Size, grade…" maxLength={500} testID={`req-spec-${r.serialNo}`} />
                 <MakeRemarkFields make={entry.make} remark={entry.remark} onChange={(v) => onChange(r.workOrderItemId, { ...entry, ...v })} testID={`req-${r.serialNo}`} />
               </>
             ) : null}

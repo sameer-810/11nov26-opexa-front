@@ -7,6 +7,7 @@ import { ApiError } from '../../../shared/api/apiClient';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { formatDateTime, formatMoney, formatNumber, parseNumber } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
+import { useEnterNav } from '../../../shared/ui/enterNav';
 import { Button } from '../../../shared/ui/Button';
 import { TextField } from '../../../shared/ui/TextField';
 import { ErrorBanner } from '../../../shared/ui/Banner';
@@ -28,6 +29,8 @@ type Entry = { counted: string; reason: string };
 export function StockCountScreen({ navigation, route }: Props) {
   const { id } = route.params;
   const { user } = useAuth();
+  // Enter moves through the quantity boxes, row after row (it only moves the cursor).
+  const nav = useEnterNav();
   const [rows, setRows] = useState<MaterialRow[] | null>(null);
   const [counts, setCounts] = useState<StockCount[]>([]);
   const [mayCount, setMayCount] = useState(false);
@@ -100,7 +103,7 @@ export function StockCountScreen({ navigation, route }: Props) {
       {counting && rows ? (
         <View style={styles.gap}>
           <Text style={styles.text}>The numbers start at what the books say. Change only what you counted differently.</Text>
-          {rows.map((r) => {
+          {rows.map((r, i) => {
             const e = entries[r.workOrderItemId];
             const n = parseNumber(e?.counted ?? '');
             const diff = n === null ? 0 : n - book(r);
@@ -109,10 +112,10 @@ export function StockCountScreen({ navigation, route }: Props) {
                 <Text style={styles.title}>{r.serialNo}. {r.description}</Text>
                 <Text style={styles.muted}>Books at site: {formatNumber(book(r))} {r.unit} (in {formatNumber(r.received + r.localPurchased + r.transferredIn)}, returned {formatNumber(r.returned)}, installed {formatNumber(r.installed)})</Text>
                 <View style={styles.row}>
-                  <TextInput value={e?.counted ?? ''} onChangeText={set(r.workOrderItemId, 'counted')} keyboardType="decimal-pad" inputMode="decimal" style={styles.input} testID={`sc-count-${r.serialNo}`} />
+                  <TextInput {...nav.cell(i, 0)} value={e?.counted ?? ''} onChangeText={set(r.workOrderItemId, 'counted')} keyboardType="decimal-pad" inputMode="decimal" style={styles.input} testID={`sc-count-${r.serialNo}`} />
                   <Text style={diff ? styles.bad : styles.muted}>{diff ? `${diff > 0 ? '+' : ''}${formatNumber(diff)} ${r.unit}` : 'matches'}</Text>
                 </View>
-                {diff ? <TextInput value={e?.reason ?? ''} onChangeText={set(r.workOrderItemId, 'reason')} placeholder="Why is it different? e.g. wastage, missing" style={[styles.input, styles.wide]} testID={`sc-reason-${r.serialNo}`} /> : null}
+                {diff ? <TextInput {...nav.cell(i, 1)} value={e?.reason ?? ''} onChangeText={set(r.workOrderItemId, 'reason')} placeholder="Why is it different? e.g. wastage, missing" style={[styles.input, styles.wide]} testID={`sc-reason-${r.serialNo}`} /> : null}
                 {lineErrors[r.workOrderItemId] ? <Text style={styles.err}>{lineErrors[r.workOrderItemId]}</Text> : null}
               </View>
             );

@@ -1,3 +1,4 @@
+import { TextInput } from 'react-native';
 import { screen, fireEvent } from '@testing-library/react-native';
 import { installMockApi } from './helpers/mockApi';
 import { renderApp } from './helpers/renderApp';
@@ -39,6 +40,15 @@ describe('Phase 6 - Site receiving (supervisor)', () => {
     expect(await screen.findByTestId('rcv-good-1')).toHaveProp('value', '6'); // starts with "all arrived"
     expect(screen.getByLabelText(/^Good quantity received for 1\. /)).toBe(screen.getByTestId('rcv-good-1'));
     expect(screen.getByLabelText(/^Damaged quantity for 1\. /)).toBe(screen.getByTestId('rcv-damaged-1'));
+    // Enter moves good -> damaged -> remark on the line; the quantity that was there stays.
+    const focus = jest.spyOn(TextInput.prototype as unknown as { focus: () => void }, 'focus');
+    const cursor = () => (focus.mock.contexts[focus.mock.contexts.length - 1] as { props: { testID: string } }).props.testID;
+    await fireEvent(screen.getByTestId('rcv-good-1'), 'keyPress', { nativeEvent: { key: 'Enter' } });
+    expect(cursor()).toBe('rcv-damaged-1');
+    await fireEvent(screen.getByTestId('rcv-damaged-1'), 'keyPress', { nativeEvent: { key: 'Enter' } });
+    expect(cursor()).toBe('rcv-remark-1');
+    expect(screen.getByTestId('rcv-good-1')).toHaveProp('value', '6');
+    focus.mockRestore();
 
     // Too many is caught before sending.
     await fireEvent.changeText(screen.getByTestId('rcv-good-1'), '6');

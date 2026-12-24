@@ -57,7 +57,7 @@ test('mixed units: no single quantity total; quantities are listed per unit', as
 const editOf = (commit: jest.Mock, over: Partial<Parameters<typeof BoqGroupedTable>[0]['edit']> = {}) => ({ canEdit: (_l: BoqViewLine, k: string) => k !== 'unit', commit, ...over });
 const key = (k: string, shiftKey = false) => ({ nativeEvent: { key: k, shiftKey } });
 
-test('sheet: click a cell, type, Enter saves that cell only and moves down; the total follows while it saves', async () => {
+test('sheet: click a cell, type, Enter saves that cell only and moves to the next cell; the total follows while it saves', async () => {
   size(1366);
   let done = () => {};
   const commit = jest.fn(() => new Promise<void>((r) => { done = r; }));
@@ -68,10 +68,12 @@ test('sheet: click a cell, type, Enter saves that cell only and moves down; the 
   await fireEvent(screen.getByTestId('boqg-input'), 'keyPress', key('Enter'));
   expect(commit).toHaveBeenCalledTimes(1);
   expect(commit).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }), 'quantity', '5');
-  expect(screen.queryByTestId('boqg-input')).toBeNull();
+  // Enter moved to the next cell that takes input (Unit Price), opened for typing with its own value.
+  expect(screen.getByTestId('boqg-input').props.accessibilityLabel).toBe('Unit Price, Sr. No. 1');
+  expect(screen.getByTestId('boqg-input').props.value).toBe('50000');
   expect(screen.getByTestId('boqg-cell-1-quantity')).toHaveTextContent('5');
   expect(screen.getByTestId('boqg-cell-1-amount')).toHaveTextContent(/2,50,000/);
-  expect(screen.getByTestId('boqg-bar')).toHaveTextContent(/Quantity · Sr. 2/); // Enter moved to the row below
+  expect(screen.getByTestId('boqg-bar')).toHaveTextContent(/Unit Price · Sr. 1/);
   // While it is saving the cell does not open again (no second request for the same cell).
   await fireEvent.press(screen.getByTestId('boqg-cell-1-quantity'));
   expect(screen.queryByTestId('boqg-input')).toBeNull();

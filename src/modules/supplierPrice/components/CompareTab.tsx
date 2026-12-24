@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { colors, radius, spacing } from '../../../shared/designSystem';
 import { formatDate, formatMoney, formatNumber, parseNumber } from '../../../shared/format';
 import { ErrorBanner } from '../../../shared/ui/Banner';
+import { useEnterNav } from '../../../shared/ui/enterNav';
 import { Button } from '../../../shared/ui/Button';
 import { SelectField } from '../../../shared/ui/SelectField';
 import { TextField } from '../../../shared/ui/TextField';
@@ -16,6 +17,8 @@ const W = { product: 240, qty: 90, vendor: 170, info: 150 };
 
 // Suppliers side by side for each product. One supplier is chosen per product; the plan is saved from the choices.
 export function CompareTab({ requisitionId, onSaved }: Props) {
+  // Enter moves through the quantity boxes, row after row (it only moves the cursor).
+  const nav = useEnterNav();
   const [materials, setMaterials] = useState<Material[]>([]);
   const [ids, setIds] = useState<string[]>([]);
   const [data, setData] = useState<Comparison | null>(null);
@@ -84,7 +87,7 @@ export function CompareTab({ requisitionId, onSaved }: Props) {
                 <Text style={[styles.th, { width: W.info }]}>Difference</Text>
                 <Text style={[styles.th, { width: W.info }]}>Last purchase</Text>
               </View>
-              {rows.map((r) => (
+              {rows.map((r, i) => (
                 <View key={r.material.id}>
                   <View style={styles.tr} testID={`cmp-row-${r.material.id}`}>
                     <Pressable accessibilityRole="button" accessibilityLabel={`Price history of ${r.material.name}`} onPress={() => setOpen(open === r.material.id ? null : r.material.id)} style={[styles.cell, { width: W.product }]} testID={`cmp-product-${r.material.id}`}>
@@ -93,7 +96,7 @@ export function CompareTab({ requisitionId, onSaved }: Props) {
                       {!requisitionId ? <Text style={styles.link} onPress={() => setIds((x) => x.filter((i) => i !== r.material.id))}>Remove</Text> : null}
                     </Pressable>
                     <View style={[styles.cell, { width: W.qty }]}>
-                      <TextInput value={qty[r.material.id] ?? ''} onChangeText={(t) => setQty((q) => ({ ...q, [r.material.id]: t }))} keyboardType="decimal-pad" style={styles.input} accessibilityLabel={`Quantity of ${r.material.name}`} testID={`cmp-qty-${r.material.id}`} />
+                      <TextInput {...nav.cell(i, 0)} value={qty[r.material.id] ?? ''} onChangeText={(t) => setQty((q) => ({ ...q, [r.material.id]: t }))} keyboardType="decimal-pad" style={styles.input} accessibilityLabel={`Quantity of ${r.material.name}`} testID={`cmp-qty-${r.material.id}`} />
                     </View>
                     {data?.vendors.map((v) => {
                       const c = r.cells.find((x) => x.vendorId === v.id);

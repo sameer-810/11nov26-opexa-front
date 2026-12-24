@@ -7,6 +7,7 @@ import { useAuth } from '../../../shared/store/useAuthStore';
 import { can, PERMS } from '../../../shared/permissions';
 import { formatDateTime, formatNumber, parseNumber } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
+import { useEnterNav } from '../../../shared/ui/enterNav';
 import { Button } from '../../../shared/ui/Button';
 import { TextField } from '../../../shared/ui/TextField';
 import { StatusChip } from '../../../shared/ui/StatusChip';
@@ -23,6 +24,8 @@ type Props = NativeStackScreenProps<RootStackParamList, 'ReturnDetail'>;
 export function ReturnDetailScreen({ navigation, route }: Props) {
   const { id, attachFailed } = route.params;
   const { user } = useAuth();
+  // Enter moves through the quantity boxes, row after row (it only moves the cursor).
+  const nav = useEnterNav();
   const [r, setR] = useState<MaterialReturn | null>(null);
   const [note, setNote] = useState('');
   const [got, setGot] = useState<Record<string, string>>({});
@@ -81,13 +84,13 @@ export function ReturnDetailScreen({ navigation, route }: Props) {
         {r.gatePassNo ? <Button title="Gate pass" variant="outline" onPress={() => print('gatepass')} testID="return-print-gatepass" /> : null}
       </View>
       <AttachmentList items={r.attachments ?? []} onError={setError} fetchFile={(a) => materialApi.downloadAttachment(r.id, a)} />
-      {r.lines.map((l) => (
+      {r.lines.map((l, i) => (
         <View key={l.id} style={styles.card} testID={`return-line-${l.serialNo}`}>
           <Text style={styles.title}>{l.serialNo}. {l.description}</Text>
           <Text style={styles.text}>{formatNumber(l.qty)} {l.unit}{l.toSerialNo ? ` → S.No ${l.toSerialNo} at ${r.toProject?.name}` : ''}{l.qtyDispatched != null ? ` · sent ${formatNumber(l.qtyDispatched)}` : ''}{l.qtyReceived != null ? ` · received ${formatNumber(l.qtyReceived)}` : ''}{l.qtyBack ? ` · ${formatNumber(l.qtyBack)} back at site` : ''}{l.resolution ? ` (${l.resolution.replace(/_/g, ' ')})` : ''}</Text>
           {r.status === 'pending' && decider ? (
             <View style={styles.row}>
-              <TextInput value={got[l.id] ?? ''} onChangeText={(v) => setGot((g) => ({ ...g, [l.id]: v }))} keyboardType="decimal-pad" inputMode="decimal" placeholder={formatNumber(l.qty)}
+              <TextInput {...nav.cell(i, 0)} value={got[l.id] ?? ''} onChangeText={(v) => setGot((g) => ({ ...g, [l.id]: v }))} keyboardType="decimal-pad" inputMode="decimal" placeholder={formatNumber(l.qty)}
                 style={styles.input} testID={`return-got-${l.serialNo}`} accessibilityLabel={`Quantity received for ${l.description}`} />
               <Text style={styles.muted}>{l.unit} received (leave empty if all arrived)</Text>
             </View>

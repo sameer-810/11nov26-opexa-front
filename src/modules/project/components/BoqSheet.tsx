@@ -4,12 +4,9 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, typ
 import { ApiError } from '../../../shared/api/apiClient';
 import { colors, radius } from '../../../shared/designSystem';
 import { formatMoney, formatNumber, parseNumber } from '../../../shared/format';
-import { listRef, UnitDatalist } from '../../../shared/ui/UnitField';
+import { CellPicker, type CellOption } from '../../../shared/ui/CellPicker';
 import { useUnits } from '../../../shared/units';
 import type { BoqViewLine } from '../types';
-
-// The Unit cell suggests the central unit catalogue through this list.
-const UNIT_LIST = 'boq-unit-list';
 
 export type SheetKey = 'serialNo' | 'description' | 'unit' | 'quantity' | 'rate' | 'itemCode' | 'remarks';
 export type SheetCol = { key: keyof BoqViewLine; label: string; width: number; kind: 'text' | 'qty' | 'money' };
@@ -25,6 +22,8 @@ export type SheetEdit = {
   onSelect?: (line: BoqViewLine | null) => void;
   // Start typing in this cell (a row that was just added).
   focus?: { id: string; key: SheetKey; nonce: number } | null;
+  // Enter on the last cell that takes input: the table's own way of adding a row, when it has one.
+  onPastEnd?: () => void;
 };
 type Props = { lines: BoqViewLine[]; groups: SheetGroup[]; edit?: SheetEdit; onStatus?: (s: { saving: number; failed: number }) => void };
 type CellState = { value: string; saving?: boolean; error?: string };
@@ -62,15 +61,15 @@ function problemWith(key: SheetKey, value: string): string {
 }
 
 type RowProps = {
-  line: BoqViewLine; index: number; cols: SheetCol[]; selCol: number; editing: Editing; cells?: Record<string, CellState>; staged?: Partial<Record<SheetKey, string>>;
+  line: BoqViewLine; index: number; cols: SheetCol[]; selCol: number; editing: Editing; cells?: Record<string, CellState>; staged?: Partial<Record<SheetKey, string>>; units: CellOption[];
   editable: (line: BoqViewLine, key: keyof BoqViewLine) => boolean;
   onPress: (row: number, col: number) => void; onDouble: (row: number, col: number) => void;
   onType: (v: string) => void; onKey: (e: KeyEvent) => void; onBlur: () => void;
 };
-type KeyEvent = { nativeEvent: { key: string; shiftKey?: boolean }; preventDefault?: () => void; shiftKey?: boolean };
+type KeyEvent = { nativeEvent: { key: string; shiftKey?: boolean }; preventDefault?: () => void; shiftKey?: boolean; repeat?: boolean };
 
 // One line of the sheet. Drawn again only when this line, its selection or one of its cells changes.
-const Row = memo(function Row({ line, index, cols, selCol, editing, cells, staged, editable, onPress, onDouble, onType, onKey, onBlur }: RowProps) {
+const Row = memo(function Row({ line, index, cols, selCol, editing, cells, staged, units, editable, onPress, onDouble, onType, onKey, onBlur }: RowProps) {
   const typed = (k: keyof BoqViewLine) => (isKey(k) ? cells?.[k]?.value ?? staged?.[k] : undefined);
   const num = (k: 'quantity' | 'rate') => parseNumber(typed(k) ?? raw(line, k)) ?? 0;
   return (
@@ -80,12 +79,21 @@ const Row = memo(function Row({ line, index, cols, selCol, editing, cells, stage
         const can = editable(line, c.key);
         const selected = selCol === ci;
         const base = [styles.cell, { width: c.width }, !can && styles.calc, selected && styles.cellSelected, state?.error && styles.cellError, isKey(c.key) && staged?.[c.key] !== undefined && styles.cellStaged] as ViewStyle[];
+        if (editing && selected && c.key === 'unit' && units.length) {
+          // The company's unit list opens with the cell: Up / Down choose, Enter takes the unit and moves on.
+          return (
+            <View key={c.key} style={[...base, styles.cellEditing, styles.cellPicker]}>
+              <CellPicker testID="boqg-input" accessibilityLabel={`${c.label}, Sr. No. ${line.serialNo}`} value={editing.value} options={units} autoFocus
+                onText={onType} onPick={onType} onBlur={onBlur} style={styles.picker} inputStyle={styles.pickerInput}
+                onNext={() => onKey({ nativeEvent: { key: 'Enter' } })} onTab={(_back, e) => onKey(e)} onEscape={() => onKey({ nativeEvent: { key: 'Escape' } })} />
+            </View>
+          );
+        }
         if (editing && selected) {
           return (
             <View key={c.key} style={[...base, styles.cellEditing]}>
               <TextInput
                 testID="boqg-input"
-                ref={c.key === 'unit' ? listRef(UNIT_LIST) : undefined}
                 accessibilityLabel={`${c.label}, Sr. No. ${line.serialNo}`}
                 value={editing.value}
                 onChangeText={onType}
@@ -117,6 +125,8 @@ const Row = memo(function Row({ line, index, cols, selCol, editing, cells, stage
 // arrows move between cells. Only the cells `edit.canEdit` allows take input; totals are always calculated.
 export function BoqSheet({ lines, groups, edit, onStatus }: Props) {
   const cols = useMemo(() => groups.flatMap((g) => g.cols), [groups]);
+  const units = useUnits();
+  const unitOptions = useMemo(() => units.map((u) => ({ id: u.code, label: u.code, hint: u.name })), [units]);
   const [sel, setSel] = useState<{ row: number; col: number } | null>(null);
   const [editing, setEditing] = useState<Editing>(null);
   const [cells, setCells] = useState<Record<string, Record<string, CellState>>>({});
@@ -243,23 +253,36 @@ export function BoqSheet({ lines, groups, edit, onStatus }: Props) {
       skipBlur.current = true;
       setEditing(null);
       focusGrid();
+    } else if (key === 'Enter' && !shift) {
+      // Like a spreadsheet's data entry: the next cell that takes input, to the right and then down, opens for typing.
+      // An unchanged cell saves nothing, so walking through a row changes nothing.
+      e.preventDefault?.();
+      skipBlur.current = true;
+      finish(true);
+      const to = nextEditable(ed.row, ed.col, 1);
+      if (to && start(to.row, to.col, undefined, true)) { skipBlur.current = false; reveal(to.row, to.col); return; }
+      if (to) select(to.row, to.col); // that cell is still saving: it is selected, not opened
+      else if (!e.repeat) live.current.edit?.onPastEnd?.(); // the end of the table: one more row, where the table adds rows
+      focusGrid();
     } else if (key === 'Enter' || key === 'Tab') {
       e.preventDefault?.();
       skipBlur.current = true;
       finish(true);
-      const to = key === 'Enter' ? { row: Math.min(ed.row + (shift ? -1 : 1), live.current.lines.length - 1), col: ed.col } : nextEditable(ed.row, ed.col, shift ? -1 : 1);
+      const to = key === 'Enter' ? { row: ed.row - 1, col: ed.col } : nextEditable(ed.row, ed.col, shift ? -1 : 1);
       if (to && to.row >= 0) select(to.row, to.col);
       focusGrid();
     }
-  }, [finish, select]);
+  }, [finish, select, start, reveal]);
 
   const onBlur = useCallback(() => {
     if (skipBlur.current) { skipBlur.current = false; return; }
     finish(true);
   }, [finish]);
-  const onType = useCallback((v: string) => setEditing((ed) => (ed ? { ...ed, value: v } : ed)), []);
+  // The value is also kept where the key handlers read it, so a unit picked and confirmed in one key press is saved.
+  const onType = useCallback((v: string) => { if (live.current.editing) live.current.editing = { ...live.current.editing, value: v }; setEditing((ed) => (ed ? { ...ed, value: v } : ed)); }, []);
   // A click types over the cell's value (it is selected); a double click or F2 puts the cursor at its end.
-  const onPress = useCallback((row: number, col: number) => { if (!start(row, col, undefined, true)) select(row, col); }, [start, select]);
+  // A cell still open elsewhere is closed first (its blur normally does that): one cell is typed in at a time.
+  const onPress = useCallback((row: number, col: number) => { if (live.current.editing) finish(true); if (!start(row, col, undefined, true)) select(row, col); }, [start, select, finish]);
   const onDouble = useCallback((row: number, col: number) => { start(row, col); }, [start]);
 
   // Keys on the sheet itself (no cell being typed in): arrows move, Enter / F2 edit, typing starts a new value.
@@ -312,7 +335,7 @@ export function BoqSheet({ lines, groups, edit, onStatus }: Props) {
       {lines.slice(first, last).map((l, n) => {
         const i = first + n;
         return (
-          <Row key={l.id} line={l} index={i} cols={cols} selCol={sel?.row === i ? sel.col : -1} editing={editing?.row === i ? editing : null} cells={cells[l.id]} staged={edit?.staged?.[l.id]}
+          <Row key={l.id} line={l} index={i} cols={cols} selCol={sel?.row === i ? sel.col : -1} editing={editing?.row === i ? editing : null} cells={cells[l.id]} staged={edit?.staged?.[l.id]} units={unitOptions}
             editable={editable} onPress={onPress} onDouble={onDouble} onType={onType} onKey={onInputKey} onBlur={onBlur} />
         );
       })}
@@ -320,7 +343,6 @@ export function BoqSheet({ lines, groups, edit, onStatus }: Props) {
     </View>
   );
 
-  const units = useUnits();
   return (
     <View style={styles.wrap}>
       {/* Like a spreadsheet's formula bar: the whole text of the selected cell, and why it was not saved. */}
@@ -335,7 +357,6 @@ export function BoqSheet({ lines, groups, edit, onStatus }: Props) {
       ) : (
         <ScrollView horizontal testID="boq-grouped-table">{table}</ScrollView>
       )}
-      {edit ? <UnitDatalist id={UNIT_LIST} units={units} /> : null}
     </View>
   );
 }
@@ -359,6 +380,9 @@ const styles = StyleSheet.create({
   calc: { backgroundColor: '#F7F8FA' },
   cellSelected: { borderWidth: 2, borderColor: colors.primary, paddingHorizontal: 7 },
   cellEditing: { borderWidth: 2, borderColor: colors.primary, paddingHorizontal: 0, backgroundColor: colors.surface },
+  cellPicker: { overflow: 'visible', zIndex: 5 },
+  picker: { width: '100%', height: '100%' },
+  pickerInput: { width: '100%', minHeight: 0, height: '100%', borderWidth: 0, borderRadius: 0, fontSize: 13, paddingHorizontal: 6 },
   cellError: { backgroundColor: '#FEF2F2', borderColor: colors.danger, borderWidth: 2, paddingHorizontal: 7 },
   cellStaged: { backgroundColor: '#FEF9C3' },
   text: { fontSize: 13, color: colors.text },

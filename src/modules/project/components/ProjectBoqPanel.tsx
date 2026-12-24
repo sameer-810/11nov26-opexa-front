@@ -118,6 +118,8 @@ export function ProjectBoqPanel({ project, format, boqId, navigation, onChanged 
   const money = Boolean(view?.lines.some((l) => l.rate !== undefined)) || (isMd && !view?.lines.length);
   const sheet = useBoqSheetEdit({
     projectId: id, mode, money, split: format === 'supply_installation', lines: view?.lines ?? [], nextSerial: nextSerial(items), patchLine, addLine,
+    // Enter past the last cell adds a row only where "+ Add row" itself adds one in the sheet.
+    appendOnEnter: openBoq && mode === 'direct' && format === 'sitc',
     refresh: () => { void load(); onChanged(); },
     onRevision: (r) => { setNotice(r.status === 'applied' ? `Revision ${r.revisionNo} is applied.` : `Revision ${r.revisionNo} is sent for approval. The approved BOQ stays as it is until it is approved.`); setReason(''); void load(); onChanged(); },
   });

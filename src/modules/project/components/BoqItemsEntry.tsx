@@ -5,6 +5,8 @@ import { colors, radius, spacing } from '../../../shared/designSystem';
 import { formatMoney, parseNumber } from '../../../shared/format';
 import { findUnit, useUnits } from '../../../shared/units';
 import { Button } from '../../../shared/ui/Button';
+import { CellPicker } from '../../../shared/ui/CellPicker';
+import { useEnterNav } from '../../../shared/ui/enterNav';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { validateItemForm, type ItemErrors, type ItemForm } from '../project.validation';
 import type { BoqFormat, BoqItemInput } from '../types';
@@ -39,6 +41,9 @@ export function BoqItemsEntry({ format, serialFor, onSave }: Props) {
   const change = (fn: (all: Row[]) => Row[]) => { key.current = newKey(); setRows(fn); };
   const set = (rowKey: number, k: Field) => (v: string) => change((all) => all.map((r) => (r.key === rowKey ? { ...r, form: { ...r.form, [k]: v }, errors: { ...r.errors, [k]: undefined } } : r)));
   const addRow = () => change((all) => [...all, { key: next.current++, form: blank, errors: {} }]);
+  // Enter moves cell to cell and row to row; past the last row it adds one, exactly as "+ Add Row" does.
+  const nav = useEnterNav(addRow);
+  const unitOptions = units.map((u) => ({ id: u.code, label: u.code, hint: u.name }));
   const remove = (rowKey: number) => change((all) => (all.length === 1 ? [{ key: next.current++, form: blank, errors: {} }] : all.filter((r) => r.key !== rowKey)));
 
   const num = (v: string) => parseNumber(v) ?? 0;
@@ -85,7 +90,8 @@ export function BoqItemsEntry({ format, serialFor, onSave }: Props) {
     ...(split ? [{ k: 'supplyRate' as const, width: 120, num: true }, { k: 'installationRate' as const, width: 130, num: true }] : [{ k: 'rate' as const, width: 120, num: true }]),
   ];
   const totals = split ? [['Supply amount', 125], ['Installation amount', 140], ['Grand total', 130]] as const : [['Total', 130]] as const;
-  const filledIndex = (r: Row) => rows.filter((x) => !isBlank(x.form)).indexOf(r);
+  // The number a row has (or would get when filled): empty rows are not counted, they are never saved.
+  const serialOf = (n: number) => serialFor(rows.slice(0, n).filter((x) => !isBlank(x.form)).length);
 
   return (
     <View style={styles.box} testID="boq-items-entry">
@@ -102,14 +108,18 @@ export function BoqItemsEntry({ format, serialFor, onSave }: Props) {
           </View>
           {rows.map((r, n) => {
             const a = amounts(r.form);
-            const at = filledIndex(r);
             return (
               <View key={r.key} style={styles.tr} testID={`bie-row-${n}`}>
-                <Text style={[styles.td, { width: 70 }]} testID={`bie-serial-${n}`}>{at >= 0 ? serialFor(at) : ''}</Text>
-                {cols.map((c) => (
-                  <TextInput key={c.k} testID={`bie-${c.k}-${n}`} accessibilityLabel={`Row ${n + 1} ${LABEL[c.k]}`} value={r.form[c.k]} onChangeText={set(r.key, c.k)} keyboardType={c.num ? 'decimal-pad' : 'default'}
-                    placeholder={c.k === 'unit' ? 'Nos' : undefined} style={[styles.input, { width: c.width }, c.num && styles.right, r.errors[c.k] ? styles.inputError : null]} />
-                ))}
+                <Text style={[styles.td, { width: 70 }]} testID={`bie-serial-${n}`}>{serialOf(n)}</Text>
+                {cols.map((c, ci) => (c.k === 'unit' ? (
+                  // The company's unit list, opened by arriving in the cell; typing still works and is checked on save.
+                  <CellPicker key={c.k} testID={`bie-${c.k}-${n}`} accessibilityLabel={`Row ${n + 1} ${LABEL[c.k]}`} value={r.form.unit} options={unitOptions} placeholder="Nos"
+                    onPick={set(r.key, 'unit')} onText={set(r.key, 'unit')} onNext={() => { nav.move(n, ci); }} inputRef={nav.ref(n, ci)}
+                    style={{ width: c.width }} inputStyle={[styles.input, styles.pick, { width: c.width }, r.errors.unit ? styles.inputError : null]} />
+                ) : (
+                  <TextInput key={c.k} {...nav.cell(n, ci)} testID={`bie-${c.k}-${n}`} accessibilityLabel={`Row ${n + 1} ${LABEL[c.k]}`} value={r.form[c.k]} onChangeText={set(r.key, c.k)} keyboardType={c.num ? 'decimal-pad' : 'default'}
+                    style={[styles.input, { width: c.width }, c.num && styles.right, r.errors[c.k] ? styles.inputError : null]} />
+                )))}
                 {(split ? [a.supply, a.install, a.total] : [a.total]).map((v, i) => <Text key={totals[i][0]} style={[styles.td, styles.right, { width: totals[i][1] }]} testID={`bie-${split ? ['supply', 'install', 'total'][i] : 'total'}-${n}`}>{formatMoney(v)}</Text>)}
                 <View style={{ width: 90 }}><Button title="Remove" variant="ghost" onPress={() => remove(r.key)} testID={`bie-remove-${n}`} /></View>
               </View>
@@ -141,6 +151,7 @@ const styles = StyleSheet.create({
   th: { fontSize: 13, fontWeight: '700', color: colors.text, paddingHorizontal: spacing.sm, paddingVertical: 8 },
   td: { fontSize: 14, color: colors.text, paddingHorizontal: spacing.sm, paddingVertical: 10, backgroundColor: colors.surfaceAlt },
   input: { fontSize: 14, color: colors.text, paddingHorizontal: spacing.sm, paddingVertical: 10, borderRightWidth: 1, borderRightColor: colors.border },
+  pick: { minHeight: 0, borderWidth: 0, borderRightWidth: 1, borderRadius: 0, backgroundColor: 'transparent' },
   inputError: { backgroundColor: '#FEF2F2', borderColor: colors.danger, borderWidth: 1 },
   right: { textAlign: 'right' },
   error: { fontSize: 13, color: colors.danger },

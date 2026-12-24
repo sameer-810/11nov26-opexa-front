@@ -6,6 +6,7 @@ import { api, ApiError } from '../../../shared/api/apiClient';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { formatDate, formatDateTime, formatNumber, parseNumber } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
+import { useEnterNav } from '../../../shared/ui/enterNav';
 import { Button } from '../../../shared/ui/Button';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { TextField } from '../../../shared/ui/TextField';
@@ -24,6 +25,8 @@ type Row = { good: string; damaged: string; remark: string };
 export function LotDetailScreen({ navigation, route }: Props) {
   const { projectId, lotId } = route.params;
   const { user } = useAuth();
+  // Enter moves through the quantity boxes, row after row (it only moves the cursor).
+  const nav = useEnterNav();
   const [lot, setLot] = useState<Lot | null>(null);
   const [canRecord, setCanRecord] = useState(false);
   const [rows, setRows] = useState<Record<string, Row>>({});
@@ -105,7 +108,7 @@ export function LotDetailScreen({ navigation, route }: Props) {
       {open && canRecord ? <Text style={styles.hint}>Count what arrived. Change the numbers only for items that came short or damaged.</Text> : null}
       {open && !canRecord ? <Text style={styles.muted}>Waiting for the site team to check this lot in.</Text> : null}
 
-      {lot.lines.map((x) => (
+      {lot.lines.map((x, i) => (
         <View key={x.id} style={styles.item} testID={`lot-line-${x.serialNo}`}>
           <Text style={styles.itemTitle}>{x.serialNo}. {x.description}</Text>
           <Text style={styles.muted}>Sent: {formatNumber(x.qty)} {x.unit}</Text>
@@ -113,15 +116,15 @@ export function LotDetailScreen({ navigation, route }: Props) {
             <View style={styles.inputs}>
               <View style={styles.field}>
                 <Text style={styles.small}>Good ({x.unit})</Text>
-                <TextInput value={rows[x.id]?.good ?? ''} onChangeText={set(x.id, 'good')} keyboardType="decimal-pad" inputMode="decimal" style={styles.input} accessibilityLabel={`Good quantity received for ${x.serialNo}. ${x.description}, in ${x.unit}`} testID={`rcv-good-${x.serialNo}`} />
+                <TextInput {...nav.cell(i, 0)} value={rows[x.id]?.good ?? ''} onChangeText={set(x.id, 'good')} keyboardType="decimal-pad" inputMode="decimal" style={styles.input} accessibilityLabel={`Good quantity received for ${x.serialNo}. ${x.description}, in ${x.unit}`} testID={`rcv-good-${x.serialNo}`} />
               </View>
               <View style={styles.field}>
                 <Text style={styles.small}>Damaged</Text>
-                <TextInput value={rows[x.id]?.damaged ?? ''} onChangeText={set(x.id, 'damaged')} keyboardType="decimal-pad" inputMode="decimal" style={styles.input} placeholder="0" accessibilityLabel={`Damaged quantity for ${x.serialNo}. ${x.description}`} testID={`rcv-damaged-${x.serialNo}`} />
+                <TextInput {...nav.cell(i, 1)} value={rows[x.id]?.damaged ?? ''} onChangeText={set(x.id, 'damaged')} keyboardType="decimal-pad" inputMode="decimal" style={styles.input} placeholder="0" accessibilityLabel={`Damaged quantity for ${x.serialNo}. ${x.description}`} testID={`rcv-damaged-${x.serialNo}`} />
               </View>
               <View style={[styles.field, styles.grow]}>
                 <Text style={styles.small}>Remark</Text>
-                <TextInput value={rows[x.id]?.remark ?? ''} onChangeText={set(x.id, 'remark')} style={styles.input} placeholder="e.g. box crushed" accessibilityLabel={`Remark for ${x.serialNo}. ${x.description}`} testID={`rcv-remark-${x.serialNo}`} />
+                <TextInput {...nav.cell(i, 2)} value={rows[x.id]?.remark ?? ''} onChangeText={set(x.id, 'remark')} style={styles.input} placeholder="e.g. box crushed" accessibilityLabel={`Remark for ${x.serialNo}. ${x.description}`} testID={`rcv-remark-${x.serialNo}`} />
               </View>
             </View>
           ) : null}

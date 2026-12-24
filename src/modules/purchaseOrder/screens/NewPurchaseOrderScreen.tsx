@@ -5,6 +5,7 @@ import type { RootStackParamList } from '../../../navigation/types';
 import { ApiError } from '../../../shared/api/apiClient';
 import { formatMoney, formatNumber, parseNumber } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
+import { useEnterNav } from '../../../shared/ui/enterNav';
 import { Button } from '../../../shared/ui/Button';
 import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { TextField } from '../../../shared/ui/TextField';
@@ -23,6 +24,8 @@ type Props = NativeStackScreenProps<RootStackParamList, 'NewPurchaseOrder'>;
 
 export function NewPurchaseOrderScreen({ navigation, route }: Props) {
   const { requisitionId } = route.params;
+  // Enter moves through the quantity boxes, row after row (it only moves the cursor).
+  const nav = useEnterNav();
   const [req, setReq] = useState<Requisition | null>(null);
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [vendorId, setVendorId] = useState('');
@@ -101,7 +104,7 @@ export function NewPurchaseOrderScreen({ navigation, route }: Props) {
       <Text style={styles.section}>Items</Text>
       <Text style={styles.muted}>Order part of a line from this vendor and the rest from another, if needed. Enter your purchase rate for each item.</Text>
       {open.length === 0 ? <Text style={styles.muted}>Everything on this request has been ordered.</Text> : null}
-      {open.map((l) => (
+      {open.map((l, i) => (
         <View key={l.id} style={styles.item} testID={`po-item-${l.serialNo}`}>
           <View style={styles.flex}>
             <Text style={styles.itemTitle}>{l.serialNo}. {l.description}</Text>
@@ -111,11 +114,11 @@ export function NewPurchaseOrderScreen({ navigation, route }: Props) {
           <View style={styles.inputs}>
             <View>
               <Text style={styles.small}>Qty ({l.unit})</Text>
-              <TextInput value={qtys[l.id] ?? ''} onChangeText={(v) => setQtys((q) => ({ ...q, [l.id]: v }))} keyboardType="decimal-pad" inputMode="decimal" style={styles.input} accessibilityLabel={`Quantity to order for ${l.serialNo}. ${l.description}, in ${l.unit}`} testID={`po-qty-${l.serialNo}`} />
+              <TextInput {...nav.cell(i, 0)} value={qtys[l.id] ?? ''} onChangeText={(v) => setQtys((q) => ({ ...q, [l.id]: v }))} keyboardType="decimal-pad" inputMode="decimal" style={styles.input} accessibilityLabel={`Quantity to order for ${l.serialNo}. ${l.description}, in ${l.unit}`} testID={`po-qty-${l.serialNo}`} />
             </View>
             <View>
               <Text style={styles.small}>Rate ₹</Text>
-              <TextInput value={rates[l.id] ?? ''} onChangeText={(v) => setRates((r) => ({ ...r, [l.id]: v }))} placeholder="Rate" keyboardType="decimal-pad" inputMode="decimal" style={styles.input} accessibilityLabel={`Rate in rupees for ${l.serialNo}. ${l.description}`} testID={`po-rate-${l.serialNo}`} />
+              <TextInput {...nav.cell(i, 1)} value={rates[l.id] ?? ''} onChangeText={(v) => setRates((r) => ({ ...r, [l.id]: v }))} placeholder="Rate" keyboardType="decimal-pad" inputMode="decimal" style={styles.input} accessibilityLabel={`Rate in rupees for ${l.serialNo}. ${l.description}`} testID={`po-rate-${l.serialNo}`} />
             </View>
           </View>
         </View>
