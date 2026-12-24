@@ -62,7 +62,7 @@ export function DatePopup({ value, minDate, onPick, onClose, testID }: Props) {
 }
 
 const styles = StyleSheet.create({
-  box: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface, padding: spacing.sm, gap: spacing.sm, alignSelf: 'stretch', maxWidth: 340 },
+  box: { width: 296, padding: spacing.sm, gap: spacing.sm }, // border, shadow and position come from FloatingPopup
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   nav: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm },
   navText: { fontSize: 24, color: colors.primary, fontWeight: '700' },

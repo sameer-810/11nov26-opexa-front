@@ -1,6 +1,8 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { Platform } from 'react-native';
 import { ReminderForm } from '../src/modules/reminder/ReminderForm';
 import { reminderApi, type Reminder } from '../src/modules/reminder/reminderApi';
+import { placePopup } from '../src/modules/reminder/placePopup';
 import { formatTime12, parseTimeInput } from '../src/modules/reminder/timeInput';
 import { todayLocal } from '../src/shared/format';
 
@@ -34,6 +36,35 @@ describe('12-hour time conversion to the 24-hour server format', () => {
     expect(formatTime12('23:45')).toBe('11:45 PM');
     expect(formatTime12('')).toBe('');
     expect(formatTime12('7:99')).toBe('');
+  });
+});
+
+describe('where a floating popup goes', () => {
+  const popup = { width: 296, height: 330 };
+  const screen1 = { width: 1280, height: 800 };
+  const icon = (x: number, y: number) => ({ x, y, width: 44, height: 46 });
+
+  test('opens just below its icon, right-aligned to it, when there is room', () => {
+    expect(placePopup(icon(600, 200), popup, screen1)).toEqual({ side: 'below', top: 250, left: 644 - 296 });
+  });
+  test('flips above the icon when there is no room below', () => {
+    const at = placePopup(icon(600, 600), popup, screen1);
+    expect(at.side).toBe('above');
+    expect(at.top).toBe(600 - 4 - 330);
+  });
+  test('stays inside the screen at the left and right edges and at the top and bottom', () => {
+    expect(placePopup(icon(2, 200), popup, screen1).left).toBe(8);
+    expect(placePopup(icon(1270, 200), popup, screen1).left).toBe(1280 - 296 - 8);
+    const phone = { width: 360, height: 640 };
+    const tall = placePopup(icon(300, 300), { width: 296, height: 560 }, phone); // fits neither way: clamped on screen
+    expect(tall.top).toBeGreaterThanOrEqual(8);
+    expect(tall.top + 560).toBeLessThanOrEqual(640 - 8);
+  });
+  test('on a phone the popup is pulled fully on screen, close to its icon', () => {
+    const at = placePopup(icon(310, 420), { width: 264, height: 250 }, { width: 360, height: 700 });
+    expect(at.left).toBe(360 - 264 - 8);
+    expect(at.side).toBe('above'); // 250 high does not fit in the 222 left below the icon
+    expect(at.top).toBe(420 - 4 - 250);
   });
 });
 
@@ -74,21 +105,33 @@ describe('Set reminder form: date and time pickers', () => {
     expect(input('time').props.value).toBe('04:00 AM');
     await fireEvent.press(screen.getByTestId(`${F}-clock-min-30`));
     expect(input('time').props.value).toBe('04:30 AM');
+    expect(screen.getByTestId(`${F}-clock`)).toBeTruthy(); // still open: AM/PM not chosen yet
     await fireEvent.press(screen.getByTestId(`${F}-clock-pm`));
     expect(input('time').props.value).toBe('04:30 PM');
+    expect(screen.queryByTestId(`${F}-clock`)).toBeNull(); // hour, minute and AM/PM chosen: closes
+  });
+
+  test('Done keeps a half-chosen time and closes; changing only AM/PM on a full time closes at once', async () => {
+    await renderForm();
+    await fireEvent.press(screen.getByTestId(`${F}-time-picker`));
+    await fireEvent.press(screen.getByTestId(`${F}-clock-hour-7`));
     await fireEvent.press(screen.getByTestId(`${F}-clock-done`));
+    expect(input('time').props.value).toBe('07:00 AM');
     expect(screen.queryByTestId(`${F}-clock`)).toBeNull();
-    expect(input('time').props.value).toBe('04:30 PM');
+    await fireEvent.press(screen.getByTestId(`${F}-time-picker`));
+    await fireEvent.press(screen.getByTestId(`${F}-clock-pm`));
+    expect(input('time').props.value).toBe('07:00 PM');
+    expect(screen.queryByTestId(`${F}-clock`)).toBeNull();
   });
 
   test('Cancel on the time picker puts back what was typed before it opened', async () => {
     await renderForm();
-    await fireEvent.changeText(input('time'), '9:15 am');
+    await fireEvent.changeText(input('time'), '9'); // half typed, not a time yet
     await fireEvent.press(screen.getByTestId(`${F}-time-picker`));
-    await fireEvent.press(screen.getByTestId(`${F}-clock-pm`));
-    expect(input('time').props.value).toBe('09:15 PM');
+    await fireEvent.press(screen.getByTestId(`${F}-clock-hour-4`));
+    expect(input('time').props.value).toBe('04:00 AM');
     await fireEvent.press(screen.getByTestId(`${F}-clock-cancel`));
-    expect(input('time').props.value).toBe('9:15 am');
+    expect(input('time').props.value).toBe('9');
     expect(screen.queryByTestId(`${F}-clock`)).toBeNull();
   });
 
@@ -116,7 +159,6 @@ describe('Set reminder form: date and time pickers', () => {
     await fireEvent.press(screen.getByTestId(`${F}-clock-hour-4`));
     await fireEvent.press(screen.getByTestId(`${F}-clock-min-30`));
     await fireEvent.press(screen.getByTestId(`${F}-clock-pm`));
-    await fireEvent.press(screen.getByTestId(`${F}-clock-done`));
     await fireEvent.press(screen.getByTestId(`${F}-save`));
     await waitFor(() => expect(create).toHaveBeenCalledWith({ title: 'Chase delivery', note: '', dueAt: new Date(nextMonth15.getFullYear(), nextMonth15.getMonth(), 15, 16, 30).toISOString(), module: 'general' }));
     expect(onSaved).toHaveBeenCalledWith(savedReminder);
@@ -166,5 +208,45 @@ describe('Set reminder form: date and time pickers', () => {
     expect(input('time').props.value).toBe('04:30 PM');
     await fireEvent.press(screen.getByTestId(`${F}-save`));
     await waitFor(() => expect(update).toHaveBeenCalledWith('r9', { title: 'Call supplier', note: '', dueAt: due }));
+  });
+
+  test('the popups float: tapping outside either one closes it', async () => {
+    await renderForm();
+    await fireEvent.press(screen.getByTestId(`${F}-date-picker`));
+    expect(screen.getByTestId(`${F}-calendar-popup`)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId(`${F}-calendar-popup-backdrop`, { hidden: true }));
+    expect(screen.queryByTestId(`${F}-calendar`)).toBeNull();
+    await fireEvent.press(screen.getByTestId(`${F}-time-picker`));
+    await fireEvent.press(screen.getByTestId(`${F}-clock-popup-backdrop`, { hidden: true }));
+    expect(screen.queryByTestId(`${F}-clock`)).toBeNull();
+  });
+
+  test('Escape closes the open popup on the web, and only then', async () => {
+    const handlers: ((e: { key: string }) => void)[] = [];
+    const doc = { addEventListener: jest.fn((_t: string, fn: (e: { key: string }) => void) => { handlers.push(fn); }), removeEventListener: jest.fn() };
+    (globalThis as { document?: unknown }).document = doc;
+    jest.replaceProperty(Platform, 'OS', 'web');
+    try {
+      await renderForm();
+      await fireEvent.press(screen.getByTestId(`${F}-date-picker`));
+      expect(handlers).toHaveLength(1);
+      await act(async () => handlers[0]({ key: 'Enter' }));
+      expect(screen.getByTestId(`${F}-calendar`)).toBeTruthy();
+      await act(async () => handlers[0]({ key: 'Escape' }));
+      expect(screen.queryByTestId(`${F}-calendar`)).toBeNull();
+      expect(doc.removeEventListener).toHaveBeenCalled();
+    } finally {
+      delete (globalThis as { document?: unknown }).document;
+    }
+  });
+
+  test('each popup is a floating layer (absolutely placed, above the page), not part of the form flow', async () => {
+    await renderForm();
+    await fireEvent.press(screen.getByTestId(`${F}-date-picker`));
+    expect(screen.getByTestId(`${F}-calendar-popup`)).toHaveStyle({ position: 'absolute', zIndex: 1000 });
+    await fireEvent.press(screen.getByTestId(`${F}-calendar-popup-backdrop`, { hidden: true }));
+    await fireEvent.press(screen.getByTestId(`${F}-time-picker`));
+    expect(screen.getByTestId(`${F}-clock-popup`)).toHaveStyle({ position: 'absolute', zIndex: 1000 });
+    expect(screen.queryByTestId(`${F}-calendar-popup`)).toBeNull(); // only one picker open at a time
   });
 });

@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, spacing } from '../../shared/designSystem';
 import { formatClock12, parseClock, type Clock12, type Period } from './timeInput';
@@ -5,7 +6,7 @@ import { formatClock12, parseClock, type Clock12, type Period } from './timeInpu
 type Props = {
   value: string; // the time as typed; may be empty or half typed
   onChange: (text: string) => void; // every tap fills the input straight away, as "04:30 PM"
-  onDone: () => void; // keep what is in the input
+  onDone: () => void; // keep what is in the input (also called by itself once hour, minute and AM/PM have all been chosen)
   onCancel: () => void; // the form puts the input back as it was when the popup opened
   testID: string;
 };
@@ -18,7 +19,13 @@ const PERIODS: Period[] = ['AM', 'PM'];
 export function TimePopup({ value, onChange, onDone, onCancel, testID }: Props) {
   const current = parseClock(value);
   // Tapping before anything is chosen starts from 12:00 AM and changes only the part tapped.
-  const set = (part: Partial<Clock12>) => onChange(formatClock12({ hour: 12, minute: 0, period: 'AM', ...current, ...part }));
+  // A time already in the input counts as chosen, so changing just AM to PM closes the popup; from empty, all three are needed.
+  const chosen = useRef(new Set<keyof Clock12>(current ? ['hour', 'minute', 'period'] : []));
+  const set = (part: Partial<Clock12>) => {
+    onChange(formatClock12({ hour: 12, minute: 0, period: 'AM', ...current, ...part }));
+    (Object.keys(part) as (keyof Clock12)[]).forEach((k) => chosen.current.add(k));
+    if (chosen.current.size === 3) onDone();
+  };
   const minutes = current && !MINUTES.includes(current.minute) ? [...MINUTES, current.minute].sort((a, b) => a - b) : MINUTES;
 
   return (
@@ -53,11 +60,11 @@ function Chip({ text, on, onPress, testID, wide }: { text: string; on: boolean; 
 }
 
 const styles = StyleSheet.create({
-  box: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface, padding: spacing.sm, gap: 6, alignSelf: 'stretch', maxWidth: 340 },
+  box: { width: 264, padding: spacing.sm, gap: 6 }, // border, shadow and position come from FloatingPopup
   label: { fontSize: 12, fontWeight: '600', color: colors.textMuted },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' },
-  chip: { minWidth: 40, height: 40, paddingHorizontal: 8, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
-  chipWide: { minWidth: 56 },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, alignItems: 'center' },
+  chip: { minWidth: 36, height: 38, paddingHorizontal: 6, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  chipWide: { minWidth: 52 },
   chipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
   chipText: { fontSize: 14, color: colors.text },
   chipTextOn: { color: '#FFFFFF', fontWeight: '700' },
