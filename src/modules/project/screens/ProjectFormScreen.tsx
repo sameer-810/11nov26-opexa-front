@@ -14,7 +14,7 @@ import { ErrorBanner } from '../../../shared/ui/Banner';
 import { colors, spacing } from '../../../shared/designSystem';
 import { projectApi } from '../api/projectApi';
 import { EstimateSummaryFields, emptyEstimate, estimateBody, type EstimateDraft } from '../components/EstimateSummaryFields';
-import { BOQ_FORMAT_LABEL, STATUS_LABEL, type AssignableUser, type BoqFormat, type ProjectStatus, type WorkArea } from '../types';
+import { STATUS_LABEL, type AssignableUser, type ProjectStatus, type WorkArea } from '../types';
 import { validateProjectForm, type ProjectForm, type ProjectFormErrors } from '../project.validation';
 import { LocationPicker } from '../../../shared/geo/LocationPicker';
 import { clientApi, type Client } from '../../client/clientApi';
@@ -33,6 +33,8 @@ export function workAreasBody(text: string, current: WorkArea[]): { id?: string;
 
 const empty: ProjectForm = { name: '', clientName: '', siteAddress: '', clientPoNumber: '', lat: '', lng: '', geofenceRadiusM: '200', architect: '', mepConsultancy: '', shippingAddress: '', shipLat: '', shipLng: '', startDate: '', completionDate: '' };
 const DRAFT_KEY = 'opexa:new-project-draft';
+// What the search box shows once a client is chosen.
+const clientLabel = (c: Client) => [c.name, c.companyName].filter(Boolean).join(' · ');
 
 export function ProjectFormScreen({ navigation, route }: Props) {
   const id = (route.params as { id?: string } | undefined)?.id;
@@ -41,9 +43,6 @@ export function ProjectFormScreen({ navigation, route }: Props) {
   // 1A.2: the project manager, chosen from people who can manage projects ('' = none).
   const [managerId, setManagerId] = useState('');
   const [managers, setManagers] = useState<AssignableUser[]>([]);
-  // Q18: chosen at creation; changeable until the BOQ is locked.
-  const [boqFormat, setBoqFormat] = useState<BoqFormat>('sitc');
-  const [boqLocked, setBoqLocked] = useState(false);
   const [estimate, setEstimate] = useState<EstimateDraft>(emptyEstimate);
   // One project = one site: floors, buildings and zones are work areas of the project.
   const [areas, setAreas] = useState('');
@@ -66,7 +65,7 @@ export function ProjectFormScreen({ navigation, route }: Props) {
     if (id) return;
     (async () => {
       const raw = await AsyncStorage.getItem(DRAFT_KEY);
-      if (raw) { const d = JSON.parse(raw); setForm(d.form || empty); setManagerId(d.managerId || ''); setBoqFormat(d.boqFormat || 'sitc'); setEstimate(d.estimate || emptyEstimate); setAreas(d.areas || ''); setClientId(d.clientId || ''); }
+      if (raw) { const d = JSON.parse(raw); setForm(d.form || empty); setManagerId(d.managerId || ''); setEstimate(d.estimate || emptyEstimate); setAreas(d.areas || ''); setClientId(d.clientId || ''); }
       const returnedId = (route.params as { clientId?: string } | undefined)?.clientId;
       if (returnedId) { const c = await clientApi.get(returnedId); setSelectedClient(c); setClientId(c.id); setForm((f) => ({ ...f, clientName: c.name, clientPoNumber: f.clientPoNumber || c.clientPoNumber })); }
     })().catch(() => undefined);
@@ -93,8 +92,6 @@ export function ProjectFormScreen({ navigation, route }: Props) {
         });
         setStatus(p.status);
         setManagerId(p.projectManagerId ?? '');
-        setBoqFormat(p.boqFormat ?? 'sitc');
-        setBoqLocked(Boolean(p.boqLocked));
       })
       .catch((e) => setFormError(e instanceof ApiError ? e.message : 'Could not load'))
       .finally(() => setLoading(false));
@@ -103,6 +100,16 @@ export function ProjectFormScreen({ navigation, route }: Props) {
   const set = (k: keyof ProjectForm) => (v: string) => {
     setForm((f) => ({ ...f, [k]: v }));
     setErrors((e) => ({ ...e, [k]: undefined }));
+  };
+
+  const chooseClient = (c: Client) => { setSelectedClient(c); setClientId(c.id); setForm((f) => ({ ...f, clientName: c.name, clientPoNumber: f.clientPoNumber || c.clientPoNumber })); setClientSearch(''); setErrors((e) => ({ ...e, clientName: undefined })); };
+  const clearClient = () => { setSelectedClient(null); setClientId(''); setForm((f) => ({ ...f, clientName: '' })); };
+  // The chosen client shows inside the search box; typing there again starts a new search (and drops the choice).
+  const searchClient = (text: string) => {
+    if (!selectedClient) return setClientSearch(text);
+    const label = clientLabel(selectedClient);
+    clearClient();
+    setClientSearch(text.startsWith(label) ? text.slice(label.length).trimStart() : '');
   };
 
   const useMyLocation = async () => {
@@ -141,7 +148,6 @@ export function ProjectFormScreen({ navigation, route }: Props) {
       geofenceRadiusM: parseNumber(form.geofenceRadiusM) ?? 200,
       projectManagerId: managerId || null,
       workAreas: workAreasBody(areas, currentAreas),
-      ...(boqLocked ? {} : { boqFormat }),
     };
     setBusy(true);
     try {
@@ -169,9 +175,8 @@ export function ProjectFormScreen({ navigation, route }: Props) {
         {formError ? <ErrorBanner message={formError} testID="project-form-error" /> : null}
         <TextField label="Project name" testID="pf-name" value={form.name} onChangeText={set('name')} error={errors.name} placeholder="e.g. Worli Tower HVAC" />
         {!id ? <View style={styles.clientBox}>
-          <View style={styles.row}><View style={styles.flex}><TextField label="Search client" testID="pf-client-search" value={clientSearch} onChangeText={setClientSearch} placeholder="Name, company or GST" error={errors.clientName} /></View><Button title="+ Create New Client" variant="outline" onPress={async () => { await AsyncStorage.setItem(DRAFT_KEY, JSON.stringify({ form, managerId, boqFormat, estimate, areas, clientId })); navigation.navigate('ClientForm', { returnToProject: true }); }} testID="pf-create-client" /></View>
-          {selectedClient ? <Text style={styles.muted} testID="pf-client-details">{selectedClient.name} · {selectedClient.companyName}{selectedClient.gstNumber ? ` · GST ${selectedClient.gstNumber}` : ''}{selectedClient.address ? ` · ${selectedClient.address}` : ''}</Text> : null}
-          {clientSearch ? clients.map((c) => <Button key={c.id} title={`${c.name} — ${c.companyName}`} variant={clientId === c.id ? 'primary' : 'ghost'} onPress={() => { setSelectedClient(c); setClientId(c.id); setForm((f) => ({ ...f, clientName: c.name, clientPoNumber: f.clientPoNumber || c.clientPoNumber })); setClientSearch(''); }} testID={`pf-client-${c.id}`} />) : null}
+          <View style={styles.row}><View style={styles.flex}><TextField label={selectedClient ? 'Client' : 'Search client'} testID="pf-client-search" value={selectedClient ? clientLabel(selectedClient) : clientSearch} onChangeText={searchClient} placeholder="Name, company or GST" error={errors.clientName} /></View>{selectedClient ? <Button title="Change" variant="ghost" onPress={clearClient} testID="pf-client-clear" /> : null}<Button title="+ Create New Client" variant="outline" onPress={async () => { await AsyncStorage.setItem(DRAFT_KEY, JSON.stringify({ form, managerId, estimate, areas, clientId })); navigation.navigate('ClientForm', { returnToProject: true }); }} testID="pf-create-client" /></View>
+          {clientSearch ? clients.map((c) => <Button key={c.id} title={`${c.name} — ${c.companyName}${c.gstNumber ? ` · GST ${c.gstNumber}` : ''}`} variant={clientId === c.id ? 'primary' : 'ghost'} onPress={() => chooseClient(c)} testID={`pf-client-${c.id}`} />) : null}
           {!selectedClient ? <TextField label="Client name (legacy record)" testID="pf-client" value={form.clientName} onChangeText={set('clientName')} error={errors.clientName} /> : null}
         </View> : <TextField label="Client name" testID="pf-client" value={form.clientName} onChangeText={set('clientName')} error={errors.clientName} />}
         <TextField label="Site address" testID="pf-address" value={form.siteAddress} onChangeText={set('siteAddress')} />
@@ -185,17 +190,6 @@ export function ProjectFormScreen({ navigation, route }: Props) {
           error={errors.projectManagerId}
           options={[{ value: '', label: 'Not set' }, ...managers.map((m) => ({ value: m.id, label: m.name }))]}
         />
-        {boqLocked ? (
-          <Text style={styles.muted} testID="pf-boq-format-locked">BOQ format: {BOQ_FORMAT_LABEL[boqFormat]} (fixed, the BOQ is locked)</Text>
-        ) : (
-          <ChoiceChips
-            label="BOQ format"
-            testID="pf-boq-format"
-            value={boqFormat}
-            onChange={(v) => setBoqFormat(v as BoqFormat)}
-            options={(['sitc', 'supply_installation'] as const).map((f) => ({ value: f, label: BOQ_FORMAT_LABEL[f], hint: f === 'sitc' ? 'One rate per line' : 'Separate supply and installation rates' }))}
-          />
-        )}
         {id ? (
           <ChoiceChips
             label="Status"

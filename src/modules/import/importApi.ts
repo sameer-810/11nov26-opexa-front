@@ -4,7 +4,7 @@ import { api, apiBlob } from '../../shared/api/apiClient';
 
 export type ImportDocType = 'boq' | 'mr' | 'delivery_challan' | 'supplier_price';
 export type ImportField = { key: string; label: string; required: boolean };
-export type ImportColumn = { col: number; header: string; field: string | null };
+export type ImportColumn = { col: number; header: string; field: string | null; samples?: string[] };
 export type ImportRowBase = { row: number; errors: string[] };
 export type ImportHistory = {
   id: string; number: string; docType: ImportDocType; docLabel: string; filename: string; sheet: string | null; projectName: string | null; targetNumber: string | null;

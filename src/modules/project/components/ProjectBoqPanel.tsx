@@ -26,7 +26,7 @@ import { BoqAdditionalWorkPanel } from './BoqAdditionalWorkPanel';
 import { BoqRevisionsPanel } from './BoqRevisionsPanel';
 import { BoqVariationPanel } from './BoqVariationPanel';
 import { isDraftRow, useBoqSheetEdit, type SheetMode } from './useBoqSheetEdit';
-import { BOQ_FORMAT_LABEL, DEFAULT_BOQ_COLUMNS, type BoqItem, type BoqView, type BoqViewLine, type Project } from '../types';
+import { BOQ_FORMAT_LABEL, DEFAULT_BOQ_COLUMNS, type BoqFormat, type BoqItem, type BoqView, type BoqViewLine, type Project } from '../types';
 
 const nextSerial = (items: BoqItem[]) => {
   const nums = items.map((i) => Number(i.serialNo)).filter((n) => Number.isInteger(n));
@@ -34,11 +34,12 @@ const nextSerial = (items: BoqItem[]) => {
 };
 const STATUS = { draft: ['Draft', 'neutral'], submitted: ['Pending Approval', 'warning'], approved: ['Approved', 'success'] } as const;
 
-type Props = { project: Project; navigation: NativeStackNavigationProp<RootStackParamList>; onChanged: () => void };
+// format / boqId: the tender BOQ's own pricing format and id (the format is the BOQ's, not the project's).
+type Props = { project: Project; format: BoqFormat; boqId: string; navigation: NativeStackNavigationProp<RootStackParamList>; onChanged: () => void };
 
 // A project's tender BOQ as a spreadsheet, with every BOQ action around it (approval, Excel / CSV / print, import,
 // columns, rows, history, revisions); shown on the project page and on the BOQ page once a project is chosen.
-export function ProjectBoqPanel({ project, navigation, onChanged }: Props) {
+export function ProjectBoqPanel({ project, format, boqId, navigation, onChanged }: Props) {
   const id = project.id;
   const { user } = useAuth();
   const manage = can(user, PERMS.PROJECT_MANAGE);
@@ -105,7 +106,6 @@ export function ProjectBoqPanel({ project, navigation, onChanged }: Props) {
     await load();
     onChanged();
   };
-  const format = project.boqFormat ?? 'sitc';
   // Tendering BOQs remain drafts until a single Owner/MD or project manager is selected for approval.
   const boqStatus = view?.boqStatus ?? (project.boqLocked ? 'approved' : 'draft');
   const openBoq = boqStatus === 'draft' && !project.boqLocked;
@@ -171,7 +171,7 @@ export function ProjectBoqPanel({ project, navigation, onChanged }: Props) {
           {items.length ? <Button title="Export CSV" variant="ghost" onPress={() => exportBoq('csv')} loading={busy === 'csv'} testID="export-boq-csv" /> : null}
           {items.length ? <Button title="Print / PDF" variant="ghost" onPress={printBoq} loading={busy === 'print'} testID="print-boq" /> : null}
           {editBoq && items.length && boqStatus !== 'submitted' ? <Button title="Update from CSV" variant="outline" onPress={() => navigation.navigate('BoqImport', { id, format, mode: 'upsert' })} testID="update-boq-csv" /> : null}
-          {editBoq && openBoq ? <Button title="Import from Excel" variant="outline" onPress={() => navigation.navigate('BoqImport', { id, format })} testID="import-boq" /> : null}
+          {editBoq && openBoq ? <Button title="Import from Excel" variant="outline" onPress={() => navigation.navigate('BoqImport', { id, boqId })} testID="import-boq" /> : null}
           {manage && openBoq && items.length ? <Button title="Submit BOQ for approval" onPress={submitBoq} loading={busy === 'submit'} testID="boq-submit" /> : null}
         </View>
       </View>

@@ -20,7 +20,7 @@ export type RootStackParamList = {
   // One project = one site: the project's site page (engineer, workflow, BOQ use, stock).
   SiteDetail: { projectId: string };
   Boqs: { projectId?: string } | undefined;
-  BoqImport: { id: string; format?: 'sitc' | 'supply_installation'; mode?: 'upsert' };
+  BoqImport: { id: string; boqId?: string; format?: 'sitc' | 'supply_installation'; mode?: 'upsert' };
   Requisitions: { projectId?: string; overBoq?: string } | undefined;
   NewRequisition: { projectId: string; requisitionId?: string; parentId?: string };
   // Simple Mode: the four-step material request.

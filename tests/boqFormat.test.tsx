@@ -24,22 +24,19 @@ async function signInAsOwner() {
 const project = (extra: Record<string, unknown> = {}) => ({ id: 'p1', code: 'P-001', name: 'Worli', clientName: 'Lodha', status: 'active' as const, siteAddress: null, clientPoNumber: null, poDate: null, location: null, geofenceRadiusM: 200, memberIds: [], ...extra });
 const headers = () => screen.queryAllByTestId(/^boq-col-/).map((n) => n.props.testID as string);
 
-describe('Q18 - BOQ format choice', () => {
-  test('a Supply + Installation project takes split rates and shows the split columns', async () => {
+describe('Q18 - BOQ format (belongs to the BOQ, not the project)', () => {
+  test('a Supply + Installation tender BOQ takes split rates and shows the split columns', async () => {
     const api = installMockApi();
     const boqMock = installBoqMock(api);
     api.addUser({ email: 'owner@airtech.in', password: 'Owner12345' });
+    // The mock lists the tender BOQ with the format the server mirrors on the project.
+    api.projects.push(project({ boqFormat: 'supply_installation' }));
     await signInAsOwner();
     await openModule('projects');
-    await fireEvent.press(await screen.findByTestId('new-project'));
-    await fireEvent.changeText(await screen.findByTestId('pf-name'), 'Bandra Mall');
-    await fireEvent.changeText(screen.getByTestId('pf-client'), 'Oberoi');
-    await fireEvent.press(screen.getByTestId('pf-boq-format-supply_installation'));
-    await fireEvent.press(screen.getByTestId('pf-submit'));
-
-    await screen.findByTestId('project-detail-screen');
-    expect(api.projects[0]).toMatchObject({ boqFormat: 'supply_installation' });
-    expect(screen.getByTestId('fact-boq-format')).toHaveTextContent('Supply + Installation');
+    await fireEvent.press(await screen.findByTestId('project-P-001'));
+    await fireEvent.press(await screen.findByTestId('ws-menu-boq'));
+    expect(screen.queryByTestId('fact-boq-format')).toBeNull(); // no project-level format any more
+    expect(await screen.findByTestId('boq-list-row-BOQ-001')).toHaveTextContent(/Supply \+ Installation/);
 
     await fireEvent.press(await screen.findByTestId('boq-open-BOQ-001'));
     await fireEvent.press(screen.getByTestId('add-boq-item'));
@@ -68,7 +65,7 @@ describe('Q18 - BOQ format choice', () => {
     expect(screen.getByTestId('boq-total-installationAmount')).toHaveTextContent(/25,000/);
   });
 
-  test('SITC is the default; a locked BOQ shows the format as fixed', async () => {
+  test('a locked tender BOQ is shown as locked; the project form has no pricing format', async () => {
     const api = installMockApi();
     installBoqMock(api);
     api.addUser({ email: 'owner@airtech.in', password: 'Owner12345' });
@@ -78,13 +75,15 @@ describe('Q18 - BOQ format choice', () => {
     await openModule('projects');
     await fireEvent.press(await screen.findByTestId('project-P-001'));
     await fireEvent.press(await screen.findByTestId('ws-menu-boq'));
-    expect(await screen.findByTestId('fact-boq-format')).toHaveTextContent('SITC (one rate) · locked');
+    expect(await screen.findByTestId('fact-boq-lock')).toHaveTextContent('Approved and locked');
     // A locked BOQ changes only through a revision: no import / add on the BOQ itself.
     expect(screen.queryByTestId('import-boq')).toBeNull();
     expect(screen.queryByTestId('add-boq-item')).toBeNull();
     await fireEvent.press(screen.getByTestId('edit-project'));
-    expect(await screen.findByTestId('pf-boq-format-locked')).toHaveTextContent(/fixed, the BOQ is locked/);
+    await screen.findByTestId('pf-name');
+    expect(screen.queryByTestId('pf-boq-format-locked')).toBeNull();
     expect(screen.queryByTestId('pf-boq-format-sitc')).toBeNull();
+    expect(screen.queryByTestId('pf-boq-format-supply_installation')).toBeNull();
   });
 });
 

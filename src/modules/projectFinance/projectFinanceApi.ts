@@ -1,6 +1,7 @@
 import { api, apiBlob } from '../../shared/api/apiClient';
 import { attachmentForm, type PickedFile } from '../requisition/api/requisitionApi';
 import type { Attachment } from '../requisition/types';
+import type { BoqFormat, BoqItemInput } from '../project/types';
 
 export type Cat = { key: string; estimate: number; actual: number; committed: number; variance: number; forecast: number };
 export type Financials = {
@@ -56,11 +57,13 @@ const base = (id: string) => `/projects/${id}`;
 // One BOQ of a project (BOQ-001 tender, then addenda). Money fields are absent for people who cannot see rates.
 export type BoqHeader = {
   id: string; projectId: string; number: string; name: string; type: 'tender' | 'addendum'; description: string;
+  // How this BOQ's lines are priced. null: the project's BOQ-001 has not been created yet.
+  pricingFormat: BoqFormat | null;
   status: 'draft' | 'submitted' | 'approved' | 'rejected' | 'revision_required'; approvalStatus: string; revisionNo: number; locked: boolean;
   discountPct: number; taxPct: number; createdAt: string; createdBy: { id: string; name: string } | null; approvedAt: string | null; approvedBy: { id: string; name: string } | null;
   itemCount: number; subtotal?: number; discount?: number; tax?: number; finalValue?: number;
 };
-export type BoqHeaderDetail = BoqHeader & { comments: { id: string; by: string; text: string; at: string }[]; items: { id: string; serialNo: string; description: string; unit: string; quantity: number; rate?: number }[] };
+export type BoqHeaderDetail = BoqHeader & { comments: { id: string; by: string; text: string; at: string }[]; items: { id: string; serialNo: string; description: string; unit: string; quantity: number; rate?: number; supplyRate?: number | null; installationRate?: number | null; amount?: number; supplyAmount?: number | null; installationAmount?: number | null }[] };
 export type BoqHistory = { revisions: { id: string; revisionNo: number; reason: string; status: string; requestedAt: string; decidedAt?: string; changes: { action: string; before: { quantity: number; rate: number } | null; after: { serialNo: string; quantity: number; rate: number } }[] }[]; audit: { action: string; by: string | null; at: string; remarks: string }[] };
 export type BoqRequirement = { boqId: string; boqNumber: string; boqApproved: boolean; format: 'sitc' | 'supply_installation'; lines: { workOrderItemId: string; serialNo: string; description: string; unit: string; approvedQty: number; requestedQty: number; remainingQty: number }[] };
 export type BoqTracking = { boqId: string; boqNumber: string; lines: { workOrderItemId: string; serialNo: string; description: string; unit: string; originalQty: number; approvedVariationQty: number; totalApprovedQty: number; requestedQty: number; orderedQty: number; receivedQty: number; issuedQty: number; remainingQty: number }[] };
@@ -93,8 +96,10 @@ export const projectFinanceApi = {
   tracking: (id: string, boqId: string) => api<BoqTracking>(`${base(id)}/boq-tracking?boqId=${boqId}`),
   boqs: (id: string) => api<BoqHeader[]>(`${base(id)}/boqs`),
   boq: (id: string, boqId: string) => api<BoqHeaderDetail>(`${base(id)}/boqs/${boqId}`),
-  createBoq: (id: string, body: { name: string; description?: string; discountPct?: number; taxPct?: number }) => api<BoqHeaderDetail>(`${base(id)}/boqs`, { method: 'POST', body }),
+  createBoq: (id: string, body: { name: string; pricingFormat: BoqFormat; description?: string; discountPct?: number; taxPct?: number }) => api<BoqHeaderDetail>(`${base(id)}/boqs`, { method: 'POST', body }),
   updateBoq: (id: string, boqId: string, body: { name?: string; description?: string; discountPct?: number; taxPct?: number }) => api<BoqHeaderDetail>(`${base(id)}/boqs/${boqId}`, { method: 'PATCH', body }),
+  // Several lines of one BOQ saved together; the key makes a repeated send harmless.
+  addBoqItems: (id: string, boqId: string, items: BoqItemInput[], key: string) => api<BoqHeaderDetail>(`${base(id)}/boqs/${boqId}/items`, { method: 'POST', body: { items }, headers: { 'Idempotency-Key': key } }),
   submitBoq: (id: string, boqId: string) => api<BoqHeaderDetail>(`${base(id)}/boqs/${boqId}/submit`, { method: 'POST', body: {} }),
   reviseBoq: (id: string, boqId: string, body: { reason: string; changes: ({ action: 'update'; workOrderItemId: string; quantity?: number; rate?: number } | { action: 'add'; serialNo: string; description: string; unit: string; quantity: number; rate?: number })[] }) => api<BoqHeaderDetail>(`${base(id)}/boqs/${boqId}/revisions`, { method: 'POST', body }),
   boqHistory: (id: string, boqId: string) => api<BoqHistory>(`${base(id)}/boqs/${boqId}/history`),

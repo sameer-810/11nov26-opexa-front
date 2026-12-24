@@ -16,7 +16,7 @@ import { projectApi } from '../api/projectApi';
 import { BoqListPanel } from '../components/BoqListPanel';
 import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { ProjectCostingTab } from '../../costing/ProjectCostingTab';
-import { BOQ_FORMAT_LABEL, STATUS_LABEL, type Project } from '../types';
+import { STATUS_LABEL, type Project } from '../types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ProjectDetail'>;
 
@@ -43,7 +43,6 @@ export function ProjectDetailScreen({ navigation, route }: Props) {
   if (error) return <AppScreen title="Project" onBack={back}><ErrorState message={error} onRetry={load} /></AppScreen>;
   if (!project) return <AppScreen title="Project" onBack={back}><ActivityIndicator /></AppScreen>;
 
-  const format = project.boqFormat ?? 'sitc';
 
   return (
     <AppScreen
@@ -66,7 +65,7 @@ export function ProjectDetailScreen({ navigation, route }: Props) {
         <Fact label="Project manager" value={project.projectManager?.name ?? 'Not set'} testID="fact-pm" />
         <Fact label="Team" value={`${project.memberIds.length} member${project.memberIds.length === 1 ? '' : 's'}`} />
         {project.boqValue !== undefined ? <Fact label="BOQ value" value={formatMoney(project.boqValue)} testID="fact-boq-value" /> : null}
-        <Fact label="BOQ format" value={`${BOQ_FORMAT_LABEL[format]}${project.boqLocked ? ' · locked' : ''}`} testID="fact-boq-format" />
+        <Fact label="Tender BOQ" value={project.boqLocked ? 'Approved and locked' : 'Open'} testID="fact-boq-lock" />
       </View>
       <Button title="MR" variant="outline" onPress={() => navigation.navigate('Requisitions', { projectId: id })} testID="project-requisitions" />
 

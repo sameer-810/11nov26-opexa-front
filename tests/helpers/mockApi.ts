@@ -271,7 +271,7 @@ export function installMockApi() {
       const project = projects.find((p) => p.id === boqList[1]);
       if (!project) return fail(404, 'NOT_FOUND', 'Project not found');
       const items = boq.filter((b) => b.projectId === project.id);
-      return ok([{ id: `tender-${project.id}`, number: 'BOQ-001', name: 'Tender BOQ', type: 'tender', status: 'boqLocked' in project && project.boqLocked ? 'approved' : 'draft', itemCount: items.length, finalValue: items.reduce((sum, item) => sum + (item.amount || 0), 0), createdAt: '2026-01-01T00:00:00Z', createdBy: null, revisionNo: 0 }]);
+      return ok([{ id: `tender-${project.id}`, number: 'BOQ-001', name: 'Tender BOQ', type: 'tender', status: 'boqLocked' in project && project.boqLocked ? 'approved' : 'draft', itemCount: items.length, finalValue: items.reduce((sum, item) => sum + (item.amount || 0), 0), createdAt: '2026-01-01T00:00:00Z', createdBy: null, revisionNo: 0, ...((project as { boqFormat?: string }).boqFormat ? { pricingFormat: (project as { boqFormat?: string }).boqFormat } : {}) }]);
     }
     const field = fieldRoutes({ sales, service, payroll, attendance, projects, overview, users, perms }, path, method, body, init, me);
     if (field) return field;

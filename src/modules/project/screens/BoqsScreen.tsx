@@ -16,7 +16,7 @@ import { useData, errText } from '../../inventory/ui';
 import { projectApi } from '../api/projectApi';
 import { CreateNew } from '../components/CreateNew';
 import { BoqListPanel } from '../components/BoqListPanel';
-import { BOQ_FORMAT_LABEL, type Project } from '../types';
+import type { Project } from '../types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Boqs'>;
 
@@ -27,6 +27,8 @@ export function BoqsScreen({ navigation, route }: Props) {
   const [projectId, setProjectId] = useState(route.params?.projectId ?? '');
   const [project, setProject] = useState<Project | null>(null);
   const [problem, setProblem] = useState('');
+  // "+ Create BOQ": once the project is chosen, its BOQ list opens with the create form (name and pricing format).
+  const [creatingFor, setCreatingFor] = useState('');
 
   const refresh = useCallback(async (id: string) => {
     setProblem('');
@@ -43,7 +45,7 @@ export function BoqsScreen({ navigation, route }: Props) {
 
   return (
     <AppScreen title="BOQ" subtitle="Choose a project to see its BOQ, or create a new BOQ." onBack={() => navigation.navigate('Dashboard')} testID="boqs-screen">
-      {canEditBoq(user) ? <CreateNew title="+ Create BOQ" testID="create-boq" onGo={({ project: p }) => navigation.navigate('BoqImport', { id: p.id, format: p.boqFormat })} /> : null}
+      {canEditBoq(user) ? <CreateNew title="+ Create BOQ" testID="create-boq" onGo={({ project: p }) => { setCreatingFor(p.id); setProjectId(p.id); }} /> : null}
       {error ? <ErrorState message={error} onRetry={reload} /> : null}
       {data ? <SelectField label="Select Project" value={projectId} onChange={setProjectId} options={options} placeholder="Search by project code, name or client" testID="boqs-project" /> : null}
       {data && !data.length ? <EmptyState title="No projects yet" body="Create a project first, then add its BOQ." /> : null}
@@ -54,12 +56,12 @@ export function BoqsScreen({ navigation, route }: Props) {
           <View style={styles.head} testID="boqs-selected">
             <View style={styles.flex}>
               <Text style={styles.title}><Text style={styles.code}>{project.code}</Text>  {project.name}</Text>
-              <Text style={styles.muted}>{project.clientName} · {BOQ_FORMAT_LABEL[project.boqFormat ?? 'sitc']}{project.boqLocked ? ' · locked' : ''}</Text>
+              <Text style={styles.muted}>{project.clientName}{project.boqLocked ? ' · tender BOQ locked' : ''}</Text>
             </View>
             <Button title="Change project" variant="outline" onPress={() => setProjectId('')} testID="boqs-change" />
             <Button title="Open project" variant="ghost" onPress={() => navigation.navigate('ProjectDetail', { id: project.id })} testID="boqs-open-project" />
           </View>
-          <BoqListPanel key={project.id} project={project} navigation={navigation} onChanged={() => void refresh(project.id)} />
+          <BoqListPanel key={`${project.id}-${creatingFor === project.id ? 'new' : 'list'}`} project={project} startCreating={creatingFor === project.id} navigation={navigation} onChanged={() => void refresh(project.id)} />
         </>
       ) : null}
     </AppScreen>

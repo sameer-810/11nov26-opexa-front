@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -14,6 +14,8 @@ import { projectApi } from '../api/projectApi';
 import type { ImportResult, ImportRow } from '../types';
 import { brandFile } from '../../../shared/brand';
 import { toForm, XLSX_TYPE as XLSX } from '../../import/importApi';
+import { projectFinanceApi, type BoqHeader } from '../../projectFinance/projectFinanceApi';
+import { BoqExcelImport } from '../components/BoqExcelImport';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'BoqImport'>;
 type Picked = DocumentPicker.DocumentPickerAsset;
@@ -22,9 +24,33 @@ const TYPES = [XLSX, 'text/csv', 'text/comma-separated-values', 'application/vnd
 const FIELD: Record<string, string> = { quantity: 'Qty', rate: 'Rate', supplyRate: 'Supply rate', installationRate: 'Install. rate', description: 'Description', unit: 'Unit', itemCode: 'BOQ No.', remarks: 'Remarks' };
 const change = (r: ImportRow) => (r.action === 'new' ? 'New line' : r.action === 'same' ? 'No change' : (r.changes ?? []).map((c) => `${FIELD[c.field] ?? c.field}: ${c.old} → ${c.new}`).join('; '));
 
-export function BoqImportScreen({ navigation, route }: Props) {
+// "Import BOQ from Excel": any workbook, mapped column by column into one BOQ. "Update from CSV" (mode upsert) is the
+// tender BOQ's own round trip and stays as it was.
+export function BoqImportScreen(props: Props) {
+  return props.route.params.mode === 'upsert' ? <BoqCsvUpdate {...props} /> : <BoqMappedImport {...props} />;
+}
+
+function BoqMappedImport({ navigation, route }: Props) {
   const { id } = route.params;
-  // Q18: the template, the expected columns and the preview follow the project's BOQ format.
+  const [boq, setBoq] = useState<BoqHeader | null>(null);
+  const [problem, setProblem] = useState('');
+  useEffect(() => {
+    // Opened without a BOQ (an older link): the file is for the tender BOQ.
+    projectFinanceApi.boqs(id).then((all) => setBoq(all.find((b) => (route.params.boqId ? b.id === route.params.boqId : b.type === 'tender')) ?? null)).catch((e) => setProblem(e instanceof ApiError ? e.message : 'Could not load the BOQ'));
+  }, [id, route.params.boqId]);
+  const back = () => navigation.navigate('Boqs', { projectId: id });
+  return (
+    <AppScreen title="Import BOQ from Excel" subtitle={boq ? `${boq.number} · ${boq.name}` : undefined} onBack={back} testID="boq-import-screen">
+      {problem ? <ErrorBanner message={problem} testID="import-error" /> : null}
+      {boq && !boq.pricingFormat ? <ErrorBanner message="Create this BOQ and choose its pricing format first." /> : null}
+      {boq?.pricingFormat ? <BoqExcelImport projectId={id} boqId={boq.id} format={boq.pricingFormat} onDone={back} /> : null}
+    </AppScreen>
+  );
+}
+
+function BoqCsvUpdate({ navigation, route }: Props) {
+  const { id } = route.params;
+  // The expected columns and the preview follow the tender BOQ's format.
   const split = route.params.format === 'supply_installation';
   // Update mode: the BOQ exported as CSV (or Excel), edited and brought back; rows are matched by S.No.
   const upsert = route.params.mode === 'upsert';
