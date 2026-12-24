@@ -12,13 +12,13 @@ import { ErrorState } from '../../../shared/ui/ErrorState';
 import { s, useAction, useData } from '../../inventory/ui';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ProjectQuantities'>;
-export const QTY_FIELDS = ['requested', 'approved', 'ordered', 'received', 'supplierInvoiced', 'issued', 'consumed', 'returned', 'executed', 'billed'] as const;
+export const QTY_FIELDS = ['requested', 'approved', 'ordered', 'received', 'available', 'supplierInvoiced', 'issued', 'consumed', 'returned', 'remaining', 'executed', 'billed'] as const;
 type QtyField = (typeof QTY_FIELDS)[number];
 export type QuantityLine = { key: string; workOrderItemId: string | null; materialId: string | null; boq: boolean; serialNo: string; description: string; unit: string; boqQty: number | null }
-  & Record<Exclude<QtyField, 'executed' | 'billed'>, number> & Record<'executed' | 'billed', number | null>;
+  & Record<Exclude<QtyField, 'executed' | 'billed' | 'remaining'>, number> & Record<'executed' | 'billed' | 'remaining', number | null>;
 export type QuantityView = { projectId: string; code: string; name: string; lines: QuantityLine[] };
 
-const LABEL: Record<QtyField, string> = { requested: 'Requested', approved: 'Approved', ordered: 'Ordered', received: 'Received', supplierInvoiced: 'Supplier inv.', issued: 'Issued (sub)', consumed: 'Consumed / installed', returned: 'Returned', executed: 'Executed', billed: 'Billed' };
+const LABEL: Record<QtyField, string> = { requested: 'Requested', approved: 'Approved', ordered: 'Ordered', received: 'Received', available: 'At site now', remaining: 'To install', supplierInvoiced: 'Supplier inv.', issued: 'Issued (sub)', consumed: 'Consumed / installed', returned: 'Returned', executed: 'Executed', billed: 'Billed' };
 const num = (n: number | null) => (n === null ? '—' : String(n));
 
 // X1: every quantity of a BOQ line side by side (table on wide screens, a card per line on phones).
@@ -34,7 +34,7 @@ export function QuantityViewScreen({ navigation, route }: Props) {
   const title = (l: QuantityLine) => `${l.boq ? l.serialNo : 'Non-BOQ'} · ${l.description}${l.unit ? ` (${l.unit})` : ''}`;
 
   return (
-    <AppScreen title="Quantities" subtitle="Requested to billed, per BOQ line" onBack={back} testID="quantities-screen">
+    <AppScreen title="Quantities" subtitle="Approved, received, at site, issued, installed and remaining, per BOQ line" onBack={back} testID="quantities-screen">
       {problem ? <ErrorBanner message={problem} /> : null}
       <View style={s.row}><Button title="Download Excel" variant="outline" onPress={excel} loading={busy === 'x'} testID="qty-excel" /></View>
       {data && data.lines.length === 0 ? <Text style={s.muted}>No BOQ lines yet.</Text> : null}
