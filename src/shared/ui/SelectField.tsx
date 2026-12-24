@@ -4,10 +4,12 @@ import { colors, radius, spacing } from '../designSystem';
 import { Icon } from './Icon';
 
 export type SelectOption = { value: string; label: string; hint?: string };
-type Props = { label: string; options: SelectOption[]; value: string; onChange: (v: string) => void; placeholder?: string; startOpen?: boolean; testID?: string };
+type Props = { label: string; options: SelectOption[]; value: string; onChange: (v: string) => void; placeholder?: string; startOpen?: boolean; testID?: string;
+  // Several selects side by side: a smaller one-line label, and a closed box of one height (the chosen option's hint stays in the list).
+  compact?: boolean };
 
 // Searchable dropdown for long lists (projects, clients...). Options carry `${testID}-${value}` like ChoiceChips.
-export function SelectField({ label, options, value, onChange, placeholder = 'Select…', startOpen = false, testID }: Props) {
+export function SelectField({ label, options, value, onChange, placeholder = 'Select…', startOpen = false, testID, compact = false }: Props) {
   const [open, setOpen] = useState(startOpen);
   const [q, setQ] = useState('');
   const chosen = options.find((o) => o.value === value);
@@ -16,11 +18,11 @@ export function SelectField({ label, options, value, onChange, placeholder = 'Se
   const pick = (v: string) => { onChange(v); setOpen(false); setQ(''); };
   return (
     <View style={styles.wrap}>
-      <Text style={styles.label}>{label}</Text>
+      <Text style={[styles.label, compact && styles.labelCompact]} numberOfLines={compact ? 1 : undefined}>{label}</Text>
       <Pressable onPress={() => setOpen((x) => !x)} style={[styles.box, open && styles.boxOpen]} accessibilityRole="combobox" accessibilityLabel={label} accessibilityState={{ expanded: open }} testID={testID}>
         <View style={styles.flex}>
           <Text style={chosen ? styles.value : styles.placeholder} numberOfLines={1}>{chosen ? chosen.label : placeholder}</Text>
-          {chosen?.hint ? <Text style={styles.hint} numberOfLines={1}>{chosen.hint}</Text> : null}
+          {chosen?.hint && !compact ? <Text style={styles.hint} numberOfLines={1}>{chosen.hint}</Text> : null}
         </View>
         <Icon name={open ? 'chevronDown' : 'chevronRight'} size={18} color={colors.textMuted} />
       </Pressable>
@@ -46,6 +48,7 @@ const styles = StyleSheet.create({
   wrap: { gap: 6 },
   flex: { flex: 1 },
   label: { fontSize: 14, fontWeight: '600', color: colors.text },
+  labelCompact: { fontSize: 13 },
   box: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, paddingVertical: 10, paddingHorizontal: 12, backgroundColor: colors.surface, minHeight: 48 },
   boxOpen: { borderColor: colors.primary },
   value: { fontSize: 15, color: colors.text, fontWeight: '600' },

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { ExcelImportPanel } from '../src/modules/import/ExcelImportPanel';
 import { importApi, type ImportPreview, type ImportRowBase } from '../src/modules/import/importApi';
 import { CompareTab } from '../src/modules/supplierPrice/components/CompareTab';
@@ -92,6 +92,7 @@ test('Excel import: unknown headings are mapped by hand, bad rows block the impo
   await fireEvent.press(screen.getByTestId('import-choose'));
   expect(await screen.findByTestId('import-mapping')).toHaveTextContent(/Could not find these columns/);
   expect(screen.queryByTestId('import-confirm')).toBeNull();
+  expect(StyleSheet.flatten(screen.getByTestId('map-cell-material').props.style)).not.toHaveProperty('width'); // other imports keep their one-field-per-line mapping
   await fireEvent.press(screen.getByTestId('map-material'));
   await fireEvent.press(await screen.findByTestId('map-material-0'));
   await fireEvent.press(screen.getByTestId('map-unitPrice'));

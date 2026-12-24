@@ -22,12 +22,16 @@ type Props<R extends ImportRowBase, X> = {
   disabled?: string; // a reason the file cannot be chosen yet
   // Always show the column mapping for the uploader to review and change before importing (not only when a column is missing).
   review?: boolean;
+  // Lay the mapping fields out side by side (four in a row on a desktop, two on a tablet, one on a narrow phone), required fields first.
+  mapGrid?: boolean;
 };
+// The width of the mapping box decides the columns, so a sidebar or a narrow card is taken into account.
+const gridCols = (width: number) => (width >= 840 ? 4 : width >= 420 ? 2 : 1);
 const TYPES = [XLSX_TYPE, 'text/csv', 'text/comma-separated-values', 'application/vnd.ms-excel', '.csv'];
 const message = (e: unknown, fallback: string) => (e instanceof ApiError ? (e.details.length ? `${e.message}: ${e.details.map((d) => `${d.field} ${d.message}`).join('; ')}` : e.message) : fallback);
 
 // One upload flow for every Excel document: choose, check, map columns the system could not find, confirm.
-export function ExcelImportPanel<R extends ImportRowBase, X = unknown>({ docType, fields = {}, columns, extra, confirmLabel, onDone, disabled, review }: Props<R, X>) {
+export function ExcelImportPanel<R extends ImportRowBase, X = unknown>({ docType, fields = {}, columns, extra, confirmLabel, onDone, disabled, review, mapGrid = false }: Props<R, X>) {
   const [file, setFile] = useState<Picked | null>(null);
   const [preview, setPreview] = useState<ImportPreview<R, X> | null>(null);
   const [mapping, setMapping] = useState<ImportMapping | null>(null);
@@ -36,6 +40,7 @@ export function ExcelImportPanel<R extends ImportRowBase, X = unknown>({ docType
   const [busy, setBusy] = useState<'' | 'check' | 'import'>('');
   // The mapping was changed after the last check: the rows shown are no longer what would be imported.
   const [dirty, setDirty] = useState(false);
+  const [gridWidth, setGridWidth] = useState(0);
 
   const check = async (f: Picked, map: ImportMapping | null, sheetName = sheet) => {
     setError('');
@@ -92,6 +97,10 @@ export function ExcelImportPanel<R extends ImportRowBase, X = unknown>({ docType
     return found !== undefined && !own.some(([c]) => c === String(found)) ? String(found) : '';
   };
   const samplesOf = (field: string) => preview?.columns.find((c) => String(c.col) === chosen(field))?.samples ?? [];
+  const mapFields = (preview?.fields ?? []).filter((f) => review || f.required || preview?.missingFields.includes(f.key) || chosen(f.key));
+  const cols = gridCols(gridWidth);
+  // A share of the row, so the fields follow the box as it is resized. Until the box has been measured they stand one under another.
+  const cell = mapGrid ? [styles.gridCell, { width: `${100 / cols}%` as const }] : null;
 
   return (
     <View style={styles.gap} testID={`import-${docType}`}>
@@ -109,13 +118,15 @@ export function ExcelImportPanel<R extends ImportRowBase, X = unknown>({ docType
       {preview && (preview.needsMapping || review) ? (
         <View style={styles.box} testID="import-mapping">
           {preview.needsMapping ? <Text style={styles.bad}>{preview.message}</Text> : <Text style={styles.muted}>Check which column of the file fills each field. Fields marked * are required; the others are optional.</Text>}
-          {preview.fields.filter((f) => review || f.required || preview.missingFields.includes(f.key) || chosen(f.key)).map((f) => (
-            <View key={f.key} style={styles.mapRow}>
-              <SelectField label={`${f.label}${f.required ? ' *' : ' (optional)'}`} placeholder="Choose the column" value={chosen(f.key)} onChange={(v) => mapField(f.key, v)} testID={`map-${f.key}`}
+          <View style={mapGrid ? styles.mapGrid : styles.mapList} onLayout={mapGrid ? (e) => setGridWidth(e.nativeEvent.layout.width) : undefined} testID="import-map-fields">
+          {(mapGrid ? [...mapFields.filter((f) => f.required), ...mapFields.filter((f) => !f.required)] : mapFields).map((f) => (
+            <View key={f.key} style={[styles.mapRow, cell]} testID={`map-cell-${f.key}`}>
+              <SelectField compact={mapGrid} label={`${f.label}${f.required ? ' *' : ' (optional)'}`} placeholder="Choose the column" value={chosen(f.key)} onChange={(v) => mapField(f.key, v)} testID={`map-${f.key}`}
                 options={[...(f.required ? [] : [{ value: '', label: "Don't import" }]), ...preview.columns.map((c) => ({ value: String(c.col), label: c.header, hint: c.samples?.length ? `e.g. ${c.samples.join(', ')}` : undefined }))]} />
-              {samplesOf(f.key).length ? <Text style={styles.muted} testID={`map-sample-${f.key}`}>In the file: {samplesOf(f.key).join(' · ')}</Text> : null}
+              {samplesOf(f.key).length ? <Text style={mapGrid ? styles.sample : styles.muted} numberOfLines={mapGrid ? 2 : undefined} testID={`map-sample-${f.key}`}>In the file: {samplesOf(f.key).join(' · ')}</Text> : null}
             </View>
           ))}
+          </View>
           <Text style={styles.muted}>Your choice is remembered for the next file with these headings.</Text>
           <Button title="Check the file again" onPress={() => file && check(file, mapping)} loading={busy === 'check'} disabled={!mapping} testID="import-recheck" style={styles.self} />
         </View>
@@ -157,6 +168,10 @@ const styles = StyleSheet.create({
   gap: { gap: spacing.md },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' },
   mapRow: { gap: 2 },
+  mapList: { gap: spacing.sm },
+  mapGrid: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', rowGap: spacing.sm, marginHorizontal: -spacing.xs },
+  gridCell: { paddingHorizontal: spacing.xs },
+  sample: { fontSize: 12, color: colors.textMuted },
   box: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
   muted: { fontSize: 13, color: colors.textMuted },
   summary: { fontSize: 14, fontWeight: '700' },

@@ -49,6 +49,7 @@ export function BoqExcelImport({ projectId, boqId, format, onDone }: Props) {
       <ExcelImportPanel<BoqImportRow, Extra>
         docType="boq"
         review
+        mapGrid
         fields={{ projectId, boqId }}
         columns={columns}
         extra={(p) => (

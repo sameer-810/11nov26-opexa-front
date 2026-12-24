@@ -1,5 +1,6 @@
 // The pricing format belongs to each BOQ: chosen when the BOQ is created, used for its first entry of items (several
 // rows saved together) and for its Excel import. The project form no longer has it; the chosen client shows in the box.
+import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as importModule from '../src/modules/import/importApi';
 import { importApi, type ImportPreview } from '../src/modules/import/importApi';
@@ -221,6 +222,20 @@ describe("Import BOQ from Excel: columns mapped to the fields of the BOQ's forma
     expect(screen.getByText('Remarks (optional)')).toBeTruthy();
     expect(screen.queryByTestId('map-supplyRate')).toBeNull();
     expect(screen.getByTestId('map-sample-description')).toHaveTextContent(/DUCTING.*GI duct 24G/);
+    // The fields stand side by side: four in a row on a desktop, two on a tablet, one on a narrow phone; required ones first.
+    const widthOf = (key: string) => (StyleSheet.flatten(screen.getByTestId(`map-cell-${key}`).props.style) as { width?: string }).width;
+    const order = () => screen.getAllByTestId(/^map-cell-/).map((c) => (c.props.testID as string).replace('map-cell-', ''));
+    const layout = (width: number) => fireEvent(screen.getByTestId('import-map-fields'), 'layout', { nativeEvent: { layout: { width, height: 0, x: 0, y: 0 } } });
+    expect(order().slice(0, 4)).toEqual(['description', 'unit', 'quantity', 'rate']);
+    expect(order()).toHaveLength(FIELDS.sitc.length);
+    expect(widthOf('rate')).toBe('100%'); // before the box is measured: one in a row, which fits any screen
+    await layout(1100);
+    expect(order().map(widthOf)).toEqual(order().map(() => '25%')); // four in a row, every field the same width
+    await layout(700);
+    expect(widthOf('rate')).toBe('50%'); // two in a row
+    await layout(360);
+    expect(widthOf('rate')).toBe('100%'); // one in a row, never wider than the screen
+    await layout(1100);
     // A bad row is explained and blocks the import; a heading row is reported, not dropped silently.
     expect(screen.getByTestId('import-row-7')).toHaveTextContent(/column "UOM", value "bundle".*not in the unit list/);
     expect(screen.getByTestId('import-row-5')).toHaveTextContent(/Heading or note row/);
@@ -261,6 +276,8 @@ describe("Import BOQ from Excel: columns mapped to the fields of the BOQ's forma
     expect(await screen.findByTestId('map-supplyRate')).toHaveTextContent('Choose the column'); // nothing is guessed
     expect(screen.getByText('Supply Rate *')).toBeTruthy();
     expect(screen.getByText('Installation Rate *')).toBeTruthy();
+    // First row: description, unit, quantity, supply rate; the installation rate starts the second row, then the optional fields.
+    expect(screen.getAllByTestId(/^map-cell-/).map((c) => (c.props.testID as string).replace('map-cell-', '')).slice(0, 5)).toEqual(['description', 'unit', 'quantity', 'supplyRate', 'installationRate']);
     expect(screen.getByTestId('import-mapping')).toHaveTextContent(/Could not find these columns/);
     expect(screen.queryByTestId('map-rate')).toBeNull();
     expect(screen.queryByTestId('import-confirm')).toBeNull();
