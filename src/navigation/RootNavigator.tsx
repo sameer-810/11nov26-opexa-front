@@ -147,7 +147,7 @@ const glassOptions = { headerShown: false, contentStyle: { backgroundColor: 'tra
 // Signed in with a temporary password: only "Set your password".
 // Signed in: the app; screens the user has no permission for are not registered at all.
 export function RootNavigator({ showLanding = Platform.OS === 'web', transparent = false }: { showLanding?: boolean; transparent?: boolean }) {
-  const { isSignedIn, user, organization } = useAuth();
+  const { isSignedIn, user, organization, notice } = useAuth(); // notice: signed out without asking, so the sign-in page explains why
 
   if (isSignedIn && user?.mustChangePassword) {
     return (
@@ -298,7 +298,7 @@ export function RootNavigator({ showLanding = Platform.OS === 'web', transparent
   }
 
   return (
-    <Stack.Navigator initialRouteName={showLanding ? 'Landing' : 'SignIn'} screenOptions={screenOptions}>
+    <Stack.Navigator initialRouteName={showLanding && !notice ? 'Landing' : 'SignIn'} screenOptions={screenOptions}>
       {showLanding && <Stack.Screen name="Landing" component={LandingScreen} options={{ title: pageTitle('HVAC project management') }} />}
       <Stack.Screen name="SignIn" component={SignInScreen} options={{ title: pageTitle('Sign in') }} />
       {PROTECTED_ROUTES.map((name) => (

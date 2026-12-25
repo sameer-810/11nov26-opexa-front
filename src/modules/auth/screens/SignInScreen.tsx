@@ -15,7 +15,7 @@ import type { SignInInput } from '../types';
 type Props = NativeStackScreenProps<RootStackParamList, 'SignIn'>;
 
 export function SignInScreen({ navigation }: Props) {
-  const { signIn } = useAuth();
+  const { signIn, notice } = useAuth();
   const [form, setForm] = useState<SignInInput>({ email: '', password: '' });
   const [errors, setErrors] = useState<Errors<SignInInput>>({});
   const [formError, setFormError] = useState('');
@@ -48,7 +48,7 @@ export function SignInScreen({ navigation }: Props) {
       onLogoPress={Platform.OS === 'web' ? () => navigation.navigate('Landing') : undefined}
     >
       <View testID="signin-screen" style={styles.gap}>
-        {formError ? <ErrorBanner message={formError} testID="signin-error" /> : null}
+        {formError ? <ErrorBanner message={formError} testID="signin-error" /> : notice ? <ErrorBanner message={notice} testID="signin-notice" /> : null}
         <TextField
           label="Email"
           testID="signin-email"

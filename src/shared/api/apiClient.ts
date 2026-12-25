@@ -17,11 +17,38 @@ export class ApiError extends Error {
 
 type TokenHandlers = {
   getAccessToken: () => string | null;
-  // Gets a new access token using the stored refresh token. Returns null if the session is over.
+  // Gets a new access token using the stored refresh token. Returns null when the session is over (the person has
+  // been signed out by then). Throws when it could not be asked (no network, server trouble): the session is kept.
   refreshAccessToken: () => Promise<string | null>;
+  // The server refused the account itself (deactivated, deleted): there is nothing to refresh, sign out.
+  onAccountRefused?: (err: ApiError) => void;
 };
 
 let handlers: TokenHandlers = { getAccessToken: () => null, refreshAccessToken: async () => null };
+const sessionEnded = () => new ApiError('Your session has ended. Please sign in again.', 401, 'SESSION_ENDED');
+
+// Runs one signed request. Only the server's TOKEN_EXPIRED starts a refresh, and the request is repeated once at
+// most. Every other answer keeps its own status and code: a 403 stays a 403, wrong credentials stay wrong credentials.
+async function withSession<T>(run: (token: string | null) => Promise<T>): Promise<T> {
+  let token = handlers.getAccessToken();
+  // Opened without network: there is no access token yet, get one now that we may be online.
+  if (!token) token = await handlers.refreshAccessToken();
+  if (!token) throw sessionEnded();
+  try {
+    return await run(token);
+  } catch (err) {
+    if (!(err instanceof ApiError) || err.status !== 401) throw err;
+    if (err.code !== 'TOKEN_EXPIRED') {
+      handlers.onAccountRefused?.(err);
+      throw err;
+    }
+    // Another request may have refreshed while this one was on its way: use that token, do not refresh again.
+    const newer = handlers.getAccessToken();
+    const fresh = newer && newer !== token ? newer : await handlers.refreshAccessToken();
+    if (!fresh) throw sessionEnded();
+    return run(fresh);
+  }
+}
 export const setTokenHandlers = (h: TokenHandlers) => {
   handlers = h;
 };
@@ -130,19 +157,7 @@ async function load<T>(path: string, options: Options): Promise<T> {
   const auth = options.auth ?? true;
   const cacheable = auth && (options.method ?? 'GET') === 'GET';
   try {
-    let data: T;
-    let token = auth ? handlers.getAccessToken() : null;
-    // Started offline: there is no access token yet, get one now that we may be online.
-    if (auth && !token) token = await handlers.refreshAccessToken();
-    try {
-      data = await send<T>(path, options, token);
-    } catch (err) {
-      if (auth && err instanceof ApiError && err.status === 401 && err.code === 'TOKEN_EXPIRED') {
-        const fresh = await handlers.refreshAccessToken();
-        if (!fresh) throw err;
-        data = await send<T>(path, options, fresh);
-      } else throw err;
-    }
+    const data = auth ? await withSession((token) => send<T>(path, options, token)) : await send<T>(path, options, null);
     if (cacheable) {
       localStore.set(CACHE_PREFIX + path, { savedAt: Date.now(), data } satisfies Saved<T>);
       netStore.set({ showingSaved: false });
@@ -169,17 +184,12 @@ export async function apiBlob(path: string): Promise<Blob> {
     } catch {
       throw new ApiError('Cannot reach the server. Check your internet connection.', 0, 'NETWORK_ERROR');
     }
-    if (res.status === 401) throw new ApiError('Session expired', 401, 'TOKEN_EXPIRED');
+    if (res.status === 401 || res.status === 403) {
+      const err = (await res.json().catch(() => null))?.error ?? {};
+      throw new ApiError(err.message ?? 'Download failed', res.status, err.code ?? 'DOWNLOAD_FAILED');
+    }
     if (!res.ok) throw new ApiError('Download failed', res.status, 'DOWNLOAD_FAILED');
     return res.blob();
   };
-  try {
-    return await go(handlers.getAccessToken());
-  } catch (err) {
-    if (err instanceof ApiError && err.code === 'TOKEN_EXPIRED') {
-      const fresh = await handlers.refreshAccessToken();
-      if (fresh) return go(fresh);
-    }
-    throw err;
-  }
+  return withSession(go);
 }
