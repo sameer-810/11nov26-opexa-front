@@ -32,6 +32,7 @@ export function routeForLink(link: string | null | undefined, user: User | null)
   if ((m = l.match(/^\/app\/sales\/([a-f0-9]{24})$/)) && can(user, PERMS.SALES_MANAGE)) return { name: 'LeadDetail', params: { id: m[1] } };
   if ((m = l.match(/^\/app\/projects\/([a-f0-9]{24})$/))) return { name: 'ProjectDetail', params: { id: m[1] } };
   if ((m = l.match(/^\/app\/projects\/([a-f0-9]{24})\/milestones$/))) return { name: 'ProjectMilestones', params: { id: m[1] } };
+  if ((m = l.match(/^\/app\/boq\?projectId=([a-f0-9]{24})$/))) return { name: 'Boqs', params: { projectId: m[1] } }; // a BOQ assigned to this person
   if (l === '/app/service') return { name: 'Service', params: undefined };
   // 5D drive: sources of transaction attachments (same permission rules as the screens are registered with).
   if ((m = l.match(/^\/app\/projects\/([a-f0-9]{24})\/billing$/)) && [PERMS.INVOICE_CREATE, PERMS.INVOICE_EDIT, PERMS.PROJECT_MANAGE, PERMS.RECEIVING_RECORD].some((p) => can(user, p))) return { name: 'ProjectBilling', params: { id: m[1] } };

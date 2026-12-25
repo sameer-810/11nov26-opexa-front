@@ -35,11 +35,12 @@ const nextSerial = (items: BoqItem[]) => {
 const STATUS = { draft: ['Draft', 'neutral'], submitted: ['Pending Approval', 'warning'], approved: ['Approved', 'success'] } as const;
 
 // format / boqId: the tender BOQ's own pricing format and id (the format is the BOQ's, not the project's).
-type Props = { project: Project; format: BoqFormat; boqId: string; navigation: NativeStackNavigationProp<RootStackParamList>; onChanged: () => void };
+// byRule: the approvers follow who created the BOQ, so none is chosen here. own: created by this person under "Create BOQs".
+type Props = { project: Project; format: BoqFormat; boqId: string; byRule?: boolean; own?: boolean; navigation: NativeStackNavigationProp<RootStackParamList>; onChanged: () => void };
 
 // A project's tender BOQ as a spreadsheet, with every BOQ action around it (approval, Excel / CSV / print, import,
 // columns, rows, history, revisions); shown on the project page and on the BOQ page once a project is chosen.
-export function ProjectBoqPanel({ project, format, boqId, navigation, onChanged }: Props) {
+export function ProjectBoqPanel({ project, format, boqId, byRule = false, own = false, navigation, onChanged }: Props) {
   const id = project.id;
   const { user } = useAuth();
   const manage = can(user, PERMS.PROJECT_MANAGE);
@@ -141,8 +142,8 @@ export function ProjectBoqPanel({ project, format, boqId, navigation, onChanged 
     }
   };
   const submitBoq = () => {
-    if (!approverId) { setViewError('Select one Owner/MD or Project Manager before submitting the BOQ.'); return; }
-    void run('submit', async () => { await projectFinanceApi.lock(id, approverId); await afterChange(); }, 'Could not submit the BOQ');
+    if (!byRule && !approverId) { setViewError('Select one Owner/MD or Project Manager before submitting the BOQ.'); return; }
+    void run('submit', async () => { await projectFinanceApi.lock(id, byRule ? undefined : approverId); await afterChange(); }, 'Could not submit the BOQ');
   };
   const exportBoq = (kind: 'xlsx' | 'csv') => run(kind, async () => {
     if (!saveBlob(await projectApi.exportBoq(id, kind), `${project.code}-boq.${kind}`)) setViewError('Export the BOQ from the web app on a computer.');
@@ -174,13 +175,13 @@ export function ProjectBoqPanel({ project, format, boqId, navigation, onChanged 
           {items.length ? <Button title="Print / PDF" variant="ghost" onPress={printBoq} loading={busy === 'print'} testID="print-boq" /> : null}
           {editBoq && items.length && boqStatus !== 'submitted' ? <Button title="Update from CSV" variant="outline" onPress={() => navigation.navigate('BoqImport', { id, format, mode: 'upsert' })} testID="update-boq-csv" /> : null}
           {editBoq && openBoq ? <Button title="Import from Excel" variant="outline" onPress={() => navigation.navigate('BoqImport', { id, boqId })} testID="import-boq" /> : null}
-          {manage && openBoq && items.length ? <Button title="Submit BOQ for approval" onPress={submitBoq} loading={busy === 'submit'} testID="boq-submit" /> : null}
+          {(manage || (byRule && own)) && openBoq && items.length ? <Button title={byRule && user?.role === 'owner' ? 'Approve & lock BOQ' : 'Submit BOQ for approval'} onPress={submitBoq} loading={busy === 'submit'} testID="boq-submit" /> : null}
         </View>
       </View>
       {viewError ? <ErrorBanner message={viewError} testID="boq-view-error" /> : null}
       {notice ? <Text style={styles.notice} testID="boq-notice">{notice}</Text> : null}
       {baselineApproval ? <View style={styles.approval} testID="boq-approval-info"><Text style={styles.muted}>Tendering approval · {baselineApproval.approver?.name ? `${baselineApproval.approver.name}${baselineApproval.approver.role ? ` (${baselineApproval.approver.role.replace('_', ' ')})` : ''}` : 'Approver not assigned'} · {baselineApproval.status.replace('_', ' ')} · submitted {baselineApproval.createdAt.slice(0, 10)}</Text>{baselineApproval.decision ? <Text style={styles.muted}>Decision: {baselineApproval.decision.action} by {baselineApproval.decision.by ?? '—'} on {baselineApproval.decision.at.slice(0, 10)}{baselineApproval.decision.comment ? ` · ${baselineApproval.decision.comment}` : ''}</Text> : null}</View> : null}
-      {manage && openBoq && items.length ? <SelectField label="Approver" placeholder="Search Owner/MD or Project Manager" options={approvers.map((a) => ({ value: a.id, label: a.name, hint: a.label }))} value={approverId} onChange={setApproverId} testID="boq-approver" /> : null}
+      {manage && !byRule && openBoq && items.length ? <SelectField label="Approver" placeholder="Search Owner/MD or Project Manager" options={approvers.map((a) => ({ value: a.id, label: a.name, hint: a.label }))} value={approverId} onChange={setApproverId} testID="boq-approver" /> : null}
       {boqStatus === 'submitted' ? <Text style={styles.banner} testID="boq-readonly">This BOQ is with the company owner for approval. It is read-only until it is approved or sent back.</Text> : null}
       {boqStatus === 'submitted' && can(user, PERMS.APPROVAL_ACT) ? <Button title="Review tendering approval" variant="outline" onPress={() => navigation.navigate('Approvals')} testID="boq-review-approval" /> : null}
       {pendingRevision ? <Text style={styles.banner} testID="boq-readonly">Revision {pendingRevision.revisionNo} is waiting for approval. The BOQ below is the approved one and cannot be changed until the revision is decided.</Text> : null}

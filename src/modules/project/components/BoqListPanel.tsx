@@ -6,7 +6,7 @@ import { ApiError } from '../../../shared/api/apiClient';
 import { colors, spacing } from '../../../shared/designSystem';
 import { formatMoney, formatNumber } from '../../../shared/format';
 import { useAuth } from '../../../shared/store/useAuthStore';
-import { can, canEditBoq, PERMS } from '../../../shared/permissions';
+import { can, canCreateBoq, canEditBoq, PERMS } from '../../../shared/permissions';
 import { Button } from '../../../shared/ui/Button';
 import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { ErrorBanner } from '../../../shared/ui/Banner';
@@ -19,6 +19,7 @@ import { ProjectBoqPanel } from './ProjectBoqPanel';
 import { SetReminder } from '../../reminder/SetReminder';
 import { BoqItemForm } from './BoqItemForm';
 import { BoqItemsEntry } from './BoqItemsEntry';
+import { BoqAssignment } from './BoqAssignment';
 import { BOQ_FORMAT_LABEL, type BoqFormat, type Project } from '../types';
 
 // startCreating: opened from "+ Create BOQ", so the create form is already showing.
@@ -70,6 +71,7 @@ export function BoqListPanel({ project, navigation, onChanged, startCreating = f
     { key: 'status', label: 'Status', width: 150, render: (b) => <StatusChip label={STATUS[b.status]} tone={TONE[b.status]} />, csv: (b) => STATUS[b.status] },
     { key: 'created', label: 'Created', width: 100, render: (b) => day(b.createdAt), sort: (b) => b.createdAt },
     { key: 'by', label: 'Created by', width: 130, render: (b) => b.createdBy?.name ?? '—' },
+    { key: 'assigned', label: 'Assigned to', width: 130, render: (b) => b.assignedTo?.name ?? '—' },
     { key: 'rev', label: 'Rev.', width: 50, align: 'right', render: (b) => String(b.revisionNo) },
     { key: 'open', label: '', width: 80, noExport: true, render: (b) => <Button title={openId === b.id ? 'Close' : 'Open'} variant="ghost" onPress={() => setOpenId(openId === b.id ? '' : b.id)} testID={`boq-open-${b.number}`} /> },
   ];
@@ -79,14 +81,16 @@ export function BoqListPanel({ project, navigation, onChanged, startCreating = f
   const opened = created.find((b) => b.id === openId);
   const tenderOpen = opened?.type === 'tender';
   // A BOQ just created has no items yet: they are entered here, several rows at once.
-  const firstEntry = opened && opened.pricingFormat && opened.itemCount === 0 && canEditBoq(user) && OPEN.includes(opened.status) && !opened.locked;
+  // Someone given "Create BOQs" works on the BOQs they created.
+  const own = (b: BoqHeader) => can(user, PERMS.BOQ_CREATE) && b.createdBy?.id === user?.id;
+  const firstEntry = opened && opened.pricingFormat && opened.itemCount === 0 && (canEditBoq(user) || own(opened)) && OPEN.includes(opened.status) && !opened.locked;
   const seq = opened ? opened.number.replace('BOQ-', '') : '';
 
   return (
     <View style={styles.wrap} testID="boq-list-panel">
       <View style={styles.head}>
         <Text style={styles.section}>BOQs of this project</Text>
-        {canEditBoq(user) ? <Button title="+ Create New BOQ" onPress={() => setCreating((v) => !v)} testID="boq-create-toggle" /> : null}
+        {canCreateBoq(user) ? <Button title="+ Create New BOQ" onPress={() => setCreating((v) => !v)} testID="boq-create-toggle" /> : null}
       </View>
       {problem ? <ErrorBanner message={problem} testID="boq-list-error" /> : null}
       {creating ? (
@@ -103,11 +107,12 @@ export function BoqListPanel({ project, navigation, onChanged, startCreating = f
       ) : null}
       <DataTable columns={cols} rows={created} keyOf={(b) => b.id} testID="boq-list" cardTestID="boq-list-cards" rowTestID={(b) => `boq-list-row-${b.number}`} empty="No BOQs yet. Create the first BOQ and choose its pricing format." />
       {opened ? <SetReminder key={`rem-${opened.id}`} module="boq" recordId={opened.id} recordLabel={`${opened.number} ${opened.name}`} onOpenAll={() => navigation.navigate('Reminders')} testID="boq-reminder" /> : null}
+      {opened ? <BoqAssignment key={`assign-${opened.id}-${opened.assignedTo?.id ?? ''}`} project={project} boq={opened} onChanged={() => { void load(); onChanged(); }} /> : null}
       {opened && firstEntry ? (
         <BoqItemsEntry key={`entry-${opened.id}`} format={opened.pricingFormat ?? 'sitc'} serialFor={(n) => (tenderOpen ? String(n + 1) : `${seq}.${n + 1}`)}
           onSave={async (rows, key) => { await projectFinanceApi.addBoqItems(id, opened.id, rows, key); await load(); onChanged(); }} />
       ) : null}
-      {tenderOpen && opened ? <ProjectBoqPanel key={`${opened.id}-${opened.itemCount ? 'items' : 'empty'}`} project={project} format={opened.pricingFormat ?? 'sitc'} boqId={opened.id} navigation={navigation} onChanged={() => { void load(); onChanged(); }} /> : null}
+      {tenderOpen && opened ? <ProjectBoqPanel key={`${opened.id}-${opened.itemCount ? 'items' : 'empty'}`} project={project} format={opened.pricingFormat ?? 'sitc'} boqId={opened.id} byRule={opened.approvalRule === 'creator'} own={own(opened)} navigation={navigation} onChanged={() => { void load(); onChanged(); }} /> : null}
       {opened && !tenderOpen ? <BoqDetail key={`${opened.id}-${opened.itemCount ? 'items' : 'empty'}`} project={project} boqId={opened.id} navigation={navigation} onChanged={() => { void load(); onChanged(); }} /> : null}
       {!opened ? <Text style={styles.muted}>Open a BOQ to see and edit its items.</Text> : null}
     </View>
@@ -132,10 +137,11 @@ function BoqDetail({ project, boqId, navigation, onChanged }: { project: Project
   const load = useCallback(async () => { try { setD(await projectFinanceApi.boq(project.id, boqId)); } catch (e) { setProblem(e instanceof ApiError ? e.message : 'Could not load this BOQ'); } }, [project.id, boqId]);
   useEffect(() => { void load(); }, [load]);
   if (!d) return problem ? <ErrorBanner message={problem} /> : null;
-  const editable = canEditBoq(user) && OPEN.includes(d.status);
+  const own = can(user, PERMS.BOQ_CREATE) && d.createdBy?.id === user?.id;
+  const editable = (canEditBoq(user) || own) && OPEN.includes(d.status);
   const format = d.pricingFormat ?? 'sitc';
   const split = format === 'supply_installation';
-  const canSubmit = (can(user, PERMS.PROJECT_MANAGE) || user?.role === 'owner') && ['draft', 'rejected', 'revision_required'].includes(d.status) && d.itemCount > 0;
+  const canSubmit = (can(user, PERMS.PROJECT_MANAGE) || user?.role === 'owner' || (own && d.approvalRule === 'creator')) && ['draft', 'rejected', 'revision_required'].includes(d.status) && d.itemCount > 0;
   const canRevise = canEditBoq(user) && d.status === 'approved';
   const nextSerial = `${d.number.replace('BOQ-', '')}.${d.items.length + 1}`;
   const cols: Column<BoqHeaderDetail['items'][number]>[] = [

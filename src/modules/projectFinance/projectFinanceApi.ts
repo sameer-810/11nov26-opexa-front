@@ -55,6 +55,7 @@ export type BoqProfit = { lines: ProfitLine[]; totals: { revenue: number; estima
 
 const base = (id: string) => `/projects/${id}`;
 // One BOQ of a project (BOQ-001 tender, then addenda). Money fields are absent for people who cannot see rates.
+export type BoqPerson = { id: string; name: string; role: string } | null;
 export type BoqHeader = {
   id: string; projectId: string; number: string; name: string; type: 'tender' | 'addendum'; description: string;
   // How this BOQ's lines are priced. null: the project's BOQ-001 has not been created yet.
@@ -62,6 +63,8 @@ export type BoqHeader = {
   status: 'draft' | 'submitted' | 'approved' | 'rejected' | 'revision_required'; approvalStatus: string; revisionNo: number; locked: boolean;
   discountPct: number; taxPct: number; createdAt: string; createdBy: { id: string; name: string } | null; approvedAt: string | null; approvedBy: { id: string; name: string } | null;
   itemCount: number; subtotal?: number; discount?: number; tax?: number; finalValue?: number;
+  // 'creator': who approves follows who created the BOQ. The one person the approved BOQ is given to, if any.
+  approvalRule?: 'creator' | null; assignedTo?: BoqPerson; assignedBy?: BoqPerson; assignedAt?: string | null;
 };
 export type BoqHeaderDetail = BoqHeader & { comments: { id: string; by: string; text: string; at: string }[]; items: { id: string; serialNo: string; description: string; unit: string; quantity: number; rate?: number; supplyRate?: number | null; installationRate?: number | null; amount?: number; supplyAmount?: number | null; installationAmount?: number | null }[] };
 export type BoqHistory = { revisions: { id: string; revisionNo: number; reason: string; status: string; requestedAt: string; decidedAt?: string; changes: { action: string; before: { quantity: number; rate: number } | null; after: { serialNo: string; quantity: number; rate: number } }[] }[]; audit: { action: string; by: string | null; at: string; remarks: string }[] };
@@ -102,12 +105,15 @@ export const projectFinanceApi = {
   addBoqItems: (id: string, boqId: string, items: BoqItemInput[], key: string) => api<BoqHeaderDetail>(`${base(id)}/boqs/${boqId}/items`, { method: 'POST', body: { items }, headers: { 'Idempotency-Key': key } }),
   submitBoq: (id: string, boqId: string) => api<BoqHeaderDetail>(`${base(id)}/boqs/${boqId}/submit`, { method: 'POST', body: {} }),
   reviseBoq: (id: string, boqId: string, body: { reason: string; changes: ({ action: 'update'; workOrderItemId: string; quantity?: number; rate?: number } | { action: 'add'; serialNo: string; description: string; unit: string; quantity: number; rate?: number })[] }) => api<BoqHeaderDetail>(`${base(id)}/boqs/${boqId}/revisions`, { method: 'POST', body }),
+  assignableUsers: (id: string, boqId: string) => api<NonNullable<BoqPerson>[]>(`${base(id)}/boqs/${boqId}/assignable-users`),
+  assignBoq: (id: string, boqId: string, userId: string | null) => api<BoqHeaderDetail>(`${base(id)}/boqs/${boqId}/assignee`, { method: 'PUT', body: { userId } }),
   boqHistory: (id: string, boqId: string) => api<BoqHistory>(`${base(id)}/boqs/${boqId}/history`),
   commentBoq: (id: string, boqId: string, text: string) => api<BoqHeaderDetail>(`${base(id)}/boqs/${boqId}/comments`, { method: 'POST', body: { text } }),
   financials: (id: string) => api<Financials>(`${base(id)}/financials`),
   estimate: (id: string) => api<Estimate>(`${base(id)}/estimate`),
   saveEstimate: (id: string, body: { overheadEstimate?: number; costAlertPct?: number; estimateLumpSum?: Partial<LumpSum>; lines?: { workOrderItemId: string; [k: string]: number | string }[] }) => api<Estimate>(`${base(id)}/estimate`, { method: 'PUT', body }),
-  lock: (id: string, approverId: string) => api<{ boqLocked: boolean; boqStatus?: 'submitted' | 'approved' }>(`${base(id)}/boq/lock`, { method: 'POST', body: { approverId } }),
+  // approverId: only for a BOQ from before approvers followed the creator.
+  lock: (id: string, approverId?: string) => api<{ boqLocked: boolean; boqStatus?: 'submitted' | 'approved' }>(`${base(id)}/boq/lock`, { method: 'POST', body: approverId ? { approverId } : {} }),
   revisions: (id: string) => api<Revision[]>(`${base(id)}/boq-revisions`),
   revise: (id: string, body: { reason: string; changes: unknown[] }) => api<Revision>(`${base(id)}/boq-revisions`, { method: 'POST', body }),
   addWork: (id: string, body: { serialNo: string; description: string; unit: string; quantity: number; rate: number; reason: string; changeRequestId?: string }) => api<unknown>(`${base(id)}/additional-work`, { method: 'POST', body }),

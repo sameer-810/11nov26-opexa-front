@@ -4,6 +4,7 @@ export const PERMS = {
   TEAM_MANAGE: 'team.manage',
   PROJECT_MANAGE: 'project.manage',
   BOQ_EDIT: 'boq.edit',
+  BOQ_CREATE: 'boq.create',
   COMMERCIAL_VIEW: 'commercial.view',
   REQUISITION_CREATE: 'requisition.create',
   PURCHASE_MANAGE: 'purchase.manage',
@@ -39,6 +40,8 @@ export const hasPayroll = (org: Organization | null | undefined) => org?.feature
 export const canSeeApprovals = (user: User | null | undefined) => [PERMS.APPROVAL_ACT, PERMS.APPROVAL_MANAGE, PERMS.PURCHASE_MANAGE].some((p) => can(user, p)) || user?.role === 'accounts' || user?.role === 'hr';
 
 export const canEditBoq = (user: User | null | undefined) => can(user, PERMS.BOQ_EDIT) || can(user, PERMS.PROJECT_MANAGE);
+// Same rule as the server: the owner, people who manage projects, and anyone given "Create BOQs".
+export const canCreateBoq = (user: User | null | undefined) => can(user, PERMS.PROJECT_MANAGE) || can(user, PERMS.BOQ_CREATE);
 
 // Phase 4 (department isolation), same rules as the server: margins and client money are not for every report viewer.
 // Cost, margin and profit (the server's seesProfit): commercial viewers, the accounts team and the read-only director.
