@@ -149,7 +149,7 @@ function BoqDetail({ project, boqId, navigation, onChanged }: { project: Project
         { key: 'installationRate', label: 'Install. rate', width: 110, align: 'right' as const, render: (i: Item) => formatMoney(i.installationRate ?? 0) },
       ] : []),
       { key: 'rate', label: split ? 'Rate (S + I)' : 'SITC rate', width: 110, align: 'right' as const, render: (i: { rate?: number }) => formatMoney(i.rate ?? 0) },
-      { key: 'amount', label: 'Amount', width: 130, align: 'right' as const, render: (i: { quantity: number; rate?: number }) => formatMoney(i.quantity * (i.rate ?? 0)) },
+      { key: 'amount', label: 'Amount', width: 130, align: 'right' as const, render: (i: { quantity: number; rate?: number; amount?: number }) => formatMoney(i.amount ?? i.quantity * (i.rate ?? 0)) },
     ]),
   ];
   return (

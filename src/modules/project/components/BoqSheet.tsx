@@ -7,6 +7,7 @@ import { formatMoney, formatNumber, parseNumber } from '../../../shared/format';
 import { CellPicker, type CellOption } from '../../../shared/ui/CellPicker';
 import { useUnits } from '../../../shared/units';
 import type { BoqViewLine } from '../types';
+import { isDraftRow } from './useBoqSheetEdit';
 
 export type SheetKey = 'serialNo' | 'description' | 'unit' | 'quantity' | 'rate' | 'itemCode' | 'remarks';
 export type SheetCol = { key: keyof BoqViewLine; label: string; width: number; kind: 'text' | 'qty' | 'money' };
@@ -107,8 +108,10 @@ const Row = memo(function Row({ line, index, cols, selCol, editing, cells, stage
             </View>
           );
         }
-        // Amount follows Quantity x Unit Price as soon as either is typed.
-        const text = c.key === 'amount' && line.rate !== undefined ? formatMoney(num('quantity') * num('rate')) : sheetText(line, c, typed(c.key));
+        // Amount follows Quantity x Unit Price as soon as either is typed. Until then it is the saved amount: the figures
+        // shown are rounded (a converted unit keeps more decimals), so multiplying them could show another total.
+        const live = line.rate !== undefined && (line.amount === undefined || isDraftRow(line) || typed('quantity') !== undefined || typed('rate') !== undefined);
+        const text = c.key === 'amount' && live ? formatMoney(num('quantity') * num('rate')) : sheetText(line, c, typed(c.key));
         const web2 = web ? ({ onDoubleClick: () => onDouble(index, ci) } as object) : {};
         return (
           <Pressable key={c.key} onPress={() => onPress(index, ci)} {...web2} style={base} testID={`boqg-cell-${line.serialNo}-${c.key}`} accessibilityLabel={`${c.label}: ${text}${state?.error ? `. Not saved: ${state.error}` : ''}`}>

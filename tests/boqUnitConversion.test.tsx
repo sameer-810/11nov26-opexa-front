@@ -1,4 +1,7 @@
+import * as RN from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { BoqGroupedTable } from '../src/modules/project/components/BoqGroupedTable';
+import type { BoqSummary, BoqViewLine } from '../src/modules/project/types';
 import { BoqItemForm } from '../src/modules/project/components/BoqItemForm';
 import type { BoqLine } from '../src/modules/project/components/BoqTable';
 import { convertsTo, type Unit } from '../src/shared/units';
@@ -29,4 +32,18 @@ test('BOQ line form: a unit of the same category asks the server to convert quan
 
   await fireEvent.press(screen.getByTestId('bi-save'));
   await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ unit: 'Sqm', quantity: 100, rate: 100, convertUnit: true })));
+});
+
+// After a conversion the server keeps more decimals than the sheet shows: the amount on screen is the saved one,
+// never the rounded quantity times the rounded rate (4,843.76 x 106.84 would read 5,17,507.32).
+test('sheet: a converted line shows its saved amount; typing a quantity recalculates it', async () => {
+  const d = { width: 1366, height: 900, scale: 2, fontScale: 1 };
+  RN.Dimensions.set({ window: d, screen: d });
+  const line = { projectId: 'p', billedQty: 0, overBoq: false, overBoqQty: 0, executedQty: 0, approvedQty: 0, id: 'a', serialNo: '1', itemCode: '', description: 'Epoxy flooring', unit: 'Sqft', quantity: 4843.76, rate: 106.84, amount: 517509, remarks: '' } as unknown as BoqViewLine;
+  const summary: BoqSummary = { tender: { qty: 0, amount: 0 }, variation: { qty: 0, amount: 0 }, revised: { qty: 0, amount: 0 }, execution: { qty: 0, amount: 0 }, remaining: { qty: 0, amount: 0 } };
+  const { unmount } = await render(<BoqGroupedTable lines={[line]} summary={summary} />);
+  expect(screen.getByTestId('boqg-cell-1-amount')).toHaveTextContent(/5,17,509\.00/);
+  await unmount();
+  await render(<BoqGroupedTable lines={[line]} summary={summary} edit={{ canEdit: () => true, commit: jest.fn(), staged: { a: { quantity: '100' } } }} />);
+  expect(screen.getByTestId('boqg-cell-1-amount')).toHaveTextContent(/10,684\.00/);
 });
