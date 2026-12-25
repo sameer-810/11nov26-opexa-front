@@ -9,6 +9,8 @@ import { setUiMode, useUiMode } from '../shared/uiMode';
 import { lit, Backdrop } from '../shared/ui/Glass';
 import { Icon } from '../shared/ui/Icon';
 import { Sidebar, useProjectTitle } from './Sidebar';
+import { cached } from '../shared/api/apiClient';
+import { UpdatingNote } from '../shared/ui/UpdatingNote';
 
 type Props = { route?: string; go: (route: string, params?: object) => void; projectId?: string | null; children: ReactNode };
 
@@ -24,7 +26,7 @@ export function WebShell({ route, go, projectId, children }: Props) {
 
   // Refresh the bell whenever the page changes.
   useEffect(() => {
-    notificationApi.list().then((r) => setUnread(r.unread)).catch(() => undefined);
+    cached(() => notificationApi.list(), (r) => setUnread(r.unread)).catch(() => undefined);
     setMenu(false);
   }, [route]);
 
@@ -50,6 +52,7 @@ export function WebShell({ route, go, projectId, children }: Props) {
               ) : null}
             </View>
           ) : <View style={styles.flex} />}
+          <UpdatingNote />
           <View style={styles.date}>
             <Icon name="calendar" size={15} color={glass.inkMuted} />
             <Text style={styles.dateText}>{today}</Text>

@@ -40,7 +40,7 @@ afterEach(async () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   await require('@react-native-async-storage/async-storage').clear();
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  require('../src/shared/offline/connectivity').netStore.set({ online: true, showingSaved: false, pending: 0, failed: 0, syncing: false });
+  require('../src/shared/offline/connectivity').netStore.set({ online: true, showingSaved: false, pending: 0, failed: 0, syncing: false, refreshing: 0 });
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   require('../src/shared/offline/kvStore').kvStore.__data.clear();
 });

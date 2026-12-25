@@ -26,6 +26,7 @@ import { IssuesAwaitingMe } from '../../inventory/components/IssuesAwaitingMe';
 import { RoleDashboard } from '../components/RoleDashboard';
 import { SimpleHome } from '../components/SimpleHome';
 import { useUiMode } from '../../../shared/uiMode';
+import { cached } from '../../../shared/api/apiClient';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Dashboard'>;
 type Nav = Props['navigation'];
@@ -60,12 +61,12 @@ function FullDashboard({ navigation }: Props) {
   // Refresh counts each time the dashboard is shown.
   useFocusEffect(
     useCallback(() => {
-      notificationApi.list().then((r) => { setUnread(r.unread); setRecent((r.items ?? []).slice(0, 4)); }).catch(() => undefined);
+      cached(() => notificationApi.list(), (r) => { setUnread(r.unread); setRecent((r.items ?? []).slice(0, 4)); }).catch(() => undefined);
       if (buyer) requisitionApi.list().then((r) => setOpenRequests(r.filter((x) => x.status === 'open').length)).catch(() => undefined);
       if (site) receivingApi.toReceive().then(setToReceive).catch(() => undefined);
       if (can(user, PERMS.ATTENDANCE_SELF)) attendanceApi.today().then(setAtt).catch(() => undefined);
       if (manager || buyer || can(user, PERMS.STORE_MANAGE)) materialApi.returns(undefined, 'open').then((r) => setReturnsWaiting(r.length)).catch(() => undefined);
-      if (commercial) overviewApi.get().then((o) => setOv(o?.billing && o.totals ? o : null)).catch(() => setOv(null));
+      if (commercial) cached(() => overviewApi.get(), (o) => setOv(o?.billing && o.totals ? o : null)).catch(() => setOv((seen) => seen ?? null));
     }, [buyer, manager, commercial, site]), // eslint-disable-line react-hooks/exhaustive-deps
   );
 

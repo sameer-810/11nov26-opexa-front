@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
-import { ApiError } from '../../../shared/api/apiClient';
+import { ApiError, cached } from '../../../shared/api/apiClient';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { can, PERMS } from '../../../shared/permissions';
 import { brandName, formatMoney } from '../../../shared/format';
@@ -44,7 +44,7 @@ export function ProjectsScreen({ navigation }: Props) {
   const load = useCallback(async () => {
     setError('');
     try {
-      setProjects(await projectApi.list());
+      await cached(() => projectApi.list(), setProjects);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Could not load projects');
     }

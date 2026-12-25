@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { cached } from '../../../shared/api/apiClient';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import type { IconName } from '../../../shared/ui/Icon';
@@ -22,12 +23,14 @@ export function RoleDashboard({ onDrill }: { onDrill: (target: Kpi['drill']) => 
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    roleDashboardApi.list().then((l) => { setList(l); setRole(l.default); }).catch(() => setFailed(true));
+    cached(() => roleDashboardApi.list(), (l) => { setList(l); setRole((chosen) => chosen ?? l.default); }).catch(() => setFailed(true));
   }, []);
   useEffect(() => {
     if (!role) return;
     setBoard(null);
-    roleDashboardApi.get(role).then(setBoard).catch(() => setFailed(true));
+    let live = true;
+    cached(() => roleDashboardApi.get(role), (b) => { if (live) setBoard(b); }).catch(() => { if (live) setFailed(true); });
+    return () => { live = false; };
   }, [role]);
 
   if (!list?.dashboards.length || failed) return null;

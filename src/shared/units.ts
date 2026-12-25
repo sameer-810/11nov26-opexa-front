@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api } from './api/apiClient';
+import { api, cached } from './api/apiClient';
 
 export type Unit = {
   id: string; code: string; name: string; dimension: string; description: string; isSystem: boolean; isActive: boolean;
@@ -15,8 +15,9 @@ const listeners = new Set<(u: Unit[]) => void>();
 
 export function loadUnits(force = false): Promise<Unit[]> {
   if (!force && at && Date.now() - at < 60_000) return Promise.resolve(cache);
-  pending ??= api<Unit[]>('/units')
-    .then((u) => { cache = u; at = Date.now(); listeners.forEach((f) => f(u)); return u; })
+  // The catalogue last seen on this device is used at once; the server's copy replaces it when it arrives.
+  pending ??= cached(() => api<Unit[]>('/units'), (u) => { cache = u; listeners.forEach((f) => f(u)); })
+    .then((u) => { at = Date.now(); return u; })
     .finally(() => { pending = null; });
   return pending;
 }

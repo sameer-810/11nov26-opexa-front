@@ -3,6 +3,7 @@ import { Text } from 'react-native';
 import { ChoiceChips } from '../../shared/ui/ChoiceChips';
 import { colors } from '../../shared/designSystem';
 import { departmentApi, type Department } from './departmentApi';
+import { cached } from '../../shared/api/apiClient';
 
 type Props = { label?: string; value: string | null; onChange: (id: string | null) => void; testID?: string };
 
@@ -12,7 +13,7 @@ export function DepartmentPicker({ label = 'Department', value, onChange, testID
   const [error, setError] = useState('');
   useEffect(() => {
     let live = true;
-    departmentApi.list().then((d) => live && setItems(d)).catch(() => live && setError('Could not load departments'));
+    cached(() => departmentApi.list(), (d) => { if (live) setItems(d); }).catch(() => live && setError('Could not load departments'));
     return () => { live = false; };
   }, []);
   if (error) return <Text style={{ color: colors.danger }}>{error}</Text>;

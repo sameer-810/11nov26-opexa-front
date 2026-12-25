@@ -13,6 +13,7 @@ import { RootNavigator, navMode } from './RootNavigator';
 import { linking } from './linking';
 import { nextProject } from './projectNav';
 import { BRAND } from '../shared/brand';
+import { preloadScreens } from './lazyScreen';
 
 // Waits until the saved session has been checked before reading the URL,
 // so links like /app open the right screen after a page reload.
@@ -41,6 +42,7 @@ export function AppNavigator() {
     else pendingLink.current = link;
   };
   useEffect(() => (isSignedIn ? onPushTap(go) : undefined), [isSignedIn, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (isSignedIn) preloadScreens(); }, [isSignedIn]);
 
   if (status === 'loading') {
     return (

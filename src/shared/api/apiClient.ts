@@ -64,6 +64,45 @@ const recent = new Map<string, { at: number; data: unknown }>();
 const inFlight = new Map<string, Promise<unknown>>();
 export const clearApiMemory = () => { recent.clear(); inFlight.clear(); };
 
+// A copy kept on this device carries the time it was fetched, so one fetched before the last change made here
+// is never shown as the "last seen" answer (it still serves as the offline copy).
+type Saved<T> = { savedAt: number; data: T };
+const LAST_WRITE_KEY = 'opexa.lastWriteAt';
+let lastWriteAt = 0;
+const lastWriteLoaded = localStore.get<number>(LAST_WRITE_KEY).then((t) => { lastWriteAt = Math.max(lastWriteAt, t ?? 0); });
+const noteWrite = () => { clearApiMemory(); lastWriteAt = Date.now(); void localStore.set(LAST_WRITE_KEY, lastWriteAt); };
+const unwrap = <T>(v: Saved<T> | T | null): { data: T; savedAt: number } | null =>
+  v === null ? null : typeof v === 'object' && v !== null && 'savedAt' in v && 'data' in v ? (v as Saved<T>) : { data: v as T, savedAt: 0 };
+
+// How the GETs started inside cached() answer: 'saved' = only from the copy on this device, 'fresh' = always the server.
+let mode: 'saved' | 'fresh' | null = null;
+
+async function savedCopy<T>(path: string): Promise<T> {
+  const hit = recent.get(path);
+  if (hit) return hit.data as T;
+  await lastWriteLoaded;
+  const saved = unwrap(await localStore.get<Saved<T> | T>(CACHE_PREFIX + path));
+  if (!saved || saved.savedAt <= lastWriteAt) throw new ApiError('Nothing saved yet', 0, 'NO_SAVED_COPY');
+  return saved.data;
+}
+
+/**
+ * Shows what this person last saw at once, then the server's answer: `onData` is called with the saved copy (when
+ * there is one that is not older than the last change made on this device) and again with the fresh answer.
+ * `call` is the usual API function, e.g. `cached(() => projectApi.list(), setProjects)`; its first request is the one
+ * answered from the saved copy. The top bar shows "Updating" until the fresh answer is in.
+ * Not for stock, balances, approvals to act on, or money to be paid: those screens wait for the server.
+ */
+export function cached<T>(call: () => Promise<T>, onData: (data: T) => void): Promise<T> {
+  let done = false;
+  const ask = (m: 'saved' | 'fresh') => { mode = m; try { return call(); } finally { mode = null; } };
+  ask('saved').then((d) => { if (!done) onData(d); }, () => undefined);
+  netStore.set({ refreshing: netStore.get().refreshing + 1 });
+  return ask('fresh')
+    .then((d) => { done = true; onData(d); return d; })
+    .finally(() => netStore.set({ refreshing: Math.max(0, netStore.get().refreshing - 1) }));
+}
+
 function fetchShared<T>(path: string, options: Options): Promise<T> {
   const pending = inFlight.get(path);
   if (pending) return pending as Promise<T>;
@@ -75,9 +114,12 @@ function fetchShared<T>(path: string, options: Options): Promise<T> {
 }
 
 export async function api<T>(path: string, options: Options = {}): Promise<T> {
-  if ((options.method ?? 'GET') !== 'GET') { clearApiMemory(); return load<T>(path, options); }
+  // Signing in and confirming the session change no records, so the saved copies stay usable after them.
+  if ((options.method ?? 'GET') !== 'GET') { if (path.startsWith('/auth/')) clearApiMemory(); else noteWrite(); return load<T>(path, options); }
+  const asked = mode;
+  if (asked === 'saved') return savedCopy<T>(path);
   const hit = recent.get(path);
-  if (hit && Date.now() - hit.at < FRESH_MS) {
+  if (asked !== 'fresh' && hit && Date.now() - hit.at < FRESH_MS) {
     fetchShared<T>(path, options).catch(() => undefined); // refresh in the background
     return hit.data as T;
   }
@@ -102,16 +144,16 @@ async function load<T>(path: string, options: Options): Promise<T> {
       } else throw err;
     }
     if (cacheable) {
-      localStore.set(CACHE_PREFIX + path, data);
+      localStore.set(CACHE_PREFIX + path, { savedAt: Date.now(), data } satisfies Saved<T>);
       netStore.set({ showingSaved: false });
     }
     return data;
   } catch (err) {
     if (cacheable && err instanceof ApiError && err.code === 'NETWORK_ERROR') {
-      const saved = await localStore.get<T>(CACHE_PREFIX + path);
-      if (saved !== null) {
+      const saved = unwrap(await localStore.get<Saved<T> | T>(CACHE_PREFIX + path));
+      if (saved) {
         netStore.set({ showingSaved: true });
-        return saved;
+        return saved.data;
       }
     }
     throw err;

@@ -9,6 +9,7 @@ import { useAuth } from '../shared/store/useAuthStore';
 import { setUiMode, useUiMode } from '../shared/uiMode';
 import { lit } from '../shared/ui/Glass';
 import { Icon, type IconName } from '../shared/ui/Icon';
+import { UpdatingNote } from '../shared/ui/UpdatingNote';
 import { activeItem } from './navItems';
 import { phoneMenu } from './phoneMenu';
 
@@ -75,6 +76,7 @@ export function PhoneShell({ route, go, children }: Props) {
   return (
     <View style={styles.root}>
       <View style={styles.flex}>{children}</View>
+      <View style={styles.updating}><UpdatingNote /></View>
       {open ? (
         <Pressable style={styles.scrim} onPress={() => setOpen(false)} accessibilityLabel="Close menu" testID="quick-close">
           <View style={[styles.sheet, { marginBottom: 74 + insets.bottom }]} testID="phone-menu">
@@ -106,6 +108,7 @@ export function PhoneShell({ route, go, children }: Props) {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   flex: { flex: 1 },
+  updating: { alignItems: 'center' },
   bar: { flexDirection: 'row', alignItems: 'flex-end', backgroundColor: '#fff', paddingTop: 8, borderTopLeftRadius: 22, borderTopRightRadius: 22, boxShadow: '0px -6px 24px rgba(17,24,39,0.08)' },
   tab: { flex: 1, alignItems: 'center', gap: 3, paddingVertical: 2 },
   lit: { opacity: 0.7 },

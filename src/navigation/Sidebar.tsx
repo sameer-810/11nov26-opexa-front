@@ -10,6 +10,7 @@ import { activeProjectItem, PROJECT_NAV } from './projectNav';
 import { useEffect, useState } from 'react';
 import { brandName } from '../shared/format';
 import { projectApi } from '../modules/project/api/projectApi';
+import { cached } from '../shared/api/apiClient';
 
 // The open project's code and name, for the project menu and the top bar.
 export function useProjectTitle(projectId?: string | null) {
@@ -17,7 +18,7 @@ export function useProjectTitle(projectId?: string | null) {
   useEffect(() => {
     let live = true;
     setProject(null);
-    if (projectId) projectApi.get(projectId).then((p) => { if (live) setProject({ code: p.code, name: brandName(p.name) }); }).catch(() => undefined);
+    if (projectId) cached(() => projectApi.get(projectId), (p) => { if (live) setProject({ code: p.code, name: brandName(p.name) }); }).catch(() => undefined);
     return () => { live = false; };
   }, [projectId]);
   return project;

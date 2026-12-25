@@ -11,6 +11,8 @@ import { authApi } from '../../modules/auth/api/authApi';
 import type { AuthResponse, Organization, SignInInput, User } from '../../modules/auth/types';
 
 const REFRESH_KEY = 'opexa.refreshToken';
+// Who the saved screens were fetched for: the person, the company and what they are allowed to see.
+const accessKey = (u: User) => JSON.stringify([u.id, u.organizationId, u.role, [...(u.permissions ?? [])].sort()]);
 
 type Status = 'loading' | 'signedOut' | 'signedIn';
 
@@ -48,6 +50,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const apply = useCallback(async (res: AuthResponse) => {
+    // Saved screens belong to one person with one set of rights: a different person, company, role or permission
+    // list (also a change made by the admin since the last visit) starts with none.
+    const before = await localStore.get<{ user: User }>(ME_KEY);
+    if (before && accessKey(before.user) !== accessKey(res.user)) {
+      clearApiMemory();
+      await localStore.removeByPrefix(CACHE_PREFIX);
+    }
     accessToken.current = res.accessToken;
     await kvStore.set(REFRESH_KEY, res.refreshToken);
     setUser(res.user);
@@ -87,16 +96,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const token = await refreshAccessToken();
-      if (cancelled || token) return;
-      // Offline start: open with the saved profile if this phone still has a session.
+      // A device that still holds a session opens at once with the saved profile; the server confirms the session
+      // in the background (requests wait for it) and signs the person out if it has ended. Works offline too.
       const saved = await localStore.get<{ user: User; organization: AuthResponse['organization'] }>(ME_KEY);
-      if (saved && (await kvStore.get(REFRESH_KEY))) {
+      const known = Boolean(saved && (await kvStore.get(REFRESH_KEY)));
+      if (cancelled) return;
+      if (saved && known) {
         setUser(saved.user);
         setOrganization(saved.organization);
         setStatus('signedIn');
         await setOutboxUser(saved.user.id);
-      } else setStatus('signedOut');
+      }
+      const token = await refreshAccessToken();
+      if (!cancelled && !token && !known) setStatus('signedOut');
     })();
     return () => {
       cancelled = true;

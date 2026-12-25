@@ -1,16 +1,23 @@
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
-import { ApiError } from '../../shared/api/apiClient';
+import { ApiError, cached } from '../../shared/api/apiClient';
 import { colors, radius, spacing } from '../../shared/designSystem';
 
 export const errText = (e: unknown) => (e instanceof ApiError ? (e.details.length ? `${e.message.replace(/[.:]\s*$/, '')}: ${e.details.map((d) => d.message).join('; ')}` : e.message) : 'Something went wrong');
 
 // Load on mount / when deps change; reload() after an action.
-export function useData<T>(fn: () => Promise<T>) {
+// saved: show what was last seen while the server answers (see cached()). Never for stock, balances or approvals.
+export function useData<T>(fn: () => Promise<T>, { saved = false }: { saved?: boolean } = {}) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState('');
   const reload = useCallback(async () => { setError(''); try { setData(await fn()); } catch (e) { setError(errText(e)); } }, [fn]);
-  useEffect(() => { void reload(); }, [reload]);
+  useEffect(() => {
+    if (!saved) { void reload(); return undefined; }
+    let live = true;
+    setError('');
+    cached(fn, (d) => { if (live) setData(d); }).catch((e) => { if (live) setError(errText(e)); });
+    return () => { live = false; };
+  }, [reload, fn, saved]);
   return { data, error, reload };
 }
 

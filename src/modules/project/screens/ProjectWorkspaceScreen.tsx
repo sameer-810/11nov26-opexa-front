@@ -63,7 +63,7 @@ export function ProjectWorkspaceScreen({ navigation, route }: Props) {
   const { width } = useWindowDimensions();
   // Wide web windows have the project menu in the sidebar; phones and narrow windows get it on this page.
   const hasSidebar = Platform.OS === 'web' && width >= 1024;
-  const { data: w, error, reload } = useData(useCallback(() => projectApi.workspace(id), [id]));
+  const { data: w, error, reload } = useData(useCallback(() => projectApi.workspace(id), [id]), { saved: true });
   const { data: notices } = useData(useCallback(() => notificationApi.list(id), [id]));
   const items = PROJECT_NAV.filter((i) => i.show(user));
   const go: Go = (key) => {

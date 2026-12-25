@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
+import { cached } from '../../../shared/api/apiClient';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { RootStackParamList } from '../../../navigation/types';
@@ -32,7 +33,7 @@ export function SimpleHome({ navigation }: { navigation: Nav }) {
 
   useFocusEffect(
     useCallback(() => {
-      notificationApi.list().then((r) => setUnread(r.unread)).catch(() => undefined);
+      cached(() => notificationApi.list(), (r) => setUnread(r.unread)).catch(() => undefined);
       if (attendance) attendanceApi.today().then(setAtt).catch(() => undefined);
       if (receiving) receivingApi.toReceive().then(setToReceive).catch(() => undefined);
       if (receiving) projectApi.list().then((ps) => setSiteProjects(ps.filter((p) => p.status !== 'closed' && canRecordAtSite(user, p.memberIds)).map((p) => p.id))).catch(() => undefined);
