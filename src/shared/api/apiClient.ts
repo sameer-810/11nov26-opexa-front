@@ -55,8 +55,14 @@ export const setTokenHandlers = (h: TokenHandlers) => {
 
 type Options = { method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'; body?: unknown; auth?: boolean; headers?: Record<string, string> };
 
+// A read that gets no answer in this time fails with a message and a way to retry, instead of leaving its screen on
+// "Loading" for good. Writes and uploads are not cut off: they may take longer and must not be sent twice.
+const READ_TIMEOUT_MS = 30000;
+
 async function send<T>(path: string, { method = 'GET', body, auth = true, headers = {} }: Options, token: string | null): Promise<T> {
   let res: Response;
+  const stop = method === 'GET' ? new AbortController() : null;
+  const timer = stop ? setTimeout(() => stop.abort(), READ_TIMEOUT_MS) : null;
   try {
     const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
     res = await fetch(`${env.apiUrl}${path}`, {
@@ -67,13 +73,17 @@ async function send<T>(path: string, { method = 'GET', body, auth = true, header
         ...headers,
       },
       body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
+      signal: stop?.signal,
     });
   } catch {
+    if (timer) clearTimeout(timer);
+    if (stop?.signal.aborted) throw new ApiError('The server is taking too long to answer. Please try again.', 0, 'TIMEOUT');
     netStore.set({ online: false });
     throw new ApiError('Cannot reach the server. Check your internet connection.', 0, 'NETWORK_ERROR');
   }
   netStore.set({ online: true });
   const json = await res.json().catch(() => null);
+  if (timer) clearTimeout(timer);
   if (!res.ok || !json?.success) {
     const err = json?.error ?? {};
     throw new ApiError(err.message ?? 'Something went wrong', res.status, err.code ?? 'UNKNOWN', err.details ?? []);
@@ -164,7 +174,7 @@ async function load<T>(path: string, options: Options): Promise<T> {
     }
     return data;
   } catch (err) {
-    if (cacheable && err instanceof ApiError && err.code === 'NETWORK_ERROR') {
+    if (cacheable && err instanceof ApiError && (err.code === 'NETWORK_ERROR' || err.code === 'TIMEOUT')) {
       const saved = unwrap(await localStore.get<Saved<T> | T>(CACHE_PREFIX + path));
       if (saved) {
         netStore.set({ showingSaved: true });

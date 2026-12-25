@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, radius, spacing } from '../../../shared/designSystem';
+import { colors, radius, spacing, touch } from '../../../shared/designSystem';
+import { formatNumber } from '../../../shared/format';
 import { BigButton, Field, Notice, QtyStepper, StepHeader } from '../../../shared/ui/simple';
 import type { Material } from '../../inventory/types';
 import type { BalanceRow } from '../types';
@@ -28,16 +29,22 @@ export function StepMaterials({ rows, recent, lines, onChange }: Props) {
   const [panel, setPanel] = useState<'' | 'extra' | 'new'>('');
   const [open, setOpen] = useState<string | null>(null); // the line showing its optional notes
   const found = useMaterialSearch(q);
+  // The project's BOQs, when it has more than one: choosing one narrows the list to that BOQ's materials.
+  const boqs = [...new Set(rows.map((r) => r.boqNumber).filter((b): b is string => !!b))];
+  const [boq, setBoq] = useState('');
+  const inBoq = boq ? rows.filter((r) => r.boqNumber === boq) : rows;
+  const boqDetail = (r: BalanceRow) => `Unit: ${r.unit} · ${r.boqNumber ?? 'Project list'} · ${formatNumber(Math.max(0, r.balance))} ${r.unit} left to request`;
   const text = q.trim().toLowerCase();
   const over = new Set(overBalance(lines, rows).map((l) => l.key));
   const has = (key: string) => lines.some((l) => l.key === key);
 
   const options: Option[] = text
     ? [
-      ...rows.filter((r) => `${r.serialNo} ${r.description}`.toLowerCase().includes(text)).slice(0, 8).map((r) => ({ line: boqLine(r), detail: `Unit: ${r.unit} · Project list` })),
+      ...inBoq.filter((r) => `${r.serialNo} ${r.description}`.toLowerCase().includes(text)).slice(0, 8).map((r) => ({ line: boqLine(r), detail: boqDetail(r) })),
       ...found.slice(0, 8).map((m) => ({ line: materialLine(m), detail: `Unit: ${m.unit} · Code ${m.code}` })),
     ]
-    : (recent.length ? recent : rows.slice(0, 6).map(boqLine)).map((l) => ({ line: l, detail: `Unit: ${l.unit}` }));
+    : boq ? inBoq.slice(0, 12).map((r) => ({ line: boqLine(r), detail: boqDetail(r) }))
+      : (recent.length ? recent : rows.slice(0, 6).map(boqLine)).map((l) => ({ line: l, detail: `Unit: ${l.unit}` }));
 
   const add = (l: SimpleLine) => {
     if (!has(l.key)) onChange([...lines, l]);
@@ -81,7 +88,16 @@ export function StepMaterials({ rows, recent, lines, onChange }: Props) {
       {!panel ? (
         <View style={styles.gap}>
           <Field label={lines.length ? 'Add another material' : 'Search materials'} hint="Type the name or code, e.g. copper pipe" value={q} onChangeText={setQ} testID="simple-search" />
-          {!text ? <Text style={styles.label}>{recent.length ? 'You used these recently' : 'Materials for this project'}</Text> : null}
+          {boqs.length > 1 ? (
+            <View style={styles.row} accessibilityRole="radiogroup" accessibilityLabel="BOQ" testID="simple-boq">
+              {['', ...boqs].map((b) => (
+                <Pressable key={b || 'all'} onPress={() => setBoq(b)} accessibilityRole="radio" accessibilityState={{ selected: boq === b }} style={[styles.boq, boq === b && styles.boqOn]} testID={`simple-boq-${b || 'all'}`}>
+                  <Text style={[styles.boqText, boq === b && styles.boqTextOn]}>{b || 'All BOQs'}</Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+          {!text ? <Text style={styles.label}>{boq ? `Materials of ${boq}` : recent.length ? 'You used these recently' : 'Materials for this project'}</Text> : null}
           {options.map((o) => {
             const added = has(o.line.key);
             return (
@@ -94,6 +110,7 @@ export function StepMaterials({ rows, recent, lines, onChange }: Props) {
               </Pressable>
             );
           })}
+          {!text && !options.length ? <Notice tone="info" testID="simple-no-list">This project has no approved BOQ materials to pick from yet. Search the material list above, or add a new material below.</Notice> : null}
           {text && !options.length ? <Notice tone="info" testID="simple-not-found">No material found for “{q.trim()}”. Check the spelling, or add it as a new material below.</Notice> : null}
           {rows.length ? <BigButton title="Add an extra material for this work" variant="secondary" onPress={() => setPanel('extra')} testID="simple-open-extra" /> : null}
           <BigButton title="Add a new material" variant="secondary" onPress={() => setPanel('new')} testID="simple-open-new" />
@@ -120,4 +137,8 @@ const styles = StyleSheet.create({
   link: { minHeight: 44, justifyContent: 'center' },
   linkText: { fontSize: 16, fontWeight: '700', color: colors.primary },
   danger: { color: colors.danger },
+  boq: { minHeight: touch, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  boqOn: { borderColor: colors.primary, backgroundColor: colors.primary },
+  boqText: { fontSize: 14, fontWeight: '600', color: colors.text },
+  boqTextOn: { color: '#FFFFFF' },
 });

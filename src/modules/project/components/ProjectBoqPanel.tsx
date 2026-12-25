@@ -11,7 +11,7 @@ import { StatusChip } from '../../../shared/ui/StatusChip';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { SelectField } from '../../../shared/ui/SelectField';
-import { colors, radius, spacing } from '../../../shared/designSystem';
+import { breakpoints, colors, radius, spacing } from '../../../shared/designSystem';
 import { projectApi } from '../api/projectApi';
 import { projectFinanceApi, type Revision } from '../../projectFinance/projectFinanceApi';
 import { requisitionApi } from '../../requisition/api/requisitionApi';
@@ -55,6 +55,9 @@ export function ProjectBoqPanel({ project, format, boqId, byRule = false, own = 
   const [editing, setEditing] = useState<BoqItem | 'new' | null>(null);
   const { width } = useWindowDimensions();
   const [columnsOpen, setColumnsOpen] = useState(false);
+  // Phones keep the two main actions in view; exports and the CSV update open under "More actions".
+  const [moreOpen, setMoreOpen] = useState(false);
+  const allActions = width >= breakpoints.tablet || moreOpen;
   const [busy, setBusy] = useState('');
   // The client's sheet (Tendering | Variation | Execution) or the project's own column set.
   const [layout, setLayout] = useState<'grouped' | 'columns'>('grouped');
@@ -158,22 +161,23 @@ export function ProjectBoqPanel({ project, format, boqId, byRule = false, own = 
     <View style={styles.wrap} testID="project-boq-panel">
       <View style={styles.toolbar}>
         <View style={styles.left}>
-          <Text style={styles.section} testID="project-boq-section">Work order (BOQ)</Text>
+          <Text style={styles.section} testID="project-boq-section">BOQ items</Text>
           <StatusChip label={label} tone={tone} testID="boq-status" />
           <Text style={styles.muted}>Tender BOQ · {BOQ_FORMAT_LABEL[format]}{currentRevision ? ` · revision ${currentRevision}` : ''}</Text>
         </View>
         {items.length ? (
           <View style={styles.segment} accessibilityRole="tablist">
-            {view ? <Button title="Tendering | Variation | Execution" variant={layout === 'grouped' ? 'primary' : 'ghost'} onPress={() => setLayout('grouped')} testID="boq-layout-grouped" /> : null}
+            {view ? <Button title="Tendering · Variation · Execution" variant={layout === 'grouped' ? 'primary' : 'ghost'} onPress={() => setLayout('grouped')} testID="boq-layout-grouped" /> : null}
             <Button title="Custom columns" variant={layout === 'columns' || !view ? 'primary' : 'ghost'} onPress={() => setLayout('columns')} testID="boq-layout-columns" />
             {manage && layout === 'columns' ? <Button title="Choose columns" variant="outline" onPress={() => setColumnsOpen(true)} testID="boq-columns" /> : null}
           </View>
         ) : null}
         <View style={styles.right}>
-          {items.length ? <Button title="Export to Excel" variant="ghost" onPress={() => exportBoq('xlsx')} loading={busy === 'xlsx'} testID="export-boq" /> : null}
-          {items.length ? <Button title="Export CSV" variant="ghost" onPress={() => exportBoq('csv')} loading={busy === 'csv'} testID="export-boq-csv" /> : null}
-          {items.length ? <Button title="Print / PDF" variant="ghost" onPress={printBoq} loading={busy === 'print'} testID="print-boq" /> : null}
-          {editBoq && items.length && boqStatus !== 'submitted' ? <Button title="Update from CSV" variant="outline" onPress={() => navigation.navigate('BoqImport', { id, format, mode: 'upsert' })} testID="update-boq-csv" /> : null}
+          {items.length && allActions ? <Button title="Export to Excel" variant="ghost" onPress={() => exportBoq('xlsx')} loading={busy === 'xlsx'} testID="export-boq" /> : null}
+          {items.length && allActions ? <Button title="Export CSV" variant="ghost" onPress={() => exportBoq('csv')} loading={busy === 'csv'} testID="export-boq-csv" /> : null}
+          {items.length && allActions ? <Button title="Print / PDF" variant="ghost" onPress={printBoq} loading={busy === 'print'} testID="print-boq" /> : null}
+          {editBoq && items.length && boqStatus !== 'submitted' && allActions ? <Button title="Update from CSV" variant="outline" onPress={() => navigation.navigate('BoqImport', { id, format, mode: 'upsert' })} testID="update-boq-csv" /> : null}
+          {items.length && width < breakpoints.tablet ? <Button title={moreOpen ? 'Fewer actions' : 'More actions'} variant="ghost" onPress={() => setMoreOpen((o) => !o)} testID="boq-more-actions" /> : null}
           {editBoq && openBoq ? <Button title="Import from Excel" variant="outline" onPress={() => navigation.navigate('BoqImport', { id, boqId })} testID="import-boq" /> : null}
           {(manage || (byRule && own)) && openBoq && items.length ? <Button title={byRule && user?.role === 'owner' ? 'Approve & lock BOQ' : 'Submit BOQ for approval'} onPress={submitBoq} loading={busy === 'submit'} testID="boq-submit" /> : null}
         </View>
@@ -279,9 +283,9 @@ const styles = StyleSheet.create({
   wrap: { gap: spacing.md },
   flex: { flex: 1 },
   toolbar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.md, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.sm, paddingHorizontal: spacing.md, backgroundColor: colors.surface },
-  left: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
-  segment: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4 },
-  right: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4 },
+  left: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm, maxWidth: '100%' },
+  segment: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4, maxWidth: '100%' },
+  right: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4, maxWidth: '100%' },
   rowBar: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
   section: { fontSize: 18, fontWeight: '800', color: colors.text },
   muted: { fontSize: 13, color: colors.textMuted },

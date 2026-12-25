@@ -58,7 +58,7 @@ export function ProjectDetailScreen({ navigation, route }: Props) {
       }
       testID="project-detail-screen"
     >
-      {canSeeCosting(user) ? <ChoiceChips label="Project" value={tab} onChange={setTab} options={[{ value: 'overview', label: 'Overview & BOQ' }, { value: 'costing', label: 'Project Costing' }]} testID="project-tab" /> : null}
+      {canSeeCosting(user) ? <ChoiceChips label="Project" value={tab} onChange={setTab} options={[{ value: 'overview', label: 'BOQ' }, { value: 'costing', label: 'Project Costing' }]} testID="project-tab" /> : null}
       {tab === 'costing' && canSeeCosting(user) ? <ProjectCostingTab projectId={id} onOpenStatement={() => navigation.navigate('ProjectCostLedger', { id })} /> : (<>
       <View style={styles.facts}>
         <Fact label="Client" value={brandName(project.clientName) || '—'} />
@@ -67,7 +67,7 @@ export function ProjectDetailScreen({ navigation, route }: Props) {
         {project.boqValue !== undefined ? <Fact label="BOQ value" value={formatMoney(project.boqValue)} testID="fact-boq-value" /> : null}
         <Fact label="Tender BOQ" value={project.boqLocked ? 'Approved and locked' : 'Open'} testID="fact-boq-lock" />
       </View>
-      <Button title="MR" variant="outline" onPress={() => navigation.navigate('Requisitions', { projectId: id })} testID="project-requisitions" />
+      <Button title="Material Requests" variant="outline" onPress={() => navigation.navigate('Requisitions', { projectId: id })} testID="project-requisitions" />
 
       <BoqListPanel project={project} navigation={navigation} onChanged={() => void load()} />
       </>)}

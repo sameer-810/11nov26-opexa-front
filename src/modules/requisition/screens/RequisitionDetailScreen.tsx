@@ -260,7 +260,7 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
           </View>
         </View>
       ) : null}
-      <RequisitionTimeline requisitionId={req.id} version={`${req.status}:${challans.map((c) => c.status).join(',')}`} />
+      <RequisitionTimeline requisitionId={req.id} status={req.status} version={`${req.status}:${challans.map((c) => c.status).join(',')}`} />
     </AppScreen>
   );
 }

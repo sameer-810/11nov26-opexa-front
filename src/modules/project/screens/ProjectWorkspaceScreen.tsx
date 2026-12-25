@@ -1,16 +1,17 @@
-import { useCallback } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
-import { PROJECT_NAV } from '../../../navigation/projectNav';
+import { projectSections, type ProjectSectionKey } from '../../../navigation/projectNav';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { can, PERMS } from '../../../shared/permissions';
-import { colors, glass, radius, spacing } from '../../../shared/designSystem';
+import { breakpoints, colors, glass, radius, spacing, touch, type } from '../../../shared/designSystem';
 import { brandName, formatDate, formatMoney, formatNumber } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
+import { ErrorBanner } from '../../../shared/ui/Banner';
 import { Button } from '../../../shared/ui/Button';
 import { ErrorState } from '../../../shared/ui/ErrorState';
-import { Icon } from '../../../shared/ui/Icon';
+import { Icon, type IconName } from '../../../shared/ui/Icon';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { Panel } from '../../dashboard/components/widgets';
 import { useData } from '../../inventory/ui';
@@ -19,10 +20,11 @@ import { projectApi } from '../api/projectApi';
 import type { ProjectWorkspace } from '../types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ProjectWorkspace'>;
-type Go = (key: string) => void;
 type Row = [label: string, value: string | number, testID?: string];
+type Stat = { key: string; icon: IconName; label: string; value: string; testID?: string; notes: [text: string, value?: string, testID?: string][]; pct?: number };
 
 const n = (v: number) => formatNumber(v);
+const plural = (count: number, one: string, many: string) => `${n(count)} ${count === 1 ? one : many}`;
 
 function Figures({ rows }: { rows: Row[] }) {
   return (
@@ -55,125 +57,233 @@ function alertsOf(w: ProjectWorkspace): { text: string; key: string }[] {
   ];
 }
 
-// The project's own dashboard: the landing page of the project workspace. Every figure comes from this project's
-// records; money appears only when the server sent it (it leaves it out for people who may not see it).
+// The six figures a person looks for first. Each is the server's own count for this project; nothing is worked out here.
+const statsOf = (w: ProjectWorkspace): Stat[] => [
+  { key: 'boq', icon: 'table', label: 'Total BOQs', value: n(w.boq.boqs), notes: [[plural(w.boq.lines, 'BOQ line', 'BOQ lines')]] },
+  { key: 'approvals', icon: 'shield', label: 'Approvals pending', value: n(w.alerts.pendingApprovals), notes: [[`${plural(w.boq.variationsPending, 'variation', 'variations')} waiting`]] },
+  { key: 'requests', icon: 'clipboard', label: 'Material Requests', value: n(w.requests.count), testID: 'ws-mr-total', notes: [[`${n(w.requests.pendingApproval)} waiting for approval`]] },
+  { key: 'purchase-orders', icon: 'receipt', label: 'Purchase orders', value: n(w.purchase.count), testID: 'ws-po-total', notes: [[`${n(w.purchase.pendingApproval)} waiting for approval`], [`${n(w.purchase.pendingDeliveryQty)} quantity still to be delivered`]] },
+  { key: 'receiving', icon: 'truck', label: 'Material received', value: `${n(w.purchase.receivedQty)} of ${n(w.purchase.orderedQty)}`, notes: [[`${plural(w.alerts.lotsOnTheWay, 'delivery', 'deliveries')} on the way`], ['Available at site: ', n(w.store.atSite), 'ws-store-available']] },
+  { key: 'execution', icon: 'tool', label: 'Site execution', value: `${w.execution.progressPct}%`, testID: 'ws-progress', pct: w.execution.progressPct, notes: [[`${n(w.execution.linesInstalled)} of ${n(w.execution.lines)} BOQ lines installed`]] },
+];
+
+// The project's own page: who and where it is, the six figures that say how it stands, and its pages in ten sections.
+// Every figure comes from this project's records; money appears only when the server sent it.
 export function ProjectWorkspaceScreen({ navigation, route }: Props) {
   const { id } = route.params;
   const { user } = useAuth();
+  const [tab, setTab] = useState<ProjectSectionKey>('overview');
+  // A wide web window lists the project's pages in the sidebar; everywhere else they are listed on Overview.
   const { width } = useWindowDimensions();
-  // Wide web windows have the project menu in the sidebar; phones and narrow windows get it on this page.
-  const hasSidebar = Platform.OS === 'web' && width >= 1024;
+  const hasSidebar = Platform.OS === 'web' && width >= breakpoints.desktop;
   const { data: w, error, reload } = useData(useCallback(() => projectApi.workspace(id), [id]), { saved: true });
   const { data: notices } = useData(useCallback(() => notificationApi.list(id), [id]));
-  const items = PROJECT_NAV.filter((i) => i.show(user));
-  const go: Go = (key) => {
-    const item = items.find((i) => i.key === key);
-    if (item) (navigation.navigate as (name: string, params: object) => void)(item.route, item.params(id));
+  const sections = projectSections(user);
+  const items = sections.flatMap((s) => s.items);
+  const open = (name: string, params: object) => (navigation.navigate as (name: string, params: object) => void)(name, params);
+  const go = (key: string) => { const item = items.find((i) => i.key === key); if (item) open(item.route, item.params(id)); };
+  const has = (key: string) => items.some((i) => i.key === key);
+  const p = w?.project?.id ? w.project : null;
+  const manage = can(user, PERMS.PROJECT_MANAGE);
+  const section = sections.find((s) => s.key === tab) ?? sections[0];
+
+  const links = (extra: { label: string; icon: IconName; testID: string; onPress: () => void }[] = [], of = section) => {
+    const all = [...of.items.filter((i) => i.key !== 'overview').map((i) => ({ label: i.label, icon: i.icon, testID: `ws-menu-${i.key}`, onPress: () => go(i.key) })), ...extra];
+    return all.length ? (
+      <View style={styles.menu} testID={`ws-menu-of-${of.key}`}>
+        {all.map((l) => (
+          <Pressable key={l.testID} onPress={l.onPress} accessibilityRole="link" style={({ pressed }) => [styles.menuItem, pressed && styles.pressed]} testID={l.testID}>
+            <Icon name={l.icon} size={18} color={glass.indigo} /><Text style={styles.menuText}>{l.label}</Text><Icon name="chevronRight" size={16} color={glass.inkMuted} />
+          </Pressable>
+        ))}
+      </View>
+    ) : null;
   };
-  const p = w?.project;
+
+  const body = (w: ProjectWorkspace) => {
+    switch (tab) {
+      case 'boq': return (<>
+        <Panel icon="table" title="BOQ" style={styles.wide} testID="ws-boq">
+          <Figures rows={[['BOQs', n(w.boq.boqs)], ['BOQ lines', n(w.boq.lines)], ['Variations approved', n(w.boq.variationsApproved)], ['Variations waiting for approval', n(w.boq.variationsPending)], ['Lines fully installed', n(w.boq.linesInstalled)], ['Execution progress', `${w.boq.progressPct}%`]]} />
+        </Panel>
+        {links([{ label: 'BOQ Variations', icon: 'swap', testID: 'ws-link-variations', onPress: () => navigation.navigate('ProjectVariations', { id }) }])}
+      </>);
+      case 'materials': return (<>
+        {can(user, PERMS.REQUISITION_CREATE) ? <Button title="Create Material Request" onPress={() => navigation.navigate(width < breakpoints.tablet ? 'RequestMaterials' : 'NewRequisition', { projectId: id })} style={styles.cta} testID="ws-new-request" /> : null}
+        <Panel icon="clipboard" title="Material Requests" style={styles.cell} testID="ws-requests">
+          <Figures rows={[['Total', n(w.requests.count)], ['Waiting for approval', n(w.requests.pendingApproval)], ['Approved', n(w.requests.approved)], ['Rejected', n(w.requests.rejected)], ['Partially approved', n(w.requests.partiallyApproved)], ['Lines still to be supplied', n(w.requests.linesPendingFulfilment)]]} />
+        </Panel>
+        <Panel icon="store" title="Project store" style={styles.cell} testID="ws-store">
+          <Figures rows={[['Received Quantity', n(w.store.received)], ['From main store', n(w.store.fromStore)], ['Local purchase', n(w.store.localPurchased)], ['Installed / issued', n(w.store.installed)], ['Returned', n(w.store.returned)], ['Rejected / damaged', n(w.store.damaged)], ['Available at site', n(w.store.atSite)]]} />
+        </Panel>
+        <Panel icon="box" title="Materials of the BOQ" style={styles.cell} testID="ws-products">
+          <Figures rows={[['BOQ materials', n(w.products.lines)], ['Requested', n(w.products.requested)], ['Received', n(w.products.received)], ['Installed', n(w.products.installed)]]} />
+        </Panel>
+        {links()}
+      </>);
+      case 'procurement': return (<>
+        <Panel icon="receipt" title="Purchase orders" style={styles.cell} testID="ws-purchase">
+          <Figures rows={[['Total', n(w.purchase.count)], ['Waiting for approval', n(w.purchase.pendingApproval)], ['Ordered Quantity', n(w.purchase.orderedQty)], ['Received Quantity', n(w.purchase.receivedQty)], ['Still to be delivered', n(w.purchase.pendingDeliveryQty)],
+            ...(w.purchase.value ? [['Ordered value', formatMoney(w.purchase.value.total), 'ws-po-value'] as Row] : [])]} />
+        </Panel>
+        <Panel icon="file" title="Delivery challans" style={styles.cell} testID="ws-challans">
+          <Figures rows={[['Challans', n(w.challans.active)], ['To confirm', n(w.challans.toConfirm)], ['Returnable issues', n(w.challans.returnableIssues)], ['Returns pending', n(w.challans.returnsOpen)]]} />
+        </Panel>
+        {links()}
+      </>);
+      case 'execution': return (<>
+        <Panel icon="tool" title="Site execution" style={styles.cell} testID="ws-execution">
+          <Figures rows={[['Progress', `${w.execution.progressPct}%`], ['Lines installed', `${n(w.execution.linesInstalled)} of ${n(w.execution.lines)}`], ['People on site now', n(w.execution.peopleOnSiteNow)], ['Subcontract work orders', n(w.execution.subcontractOrders)]]} />
+        </Panel>
+        {w.testing ? (
+          <Panel icon="check" title="Testing and commissioning" style={styles.cell} testID="ws-testing">
+            <Figures rows={[['Tests', n(w.testing.count)], ['Passed', n(w.testing.passed)], ['Failed', n(w.testing.failed)], ['Pending', n(w.testing.pending)]]} />
+          </Panel>
+        ) : null}
+        {links()}
+      </>);
+      case 'measurements': return (<>
+        <Panel icon="ruler" title="Measurements" style={styles.wide} testID="ws-measurements">
+          <Figures rows={[['Measurement sheets', n(w.execution.measurementSheets)], ['Sheets approved', n(w.execution.measurementApproved)], ['Waiting for sign-off', n(w.alerts.measurementAwaitingClient)]]} />
+        </Panel>
+        {links()}
+      </>);
+      case 'finance': return (<>
+        {w.finance ? (
+          <Panel icon="rupee" title="Financial summary" style={styles.wide} testID="ws-finance">
+            <Figures rows={[
+              ['Contract BOQ value', formatMoney(w.finance.tenderValue)], ['Approved variations', formatMoney(w.finance.approvedVariationValue)], ['Revised contract value', formatMoney(w.finance.revisedContractValue), 'ws-contract'],
+              ['Billed to client', formatMoney(w.finance.billed)], ['Received from client', formatMoney(w.finance.received)], ['Outstanding', formatMoney(w.finance.outstanding)],
+              ['Estimated cost', formatMoney(w.finance.estimatedCost)], ['Actual cost', formatMoney(w.finance.actualCost)], ['Committed cost', formatMoney(w.finance.committedCost)],
+              ['Estimated profit', `${formatMoney(w.finance.estimatedProfit)}${w.finance.estimatedProfitPct == null ? '' : ` (${w.finance.estimatedProfitPct}%)`}`],
+            ]} />
+          </Panel>
+        ) : null}
+        {links()}
+      </>);
+      case 'team': return (
+        <Panel icon="users" title="Project team" style={styles.wide} testID="ws-team">
+          <Figures rows={[['Project Manager', w.project.projectManager?.name || 'Not assigned'], ['Project Engineer', w.project.engineer?.name || 'Not assigned']]} />
+          {manage ? <Button title="Manage project team" variant="outline" onPress={() => navigation.navigate('ProjectTeam', { id })} style={styles.cta} testID="ws-manage-team" /> : null}
+        </Panel>
+      );
+      case 'documents': case 'activity': return links();
+      default: return (<>
+        <View style={styles.stats} testID="ws-summary">
+          {statsOf(w).map((s) => (
+            <Pressable key={s.key} onPress={() => go(s.key)} disabled={!has(s.key)} accessibilityRole={has(s.key) ? 'link' : undefined} accessibilityLabel={`${s.label}: ${s.value}`} style={({ pressed }) => [styles.stat, pressed && styles.pressed]} testID={`ws-stat-${s.key}`}>
+              <View style={styles.statHead}><Icon name={s.icon} size={16} color={glass.indigo} /><Text style={styles.statLabel} numberOfLines={1}>{s.label}</Text></View>
+              <Text style={styles.statValue} testID={s.testID}>{s.value}</Text>
+              {s.pct === undefined ? null : <View style={styles.track}><View style={[styles.fill, { width: `${Math.max(0, Math.min(100, s.pct))}%` }]} /></View>}
+              {s.notes.map(([text, value, testID]) => <Text key={text} style={styles.statNote}>{text}{value ? <Text testID={testID}>{value}</Text> : null}</Text>)}
+            </Pressable>
+          ))}
+        </View>
+        <Panel icon="bell" title="Needs attention" style={styles.cell} testID="ws-alerts">
+          {alertsOf(w).length ? alertsOf(w).map((a) => (
+            <Pressable key={a.text} onPress={() => go(a.key)} accessibilityRole="link" style={styles.alert} testID={`ws-alert-${a.key}`}>
+              <Icon name="alert" size={16} color={colors.warning} /><Text style={styles.alertText}>{a.text}</Text><Icon name="chevronRight" size={16} color={glass.inkMuted} />
+            </Pressable>
+          )) : <Text style={styles.muted}>Nothing is waiting on this project.</Text>}
+        </Panel>
+        <Panel icon="bell" title="Project notifications" action="All notifications" onAction={() => navigation.navigate('Notifications')} style={styles.cell} testID="ws-notifications">
+          {notices?.items.length ? notices.items.map((x) => (
+            <View key={x.id} style={styles.alert}>
+              <Text style={[styles.alertText, !x.read && styles.unread]} numberOfLines={2}>{x.title}</Text><Text style={styles.figureLabel}>{formatDate(x.createdAt)}</Text>
+            </View>
+          )) : <Text style={styles.muted}>No notifications for this project.</Text>}
+        </Panel>
+        {hasSidebar ? links() : (
+          <View style={styles.directory} testID="ws-menu">
+            <Text style={styles.directoryTitle} accessibilityRole="header">Everything in this project</Text>
+            {sections.filter((s) => s.items.some((i) => i.key !== 'overview')).map((s) => (
+              <View key={s.key} style={styles.directoryGroup}>
+                <Text style={styles.directoryLabel}>{s.label}</Text>
+                {links([], s)}
+              </View>
+            ))}
+          </View>
+        )}
+      </>);
+    }
+  };
 
   return (
     <AppScreen title={p ? brandName(p.name) : 'Project'} subtitle={p ? `${p.code} · ${brandName(p.clientName)}` : undefined} testID="project-workspace-screen"
       crumbs={[{ label: 'Projects', onPress: () => navigation.navigate('Projects') }, { label: p ? brandName(p.name) : 'Project' }]}
-      right={p ? <View style={styles.right}><StatusChip label={p.status} tone={p.status === 'active' ? 'success' : 'neutral'} />{can(user, PERMS.PROJECT_MANAGE) ? <Button title="Edit" variant="outline" onPress={() => navigation.navigate('EditProject', { id })} testID="workspace-edit" /> : null}</View> : undefined}>
-      {error ? <ErrorState message={error} onRetry={reload} /> : null}
-      {!w && !error ? <Text style={styles.muted}>Loading…</Text> : null}
-      {w && p ? (
-        <View style={styles.grid}>
-          <Panel icon="folder" title="Project information" style={styles.wide} testID="ws-info">
-            <Figures rows={[
-              ['Client', brandName(p.clientName)], ['Project manager', p.projectManager?.name ?? 'Not set'], ['Project engineer', p.engineer?.name ?? 'Not set'],
-              ['Start date', p.startDate ? formatDate(p.startDate) : 'Not set'], ['Expected completion', p.completionDate ? formatDate(p.completionDate) : 'Not set'],
-            ]} />
-            <Text style={styles.address}>{p.address || 'No address entered'}{p.workAreas.length ? ` · Work areas: ${p.workAreas.join(', ')}` : ''}</Text>
-          </Panel>
-
-          <Panel icon="bell" title="Needs attention" style={styles.wide} testID="ws-alerts">
-            {alertsOf(w).length ? alertsOf(w).map((a) => (
-              <Pressable key={a.text} onPress={() => go(a.key)} accessibilityRole="link" style={styles.alert} testID={`ws-alert-${a.key}`}>
-                <Icon name="alert" size={16} color={glass.violet} /><Text style={styles.alertText}>{a.text}</Text><Icon name="chevronRight" size={16} color={glass.inkMuted} />
-              </Pressable>
-            )) : <Text style={styles.muted}>Nothing is waiting on this project.</Text>}
-          </Panel>
-
-          <Panel icon="bell" title="Project notifications" action="All notifications" onAction={() => navigation.navigate('Notifications')} style={styles.wide} testID="ws-notifications">
-            {notices?.items.length ? notices.items.map((x) => (
-              <View key={x.id} style={styles.alert}>
-                <Text style={[styles.alertText, !x.read && styles.unread]} numberOfLines={2}>{x.title}</Text><Text style={styles.figureLabel}>{formatDate(x.createdAt)}</Text>
-              </View>
-            )) : <Text style={styles.muted}>No notifications for this project.</Text>}
-          </Panel>
-
-          <Panel icon="table" title="BOQ" action="Open" onAction={() => go('boq')} style={styles.cell} testID="ws-boq">
-            <Figures rows={[['BOQs', n(w.boq.boqs)], ['BOQ lines', n(w.boq.lines)], ['Variations approved', n(w.boq.variationsApproved)], ['Variations pending', n(w.boq.variationsPending)], ['Lines fully installed', n(w.boq.linesInstalled)], ['Execution progress', `${w.boq.progressPct}%`, 'ws-progress']]} />
-          </Panel>
-          <Panel icon="clipboard" title="Material requests" action="Open" onAction={() => go('requests')} style={styles.cell} testID="ws-requests">
-            <Figures rows={[['Total', n(w.requests.count), 'ws-mr-total'], ['Pending approval', n(w.requests.pendingApproval)], ['Approved', n(w.requests.approved)], ['Rejected', n(w.requests.rejected)], ['Partially approved', n(w.requests.partiallyApproved)], ['Lines pending fulfilment', n(w.requests.linesPendingFulfilment)]]} />
-          </Panel>
-          <Panel icon="receipt" title="Purchase orders" action={items.some((i) => i.key === 'purchase-orders') ? 'Open' : undefined} onAction={() => go('purchase-orders')} style={styles.cell} testID="ws-purchase">
-            <Figures rows={[['Total', n(w.purchase.count), 'ws-po-total'], ['Pending approval', n(w.purchase.pendingApproval)], ['Ordered qty', n(w.purchase.orderedQty)], ['Received qty', n(w.purchase.receivedQty)], ['Pending delivery qty', n(w.purchase.pendingDeliveryQty)],
-              ...(w.purchase.value ? [['Ordered value', formatMoney(w.purchase.value.total), 'ws-po-value'] as Row] : [])]} />
-          </Panel>
-          <Panel icon="file" title="Challans" action={items.some((i) => i.key === 'challans') ? 'Open' : undefined} onAction={() => go('challans')} style={styles.cell} testID="ws-challans">
-            <Figures rows={[['Challans', n(w.challans.active)], ['To confirm', n(w.challans.toConfirm)], ['Returnable issues', n(w.challans.returnableIssues)], ['Returns pending', n(w.challans.returnsOpen)]]} />
-          </Panel>
-          <Panel icon="store" title="Project store" action="Open" onAction={() => go('store')} style={styles.cell} testID="ws-store">
-            <Figures rows={[['Received', n(w.store.received)], ['From main store', n(w.store.fromStore)], ['Local purchase', n(w.store.localPurchased)], ['Installed / issued', n(w.store.installed)], ['Returned', n(w.store.returned)], ['Rejected / damaged', n(w.store.damaged)], ['Available at site', n(w.store.atSite), 'ws-store-available']]} />
-          </Panel>
-          <Panel icon="box" title="Products" action="Open" onAction={() => go('products')} style={styles.cell} testID="ws-products">
-            <Figures rows={[['BOQ products', n(w.products.lines)], ['Requested', n(w.products.requested)], ['Received', n(w.products.received)], ['Installed', n(w.products.installed)]]} />
-          </Panel>
-          <Panel icon="tool" title="Execution" action="Open" onAction={() => go('execution')} style={styles.cell} testID="ws-execution">
-            <Figures rows={[['Progress', `${w.execution.progressPct}%`], ['Lines installed', `${n(w.execution.linesInstalled)} of ${n(w.execution.lines)}`], ['People on site now', n(w.execution.peopleOnSiteNow)], ['Subcontract work orders', n(w.execution.subcontractOrders)], ['Measurement sheets', n(w.execution.measurementSheets)], ['Sheets approved', n(w.execution.measurementApproved)]]} />
-          </Panel>
-          {w.testing ? (
-            <Panel icon="check" title="Testing and commissioning" action="Open" onAction={() => go('testing')} style={styles.cell} testID="ws-testing">
-              <Figures rows={[['Tests', n(w.testing.count)], ['Passed', n(w.testing.passed)], ['Failed', n(w.testing.failed)], ['Pending', n(w.testing.pending)]]} />
-            </Panel>
-          ) : null}
-          {w.finance ? (
-            <Panel icon="rupee" title="Financial summary" action="Open costing" onAction={() => navigation.navigate('ProjectCost', { id })} style={styles.wide} testID="ws-finance">
-              <Figures rows={[
-                ['Contract BOQ value', formatMoney(w.finance.tenderValue)], ['Approved variations', formatMoney(w.finance.approvedVariationValue)], ['Revised contract value', formatMoney(w.finance.revisedContractValue), 'ws-contract'],
-                ['Billed to client', formatMoney(w.finance.billed)], ['Received from client', formatMoney(w.finance.received)], ['Outstanding', formatMoney(w.finance.outstanding)],
-                ['Estimated cost', formatMoney(w.finance.estimatedCost)], ['Actual cost', formatMoney(w.finance.actualCost)], ['Committed cost', formatMoney(w.finance.committedCost)],
-                ['Estimated profit', `${formatMoney(w.finance.estimatedProfit)}${w.finance.estimatedProfitPct == null ? '' : ` (${w.finance.estimatedProfitPct}%)`}`],
-              ]} />
-            </Panel>
-          ) : null}
-
-          {!hasSidebar ? (
-            <Panel icon="layers" title="Project menu" style={styles.wide} testID="ws-menu">
-              <View style={styles.menu}>
-                {items.filter((i) => i.key !== 'overview').map((i) => (
-                  <Pressable key={i.key} onPress={() => go(i.key)} accessibilityRole="link" style={styles.menuItem} testID={`ws-menu-${i.key}`}>
-                    <Icon name={i.icon} size={18} color={glass.indigo} /><Text style={styles.menuText}>{i.label}</Text>
-                  </Pressable>
-                ))}
-              </View>
-            </Panel>
-          ) : null}
+      right={p ? <View style={styles.right}><StatusChip label={p.status === 'active' ? 'Active' : p.status.replace(/_/g, ' ')} tone={p.status === 'active' ? 'success' : 'neutral'} />{manage ? <Button title="Edit" variant="outline" onPress={() => navigation.navigate('EditProject', { id })} testID="workspace-edit" /> : null}</View> : undefined}>
+      {!w && !error ? <View style={styles.loading} testID="ws-loading"><ActivityIndicator color={colors.primary} /><Text style={styles.muted}>Loading this project…</Text></View> : null}
+      {error && !p ? (
+        <View testID="ws-error">
+          <ErrorState message={error} onRetry={reload} />
+          <Button title="Back to all projects" variant="ghost" onPress={() => navigation.navigate('Projects')} style={styles.center} testID="ws-error-back" />
         </View>
+      ) : null}
+      {w && !p && !error ? <View testID="ws-error"><ErrorState message="This project's details could not be read. Please try again." onRetry={reload} /></View> : null}
+      {error && p ? <View style={styles.stale}><ErrorBanner message={`${error} Showing what was loaded last.`} testID="ws-stale" /><Button title="Try again" variant="outline" onPress={reload} testID="ws-retry" /></View> : null}
+      {w && p ? (
+        <>
+          <View style={styles.identity} testID="ws-info">
+            {([['Client', brandName(p.clientName) || 'Not set'], ['Location', p.address || 'No address entered'], ['Project Manager', p.projectManager?.name || 'Not assigned'], ['Project Engineer', p.engineer?.name || 'Not assigned'],
+              ['Start date', p.startDate ? formatDate(p.startDate) : 'Not set'], ['Expected completion', p.completionDate ? formatDate(p.completionDate) : 'Not set'],
+              ...((p.workAreas ?? []).length ? [['Work areas', (p.workAreas ?? []).join(', ')]] : [])] as [string, string][]).map(([label, value]) => (
+              <View key={label} style={styles.fact}><Text style={styles.figureLabel}>{label}</Text><Text style={styles.factValue}>{value}</Text></View>
+            ))}
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs} accessibilityRole="tablist" testID="ws-tabs">
+            {sections.filter((s) => s.items.length || s.key === 'team' || (s.key === 'finance' && w.finance)).map((s) => (
+              <Pressable key={s.key} onPress={() => setTab(s.key)} accessibilityRole="tab" accessibilityState={{ selected: tab === s.key }} style={[styles.tab, tab === s.key && styles.tabOn]} testID={`ws-tab-${s.key}`}>
+                <Icon name={s.icon} size={16} color={tab === s.key ? '#FFFFFF' : glass.inkMuted} /><Text style={[styles.tabText, tab === s.key && styles.tabTextOn]}>{s.label}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+          <View style={styles.grid} testID={`ws-section-${tab}`}>{body(w)}</View>
+        </>
       ) : null}
     </AppScreen>
   );
 }
 
+const card = { backgroundColor: colors.surface, borderWidth: 1, borderColor: glass.line, borderRadius: radius.md } as const;
 const styles = StyleSheet.create({
   right: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  loading: { alignItems: 'center', gap: spacing.sm, padding: spacing.xl },
+  center: { alignSelf: 'center' },
+  stale: { gap: spacing.sm, alignItems: 'flex-start' },
+  identity: { ...card, flexDirection: 'row', flexWrap: 'wrap', padding: spacing.md, rowGap: spacing.md, columnGap: spacing.lg },
+  fact: { flexBasis: 150, flexGrow: 1, gap: 2 },
+  factValue: { fontSize: type.body, fontWeight: '600', color: glass.ink },
+  tabs: { gap: spacing.sm, paddingVertical: 2 },
+  tab: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: touch, paddingHorizontal: 14, ...card, borderRadius: 999 },
+  tabOn: { backgroundColor: colors.primary, borderColor: colors.primary },
+  tabText: { fontSize: type.small, fontWeight: '600', color: glass.ink },
+  tabTextOn: { color: '#FFFFFF' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   wide: { flexBasis: '100%', flexGrow: 1 },
   cell: { flexBasis: 320, flexGrow: 1 },
+  cta: { alignSelf: 'flex-start' },
+  stats: { flexBasis: '100%', flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  stat: { ...card, flexBasis: 160, flexGrow: 1, padding: spacing.md, gap: 4 },
+  statHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  statLabel: { flex: 1, fontSize: type.small, fontWeight: '600', color: glass.inkMuted },
+  statValue: { fontSize: 22, fontWeight: '800', color: glass.ink },
+  statNote: { fontSize: type.label, color: glass.inkMuted },
+  track: { height: 6, borderRadius: 3, backgroundColor: glass.line, overflow: 'hidden' },
+  fill: { height: 6, borderRadius: 3, backgroundColor: colors.success },
+  pressed: { backgroundColor: colors.primarySoft },
   figures: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   figure: { minWidth: 120, flexGrow: 1 },
   figureValue: { fontSize: 18, fontWeight: '800', color: glass.ink },
-  figureLabel: { fontSize: 12, color: glass.inkMuted, marginTop: 2 },
-  address: { fontSize: 13, color: glass.inkMuted, marginTop: spacing.sm },
+  figureLabel: { fontSize: type.label, color: glass.inkMuted, marginTop: 2 },
   muted: { fontSize: 14, color: glass.inkMuted },
-  alert: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 8, borderBottomWidth: 1, borderColor: colors.border },
+  alert: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: touch, borderBottomWidth: 1, borderColor: glass.line },
   alertText: { flex: 1, fontSize: 14, color: glass.ink },
   unread: { fontWeight: '700' },
-  menu: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  menuItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 10, paddingHorizontal: 12, borderRadius: radius.md, backgroundColor: colors.surfaceAlt, flexBasis: 240, flexGrow: 1 },
-  menuText: { fontSize: 14, fontWeight: '600', color: glass.ink },
+  menu: { flexBasis: '100%', flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  directory: { flexBasis: '100%', gap: spacing.md, marginTop: spacing.sm },
+  directoryTitle: { fontSize: type.heading, fontWeight: '700', color: glass.ink },
+  directoryGroup: { gap: spacing.sm },
+  directoryLabel: { fontSize: type.small, fontWeight: '700', color: glass.inkMuted },
+  menuItem: { ...card, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: touch + 4, paddingHorizontal: 12, flexBasis: 240, flexGrow: 1 },
+  menuText: { flex: 1, fontSize: 14, fontWeight: '600', color: glass.ink },
 });

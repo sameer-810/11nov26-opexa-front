@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { colors, radius, spacing } from '../../../shared/designSystem';
+import { colors, radius, spacing, touch } from '../../../shared/designSystem';
 import { formatMoney, formatNumber } from '../../../shared/format';
 import type { BoqSummary, BoqViewLine } from '../types';
 import { BoqSheet, sheetText, type SheetCol, type SheetEdit, type SheetGroup } from './BoqSheet';
@@ -41,15 +42,25 @@ export function BoqGroupedTable({ lines, summary, onPressItem, edit, onStatus }:
   const money = lines.some((l) => l.rate !== undefined);
   const groups = GROUPS.map((g) => ({ ...g, cols: g.cols.filter((c) => money || c.kind !== 'money') }));
 
+  // Phone: all three parts of a line, or one part at a time so a long BOQ is quick to read down.
+  const [part, setPart] = useState('all');
   const body = width < BOQ_WIDE_MIN ? (
     <View style={styles.cards} testID="boq-grouped-cards">
+      <View style={styles.parts} accessibilityRole="tablist" testID="boqg-parts">
+        {[['all', 'All'], ['tender', 'Tendering'], ['variation', 'Variation'], ['execution', 'Execution']].map(([key, label]) => (
+          <Pressable key={key} onPress={() => setPart(key)} accessibilityRole="tab" accessibilityState={{ selected: part === key }} style={[styles.part, part === key && styles.partOn]} testID={`boqg-part-${key}`}>
+            <Text style={[styles.partText, part === key && styles.partTextOn]}>{label}</Text>
+          </Pressable>
+        ))}
+      </View>
       {lines.map((l) => (
         <Pressable key={l.id} onPress={onPressItem ? () => onPressItem(l) : undefined} disabled={!onPressItem} style={({ pressed }) => [styles.card, pressed && styles.pressed]} testID={`boqg-row-${l.serialNo}`}>
           <Text style={styles.cardTitle}>{l.serialNo}. {l.description}</Text>
-          {groups.filter((g) => g.key !== 'notes').map((g) => (
+          {l.specification ? <Text style={styles.spec}>{l.specification}</Text> : null}
+          {groups.filter((g) => g.key !== 'notes' && (part === 'all' || part === g.key)).map((g) => (
             <View key={g.key} style={[styles.cardGroup, { backgroundColor: g.tone }]}>
               <Text style={styles.groupLabel}>{g.label}</Text>
-              {g.cols.filter((c) => !['serialNo', 'description'].includes(c.key)).map((c) => (
+              {g.cols.filter((c) => !['serialNo', 'description'].includes(c.key) && (c.key === 'quantity' || cell(l, c) !== '—')).map((c) => (
                 <View key={c.key} style={styles.pair}>
                   <Text style={styles.pairLabel}>{c.label}</Text>
                   <Text style={styles.pairValue}>{cell(l, c)}{c.kind === 'qty' && cell(l, c) !== '—' ? ` ${l.unit}` : ''}</Text>
@@ -122,8 +133,14 @@ const styles = StyleSheet.create({
   pressed: { backgroundColor: '#E6F4F8' },
   right: { textAlign: 'right' },
   cards: { gap: spacing.sm },
-  card: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.md, gap: 6 },
+  card: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.md, gap: 6, backgroundColor: colors.surface },
   cardTitle: { fontSize: 15, fontWeight: '700', color: colors.text },
+  spec: { fontSize: 13, color: colors.textMuted },
+  parts: { flexDirection: 'row', borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, overflow: 'hidden', backgroundColor: colors.surface },
+  part: { flex: 1, minHeight: touch, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  partOn: { backgroundColor: colors.primary },
+  partText: { fontSize: 13, fontWeight: '600', color: colors.text },
+  partTextOn: { color: '#FFFFFF' },
   cardGroup: { borderRadius: radius.md, padding: spacing.sm, gap: 2 },
   groupLabel: { fontSize: 12, fontWeight: '800', color: colors.text, letterSpacing: 1 },
   pair: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },

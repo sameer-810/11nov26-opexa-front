@@ -30,7 +30,7 @@ const FORMATS: { value: BoqFormat; label: string; hint: string }[] = [
   { value: 'supply_installation', label: 'Supply + Installation', hint: 'Separate supply and installation rates' },
 ];
 const OPEN = ['draft', 'rejected', 'revision_required'];
-const STATUS: Record<BoqHeader['status'], string> = { draft: 'Draft', submitted: 'Awaiting approval', approved: 'Approved', rejected: 'Rejected', revision_required: 'Revision required' };
+const STATUS: Record<BoqHeader['status'], string> = { draft: 'Draft', submitted: 'Pending Approval', approved: 'Approved', rejected: 'Rejected', revision_required: 'Reapproval Required' };
 const TONE = { draft: 'neutral', submitted: 'warning', approved: 'success', rejected: 'danger', revision_required: 'warning' } as const;
 const day = (iso: string | null) => (iso ? iso.slice(0, 10) : '—');
 
@@ -66,16 +66,16 @@ export function BoqListPanel({ project, navigation, onChanged, startCreating = f
     { key: 'number', label: 'BOQ no.', width: 90, render: (b) => b.number, sort: (b) => b.number, search: (b) => b.number },
     { key: 'name', label: 'BOQ name', width: 240, render: (b) => b.name, sort: (b) => b.name, search: (b) => b.name },
     { key: 'type', label: 'Type', width: 90, render: (b) => (b.type === 'tender' ? 'Tender' : 'Addendum') },
-    { key: 'format', label: 'Pricing format', width: 170, render: (b) => (b.pricingFormat ? BOQ_FORMAT_LABEL[b.pricingFormat] : '—'), csv: (b) => (b.pricingFormat ? BOQ_FORMAT_LABEL[b.pricingFormat] : '') },
+    { key: 'format', label: 'Format', width: 170, render: (b) => (b.pricingFormat ? BOQ_FORMAT_LABEL[b.pricingFormat] : '—'), csv: (b) => (b.pricingFormat ? BOQ_FORMAT_LABEL[b.pricingFormat] : '') },
     { key: 'items', label: 'Items', width: 70, align: 'right', render: (b) => formatNumber(b.itemCount) },
-    { key: 'total', label: 'Total amount', width: 130, align: 'right', render: (b) => money(b.finalValue), sort: (b) => b.finalValue ?? 0 },
+    { key: 'total', label: 'Total amount', width: 130, hidden: !(boqs ?? []).some((b) => b.finalValue !== undefined), align: 'right', render: (b) => money(b.finalValue), sort: (b) => b.finalValue ?? 0 },
     { key: 'status', label: 'Status', width: 150, render: (b) => <StatusChip label={STATUS[b.status]} tone={TONE[b.status]} />, csv: (b) => STATUS[b.status] },
     { key: 'created', label: 'Created', width: 100, render: (b) => day(b.createdAt), sort: (b) => b.createdAt },
     { key: 'by', label: 'Created by', width: 130, render: (b) => b.createdBy?.name ?? '—' },
     { key: 'assigned', label: 'Assigned to', width: 170, csv: (b) => b.assignedTo?.name ?? '', search: (b) => b.assignedTo?.name ?? '',
       // The answer of the assignment is put straight into the row: no reload of the list.
       render: (b) => <BoqAssignCell project={project} boq={b} onAssigned={(u) => setBoqs((all) => (all ?? []).map((x) => (x.id === u.id ? { ...x, assignedTo: u.assignedTo, assignedBy: u.assignedBy, assignedAt: u.assignedAt } : x)))} /> },
-    { key: 'rev', label: 'Rev.', width: 50, align: 'right', render: (b) => String(b.revisionNo) },
+    { key: 'rev', label: 'Revision', width: 80, align: 'right', render: (b) => String(b.revisionNo) },
     { key: 'open', label: '', width: 80, noExport: true, render: (b) => <Button title={openId === b.id ? 'Close' : 'Open'} variant="ghost" onPress={() => setOpenId(openId === b.id ? '' : b.id)} testID={`boq-open-${b.number}`} /> },
   ];
   // BOQ-001 is only a reserved number until it is created with a name and a pricing format.
@@ -93,7 +93,7 @@ export function BoqListPanel({ project, navigation, onChanged, startCreating = f
     <View style={styles.wrap} testID="boq-list-panel">
       <View style={styles.head}>
         <Text style={styles.section}>BOQs of this project</Text>
-        {canCreateBoq(user) ? <Button title="+ Create New BOQ" onPress={() => setCreating((v) => !v)} testID="boq-create-toggle" /> : null}
+        {canCreateBoq(user) ? <Button title="Create BOQ" onPress={() => setCreating((v) => !v)} testID="boq-create-toggle" /> : null}
       </View>
       {problem ? <ErrorBanner message={problem} testID="boq-list-error" /> : null}
       {creating ? (
@@ -108,7 +108,7 @@ export function BoqListPanel({ project, navigation, onChanged, startCreating = f
           </View>
         </View>
       ) : null}
-      <DataTable columns={cols} rows={created} keyOf={(b) => b.id} testID="boq-list" cardTestID="boq-list-cards" rowTestID={(b) => `boq-list-row-${b.number}`} empty="No BOQs yet. Create the first BOQ and choose its pricing format." />
+      <DataTable columns={cols} rows={created} keyOf={(b) => b.id} testID="boq-list" cardTestID="boq-list-cards" rowTestID={(b) => `boq-list-row-${b.number}`} empty={canCreateBoq(user) ? 'No BOQs yet. Create the first BOQ and choose its pricing format.' : 'No BOQ is available to you on this project yet.'} />
       {opened ? <SetReminder key={`rem-${opened.id}`} module="boq" recordId={opened.id} recordLabel={`${opened.number} ${opened.name}`} onOpenAll={() => navigation.navigate('Reminders')} testID="boq-reminder" /> : null}
       {opened ? <BoqAssignment key={`assign-${opened.id}-${opened.assignedTo?.id ?? ''}`} project={project} boq={opened} /> : null}
       {opened && firstEntry ? (
@@ -117,7 +117,7 @@ export function BoqListPanel({ project, navigation, onChanged, startCreating = f
       ) : null}
       {tenderOpen && opened ? <ProjectBoqPanel key={`${opened.id}-${opened.itemCount ? 'items' : 'empty'}`} project={project} format={opened.pricingFormat ?? 'sitc'} boqId={opened.id} byRule={opened.approvalRule === 'creator'} own={own(opened)} navigation={navigation} onChanged={() => { void load(); onChanged(); }} /> : null}
       {opened && !tenderOpen ? <BoqDetail key={`${opened.id}-${opened.itemCount ? 'items' : 'empty'}`} project={project} boqId={opened.id} navigation={navigation} onChanged={() => { void load(); onChanged(); }} /> : null}
-      {!opened ? <Text style={styles.muted}>Open a BOQ to see and edit its items.</Text> : null}
+      {!opened && created.length ? <Text style={styles.muted}>Tap Open on a BOQ to see its items, variations and execution.</Text> : null}
     </View>
   );
 }

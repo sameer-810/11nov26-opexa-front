@@ -17,14 +17,14 @@ const always = () => true;
 // `show` must match the screen registration in RootNavigator.
 export const PROJECT_NAV: ProjectNavItem[] = [
   { key: 'overview', label: 'Project Overview', icon: 'home', route: 'ProjectWorkspace', params: id, show: always, also: ['EditProject', 'ProjectTeam'] },
-  { key: 'boq', label: 'BOQ / Work Order', icon: 'table', route: 'ProjectDetail', params: id, show: always, also: ['BoqImport', 'ProjectVariations', 'SiteVerification'] },
-  { key: 'requests', label: 'Material Requisition (MR)', icon: 'clipboard', route: 'Requisitions', params: pid, show: always, also: ['NewRequisition', 'RequisitionDetail', 'RequestMaterials'] },
+  { key: 'boq', label: 'BOQ', icon: 'table', route: 'ProjectDetail', params: id, show: always, also: ['BoqImport', 'ProjectVariations', 'SiteVerification'] },
+  { key: 'requests', label: 'Material Requests', icon: 'clipboard', route: 'Requisitions', params: pid, show: always, also: ['NewRequisition', 'RequisitionDetail', 'RequestMaterials'] },
   { key: 'procurement', label: 'Procurement', icon: 'cart', route: 'Procurement', params: pid, show: (u) => can(u, PERMS.PURCHASE_MANAGE) },
   { key: 'purchase-orders', label: 'Purchase Orders', icon: 'receipt', route: 'PurchaseOrders', params: pid, show: (u) => any(u, [PERMS.PURCHASE_MANAGE, PERMS.PROJECT_MANAGE]) },
-  { key: 'receiving', label: 'Material Receiving / Deliveries', icon: 'truck', route: 'ProjectLots', params: id, show: always, also: ['LotDetail', 'LocalPurchases'] },
+  { key: 'receiving', label: 'Material Receiving', icon: 'truck', route: 'ProjectLots', params: id, show: always, also: ['LotDetail', 'LocalPurchases'] },
   { key: 'challans', label: 'Delivery Challans', icon: 'file', route: 'Challans', params: pid, show: (u) => any(u, CHALLAN_VIEWERS) },
   { key: 'store', label: 'Project Store', icon: 'store', route: 'SiteDetail', params: pid, show: always, also: ['StockCount'] },
-  { key: 'products', label: 'Product Details', icon: 'box', route: 'MaterialStatus', params: id, show: always },
+  { key: 'products', label: 'Material Status', icon: 'box', route: 'MaterialStatus', params: id, show: always },
   { key: 'returns', label: 'Material Issue and Returns', icon: 'undo', route: 'ProjectReturns', params: id, show: always, also: ['NewReturn'] },
   { key: 'attendance', label: 'Labour and Attendance', icon: 'hardhat', route: 'TeamAttendance', params: pid, show: (u) => can(u, PERMS.ATTENDANCE_VIEW) },
   { key: 'subcontract', label: 'Subcontractors', icon: 'users', route: 'Subcontract', params: pid, show: (u) => any(u, [PERMS.PROJECT_MANAGE, PERMS.PURCHASE_MANAGE, PERMS.SUPPLIER_INVOICE_VERIFY, PERMS.RECEIVING_RECORD, PERMS.REPORTS_VIEW]) },
@@ -40,6 +40,25 @@ export const PROJECT_NAV: ProjectNavItem[] = [
   { key: 'activity', label: 'Project Activity History', icon: 'clock', route: 'ProjectActivity', params: id, show: always },
   { key: 'reports', label: 'Project Reports', icon: 'chart', route: 'ProjectReports', params: id, show: always, also: ['ProjectClosing'] },
 ];
+
+// The project's pages in the ten sections people think in. Presentation only: every key is a PROJECT_NAV entry, in one
+// section. "Team" has no page of its own in the menu; the workspace shows the people there.
+export type ProjectSectionKey = 'overview' | 'boq' | 'materials' | 'procurement' | 'execution' | 'measurements' | 'finance' | 'documents' | 'team' | 'activity';
+export const PROJECT_SECTIONS: { key: ProjectSectionKey; label: string; icon: IconName; items: string[] }[] = [
+  { key: 'overview', label: 'Overview', icon: 'home', items: ['overview', 'approvals'] },
+  { key: 'boq', label: 'BOQ & Variations', icon: 'table', items: ['boq'] },
+  { key: 'materials', label: 'Materials', icon: 'box', items: ['requests', 'products', 'store', 'returns'] },
+  { key: 'procurement', label: 'Procurement', icon: 'cart', items: ['procurement', 'purchase-orders', 'receiving', 'challans'] },
+  { key: 'execution', label: 'Site Execution', icon: 'tool', items: ['execution', 'attendance', 'subcontract', 'testing', 'handover'] },
+  { key: 'measurements', label: 'Measurements', icon: 'ruler', items: ['measurement'] },
+  { key: 'finance', label: 'Billing & Finance', icon: 'rupee', items: ['billing', 'costing', 'vouchers'] },
+  { key: 'documents', label: 'Documents', icon: 'folder', items: ['documents', 'reports'] },
+  { key: 'team', label: 'Team', icon: 'users', items: [] },
+  { key: 'activity', label: 'Activity History', icon: 'clock', items: ['activity'] },
+];
+// What this person may open, section by section (sections with nothing to open are left out).
+export const projectSections = (u: User | null) => PROJECT_SECTIONS
+  .map((s) => ({ ...s, items: s.items.map((k) => PROJECT_NAV.find((i) => i.key === k)).filter((i): i is ProjectNavItem => !!i && i.show(u)) }));
 
 type Params = Record<string, unknown> | undefined;
 const str = (v: unknown) => (typeof v === 'string' && v ? v : null);

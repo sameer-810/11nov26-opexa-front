@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { ApiError } from '../../../shared/api/apiClient';
-import { spacing } from '../../../shared/designSystem';
+import { colors, spacing, touch } from '../../../shared/designSystem';
 import { newKey, submitOrQueue } from '../../../shared/offline/outbox';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { AppScreen } from '../../../shared/ui/AppScreen';
@@ -22,6 +22,7 @@ import { Submitted } from '../simple/Submitted';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'RequestMaterials'>;
 type Step = 1 | 2 | 3 | 4;
+const STEPS = ['Project', 'Materials', 'Details', 'Review'];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const message = (e: unknown) => (e instanceof ApiError ? e.message : 'Something went wrong. Please try again.');
 
@@ -207,6 +208,18 @@ export function RequestMaterialsScreen({ navigation, route }: Props) {
   return (
     <AppScreen title="Request Materials" onBack={back} testID="request-materials-screen">
       <View style={styles.gap}>
+        {/* Where the person is in the request; a step already done can be reopened. */}
+        <View style={styles.steps} accessibilityRole="tablist" testID="simple-steps">
+          {STEPS.map((label, i) => {
+            const n = (i + 1) as Step;
+            return (
+              <Pressable key={label} onPress={() => edit(n)} disabled={n >= step || busy} accessibilityRole="tab" accessibilityState={{ selected: n === step }} style={styles.stepTab} testID={`simple-steps-${n}`}>
+                <View style={[styles.stepDot, n <= step && styles.stepDotOn]}><Text style={[styles.stepNo, n <= step && styles.stepNoOn]}>{n < step ? '✓' : n}</Text></View>
+                <Text style={[styles.stepName, n === step && styles.stepNameOn]} numberOfLines={1}>{label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
         {step === 1 ? <StepProject projects={projects} projectId={projectId} onProject={chooseProject} /> : null}
         {step === 2 ? <StepMaterials rows={rows} recent={recent} lines={lines} onChange={(v) => { setLines(v); setServerOver(false); setProblem(''); }} /> : null}
         {step === 3 ? (
@@ -250,6 +263,7 @@ export function RequestMaterialsScreen({ navigation, route }: Props) {
           </>
         )}
         {step > 1 ? <BigButton title="Back" variant="quiet" onPress={back} disabled={busy} testID="simple-back" /> : null}
+        {projectId && step <= 2 && !lines.length ? <Pressable onPress={() => navigation.navigate('NewRequisition', { projectId })} accessibilityRole="link" style={styles.full} testID="simple-full-form"><Text style={styles.fullText}>Use the full form instead</Text></Pressable> : null}
       </View>
     </AppScreen>
   );
@@ -257,4 +271,14 @@ export function RequestMaterialsScreen({ navigation, route }: Props) {
 
 const styles = StyleSheet.create({
   gap: { gap: spacing.md, paddingBottom: spacing.xl },
+  steps: { flexDirection: 'row', gap: spacing.xs },
+  stepTab: { flex: 1, alignItems: 'center', gap: 4, minHeight: touch },
+  stepDot: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.border, backgroundColor: colors.surface },
+  stepDotOn: { borderColor: colors.primary, backgroundColor: colors.primary },
+  stepNo: { fontSize: 12, fontWeight: '800', color: colors.textMuted },
+  stepNoOn: { color: '#FFFFFF' },
+  stepName: { fontSize: 12, fontWeight: '600', color: colors.textMuted },
+  stepNameOn: { color: colors.primaryDark, fontWeight: '800' },
+  full: { minHeight: touch, alignItems: 'center', justifyContent: 'center' },
+  fullText: { fontSize: 15, fontWeight: '600', color: colors.primary },
 });

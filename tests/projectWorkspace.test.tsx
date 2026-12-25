@@ -89,16 +89,48 @@ describe('project overview dashboard', () => {
     // An alert opens the module where it is handled, for this project.
     await fireEvent.press(screen.getByTestId('ws-alert-approvals'));
     expect(navigation.navigate).toHaveBeenCalledWith('Approvals', { projectId: 'p1' });
-    // Narrow screens have no sidebar, so the project menu is on the page.
+    // The project's pages are on the page itself, under its sections.
+    await fireEvent.press(screen.getByTestId('ws-tab-materials'));
     await fireEvent.press(screen.getByTestId('ws-menu-requests'));
     expect(navigation.navigate).toHaveBeenCalledWith('Requisitions', { projectId: 'p1' });
+    await fireEvent.press(screen.getByTestId('ws-tab-procurement'));
+    expect(screen.queryByTestId('ws-po-value')).toBeNull();
+    await fireEvent.press(screen.getByTestId('ws-tab-finance'));
+    expect(screen.queryByTestId('ws-finance')).toBeNull();
     expect(screen.queryByTestId('ws-menu-costing')).toBeNull();
   });
 
   test('shows purchase value and the financial summary to the owner', async () => {
     await open(OWNER, { ...workspace, sees: { purchaseMoney: true, profit: true }, purchase: { ...workspace.purchase, value: { purchaseOrders: 312000, localPurchases: 0, total: 312000 } }, finance: { tenderValue: 600000, approvedVariationValue: 0, revisedContractValue: 600000, billed: 100000, received: 40000, outstanding: 60000, estimatedCost: 400000, actualCost: 150000, committedCost: 312000, estimatedProfit: 200000, estimatedProfitPct: 33.3 } });
-    expect(await screen.findByTestId('ws-po-value')).toHaveTextContent(/3,12,000/);
+    await fireEvent.press(await screen.findByTestId('ws-tab-procurement'));
+    expect(screen.getByTestId('ws-po-value')).toHaveTextContent(/3,12,000/);
+    await fireEvent.press(screen.getByTestId('ws-tab-finance'));
     expect(screen.getByTestId('ws-contract')).toHaveTextContent(/6,00,000/);
     expect(screen.getByTestId('ws-menu-costing')).toBeTruthy();
+  });
+
+  test('every project page sits in exactly one section', () => {
+    const { PROJECT_SECTIONS } = require('../src/navigation/projectNav');
+    const placed = PROJECT_SECTIONS.flatMap((s: { items: string[] }) => s.items);
+    expect([...placed].sort()).toEqual(PROJECT_NAV.map((i) => i.key).sort());
+    expect(PROJECT_SECTIONS.map((s: { label: string }) => s.label)).toEqual(['Overview', 'BOQ & Variations', 'Materials', 'Procurement', 'Site Execution', 'Measurements', 'Billing & Finance', 'Documents', 'Team', 'Activity History']);
+  });
+
+  test('a failed load shows the reason and Try again, never an endless Loading', async () => {
+    const { projectApi } = require('../src/modules/project/api/projectApi');
+    const { ApiError } = require('../src/shared/api/apiClient');
+    const slow = new ApiError('The server is taking too long to answer. Please try again.', 0, 'TIMEOUT');
+    projectApi.workspace.mockRejectedValueOnce(slow).mockRejectedValueOnce(slow); // the saved copy and the server
+    await open(PM, workspace);
+    expect(await screen.findByTestId('ws-error')).toHaveTextContent(/taking too long/);
+    expect(screen.queryByTestId('ws-loading')).toBeNull();
+    await fireEvent.press(screen.getByText('Try again'));
+    expect(await screen.findByTestId('ws-mr-total')).toHaveTextContent('3');
+    expect(screen.queryByTestId('ws-error')).toBeNull();
+  });
+
+  test('an answer without the project is reported, not rendered', async () => {
+    await open(PM, { ...workspace, project: { clientName: 'Lodha', startDate: null, completionDate: null } as unknown as ProjectWorkspace['project'] });
+    expect(await screen.findByTestId('ws-error')).toHaveTextContent(/could not be read/);
   });
 });

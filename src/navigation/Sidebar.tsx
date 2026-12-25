@@ -6,7 +6,7 @@ import { Icon, type IconName } from '../shared/ui/Icon';
 import { BrandMark } from '../shared/ui/BrandMark';
 import { BRAND } from '../shared/brand';
 import { activeItem, groupedNav, NAV_ITEMS } from './navItems';
-import { activeProjectItem, PROJECT_NAV } from './projectNav';
+import { activeProjectItem, projectSections } from './projectNav';
 import { useEffect, useState } from 'react';
 import { brandName } from '../shared/format';
 import { projectApi } from '../modules/project/api/projectApi';
@@ -73,8 +73,13 @@ function ProjectSidebar({ route, go, projectId, project }: { route?: string; go:
         </View>
       )}
       <ScrollView style={styles.flex} contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
-        {PROJECT_NAV.filter((i) => i.show(user)).map((i) => (
-          <Item key={i.key} label={i.label} icon={i.icon} active={current === i.key} onPress={() => go(i.route, i.params(projectId))} testID={`pnav-${i.key}`} collapsed={collapsed} />
+        {projectSections(user).filter((s) => s.items.length).map((s, n) => (
+          <View key={s.key} style={styles.group} testID={`pnav-group-${s.key}`}>
+            {collapsed ? (n ? <View style={styles.rule} /> : null) : <Text style={styles.groupLabel} accessibilityRole="header">{s.label}</Text>}
+            {s.items.map((i) => (
+              <Item key={i.key} label={i.label} icon={i.icon} active={current === i.key} onPress={() => go(i.route, i.params(projectId))} testID={`pnav-${i.key}`} collapsed={collapsed} />
+            ))}
+          </View>
         ))}
       </ScrollView>
       <Fold collapsed={collapsed} toggle={toggle} />

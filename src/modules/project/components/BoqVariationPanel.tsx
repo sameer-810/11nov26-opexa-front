@@ -64,12 +64,13 @@ export function BoqVariationPanel({ projectId, onChanged, onReview, onOpenAll }:
         return (
           <View key={v.id} style={styles.item} testID={`boq-variation-${v.number}`}>
             <View style={styles.row}>
-              <Text style={styles.name}>{v.number}{(v.revision ?? 1) > 1 ? ` · Rev ${v.revision}` : ''} · S.No {v.serialNo} · {qtyText(v)}</Text>
+              <Text style={styles.ref}>{v.number}{(v.revision ?? 1) > 1 ? ` · Rev ${v.revision}` : ''} · Sr. {v.serialNo}</Text>
               <StatusChip label={chip.label} tone={chip.tone} />
             </View>
-            <Text style={styles.muted}>
-              {v.description} · {v.reason}{v.approver ? ` · Approver: ${v.approver.name}` : ''}{v.approvedBy ? ` · Approved by ${v.approvedBy.name}` : ''}
-            </Text>
+            <Text style={styles.name}>{v.description}</Text>
+            <Text style={styles.qty}>{qtyText(v)}</Text>
+            <Text style={styles.muted}>Reason: {v.reason}</Text>
+            {v.approver || v.approvedBy ? <Text style={styles.muted}>{[v.approver ? `Approver: ${v.approver.name}` : '', v.approvedBy ? `Approved by ${v.approvedBy.name}` : ''].filter(Boolean).join(' · ')}</Text> : null}
             <View style={styles.row}>
               {mayEdit ? <Button title={open ? 'Close' : 'Edit'} variant="ghost" onPress={() => setEditing(open ? null : { id: v.id, qty: String(v.extraQty), reason: v.reason, remarks: v.engineerRemarks ?? '' })} testID={`boq-variation-edit-${v.number}`} /> : null}
               <Button title={history === v.id ? 'Hide history' : 'History'} variant="ghost" onPress={() => setHistory(history === v.id ? '' : v.id)} testID={`boq-variation-history-${v.number}`} />
@@ -107,10 +108,12 @@ export function BoqVariationPanel({ projectId, onChanged, onReview, onOpenAll }:
 
 const styles = StyleSheet.create({
   wrap: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.md, gap: spacing.sm, backgroundColor: colors.surface },
-  item: { gap: spacing.xs, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.sm },
+  item: { gap: spacing.xs, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.md, backgroundColor: '#FFFDF5' },
+  ref: { fontSize: 12, fontWeight: '700', color: colors.textMuted, flexGrow: 1 },
+  qty: { fontSize: 15, fontWeight: '800', color: colors.text },
   row: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
   form: { gap: spacing.sm, maxWidth: 520 },
-  title: { fontSize: 13, fontWeight: '800', color: colors.textMuted, textTransform: 'uppercase', letterSpacing: 0.6, flexGrow: 1 },
+  title: { fontSize: 17, fontWeight: '700', color: colors.text, flexGrow: 1 },
   name: { fontSize: 14, fontWeight: '700', color: colors.text },
   muted: { fontSize: 13, color: colors.textMuted },
   warn: { fontSize: 13, color: colors.warning, fontWeight: '600' },
