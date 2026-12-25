@@ -24,6 +24,7 @@ import { ActivityList, HeroCard, MobileHeader, SectionTitle, type HeroChip } fro
 import type { AppNotification } from '../../notification/api/notificationApi';
 import { IssuesAwaitingMe } from '../../inventory/components/IssuesAwaitingMe';
 import { RoleDashboard } from '../components/RoleDashboard';
+import { QuickActions } from '../components/QuickActions';
 import { SimpleHome } from '../components/SimpleHome';
 import { useUiMode } from '../../../shared/uiMode';
 import { cached } from '../../../shared/api/apiClient';
@@ -146,6 +147,7 @@ function FullDashboard({ navigation }: Props) {
           </>
         )}
 
+        <QuickActions user={user} organization={organization} go={(r) => (navigation.navigate as (n: string) => void)(r)} />
         <IssuesAwaitingMe />
         {ov ? <ManagerPanels ov={ov} navigation={navigation} invoices={invoices} user={user} /> : null}
 

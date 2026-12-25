@@ -5,7 +5,7 @@ import { lit } from '../shared/ui/Glass';
 import { Icon, type IconName } from '../shared/ui/Icon';
 import { BrandMark } from '../shared/ui/BrandMark';
 import { BRAND } from '../shared/brand';
-import { activeItem, NAV_ITEMS } from './navItems';
+import { activeItem, groupedNav, NAV_ITEMS } from './navItems';
 import { activeProjectItem, PROJECT_NAV } from './projectNav';
 import { useEffect, useState } from 'react';
 import { brandName } from '../shared/format';
@@ -101,8 +101,13 @@ export function Sidebar({ route, go, projectId, project }: Props) {
       </View>
       {/* Scrolls with the wheel or touchpad when the menu is taller than the window; no scrollbar shown. */}
       <ScrollView style={styles.flex} contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
-        {NAV_ITEMS.filter((i) => i.show(user, organization)).map((i) => (
-          <Item key={i.id ?? i.route} label={i.label} icon={i.icon} active={current === i.route} onPress={() => go(i.to?.(user, organization) ?? i.route)} testID={`nav-${i.id ?? i.route}`} collapsed={collapsed} />
+        {groupedNav(NAV_ITEMS.filter((i) => i.show(user, organization))).map(({ group, items }, n) => (
+          <View key={group} style={styles.group} testID={`nav-group-${group}`}>
+            {collapsed ? (n ? <View style={styles.rule} /> : null) : <Text style={styles.groupLabel} accessibilityRole="header">{group}</Text>}
+            {items.map((i) => (
+              <Item key={i.id ?? i.route} label={i.label} icon={i.icon} active={current === i.route} onPress={() => go(i.to?.(user, organization) ?? i.route)} testID={`nav-${i.id ?? i.route}`} collapsed={collapsed} />
+            ))}
+          </View>
         ))}
       </ScrollView>
       <View style={styles.footer}>
@@ -115,7 +120,7 @@ export function Sidebar({ route, go, projectId, project }: Props) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  bar: { width: 252, alignSelf: 'stretch', paddingVertical: 10, paddingHorizontal: 8, gap: 6, backgroundColor: '#F8FAFC', borderRightWidth: 1, borderColor: glass.line },
+  bar: { width: 252, alignSelf: 'stretch', paddingVertical: 10, paddingHorizontal: 8, gap: 6, backgroundColor: '#FFFFFF', borderRightWidth: 1, borderColor: glass.line },
   barCollapsed: { width: 60 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 8, paddingBottom: 10, borderBottomWidth: 1, borderColor: glass.line },
   brandCollapsed: { justifyContent: 'center', paddingHorizontal: 0 },
@@ -125,6 +130,9 @@ const styles = StyleSheet.create({
   code: { fontSize: 11, fontWeight: '800', color: colors.primary, letterSpacing: 0.6 },
   projectName: { fontSize: 14, fontWeight: '700', color: glass.ink },
   list: { gap: 2 },
+  group: { gap: 2, marginBottom: 8 },
+  groupLabel: { fontSize: 11.5, fontWeight: '700', color: glass.inkMuted, paddingHorizontal: 12, paddingTop: 6, paddingBottom: 2 },
+  rule: { height: 1, backgroundColor: glass.line, marginVertical: 4, marginHorizontal: 10 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 11, height: 36, paddingHorizontal: 12, borderRadius: 7 },
   itemCollapsed: { justifyContent: 'center', paddingHorizontal: 0 },
   hover: { backgroundColor: '#EEF2F6' },

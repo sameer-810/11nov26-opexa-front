@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, View, useWindowDimensions } from 'react-native';
 import { DefaultTheme, NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { WebShell } from './WebShell';
+import { glass } from '../shared/designSystem';
 import { NotificationAlert } from '../modules/notification/components/NotificationAlert';
 import { PhoneShell } from './PhoneTabBar';
 import { onPushTap } from '../shared/push/push';
@@ -55,7 +56,7 @@ export function AppNavigator() {
     <NavigationContainer
       ref={navigationRef}
       onStateChange={track}
-      theme={shell ? SHELL_THEME : DefaultTheme}
+      theme={shell ? SHELL_THEME : PHONE_THEME}
       onReady={() => {
         track();
         const link = pendingLink.current;
@@ -71,7 +72,7 @@ export function AppNavigator() {
           <RootNavigator transparent />
         </WebShell>
       ) : isSignedIn && !user?.mustChangePassword ? (
-        <PhoneShell route={route} go={(name, params) => (navigationRef.navigate as (n: string, p?: object) => void)(name, params)}>
+        <PhoneShell route={route} projectId={projectId} go={(name, params) => (navigationRef.navigate as (n: string, p?: object) => void)(name, params)}>
           <RootNavigator />
         </PhoneShell>
       ) : <RootNavigator />}
@@ -79,4 +80,5 @@ export function AppNavigator() {
   );
 }
 
+const PHONE_THEME = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: glass.canvas } };
 const SHELL_THEME = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: 'transparent' } };

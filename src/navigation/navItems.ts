@@ -49,5 +49,26 @@ export const NAV_ITEMS: NavItem[] = [
   { route: 'Settings', label: 'Settings', icon: 'sliders', show: (u) => can(u, PERMS.SETTINGS_MANAGE) },
 ];
 
+// Menu groups, in the order they are shown (desktop sidebar and the phone's More sheet). Grouping is presentation
+// only: every entry keeps its own route and its own rule for who sees it.
+export const NAV_GROUPS = ['Home', 'Projects', 'Procurement', 'Inventory', 'Execution', 'Finance', 'People', 'More'] as const;
+export type NavGroup = (typeof NAV_GROUPS)[number];
+const GROUP_OF: Record<string, NavGroup> = {
+  Dashboard: 'Home', Approvals: 'Home', Overview: 'Home',
+  Projects: 'Projects',
+  Requisitions: 'Procurement', Procurement: 'Procurement', Challans: 'Procurement',
+  Store: 'Inventory',
+  Boqs: 'Execution', Service: 'Execution', MyServiceJobs: 'Execution',
+  Vouchers: 'Finance', Finance: 'Finance', Costing: 'Finance',
+  HR: 'People', Team: 'People', Subcontract: 'People',
+};
+export const groupOf = (i: NavItem): NavGroup => GROUP_OF[i.id ?? i.route] ?? 'More';
+export const groupedNav = (items: NavItem[]) => NAV_GROUPS.map((group) => ({ group, items: items.filter((i) => groupOf(i) === group) })).filter((g) => g.items.length);
+// The group of any page, through the menu entry it belongs to.
+export const groupOfRoute = (route: string): NavGroup => {
+  const item = NAV_ITEMS.find((i) => i.route === route || i.also?.includes(route as keyof RootStackParamList));
+  return item ? groupOf(item) : 'More';
+};
+
 export const activeItem = (route: string | undefined) =>
   NAV_ITEMS.find((i) => i.route === route || i.also?.includes(route as keyof RootStackParamList))?.route;

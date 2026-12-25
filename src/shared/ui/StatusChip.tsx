@@ -12,12 +12,15 @@ export function StatusChip({ label, tone = 'neutral', testID }: { label: string;
   const t = TONES[tone];
   return (
     <View style={[styles.chip, { backgroundColor: t.bg }]} testID={testID}>
+      <View style={[styles.dot, { backgroundColor: t.fg }]} />
       <Text style={[styles.text, { color: t.fg }]}>{label}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  chip: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, alignSelf: 'flex-start' },
+  // A dot and a word: the status never depends on colour alone.
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, alignSelf: 'flex-start' },
+  dot: { width: 6, height: 6, borderRadius: 3 },
   text: { fontSize: 12, fontWeight: '700' },
 });
