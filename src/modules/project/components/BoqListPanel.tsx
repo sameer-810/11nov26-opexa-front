@@ -20,6 +20,7 @@ import { SetReminder } from '../../reminder/SetReminder';
 import { BoqItemForm } from './BoqItemForm';
 import { BoqItemsEntry } from './BoqItemsEntry';
 import { BoqAssignment } from './BoqAssignment';
+import { BoqAssignCell } from './BoqAssignCell';
 import { BOQ_FORMAT_LABEL, type BoqFormat, type Project } from '../types';
 
 // startCreating: opened from "+ Create BOQ", so the create form is already showing.
@@ -71,7 +72,9 @@ export function BoqListPanel({ project, navigation, onChanged, startCreating = f
     { key: 'status', label: 'Status', width: 150, render: (b) => <StatusChip label={STATUS[b.status]} tone={TONE[b.status]} />, csv: (b) => STATUS[b.status] },
     { key: 'created', label: 'Created', width: 100, render: (b) => day(b.createdAt), sort: (b) => b.createdAt },
     { key: 'by', label: 'Created by', width: 130, render: (b) => b.createdBy?.name ?? '—' },
-    { key: 'assigned', label: 'Assigned to', width: 130, render: (b) => b.assignedTo?.name ?? '—' },
+    { key: 'assigned', label: 'Assigned to', width: 170, csv: (b) => b.assignedTo?.name ?? '', search: (b) => b.assignedTo?.name ?? '',
+      // The answer of the assignment is put straight into the row: no reload of the list.
+      render: (b) => <BoqAssignCell project={project} boq={b} onAssigned={(u) => setBoqs((all) => (all ?? []).map((x) => (x.id === u.id ? { ...x, assignedTo: u.assignedTo, assignedBy: u.assignedBy, assignedAt: u.assignedAt } : x)))} /> },
     { key: 'rev', label: 'Rev.', width: 50, align: 'right', render: (b) => String(b.revisionNo) },
     { key: 'open', label: '', width: 80, noExport: true, render: (b) => <Button title={openId === b.id ? 'Close' : 'Open'} variant="ghost" onPress={() => setOpenId(openId === b.id ? '' : b.id)} testID={`boq-open-${b.number}`} /> },
   ];
@@ -107,7 +110,7 @@ export function BoqListPanel({ project, navigation, onChanged, startCreating = f
       ) : null}
       <DataTable columns={cols} rows={created} keyOf={(b) => b.id} testID="boq-list" cardTestID="boq-list-cards" rowTestID={(b) => `boq-list-row-${b.number}`} empty="No BOQs yet. Create the first BOQ and choose its pricing format." />
       {opened ? <SetReminder key={`rem-${opened.id}`} module="boq" recordId={opened.id} recordLabel={`${opened.number} ${opened.name}`} onOpenAll={() => navigation.navigate('Reminders')} testID="boq-reminder" /> : null}
-      {opened ? <BoqAssignment key={`assign-${opened.id}-${opened.assignedTo?.id ?? ''}`} project={project} boq={opened} onChanged={() => { void load(); onChanged(); }} /> : null}
+      {opened ? <BoqAssignment key={`assign-${opened.id}-${opened.assignedTo?.id ?? ''}`} project={project} boq={opened} /> : null}
       {opened && firstEntry ? (
         <BoqItemsEntry key={`entry-${opened.id}`} format={opened.pricingFormat ?? 'sitc'} serialFor={(n) => (tenderOpen ? String(n + 1) : `${seq}.${n + 1}`)}
           onSave={async (rows, key) => { await projectFinanceApi.addBoqItems(id, opened.id, rows, key); await load(); onChanged(); }} />

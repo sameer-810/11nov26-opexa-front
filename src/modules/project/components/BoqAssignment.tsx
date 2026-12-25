@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Modal, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { ApiError } from '../../../shared/api/apiClient';
 import { colors, radius, spacing } from '../../../shared/designSystem';
 import { formatNumber } from '../../../shared/format';
 import { useAuth } from '../../../shared/store/useAuthStore';
-import { can, PERMS } from '../../../shared/permissions';
 import { Button } from '../../../shared/ui/Button';
 import { ErrorBanner } from '../../../shared/ui/Banner';
-import { SelectField } from '../../../shared/ui/SelectField';
 import { TextField } from '../../../shared/ui/TextField';
 import { useEnterNav } from '../../../shared/ui/enterNav';
 import { projectFinanceApi, type BoqHeader, type BoqHeaderDetail, type BoqPerson } from '../../projectFinance/projectFinanceApi';
@@ -16,57 +14,19 @@ import type { Variation } from '../../variation/types';
 import { ROLE_LABEL } from '../../team/types';
 import type { Project } from '../types';
 
-type Props = { project: Project; boq: BoqHeader; onChanged: () => void };
+type Props = { project: Project; boq: BoqHeader };
 const roleOf = (p: BoqPerson) => (p ? ROLE_LABEL[p.role as keyof typeof ROLE_LABEL] ?? p.role : '');
 const message = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
 
-// An approved BOQ: who it is assigned to, the Assign BOQ action (owner and project managers), and the variation
-// quantities its assignee (or the owner) enters. The server decides every one of these again.
-export function BoqAssignment({ project, boq, onChanged }: Props) {
+// An approved BOQ that is opened: who it is assigned to, and the variation quantities its assignee (or the owner)
+// enters. Assigning is done in the "Assigned to" cell of the BOQ list (BoqAssignCell).
+export function BoqAssignment({ project, boq }: Props) {
   const { user } = useAuth();
-  const mayAssign = user?.role === 'owner' || can(user, PERMS.PROJECT_MANAGE);
   const mayVary = user?.role === 'owner' || boq.assignedTo?.id === user?.id;
-  const [open, setOpen] = useState(false);
-  const [people, setPeople] = useState<NonNullable<BoqPerson>[]>([]);
-  const [userId, setUserId] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState('');
   if (boq.status !== 'approved') return null;
-
-  const show = async () => {
-    setProblem(''); setUserId(boq.assignedTo?.id ?? ''); setOpen(true);
-    try { setPeople(await projectFinanceApi.assignableUsers(project.id, boq.id)); } catch (e) { setProblem(message(e, 'Could not load the team')); }
-  };
-  const save = async (to: string | null) => {
-    setBusy(true); setProblem('');
-    try { await projectFinanceApi.assignBoq(project.id, boq.id, to); setOpen(false); onChanged(); } catch (e) { setProblem(message(e, 'Could not assign the BOQ')); } finally { setBusy(false); }
-  };
-  const chosen = people.find((p) => p.id === userId);
-
   return (
     <View style={styles.wrap} testID="boq-assignment">
-      <View style={styles.row}>
-        <Text style={styles.text} testID="boq-assigned-to">{boq.assignedTo ? `Assigned to ${boq.assignedTo.name} (${roleOf(boq.assignedTo)})${boq.assignedBy ? ` by ${boq.assignedBy.name}` : ''}${boq.assignedAt ? ` on ${boq.assignedAt.slice(0, 10)}` : ''}` : 'Not assigned to anyone'}</Text>
-        {mayAssign ? <Button title={boq.assignedTo ? 'Change assignment' : 'Assign BOQ'} variant="outline" onPress={show} testID="boq-assign" /> : null}
-        {mayAssign && boq.assignedTo ? <Button title="Revoke" variant="ghost" loading={busy && !open} onPress={() => save(null)} testID="boq-assign-revoke" /> : null}
-      </View>
-      {problem && !open ? <ErrorBanner message={problem} /> : null}
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <View style={styles.scrim}>
-          <View style={styles.sheet} accessibilityViewIsModal testID="boq-assign-modal">
-            <Text style={styles.title} accessibilityRole="header">Assign BOQ</Text>
-            <Text style={styles.text}>{boq.number} · {boq.name}</Text>
-            <Text style={styles.muted}>{project.code} {project.name}</Text>
-            <SelectField label="Assign to" placeholder="Search an employee" options={people.map((p) => ({ value: p.id, label: p.name, hint: roleOf(p) }))} value={userId} onChange={setUserId} testID="boq-assign-user" />
-            {chosen ? <Text style={styles.muted} testID="boq-assign-chosen">{chosen.name} · {roleOf(chosen)}</Text> : null}
-            {problem ? <ErrorBanner message={problem} testID="boq-assign-error" /> : null}
-            <View style={styles.row}>
-              <Button title="Assign" disabled={!userId || busy} loading={busy} onPress={() => save(userId)} testID="boq-assign-save" />
-              <Button title="Cancel" variant="ghost" onPress={() => setOpen(false)} testID="boq-assign-cancel" />
-            </View>
-          </View>
-        </View>
-      </Modal>
+      <Text style={styles.text} testID="boq-assigned-to">{boq.assignedTo ? `Assigned to ${boq.assignedTo.name} (${roleOf(boq.assignedTo)})${boq.assignedBy ? ` by ${boq.assignedBy.name}` : ''}${boq.assignedAt ? ` on ${boq.assignedAt.slice(0, 10)}` : ''}` : 'Not assigned to anyone yet.'}</Text>
       {mayVary ? <VariationQuantities project={project} boq={boq} /> : null}
     </View>
   );
@@ -147,8 +107,6 @@ const styles = StyleSheet.create({
   muted: { fontSize: 13, color: colors.textMuted },
   warn: { fontSize: 13, color: colors.danger },
   title: { fontSize: 16, fontWeight: '700', color: colors.text },
-  scrim: { flex: 1, backgroundColor: 'rgba(17,24,39,0.45)', alignItems: 'center', justifyContent: 'center', padding: spacing.md },
-  sheet: { width: '100%', maxWidth: 440, backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.lg, gap: spacing.sm },
   line: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.border, paddingVertical: 6 },
   serial: { width: 56, fontSize: 13, color: colors.text },
   desc: { flex: 1, fontSize: 13, color: colors.text },
