@@ -22,7 +22,8 @@ export function ProjectAssignments({ userId, canEdit }: Props) {
   const [busy, setBusy] = useState(false);
 
   const apply = (rows: AssignmentInput[]) => {
-    const d = Object.fromEntries(rows.map((r) => [r.projectId, { projectId: r.projectId, siteIds: r.siteIds, financeAccess: r.financeAccess }]));
+    // The server no longer sends siteIds (one project = one site), so default it.
+    const d = Object.fromEntries(rows.map((r) => [r.projectId, { projectId: r.projectId, siteIds: r.siteIds ?? [], financeAccess: r.financeAccess }]));
     setSaved(d);
     setDraft(d);
   };
@@ -80,6 +81,7 @@ export function ProjectAssignments({ userId, canEdit }: Props) {
       {options.projects.length === 0 ? <Text style={styles.muted}>No projects yet.</Text> : null}
       {options.projects.map((p) => {
         const a = draft[p.id];
+        const sites = p.sites ?? [];
         return (
           <View key={p.id} style={[styles.card, a && styles.cardOn]}>
             <View style={styles.row}>
@@ -89,7 +91,7 @@ export function ProjectAssignments({ userId, canEdit }: Props) {
             {a ? (
               <>
                 <View style={styles.chips}>
-                  {p.sites.map((s) => {
+                  {sites.map((s) => {
                     const on = a.siteIds.includes(s.id);
                     return (
                       <Pressable key={s.id} onPress={() => canEdit && toggleSite(p.id, s.id)} style={[styles.chip, on && styles.chipOn]} accessibilityRole="checkbox" accessibilityState={{ checked: on }} testID={`assign-${p.code}-${s.code}`}>
@@ -98,7 +100,7 @@ export function ProjectAssignments({ userId, canEdit }: Props) {
                     );
                   })}
                 </View>
-                <Text style={styles.muted}>{a.siteIds.length ? `${a.siteIds.length} of ${p.sites.length} site(s)` : 'Every site'}</Text>
+                <Text style={styles.muted}>{a.siteIds.length ? `${a.siteIds.length} of ${sites.length} site(s)` : 'Every site'}</Text>
                 <View style={styles.row}>
                   <Text style={styles.label}>Finance access (rates and amounts)</Text>
                   <Switch value={a.financeAccess} onValueChange={(on) => setFinance(p.id, on)} disabled={!canEdit} accessibilityLabel={`Finance access ${p.code}`} testID={`assign-${p.code}-finance`} />

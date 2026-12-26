@@ -26,6 +26,15 @@ test('Phase 2 access - the admin assigns a person to Project A, Site B only, wit
   expect(await screen.findByTestId('assign-message')).toHaveTextContent(/applies at once/);
 });
 
+test('a member with an assignment renders when the server sends no siteIds or sites (member page crash)', async () => {
+  const serverOptions = { projects: [{ id: 'pA', code: 'P-001', name: 'Project A', status: 'active' }], subcontractors: [] };
+  jest.spyOn(teamApi, 'assignmentOptions').mockResolvedValue(serverOptions as never);
+  jest.spyOn(teamApi, 'assignments').mockResolvedValue({ userId: 'u1', seesAllProjects: false, assignments: [{ projectId: 'pA', projectCode: 'P-001', projectName: 'Project A', roleOverride: null, financeAccess: false }] as never });
+  await render(<ProjectAssignments userId="u1" canEdit />);
+  expect(await screen.findByTestId('assign-P-001')).toBeTruthy();
+  expect(screen.getByTestId('assign-P-001').props.value).toBe(true);
+});
+
 test('Phase 2 access - read-only viewers see the assignments without switches that work', async () => {
   jest.spyOn(teamApi, 'assignmentOptions').mockResolvedValue(options);
   jest.spyOn(teamApi, 'assignments').mockResolvedValue({ userId: 'u1', seesAllProjects: true, assignments: [] });
