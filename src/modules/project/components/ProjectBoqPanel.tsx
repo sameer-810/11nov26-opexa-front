@@ -90,6 +90,8 @@ export function ProjectBoqPanel({ project, format, boqId, byRule = false, own = 
   }, [id, reloadQuantities]);
   useEffect(() => { setEditing(null); setColumnsOpen(false); setView(null); setViewError(''); void load(); }, [load]);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  // Coming back from Approvals: read the decided status again, without reloading the page.
+  useEffect(() => navigation.addListener?.('focus', () => { void load(); }), [navigation, load]);
   // After cell edits: one quiet reload a moment later, for the totals.
   const refreshSoon = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);

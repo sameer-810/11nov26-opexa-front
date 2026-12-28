@@ -54,6 +54,8 @@ export function BoqListPanel({ project, frame = plainFrame, about, navigation, o
     try { setBoqs(await projectFinanceApi.boqs(id)); } catch (e) { setProblem(e instanceof ApiError ? e.message : 'Could not load the BOQ list'); }
   }, [id]);
   useEffect(() => { void load(); }, [load]);
+  // Coming back from Approvals: show the decided status without a page reload.
+  useEffect(() => navigation.addListener?.('focus', () => { void load(); }), [navigation, load]);
 
   const create = async () => {
     if (!format || saving) return;
@@ -149,6 +151,8 @@ function BoqDetail({ project, boqId, frame, chooser, navigation, onChanged }: { 
   };
   const load = useCallback(async () => { try { setD(await projectFinanceApi.boq(project.id, boqId)); } catch (e) { setProblem(e instanceof ApiError ? e.message : 'Could not load this BOQ'); } }, [project.id, boqId]);
   useEffect(() => { void load(); }, [load]);
+  // Coming back from Approvals: show the decided status without a page reload.
+  useEffect(() => navigation.addListener?.('focus', () => { void load(); }), [navigation, load]);
   const links = <BoqLinks project={project} active="items" navigation={navigation} />;
   if (!d) return frame({ links, children: <>{chooser}{problem ? <ErrorBanner message={problem} /> : null}</> });
   const own = can(user, PERMS.BOQ_CREATE) && d.createdBy?.id === user?.id;
