@@ -19,6 +19,8 @@ const emptyLine = (id: string, serialNo: string, money: boolean): BoqViewLine =>
   variationQty: null, executedQty: 0, approvedQty: 0, billedQty: 0, overBoq: false, overBoqQty: 0,
 } as BoqViewLine);
 const complete = (l: BoqViewLine) => l.serialNo.trim() !== '' && l.description.trim().length >= 2 && l.unit.trim() !== '' && l.quantity > 0;
+// A line waiting for its new unit: the figures before and after, shown until it is saved.
+export type UnitChange = { line: BoqViewLine; unit: string; quantity: number; rate?: number };
 const value = (key: SheetKey, v: string) => (key === 'quantity' || key === 'rate' ? parseNumber(v) ?? 0 : v.trim());
 
 // Everything the BOQ sheet needs to be edited: which cells take input, where a typed value goes, the rows being added
@@ -26,12 +28,13 @@ const value = (key: SheetKey, v: string) => (key === 'quantity' || key === 'rate
 export function useBoqSheetEdit({ projectId, mode, money, split, lines, nextSerial, appendOnEnter, patchLine, addLine, refresh, onRevision }: Options) {
   const [drafts, setDrafts] = useState<BoqViewLine[]>([]);
   const [staged, setStaged] = useState<Staged>({});
+  const [unitChange, setUnitChange] = useState<UnitChange | null>(null);
   const [focus, setFocus] = useState<SheetEdit['focus']>(null);
   const [selected, setSelected] = useState<BoqViewLine | null>(null);
   const count = useRef(0);
   const created = useRef(new Map<string, Promise<BoqItem>>());
-  const state = useRef({ drafts, lines });
-  state.current = { drafts, lines };
+  const state = useRef({ drafts, lines, unitChange });
+  state.current = { drafts, lines, unitChange };
 
   const canEdit = useCallback((line: BoqViewLine, key: SheetKey) => {
     if (mode === 'none') return false;
@@ -42,6 +45,14 @@ export function useBoqSheetEdit({ projectId, mode, money, split, lines, nextSeri
   }, [mode, money, split]);
 
   const units = useUnits();
+  // The server converts the quantity and the rate; the figures shown before saving use the same factors.
+  const saveUnit = useCallback(async () => {
+    const change = state.current.unitChange;
+    if (!change) return;
+    const saved = await projectApi.updateItem(projectId, change.line.id, { unit: change.unit, convertUnit: true } as Partial<BoqItemInput>);
+    patchLine(change.line.id, saved);
+    setUnitChange(null);
+  }, [projectId, patchLine]);
   const commit = useCallback(async (line: BoqViewLine, key: SheetKey, typed: string) => {
     if (isDraftRow(line)) {
       // The row is being created by an earlier cell: wait for it, then save this cell on the created line.
@@ -69,9 +80,21 @@ export function useBoqSheetEdit({ projectId, mode, money, split, lines, nextSeri
       return;
     }
     if (mode === 'direct' || key === 'remarks') {
-      // A unit of the same category converts the saved quantity and rate with it (100 Sqft becomes 9.29 Sqm at the same amount).
-      const convert = key === 'unit' && convertsTo(units, line.unit, typed) ? { convertUnit: true } : {};
-      const saved = await projectApi.updateItem(projectId, line.id, { [key]: value(key, typed), ...convert } as Partial<BoqItemInput>);
+      // A unit of the same category converts the quantity and rate with it (100 Sqft becomes 9.29 Sqm at the same amount):
+      // both are shown first and saved with the Save button. Another change saves what is waiting before it.
+      if (key === 'unit' && mode === 'direct') {
+        const waiting = state.current.unitChange;
+        if (waiting?.line.id === line.id && sameUnit(typed, line.unit)) { setUnitChange(null); return; }
+        if (convertsTo(units, line.unit, typed)) {
+          if (waiting && waiting.line.id !== line.id) await saveUnit();
+          const factor = (findUnit(units, line.unit)?.factorToBase ?? 1) / (findUnit(units, typed)?.factorToBase ?? 1);
+          const round = (n: number) => Number(n.toFixed(6));
+          setUnitChange({ line, unit: typed, quantity: round(line.quantity * factor), ...(line.rate === undefined ? {} : { rate: round(line.rate / factor) }) });
+          return;
+        }
+        if (waiting?.line.id === line.id) setUnitChange(null);
+      } else if (state.current.unitChange?.line.id === line.id) await saveUnit();
+      const saved = await projectApi.updateItem(projectId, line.id, { [key]: value(key, typed) } as Partial<BoqItemInput>);
       patchLine(line.id, saved);
       return;
     }
@@ -83,7 +106,7 @@ export function useBoqSheetEdit({ projectId, mode, money, split, lines, nextSeri
       if (Object.keys(row).length) next[line.id] = row; else delete next[line.id];
       return next;
     });
-  }, [mode, money, split, projectId, patchLine, addLine, refresh, units]);
+  }, [mode, money, split, projectId, patchLine, addLine, refresh, units, saveUnit]);
 
   const addRow = useCallback(() => {
     count.current += 1;
@@ -94,7 +117,7 @@ export function useBoqSheetEdit({ projectId, mode, money, split, lines, nextSeri
     setFocus({ id: row.id, key: 'description', nonce: count.current });
   }, [nextSerial, money]);
   const dropRow = useCallback((id: string) => setDrafts((d) => d.filter((x) => x.id !== id)), []);
-  const discard = useCallback(() => { setStaged({}); setDrafts([]); }, []);
+  const discard = useCallback(() => { setStaged({}); setDrafts([]); setUnitChange(null); }, []);
 
   const pendingDrafts = drafts.filter((d) => !complete(d)).length;
   const changeCount = Object.keys(staged).length + (mode === 'revise' ? drafts.filter(complete).length : 0);
@@ -120,6 +143,8 @@ export function useBoqSheetEdit({ projectId, mode, money, split, lines, nextSeri
     if (key === 'unit' && typed.trim() && units.length && !findUnit(units, typed) && !sameUnit(typed, line.unit ?? '')) return 'Pick a unit from the unit list (Unit management)';
     return '';
   }, [mode, units]);
-  const edit: SheetEdit | undefined = useMemo(() => (mode === 'none' ? undefined : { canEdit, commit: (line, key, typed) => commit(line, key, key === 'unit' ? findUnit(units, typed)?.code ?? typed : typed), check, staged, focus, onSelect: setSelected, onPastEnd: appendOnEnter ? addRow : undefined }), [mode, canEdit, commit, check, staged, focus, units, appendOnEnter, addRow]);
-  return { edit, drafts, addRow, dropRow, discard, selected, setSelected, changeCount, pendingDrafts, submitRevision };
+  // What the sheet shows in yellow: the changes of a revision, or the line waiting for its new unit.
+  const shown: Staged = useMemo(() => (unitChange ? { ...staged, [unitChange.line.id]: { unit: unitChange.unit, quantity: String(unitChange.quantity), ...(unitChange.rate === undefined ? {} : { rate: String(unitChange.rate) }) } } : staged), [staged, unitChange]);
+  const edit: SheetEdit | undefined = useMemo(() => (mode === 'none' ? undefined : { canEdit, commit: (line, key, typed) => commit(line, key, key === 'unit' ? findUnit(units, typed)?.code ?? typed : typed), check, staged: shown, focus, onSelect: setSelected, onPastEnd: appendOnEnter ? addRow : undefined }), [mode, canEdit, commit, check, shown, focus, units, appendOnEnter, addRow]);
+  return { unitChange, saveUnit, dropUnit: () => setUnitChange(null), edit, drafts, addRow, dropRow, discard, selected, setSelected, changeCount, pendingDrafts, submitRevision };
 }

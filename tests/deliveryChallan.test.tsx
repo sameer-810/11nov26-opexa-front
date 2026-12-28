@@ -48,7 +48,7 @@ describe('1C/1D - Material received and delivery challan', () => {
     expect(await screen.findByTestId('req-pending-1')).toHaveTextContent('10');
     await fireEvent.press(screen.getByTestId('req-material-received'));
 
-    expect(await screen.findByTestId('mr-recv-line-1')).toHaveTextContent(/Requested 10 · approved 10 · delivered 0 · pending 10 Nos/);
+    expect(await screen.findByTestId('mr-recv-line-1')).toHaveTextContent(/Split AC 2 TR\s*Nos\s*10\s*0\s*10/);
     expect(screen.getByTestId('mr-recv-received-by').props.value).toBe('Ravi Kumar');
     await fireEvent.changeText(screen.getByTestId('mr-recv-qty-1'), '12');
     await fireEvent.press(screen.getByTestId('mr-recv-ok'));
@@ -63,12 +63,12 @@ describe('1C/1D - Material received and delivery challan', () => {
     await fireEvent.changeText(screen.getByTestId('mr-recv-vehicle'), 'MH01AB1234');
     await fireEvent.changeText(screen.getByTestId('mr-recv-remarks'), 'Boxes sealed');
     await fireEvent.press(screen.getByTestId('mr-recv-ok'));
-    expect(await screen.findByTestId('mr-confirm-1')).toHaveTextContent(/Received now 8 Nos · still to receive after this 2/);
+    expect(await screen.findByTestId('mr-confirm-1')).toHaveTextContent(/8 Nos.*2 still to come after this|2 still to come after this.*8 Nos/);
     await fireEvent.press(screen.getByTestId('mr-recv-create'));
 
     expect(await screen.findByTestId('dc-created')).toHaveTextContent(/DC-0001/);
-    expect(screen.getByTestId('dc-line-1')).toHaveTextContent(/1Split AC 2 TRNos108 ?8 ?2/);
-    expect(screen.getByTestId('dc-info')).toHaveTextContent(/Cool Traders · supplier challan VC-771 · vehicle MH01AB1234/);
+    expect(screen.getByTestId('dc-line-1')).toHaveTextContent(/Split AC 2 TR\s*10 Nos\s*8 Nos\s*8 Nos\s*2 Nos/);
+    expect(screen.getByTestId('dc-info')).toHaveTextContent(/Cool Traders.*VC-771.*MH01AB1234/);
     expect(dc.challans[0]).toMatchObject({ number: 'DC-0001', vendorChallanNo: 'VC-771', receivedByName: 'Ravi Kumar', remarks: 'Boxes sealed' });
 
     await fireEvent.press(screen.getByTestId('dc-print'));
@@ -101,7 +101,7 @@ describe('1C/1D - Material received and delivery challan', () => {
     await screen.findByTestId('dc-created');
     // Someone else recorded it (Ravi in the mock), so the owner confirms: stock moves now.
     await fireEvent.press(screen.getByTestId('dc-confirm'));
-    expect(await screen.findByTestId('dc-confirmed-by')).toHaveTextContent(/Confirmed by Owner/);
+    expect(await screen.findByTestId('dc-confirmed-by')).toHaveTextContent(/Confirmed By.*Owner/);
     expect(screen.getByTestId('dc-status')).toHaveTextContent('Received');
     expect(screen.getByTestId('dc-history')).toHaveTextContent(/Confirmed by Owner/);
     await fireEvent.press(screen.getByTestId('dc-open-mr'));
@@ -154,15 +154,16 @@ describe('1C/1D - Material received and delivery challan', () => {
     }
     expect(dc.challans.map((c) => c.number)).toEqual(['DC-0002', 'DC-0001']);
     expect(await screen.findByTestId('dc-DC-0002')).toBeTruthy();
+    // The search box comes with more than 8 challans.
+    dc.challans.push(...Array.from({ length: 7 }, (_, i) => ({ ...dc.challans[0], id: `x${i}`, number: `DC-010${i}` })));
     // MR -> requests -> project -> its challans.
     await fireEvent.press(screen.getByTestId('back'));
     await fireEvent.press(await screen.findByTestId('back'));
     await fireEvent.press(await screen.findByTestId('back'));
-    await fireEvent.press(await screen.findByTestId('project-P-001'));
     await fireEvent.press(await screen.findByTestId('ws-menu-challans'));
     expect(await screen.findByTestId('dc-DC-0001')).toBeTruthy();
     expect(screen.getByTestId('dc-DC-0002')).toBeTruthy();
-    await fireEvent.changeText(screen.getByTestId('dc-search'), 'dc-0001');
+    await fireEvent.changeText(await screen.findByTestId('dc-search'), 'dc-0001');
     await waitFor(() => expect(screen.queryByTestId('dc-DC-0002')).toBeNull());
     await fireEvent.press(screen.getByTestId('dc-DC-0001'));
     expect(await screen.findByTestId('challan-detail-screen')).toBeTruthy();

@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ApiError } from '../../../shared/api/apiClient';
-import { s as ui } from '../../inventory/ui';
 import { Button } from '../../../shared/ui/Button';
 import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { TextField } from '../../../shared/ui/TextField';
-import { spacing } from '../../../shared/designSystem';
+import { SelectField } from '../../../shared/ui/SelectField';
+import { FormGrid, Panel } from '../../../shared/ui/page';
+import { DateBox } from '../../procurement/components/DateBox';
 import type { AssignableUser, Milestone, MilestoneInput } from '../types';
 
 type Props = {
@@ -24,12 +25,12 @@ const NOBODY = '';
 export function validateMilestone(f: { name: string; plannedDate: string; actualDate: string }): Errors {
   const e: Errors = {};
   if (f.name.trim().length < 2) e.name = 'Enter a name';
-  if (!DAY.test(f.plannedDate.trim())) e.plannedDate = 'Use YYYY-MM-DD';
-  if (f.actualDate.trim() && !DAY.test(f.actualDate.trim())) e.actualDate = 'Use YYYY-MM-DD, or leave empty';
+  if (!DAY.test(f.plannedDate.trim())) e.plannedDate = 'Choose the date';
+  if (f.actualDate.trim() && !DAY.test(f.actualDate.trim())) e.actualDate = 'Choose the date, or leave empty';
   return e;
 }
 
-// Add or change one schedule milestone. "Actual date" marks it done.
+// Add or change one step of the plan. "Done On" marks it done.
 export function MilestoneForm({ initial, people, onSave, onRemove, onCancel }: Props) {
   const [f, setF] = useState({
     name: initial?.name ?? '',
@@ -68,26 +69,24 @@ export function MilestoneForm({ initial, people, onSave, onRemove, onCancel }: P
   };
 
   return (
-    <View style={ui.form} testID="ms-form">
+    <Panel title={initial ? 'Change Step' : 'New Step'} testID="ms-form" footer={(
+      <View style={styles.row}>
+        <Button title="Save Step" onPress={save} loading={busy === 'save'} testID="ms-save" />
+        <Button title="Cancel" variant="outline" onPress={onCancel} testID="ms-cancel" />
+        {onRemove ? <Button title="Remove" variant="ghost" onPress={() => void run('remove', onRemove)} loading={busy === 'remove'} testID="ms-remove" /> : null}
+      </View>
+    )}>
       {problem ? <ErrorBanner message={problem} testID="ms-problem" /> : null}
-      <TextField label="Milestone" value={f.name} onChangeText={set('name')} error={errors.name} placeholder="e.g. Ducting complete" testID="ms-name" />
-      <View style={styles.row}>
-        <View style={styles.cell}><TextField label="Planned date (YYYY-MM-DD)" value={f.plannedDate} onChangeText={set('plannedDate')} error={errors.plannedDate} testID="ms-planned" /></View>
-        <View style={styles.cell}><TextField label="Actual date (when done)" value={f.actualDate} onChangeText={set('actualDate')} error={errors.actualDate} testID="ms-actual" /></View>
-      </View>
-      <ChoiceChips label="Work started?" value={f.started} onChange={set('started')} options={[{ value: 'no', label: 'Not yet' }, { value: 'yes', label: 'Started' }]} testID="ms-started" />
-      <ChoiceChips label="Owner" value={f.ownerId} onChange={set('ownerId')} options={[{ value: NOBODY, label: 'Nobody' }, ...people.map((p) => ({ value: p.id, label: p.name }))]} testID="ms-owner" />
-      <TextField label="Remarks" value={f.remarks} onChangeText={set('remarks')} multiline testID="ms-remarks" />
-      <View style={styles.row}>
-        <Button title="Save" onPress={save} loading={busy === 'save'} testID="ms-save" />
-        <Button title="Cancel" variant="ghost" onPress={onCancel} testID="ms-cancel" />
-        {onRemove ? <Button title="Remove" variant="outline" onPress={() => void run('remove', onRemove)} loading={busy === 'remove'} testID="ms-remove" /> : null}
-      </View>
-    </View>
+      <FormGrid columns={3}>
+        <TextField label="Step" value={f.name} onChangeText={set('name')} error={errors.name} placeholder="Duct fixing" testID="ms-name" />
+        <DateBox label="Plan Date" value={f.plannedDate} onChange={set('plannedDate')} error={errors.plannedDate} testID="ms-planned" />
+        <DateBox label="Done On" value={f.actualDate} onChange={set('actualDate')} error={errors.actualDate} placeholder="Not yet" testID="ms-actual" />
+        <SelectField label="Who Looks After It" value={f.ownerId} onChange={set('ownerId')} options={[{ value: NOBODY, label: 'Nobody' }, ...people.map((p) => ({ value: p.id, label: p.name }))]} testID="ms-owner" />
+        <ChoiceChips label="Work Started" value={f.started} onChange={set('started')} options={[{ value: 'no', label: 'Not Yet' }, { value: 'yes', label: 'Started' }]} testID="ms-started" />
+        <TextField label="Note" value={f.remarks} onChangeText={set('remarks')} placeholder="Optional" testID="ms-remarks" />
+      </FormGrid>
+    </Panel>
   );
 }
 
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'flex-start' },
-  cell: { flexGrow: 1, flexBasis: 200 },
-});
+const styles = StyleSheet.create({ row: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 } });

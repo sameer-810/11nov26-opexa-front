@@ -1,74 +1,77 @@
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { useNavigation, type NavigationProp } from '@react-navigation/native';
 import type { RootStackParamList } from '../../../navigation/types';
-import { formatDate, formatMoney, formatNumber } from '../../../shared/format';
+import { formatDate, formatDateTime, formatMoney, formatNumber } from '../../../shared/format';
 import { Button } from '../../../shared/ui/Button';
-import { StatusChip } from '../../../shared/ui/StatusChip';
+import { Dialog } from '../../../shared/ui/Dialog';
 import { ErrorBanner } from '../../../shared/ui/Banner';
+import { Lines } from '../../../shared/ui/page';
 import { procurementApi } from '../api/procurementApi';
-import { label } from '../types';
-import { History, Section, errorText, printDoc, styles, useLoad } from '../ui';
+import { label, type FollowUp, type ProcurementPo } from '../types';
+import { History, Section, errorText, styles } from '../ui';
 import { FollowUpForm } from './FollowUpForm';
 import { RevisionForm } from './RevisionForm';
 import { SupplierInvoiceForm } from './SupplierInvoiceForm';
 
-// Phase 3 additions on the PO screen: GST totals, GRN-wise delivery, revisions, follow-ups, invoices, print.
-export function PoProcurementPanel({ id, onChanged }: { id: string; onChanged: () => void }) {
+const reminderText = (f: FollowUp) => [
+  f.reminderMode === 'repeating' ? `Every ${f.repeatMinutes} minutes` : f.reminderMode === 'scheduled' ? `Once, ${formatDateTime(f.scheduledAt)}` : 'No reminder',
+  f.reminderMode === 'none' ? '' : label(f.reminderStatus).toLowerCase(), f.nextReminderAt ? `next ${formatDateTime(f.nextReminderAt)}` : '', f.lastNotificationAt ? `last sent ${formatDateTime(f.lastNotificationAt)}` : '',
+].filter(Boolean).join(', ');
+const changeText = (v: unknown) => String(v ?? 'none').slice(0, 10);
+
+// The rest of an order, under its main page: amounts, changes, the supplier's bill, reminders of calls and history.
+export function PoProcurementPanel({ po, onChanged }: { po: ProcurementPo; onChanged: () => void }) {
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
-  const fetcher = useCallback(() => procurementApi.po(id), [id]);
-  const { data: po, error, reload } = useLoad(fetcher);
   const [mode, setMode] = useState<'' | 'revise' | 'followup' | 'invoice'>('');
-  const [editingFollowUp, setEditingFollowUp] = useState('');
+  const [editing, setEditing] = useState<FollowUp | null>(null);
   const [problem, setProblem] = useState('');
-  const done = () => { setMode(''); void reload(); onChanged(); };
-  if (error) return <ErrorBanner message={error} />;
-  if (!po) return null;
+  const close = () => { setMode(''); setEditing(null); };
+  const done = () => { close(); onChanged(); };
+  const act = (f: FollowUp, action: 'acknowledge' | 'cancel') => () => void procurementApi.reminderAction(f.id, action).then(done).catch((e) => setProblem(errorText(e)));
+  const live = po.status === 'issued';
 
   return (
     <View style={styles.list} testID="po-procurement">
       {problem ? <ErrorBanner message={problem} /> : null}
-      <View style={styles.row}>
-        {po.revision ? <StatusChip label={`Revision ${po.revision}`} tone="info" /> : null}
-        {po.pendingRevisionId ? <StatusChip label="Revision awaiting approval" tone="warning" /> : null}
-        {po.overdue ? <StatusChip label="Delivery overdue" tone="danger" /> : null}
-        <StatusChip label={label(po.receiptStatus)} tone={po.receiptStatus === 'received' ? 'success' : 'neutral'} testID="po-receipt-status" />
-      </View>
-      <Text style={styles.muted}>{po.requisitionNumbers.join(', ')}{po.rfqNumber ? ` · ${po.rfqNumber}` : ''} · taxable {formatMoney(po.taxable)} + GST {formatMoney(po.gst)}{po.igst ? ' (IGST)' : ' (CGST/SGST)'}{po.freight ? ` + freight ${formatMoney(po.freight)}` : ''} = {formatMoney(po.total)}{po.paymentTerms ? ` · ${po.paymentTerms}` : ''}</Text>
-      <View style={styles.row}>
-        <Button title="Print / PDF" variant="outline" onPress={() => printDoc('po', id).catch((e) => setProblem(errorText(e)))} testID="po-print" />
-        {po.status === 'issued' && !po.pendingRevisionId ? <Button title="Revise PO" variant="outline" onPress={() => setMode('revise')} testID="po-revise" /> : null}
-        {po.status === 'issued' ? <Button title="Log follow-up" variant="outline" onPress={() => setMode('followup')} testID="po-followup" /> : null}
-        {['issued', 'closed'].includes(po.status) ? <Button title="Book supplier invoice" variant="outline" onPress={() => setMode('invoice')} testID="po-invoice" /> : null}
-      </View>
-      {mode === 'revise' ? <RevisionForm po={po} onSaved={done} onCancel={() => setMode('')} /> : null}
-      {mode === 'followup' ? <FollowUpForm purchaseOrderId={id} onSaved={done} onCancel={() => setMode('')} /> : null}
-      {mode === 'invoice' ? <SupplierInvoiceForm po={po} onSaved={(inv) => { done(); navigation.navigate('SupplierInvoiceDetail', { id: inv.id }); }} onCancel={() => setMode('')} /> : null}
-      <Section title="Delivery against goods receipts">
-        {po.lines.map((l) => (
-          <Text key={l.id} style={styles.muted} testID={`po-delivery-${l.serialNo}`}>
-            S.No {l.serialNo}: ordered {formatNumber(l.delivery.ordered)} · sent {formatNumber(l.delivery.sent)} · in transit {formatNumber(l.delivery.inTransit)} · accepted {formatNumber(l.delivery.accepted)} · damaged {formatNumber(l.delivery.damaged)} · short {formatNumber(l.delivery.short)} · pending {formatNumber(l.delivery.pending)} {l.unit}{l.cancelledQty ? ` · short-closed ${formatNumber(l.cancelledQty)}` : ''}
-          </Text>
-        ))}
+      <Section title="Amount And Changes" right={(
+        <View style={styles.end}>
+          {live && !po.pendingRevisionId ? <Button title="Change Order" variant="outline" onPress={() => setMode('revise')} testID="po-revise" /> : null}
+          {live ? <Button title="Add Message" variant="outline" onPress={() => setMode('followup')} testID="po-followup" /> : null}
+          {live || po.status === 'closed' ? <Button title="Add Supplier Bill" variant="outline" onPress={() => setMode('invoice')} testID="po-invoice" /> : null}
+        </View>
+      )}>
+        {po.pendingRevisionId ? <Text style={styles.warn}>A change is waiting for approval. All levels above got the message, one of them approves.</Text> : null}
+        <Lines items={[
+          { label: 'Request', value: po.requisitionNumbers.join(', ') },
+          ...(po.rfqNumber ? [{ label: 'Quotes', value: po.rfqNumber }] : []),
+          { label: 'Before GST', value: formatMoney(po.taxable) },
+          { label: po.igst ? 'IGST' : 'CGST and SGST', value: formatMoney(po.gst) },
+          ...(po.freight ? [{ label: 'Transport', value: formatMoney(po.freight) }] : []),
+          { label: 'Total', value: formatMoney(po.total) },
+          { label: 'At site', value: label(po.receiptStatus), testID: 'po-receipt-status' },
+          ...po.lines.filter((l) => l.cancelledQty).map((l) => ({ label: `${l.description}, not needed any more`, value: `${formatNumber(l.cancelledQty)} ${l.unit}` })),
+          ...po.revisions.map((r) => ({ label: `Change ${r.revisionNo}: ${r.reason}`, sub: r.changes.map((c) => `${label(c.field)}: ${changeText(c.from)} to ${changeText(c.to)}`).join('; '), value: label(r.status) })),
+        ]} />
       </Section>
-      {po.revisions.length ? (
-        <Section title="Revisions">
-          {po.revisions.map((r) => <Text key={r.id} style={styles.muted}>Rev {r.revisionNo} · {label(r.status)} · {r.reason} — {r.changes.map((c) => `${c.field}: ${String(c.from ?? '—').slice(0, 10)} → ${String(c.to ?? '—').slice(0, 10)}`).join('; ')}</Text>)}
-        </Section>
-      ) : null}
       {po.followUps.length ? (
-        <Section title="Supplier follow-ups">
-          {po.followUps.map((f) => <Text key={f.id} style={styles.muted}>{formatDate(f.followUpDate)} · {f.method} · {label(f.status)} · {f.remarks}{f.supplierResponse ? ` — ${f.supplierResponse}` : ''}{f.nextFollowUpDate ? ` · next ${formatDate(f.nextFollowUpDate)}` : ''} ({f.responsible.name})</Text>)}
+        <Section title="Reminders Of Calls">
+          {po.followUps.map((f) => (
+            <View key={f.id} style={styles.list}>
+              <View><Text style={styles.title}>{f.remarks}</Text><Text style={styles.muted}>{[f.responsible.name, f.nextFollowUpDate ? `call again ${formatDate(f.nextFollowUpDate)}` : '', reminderText(f)].filter(Boolean).join('. ')}</Text></View>
+              <View style={styles.row}>
+                <Button title="Change Reminder" variant="outline" onPress={() => setEditing(f)} testID={`fu-edit-${f.id}`} />
+                {f.reminderStatus === 'active' ? <><Button title="I Have Seen It" variant="outline" onPress={act(f, 'acknowledge')} /><Button title="Stop Reminder" variant="outline" onPress={act(f, 'cancel')} /></> : null}
+              </View>
+            </View>
+          ))}
         </Section>
       ) : null}
-      {po.followUps.length ? <Section title="Reminder schedule">
-        {po.followUps.map((f) => <View key={`reminder-${f.id}`} style={styles.list}>
-          <Text style={styles.muted}>Owner: {f.responsible.name || '—'} · {f.reminderMode === 'repeating' ? `every ${f.repeatMinutes} min` : f.reminderMode === 'scheduled' ? `scheduled ${formatDate(f.scheduledAt)}` : 'not set'} · {label(f.reminderStatus)}{f.nextReminderAt ? ` · next ${formatDate(f.nextReminderAt)}` : ''}{f.lastNotificationAt ? ` · last notified ${formatDate(f.lastNotificationAt)}` : ''}</Text>
-          <View style={styles.row}><Button title="Edit reminder" variant="ghost" onPress={() => setEditingFollowUp(f.id)} testID={`fu-edit-${f.id}`} />{f.reminderStatus === 'active' ? <><Button title="Acknowledge" variant="ghost" onPress={() => void procurementApi.reminderAction(f.id, 'acknowledge').then(done).catch((e) => setProblem(errorText(e)))} /><Button title="Cancel reminder" variant="ghost" onPress={() => void procurementApi.reminderAction(f.id, 'cancel').then(done).catch((e) => setProblem(errorText(e)))} /></> : null}</View>
-          {editingFollowUp === f.id ? <FollowUpForm purchaseOrderId={id} existing={f} onSaved={() => { setEditingFollowUp(''); done(); }} onCancel={() => setEditingFollowUp('')} /> : null}
-        </View>)}
-      </Section> : null}
       <History rows={po.history} />
+      {mode === 'revise' ? <Dialog title={`Change ${po.number}`} width={760} onClose={close}><RevisionForm po={po} onSaved={done} onCancel={close} /></Dialog> : null}
+      {mode === 'followup' ? <Dialog title="Call Or Message" width={640} onClose={close}><FollowUpForm purchaseOrderId={po.id} onSaved={done} onCancel={close} /></Dialog> : null}
+      {editing ? <Dialog title="Call Or Message" width={640} onClose={close}><FollowUpForm purchaseOrderId={po.id} existing={editing} onSaved={done} onCancel={close} /></Dialog> : null}
+      {mode === 'invoice' ? <Dialog title={`Supplier Bill For ${po.number}`} width={860} onClose={close}><SupplierInvoiceForm po={po} onSaved={(inv) => { done(); navigation.navigate('SupplierInvoiceDetail', { id: inv.id }); }} onCancel={close} /></Dialog> : null}
     </View>
   );
 }

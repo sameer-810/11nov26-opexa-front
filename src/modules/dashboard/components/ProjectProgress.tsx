@@ -1,10 +1,16 @@
-import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { api, cached } from '../../../shared/api/apiClient';
 import { colors, glass, palette, radius } from '../../../shared/designSystem';
 import { brandName, formatShortMoney } from '../../../shared/format';
 import { lit } from '../../../shared/ui/Glass';
 import { StatusChip } from '../../../shared/ui/StatusChip';
+import { Button } from '../../../shared/ui/Button';
+import { EmptyState } from '../../../shared/ui/EmptyState';
+import { ErrorState } from '../../../shared/ui/ErrorState';
+import { projectApi } from '../../project/api/projectApi';
+import type { Project } from '../../project/types';
 
 export type StepKey = 'boq' | 'material' | 'site' | 'billing' | 'handover';
 export type ProjectStep = {
@@ -41,28 +47,50 @@ export function StepLine({ step, notes }: { step: StepKey; notes?: Partial<Recor
   );
 }
 
-// Every project with the step it is on and its latest approval. Press one to open it.
-export function ProjectProgress({ onOpen }: { onOpen: (id: string) => void }) {
-  const [rows, setRows] = useState<ProjectStep[] | null>(null);
+type Row = Omit<ProjectStep, 'step' | 'fixedPct' | 'items'> & { step?: StepKey; fixedPct?: number; closed: boolean };
+
+// Every project with the step it is on and its latest approval. Press one to open it. The projects come from the project
+// list, so a project is never missing here; closed ones are shown when asked for.
+export function ProjectProgress({ onOpen, manage }: { onOpen: (id: string) => void; manage?: boolean }) {
+  const [projects, setProjects] = useState<Project[] | null>(null);
+  const [steps, setSteps] = useState<ProjectStep[]>([]);
+  const [error, setError] = useState(false);
+  const [showClosed, setShowClosed] = useState(false);
   const wide = useWindowDimensions().width >= 900;
-  useEffect(() => { cached(() => progressApi.list(), (r) => setRows(Array.isArray(r) ? r : [])).catch(() => setRows((seen) => seen ?? [])); }, []);
-  if (!rows?.length) return null;
-  const facts = (p: ProjectStep) => [p.boqValue === undefined ? brandName(p.clientName) : formatShortMoney(p.boqValue), `${p.fixedPct}% fixed`].join(', ');
-  const approval = (p: ProjectStep) => (p.approval ? <><Text style={styles.approval} numberOfLines={1}>{p.approval.number}{p.approval.waiting > 1 ? ` and ${p.approval.waiting - 1} more` : ''}</Text><ApprovalChip status={p.approval.status} /></> : <Text style={styles.small}>Nothing sent for approval</Text>);
+  const load = useCallback(() => {
+    setError(false);
+    cached(() => projectApi.list(), setProjects).catch(() => setError(true));
+    cached(() => progressApi.list(), (r) => setSteps(Array.isArray(r) ? r : [])).catch(() => undefined);
+  }, []);
+  useFocusEffect(load);
+  if (error && !projects) return <ErrorState message="Could not load projects" onRetry={load} />;
+  if (!projects) return <ActivityIndicator />;
+  if (!projects.length) return <EmptyState title="No projects yet" body={manage ? 'Create a project and load its client work order (BOQ).' : 'You have not been assigned to a project yet.'} />;
+  const all: Row[] = projects.map((p) => {
+    const now = steps.find((x) => x.id === p.id);
+    return { id: p.id, code: p.code, name: p.name, clientName: p.clientName, boqValue: now?.boqValue ?? p.boqValue, approval: now?.approval ?? null, step: now?.step, fixedPct: now?.fixedPct, closed: p.status === 'closed' };
+  });
+  const closed = all.filter((p) => p.closed).length;
+  const rows = all.filter((p) => showClosed || !p.closed);
+  const more = closed ? <Button title={showClosed ? 'Hide closed projects' : `Show ${closed} closed project${closed === 1 ? '' : 's'}`} variant="ghost" onPress={() => setShowClosed((x) => !x)} testID="show-closed" /> : null;
+  const facts = (p: Row) => [p.boqValue === undefined ? brandName(p.clientName) : formatShortMoney(p.boqValue), p.fixedPct === undefined ? '' : `${p.fixedPct}% fixed`].filter(Boolean).join(', ');
+  const approval = (p: Row) => (p.closed ? <Text style={styles.small}>Closed</Text> : (p.approval ? <><Text style={styles.approval} numberOfLines={1}>{p.approval.number}{p.approval.waiting > 1 ? ` and ${p.approval.waiting - 1} more` : ''}</Text><ApprovalChip status={p.approval.status} /></> : <Text style={styles.small}>Nothing sent for approval</Text>));
   if (!wide) {
     return (
       <View style={styles.cards} testID="project-progress">
         {rows.map((p) => (
-          <Pressable key={p.id} onPress={() => onOpen(p.id)} accessibilityRole="link" style={(s) => [styles.card, lit(s) && styles.lit]} testID={`progress-${p.code}`}>
+          <Pressable key={p.id} onPress={() => onOpen(p.id)} accessibilityRole="link" style={(s) => [styles.card, lit(s) && styles.lit]} testID={`project-${p.code}`}>
             <View style={styles.between}><Text style={[styles.name, styles.flex]} numberOfLines={1}>{brandName(p.name)}</Text><Text style={styles.small}>{STEPS.find((s) => s.key === p.step)?.label}</Text></View>
-            <StepLine step={p.step} />
+            {p.step ? <StepLine step={p.step} /> : null}
             <View style={styles.between}>{approval(p)}</View>
           </Pressable>
         ))}
+        {more}
       </View>
     );
   }
   return (
+    <View style={styles.cards}>
     <View style={styles.table} testID="project-progress">
       <View style={[styles.row, styles.head]}>
         <Text style={[styles.th, styles.project]}>Project</Text>
@@ -70,12 +98,14 @@ export function ProjectProgress({ onOpen }: { onOpen: (id: string) => void }) {
         <Text style={[styles.th, styles.status]}>Approval Status</Text>
       </View>
       {rows.map((p) => (
-        <Pressable key={p.id} onPress={() => onOpen(p.id)} accessibilityRole="link" style={(s) => [styles.row, lit(s) && styles.lit]} testID={`progress-${p.code}`}>
+        <Pressable key={p.id} onPress={() => onOpen(p.id)} accessibilityRole="link" style={(s) => [styles.row, lit(s) && styles.lit]} testID={`project-${p.code}`}>
           <View style={styles.project}><Text style={styles.name} numberOfLines={1}>{brandName(p.name)}</Text><Text style={styles.small} numberOfLines={1}>{facts(p)}</Text></View>
-          <View style={styles.steps}><View style={styles.flex}><StepLine step={p.step} /></View><View style={styles.stepsEnd} /></View>
+          <View style={styles.steps}><View style={styles.flex}>{p.step ? <StepLine step={p.step} /> : null}</View><View style={styles.stepsEnd} /></View>
           <View style={[styles.status, styles.between]}>{approval(p)}</View>
         </Pressable>
       ))}
+    </View>
+    {more ? <View style={styles.more}>{more}</View> : null}
     </View>
   );
 }
@@ -91,24 +121,25 @@ const styles = StyleSheet.create({
   legRow: { flexDirection: 'row', alignItems: 'center' },
   legText: { marginTop: 7, paddingRight: 8 },
   stepName: { fontSize: 15, fontWeight: '600', color: colors.text },
-  dot: { width: 14, height: 14, borderRadius: 7, borderWidth: 3, borderColor: '#D3DAE6', backgroundColor: colors.surface },
+  dot: { width: 18, height: 18, borderRadius: 9, borderWidth: 5, borderColor: '#D3DAE6', backgroundColor: colors.surface },
   dotDone: { backgroundColor: palette.blue, borderColor: palette.blue },
   dotNow: { borderColor: palette.orange },
-  bar: { flex: 1, height: 4, backgroundColor: '#DDE3ED' },
+  bar: { flex: 1, height: 5, backgroundColor: '#DDE3ED' },
   barDone: { backgroundColor: palette.blue },
   table: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 20, minHeight: 60, paddingHorizontal: 16, paddingVertical: 9, borderTopWidth: 1, borderColor: glass.line },
-  head: { minHeight: 42, borderTopWidth: 0 },
-  th: { fontSize: 14, color: colors.textMuted },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 20, minHeight: 70, paddingHorizontal: 20, paddingVertical: 9, borderTopWidth: 1, borderColor: glass.line },
+  head: { minHeight: 46, borderTopWidth: 0 },
+  th: { fontSize: 15, fontWeight: '500', color: '#3C4A63' },
   project: { flex: 1, minWidth: 180 },
   steps: { flex: 1.3, flexDirection: 'row', maxWidth: 420 },
   stepsEnd: { width: 45 },
   status: { flex: 1, minWidth: 230 },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  name: { fontSize: 15.5, fontWeight: '600', color: colors.text },
+  name: { fontSize: 16, fontWeight: '600', color: colors.text },
   approval: { flexShrink: 1, fontSize: 14.5, fontWeight: '500', color: colors.text },
-  small: { fontSize: 13.5, color: colors.textMuted },
+  small: { fontSize: 14, color: colors.textMuted },
   lit: { backgroundColor: colors.primarySoft },
   cards: { gap: 10 },
+  more: { alignItems: 'flex-start' },
   card: { gap: 10, padding: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg },
 });

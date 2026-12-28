@@ -1,15 +1,19 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
-import { formatMoney, parseNumber, todayLocal } from '../../shared/format';
+import { ActivityIndicator, StyleSheet, Text } from 'react-native';
+import { formatNumber, parseNumber, todayLocal } from '../../shared/format';
 import { Button } from '../../shared/ui/Button';
-import { ChoiceChips } from '../../shared/ui/ChoiceChips';
+import { Dialog } from '../../shared/ui/Dialog';
+import { FormGrid, WideField } from '../../shared/ui/page';
+import { SelectField } from '../../shared/ui/SelectField';
 import { ErrorBanner } from '../../shared/ui/Banner';
 import { TextField } from '../../shared/ui/TextField';
 import { UnitField } from '../../shared/ui/UnitField';
 import { AttachmentList, AttachmentPicker } from '../requisition/components/Attachments';
 import type { PickedFile } from '../requisition/api/requisitionApi';
-import { errText, s } from '../inventory/ui';
-import { LEDGER_CATEGORY, ledgerApi, type CostEntry, type CostEntryInput, type LedgerCategory } from './costingApi';
+import { colors } from '../../shared/designSystem';
+import { errText } from '../inventory/ui';
+import { DateBox } from '../team/components/DateBox';
+import { LEDGER_CATEGORY, ledgerApi, type CostEntry, type CostEntryInput, type LedgerCategory, rupees } from './costingApi';
 
 type Props = { projectId: string; entryId: string | null; onDone: () => void; onCancel: () => void };
 const blank = { date: todayLocal(), serialNo: '', description: '', category: 'other' as LedgerCategory, qty: '', unit: '', rate: '', amount: '', billNo: '', note: '' };
@@ -41,32 +45,28 @@ export function CostEntryForm({ projectId, entryId, onDone, onCancel }: Props) {
     } catch (err) { setError(errText(err)); }
     setBusy(false);
   };
-  if (entryId && !entry && !error) return <ActivityIndicator />;
+  const footer = <><Button title="Cancel" variant="outline" onPress={onCancel} /><Button title={entry ? 'Save' : 'Save As Draft'} onPress={save} loading={busy} testID="ce-save" /></>;
   return (
-    <View style={s.form} testID="ce-form">
-      <Text style={s.title}>{entry ? `${entry.number} · edit` : 'New cost row'}</Text>
-      <ChoiceChips label="Category" value={f.category} onChange={(v) => setF({ ...f, category: v as LedgerCategory })} options={Object.entries(LEDGER_CATEGORY).map(([value, label]) => ({ value, label }))} testID="ce-cat" />
-      <View style={s.row}>
-        <View style={s.cell}><TextField label="Date (YYYY-MM-DD)" value={f.date} onChangeText={set('date')} testID="ce-date" /></View>
-        <View style={s.cell}><TextField label="BOQ S.No (optional)" value={f.serialNo} onChangeText={set('serialNo')} testID="ce-sr" /></View>
-        <View style={s.cell}><TextField label="Bill no." value={f.billNo} onChangeText={set('billNo')} testID="ce-bill" /></View>
-      </View>
-      <TextField label="Description" value={f.description} onChangeText={set('description')} testID="ce-desc" />
-      <View style={s.row}>
-        <View style={s.cell}><TextField label="Qty" value={f.qty} onChangeText={set('qty')} testID="ce-qty" /></View>
-        <View style={s.cell}><UnitField label="Unit" value={f.unit} onChangeText={set('unit')} testID="ce-unit" /></View>
-        <View style={s.cell}><TextField label="Rate ₹" value={f.rate} onChangeText={set('rate')} testID="ce-rate" /></View>
-        <View style={s.cell}><TextField label="Amount ₹ (if no qty x rate)" value={f.amount} onChangeText={set('amount')} editable={!(qty && rate)} testID="ce-amount" /></View>
-      </View>
-      <Text style={s.muted} testID="ce-total">Total: {formatMoney(computed || 0)}</Text>
-      <TextField label="Note" value={f.note} onChangeText={set('note')} testID="ce-note" />
+    <Dialog title={entry ? `Change ${entry.number}` : 'Add A Cost Line'} help="A bill that has no other record in the app. It counts after it is approved." width={680} onClose={onCancel} footer={footer} testID="ce-form">
+      {entryId && !entry && !error ? <ActivityIndicator /> : null}
+      {error ? <ErrorBanner message={error} /> : null}
+      <FormGrid>
+        <WideField><TextField label="What Is It" value={f.description} onChangeText={set('description')} testID="ce-desc" /></WideField>
+        <SelectField label="Type" value={f.category} onChange={set('category')} options={Object.entries(LEDGER_CATEGORY).map(([value, label]) => ({ value, label }))} testID="ce-cat" />
+        <DateBox label="Date" value={f.date} onChange={set('date')} testID="ce-date" />
+        <TextField label="Quantity" value={f.qty} onChangeText={set('qty')} inputMode="decimal" testID="ce-qty" />
+        <UnitField label="Unit" value={f.unit} onChangeText={set('unit')} testID="ce-unit" />
+        <TextField label="Rate (₹)" value={f.rate} onChangeText={set('rate')} inputMode="decimal" testID="ce-rate" />
+        <TextField label="Amount (₹)" value={qty && rate ? formatNumber(qty * rate, 2) : f.amount} onChangeText={set('amount')} editable={!(qty && rate)} inputMode="decimal" testID="ce-amount" />
+        <TextField label="BOQ Item Number, If Any" value={f.serialNo} onChangeText={set('serialNo')} testID="ce-sr" />
+        <TextField label="Bill Number" value={f.billNo} onChangeText={set('billNo')} testID="ce-bill" />
+        <WideField><TextField label="Note" value={f.note} onChangeText={set('note')} testID="ce-note" /></WideField>
+      </FormGrid>
+      <Text style={styles.total} testID="ce-total">Total {rupees(computed || 0)}</Text>
       <AttachmentPicker picked={picked} onPick={setPicked} existing={entry?.attachments ?? []} />
       {entry?.attachments.length ? <AttachmentList items={entry.attachments} onError={setError} fetchFile={(a) => ledgerApi.attachment(projectId, entry.id, a.id)} /> : null}
-      {error ? <ErrorBanner message={error} /> : null}
-      <View style={s.row}>
-        <Button title={entry ? 'Save changes' : 'Save as draft'} onPress={save} loading={busy} testID="ce-save" />
-        <Button title="Cancel" variant="ghost" onPress={onCancel} />
-      </View>
-    </View>
+    </Dialog>
   );
 }
+
+const styles = StyleSheet.create({ total: { fontSize: 16, fontWeight: '600', color: colors.text } });

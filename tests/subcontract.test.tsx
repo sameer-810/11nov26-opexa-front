@@ -5,7 +5,7 @@ import { openModule } from './helpers/phoneMenu';
 
 jest.mock('expo-location', () => ({ Accuracy: { High: 4 }, requestForegroundPermissionsAsync: jest.fn(), getCurrentPositionAsync: jest.fn() }));
 
-test('Phase 6 - work recorded against a work order and certified for payment', async () => {
+async function openContractors() {
   const api = installMockApi();
   api.addUser({ email: 'owner@airtech.in', password: 'Owner12345' });
   api.subcontract.subs.push({ id: 's1', code: 'SC-0001', name: 'Cool Fitters', phone: '', gstin: null, categories: [], isActive: true, type: 'labour', contacts: [] });
@@ -16,13 +16,33 @@ test('Phase 6 - work recorded against a work order and certified for payment', a
   await fireEvent.changeText(screen.getByTestId('signin-password'), 'Owner12345');
   await fireEvent.press(screen.getByTestId('signin-submit'));
   await openModule('subcontract');
-  await fireEvent.changeText(await screen.findByTestId('wo-enter-SWO-0001-1'), '100');
-  await fireEvent.press(screen.getByTestId('wo-save-SWO-0001-1'));
-  await screen.findByTestId('wo-SWO-0001');
+  return api;
+}
+
+test('the work of a contractor is written on the work order and waits to be checked', async () => {
+  const api = await openContractors();
+  // The board shows the order; the work done is added on its own page.
+  expect(await screen.findByTestId('wo-SWO-0001')).toHaveTextContent(/SWO-0001, Cool Fitters/);
+  await fireEvent.press(screen.getByTestId('wo-open-SWO-0001'));
+  await fireEvent.press(await screen.findByTestId('wo-enter'));
+  await fireEvent.changeText(screen.getByTestId('wo-work-qty'), '100');
+  await fireEvent.press(screen.getByTestId('wo-work-save'));
+  // The new entry waits to be checked first; no bill can be made while it does.
+  expect(await screen.findByTestId('prog-pg1')).toHaveTextContent(/100 Rmt/);
   expect(api.subcontract.progress[0]).toMatchObject({ workOrderId: 'w1', lineId: 'l1', qty: 100 });
-  await fireEvent.press(screen.getByText('Certificates'));
-  await fireEvent.press(await screen.findByTestId('certify-wo-w1'));
+  expect(screen.queryByTestId('certify-open')).toBeNull();
+  expect(screen.getByTestId('prog-verify')).toBeOnTheScreen();
+});
+
+test('checked work goes on a bill with the cuts, and shows what is to be paid', async () => {
+  const api = await openContractors();
+  await fireEvent.press(await screen.findByTestId('wo-open-SWO-0001'));
+  await fireEvent.press(await screen.findByTestId('certify-open'));
   await fireEvent.press(screen.getByTestId('certify-save'));
-  expect(await screen.findByTestId('cert-PC-0001')).toHaveTextContent(/net ₹5,700/);
-  expect(screen.getByTestId('cert-line-PC-0001-0')).toHaveTextContent(/Copper pipe: 50 Rmt certified \(50 of 60 reported\) @ ₹120/);
+  const cuts = await screen.findByTestId('cert-totals');
+  expect(cuts).toHaveTextContent(/This bill₹6,000/);
+  expect(cuts).toHaveTextContent(/Keep back 5%−₹300/);
+  expect(cuts).toHaveTextContent(/Pay now₹5,700/);
+  expect(screen.getByTestId('wo-lines')).toHaveTextContent(/50 of 60 Rmt told by the contractor/);
+  expect(api.subcontract.certs).toHaveLength(1);
 });

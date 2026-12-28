@@ -18,18 +18,18 @@ export function StockLevelForm({ row, onDone }: { row: StockRow; onDone: () => v
   const save = () => {
     const minQty = min.trim() ? parseNumber(min) : null;
     const reorderQty = reorder.trim() ? parseNumber(reorder) : 0;
-    if ((min.trim() && (minQty === null || minQty < 0)) || reorderQty === null || reorderQty < 0) return setProblem('Enter quantities of 0 or more');
+    if ((min.trim() && (minQty === null || minQty < 0)) || reorderQty === null || reorderQty < 0) return setProblem('Write a quantity of 0 or more');
     return run('level', () => inventoryApi.saveStockLevel({ materialId: row.materialId, location: { kind, id: row.location.id }, minQty, reorderQty }));
   };
   return (
     <View style={s.form} testID={`level-form-${row.code}`}>
       {problem ? <ErrorBanner message={problem} /> : null}
-      <Text style={s.muted}>Low-stock alert when available ({formatNumber(row.available)} {row.unit}) falls below the minimum here.</Text>
+      <Text style={s.muted}>It is marked low when the free stock, now {formatNumber(row.available)} {row.unit}, goes below this.</Text>
       <View style={s.row}>
-        <View style={s.cell}><TextField label={`Minimum here (${row.unit})`} value={min} onChangeText={setMin} keyboardType="decimal-pad" placeholder={kind === 'warehouse' ? 'Company-wide minimum' : 'No alert'} testID={`level-min-${row.code}`} /></View>
-        <View style={s.cell}><TextField label="Reorder qty" value={reorder} onChangeText={setReorder} keyboardType="decimal-pad" testID={`level-reorder-${row.code}`} /></View>
+        <View style={s.cell}><TextField label={`Keep At Least (${row.unit})`} value={min} onChangeText={setMin} keyboardType="decimal-pad" placeholder={kind === 'warehouse' ? 'As in Materials' : 'Not marked'} testID={`level-min-${row.code}`} /></View>
+        <View style={s.cell}><TextField label="Buy This Much" value={reorder} onChangeText={setReorder} keyboardType="decimal-pad" testID={`level-reorder-${row.code}`} /></View>
       </View>
-      <Button title="Save minimum" onPress={() => void save()} loading={busy === 'level'} testID={`level-save-${row.code}`} style={s.self} />
+      <Button title="Save" onPress={() => void save()} loading={busy === 'level'} testID={`level-save-${row.code}`} style={s.self} />
     </View>
   );
 }

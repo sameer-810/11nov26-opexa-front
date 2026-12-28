@@ -7,17 +7,19 @@ import { useAuth } from '../../../shared/store/useAuthStore';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { Button } from '../../../shared/ui/Button';
 import { TextField } from '../../../shared/ui/TextField';
-import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
+import { SelectField } from '../../../shared/ui/SelectField';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { ErrorState } from '../../../shared/ui/ErrorState';
-import { colors, radius, spacing } from '../../../shared/designSystem';
-import { passwordProblem } from '../../auth/auth.validation';
+import { FormGrid, Lines, Panel, Split, useWide, WideField } from '../../../shared/ui/page';
+import { colors } from '../../../shared/designSystem';
 import { teamApi } from '../api/teamApi';
+import { keysOf, partsFor, seesAll } from '../access';
+import { DateBox } from '../components/DateBox';
 import { PermissionEditor } from '../components/PermissionEditor';
+import { NewPasswordDialog, ResetPasswordDialog } from '../components/UserActionDialogs';
 import { useTeamMeta } from '../hooks/useTeamMeta';
-import { generateTempPassword } from '../team.validation';
-import { ROLE_HINT, ROLE_LABEL, type EmployeeDoc, type TeamMember } from '../types';
+import { ROLE_HINT, ROLE_LABEL, type EmployeeDoc, type MemberUpdate, type TeamMember } from '../types';
 import { pickAttachment } from '../../requisition/components/Attachments';
 import { saveBlob } from '../../../shared/download';
 import { formatDate } from '../../../shared/format';
@@ -28,38 +30,34 @@ import { can, PERMS } from '../../../shared/permissions';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'MemberDetail'>;
 
-const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
+const formOf = (m: TeamMember) => ({
+  name: m.name, phone: m.phone ?? '', role: m.role as Role, departmentId: m.departmentId ?? null,
+  designation: m.employee?.designation ?? '', joiningDate: m.employee?.joiningDate ?? '', address: m.employee?.address ?? '', reportingManagerId: m.employee?.reportingManagerId ?? '',
+});
+type Form = ReturnType<typeof formOf>;
+const EMPLOYEE = ['designation', 'joiningDate', 'address', 'reportingManagerId'] as const;
 
+// One person: their details, what they can do, their projects and papers. "Change Access" opens the table of rights.
 export function MemberDetailScreen({ navigation, route }: Props) {
   const { id, tempPassword } = route.params;
   const { user: me } = useAuth();
+  const phone = !useWide(600);
   const { meta } = useTeamMeta();
   const [member, setMember] = useState<TeamMember | null>(null);
   const [loadError, setLoadError] = useState('');
-  const [role, setRole] = useState<Role | ''>('');
-  const [perms, setPerms] = useState<string[]>([]);
-  const [departmentId, setDepartmentId] = useState<string | null>(null);
-  const [message, setMessage] = useState(tempPassword ? `Member added. Share the temporary password: ${tempPassword}` : '');
+  const [form, setForm] = useState<Form | null>(null);
+  const [access, setAccess] = useState<string[] | null>(null); // the table is open with these ticks
+  const [password, setPassword] = useState<'' | 'new' | 'reset'>(tempPassword ? 'new' : '');
+  const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState<'' | 'save' | 'active' | 'reset'>('');
-  const [confirmDeactivate, setConfirmDeactivate] = useState(false);
-  const [newPassword, setNewPassword] = useState('');
-  const [pwError, setPwError] = useState('');
-  const emptyEmp = { designation: '', joiningDate: '', address: '', reportingManagerId: '' };
-  const [emp, setEmp] = useState(emptyEmp);
+  const [busy, setBusy] = useState<'' | 'save' | 'access' | 'active'>('');
+  const [stopping, setStopping] = useState(false);
   const [docs, setDocs] = useState<EmployeeDoc[]>([]);
   const [docLabel, setDocLabel] = useState('');
   const [docMsg, setDocMsg] = useState('');
   const [team, setTeam] = useState<TeamMember[]>([]);
 
-  const apply = (m: TeamMember) => {
-    setMember(m);
-    setRole(m.role);
-    setPerms(m.permissions);
-    setDepartmentId(m.departmentId ?? null);
-    setEmp({ designation: m.employee?.designation ?? '', joiningDate: m.employee?.joiningDate ?? '', address: m.employee?.address ?? '', reportingManagerId: m.employee?.reportingManagerId ?? '' });
-  };
-
+  const apply = (m: TeamMember) => { setMember(m); setForm(formOf(m)); };
   const load = useCallback(async () => {
     setLoadError('');
     try {
@@ -70,44 +68,47 @@ export function MemberDetailScreen({ navigation, route }: Props) {
       setLoadError(e instanceof ApiError ? e.message : 'Could not load');
     }
   }, [id]);
+  useEffect(() => { void load(); }, [load]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  const run = async (kind: 'save' | 'active' | 'reset', fn: () => Promise<TeamMember>, done: string) => {
+  const run = async (kind: 'save' | 'access' | 'active', body: MemberUpdate, done: string) => {
     setError('');
     setMessage('');
     setBusy(kind);
     try {
-      apply(await fn());
+      apply(await teamApi.update(id, body));
       setMessage(done);
+      return true;
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Something went wrong');
+      setError(e instanceof ApiError ? [e.message, ...e.details.map((d) => d.message)].join(' - ') : 'Something went wrong');
+      return false;
     } finally {
       setBusy('');
     }
   };
 
-  if (loadError) return <AppScreen title="Team member" onBack={() => navigation.navigate('Team')}><ErrorState message={loadError} onRetry={load} /></AppScreen>;
-  if (!member || !meta) return <AppScreen title="Team member" onBack={() => navigation.navigate('Team')}><ActivityIndicator /></AppScreen>;
+  const back = () => navigation.navigate('Team');
+  if (loadError) return <AppScreen title="Person" onBack={back}><ErrorState message={loadError} onRetry={load} /></AppScreen>;
+  if (!member || !meta || !form) return <AppScreen title="Person" onBack={back}><ActivityIndicator /></AppScreen>;
 
   const isOwner = member.role === 'owner';
-  const isSelf = member.id === me?.id;
-  const deptChanged = departmentId !== (member.departmentId ?? null);
-  const empNow = { designation: member.employee?.designation ?? '', joiningDate: member.employee?.joiningDate ?? '', address: member.employee?.address ?? '', reportingManagerId: member.employee?.reportingManagerId ?? '' };
-  const empChanged = JSON.stringify(emp) !== JSON.stringify(empNow);
-  const changed = deptChanged || empChanged || role !== member.role || !sameSet(perms, member.permissions);
+  const other = !isOwner && member.id !== me?.id;
   const canManage = can(me, PERMS.TEAM_MANAGE);
+  const was = formOf(member);
+  const changed = (Object.keys(form) as (keyof Form)[]).some((k) => form[k] !== was[k]);
+  const set = <K extends keyof Form>(k: K) => (v: Form[K]) => setForm({ ...form, [k]: v });
+  const grow = phone ? styles.grow : undefined;
 
-  const onRoleChange = (r: string) => {
-    setRole(r as Role);
-    setPerms(meta.roleDefaults[r as Role] ?? []);
+  // Only what changed is sent. A new kind of work brings that work's usual rights, as before.
+  const save = () => {
+    const body: MemberUpdate = {};
+    if (form.name.trim() !== was.name) body.name = form.name.trim();
+    if (form.phone.trim() !== was.phone) body.phone = form.phone.trim();
+    if (form.role !== was.role) { body.role = form.role; body.permissions = meta.roleDefaults[form.role] ?? []; }
+    if (form.departmentId !== was.departmentId) body.departmentId = form.departmentId;
+    if (EMPLOYEE.some((k) => form[k] !== was[k])) body.employee = { designation: form.designation.trim(), joiningDate: form.joiningDate.trim() || null, address: form.address.trim(), reportingManagerId: form.reportingManagerId || null };
+    return run('save', body, 'Changes saved');
   };
-
-  const save = () =>
-    run('save', () => teamApi.update(member.id, { ...(role !== member.role ? { role: role as Role } : {}), ...(isOwner ? {} : { permissions: perms }), ...(deptChanged ? { departmentId } : {}), ...(empChanged ? { employee: { designation: emp.designation.trim(), joiningDate: emp.joiningDate.trim() || null, address: emp.address.trim(), reportingManagerId: emp.reportingManagerId || null } } : {}) }), 'Changes saved');
-
+  const saveAccess = async () => { if (access && await run('access', { permissions: access }, 'Access saved')) setAccess(null); };
   const uploadDoc = async () => {
     setDocMsg('');
     try {
@@ -115,140 +116,117 @@ export function MemberDetailScreen({ navigation, route }: Props) {
       if (!picked) return;
       setDocs(await teamApi.uploadDocument(member.id, picked, docLabel.trim()));
       setDocLabel('');
-      setDocMsg('Document uploaded.');
+      setDocMsg('Paper added.');
     } catch (e) {
-      setDocMsg(e instanceof ApiError ? e.message : 'Could not upload');
+      setDocMsg(e instanceof ApiError ? e.message : 'Could not add it');
     }
   };
+  const setActive = (isActive: boolean) => run('active', { isActive }, isActive ? `${member.name} can sign in again` : 'Login stopped. They are signed out.').then(() => setStopping(false));
 
-  const toggleActive = () =>
-    run('active', () => teamApi.update(member.id, { isActive: !member.isActive }), member.isActive ? 'Member deactivated and signed out' : 'Member re-activated').then(() =>
-      setConfirmDeactivate(false),
+  if (access) {
+    const buttons = (
+      <>
+        <Button title="Cancel" variant="outline" onPress={() => { setAccess(null); setError(''); }} style={grow} testID="access-cancel" />
+        <Button title="Save Access" onPress={() => void saveAccess()} loading={busy === 'access'} style={grow} testID="save-access" />
+      </>
     );
+    return (
+      <AppScreen key="access" title={`Access Of ${member.name}`} help={phone ? 'Choose Full or Own, then tick each part' : 'First choose Full or Own. Then tick what this person can do in each part of the app.'} onBack={() => setAccess(null)} right={phone ? undefined : buttons} footer={phone ? buttons : undefined} testID="member-access-screen">
+        {error ? <ErrorBanner message={error} testID="member-error" /> : null}
+        <PermissionEditor catalog={meta.permissions} role={member.role} value={access} onChange={setAccess} />
+      </AppScreen>
+    );
+  }
 
-  const resetPassword = () => {
-    const problem = passwordProblem(newPassword);
-    setPwError(problem ?? '');
-    if (problem) return;
-    run('reset', () => teamApi.resetPassword(member.id, newPassword), `Password reset. Share the new temporary password: ${newPassword}`).then(() => setNewPassword(''));
-  };
+  const parts = partsFor(meta.permissions);
+  const open = parts.filter((p) => keysOf(p).some((k) => member.permissions.includes(k))).length;
+  const saveButton = canManage ? <Button title="Save" onPress={() => void save()} loading={busy === 'save'} disabled={!changed} style={grow} testID="save-member" /> : undefined;
+  const keyButton = canManage && other ? <Button title="Temporary Password" icon="key" variant="outline" onPress={() => setPassword('reset')} testID="reset-password" /> : null;
+  const main = (
+    <>
+      <Panel title="Details" right={member.isActive ? undefined : <StatusChip label="Login Stopped" tone="danger" testID="member-status" />} testID="member-employee">
+        <FormGrid>
+          <TextField label="Name" value={form.name} onChangeText={set('name')} editable={canManage} testID="emp-name" />
+          {isOwner || !canManage ? <TextField label="Work" value={ROLE_LABEL[member.role]} editable={false} testID="detail-role" />
+            : <SelectField label="Work" value={form.role} onChange={(r) => set('role')(r as Role)} options={meta.roles.map((r) => ({ value: r, label: ROLE_LABEL[r], hint: ROLE_HINT[r] }))} testID="detail-role" />}
+          <TextField label="Mobile" value={form.phone} onChangeText={set('phone')} editable={canManage} keyboardType="phone-pad" inputMode="tel" testID="emp-phone" />
+          <TextField label="Email" value={member.email} editable={false} style={styles.fixed} testID="emp-email" />
+          <DateBox label="Joined" value={form.joiningDate} onChange={set('joiningDate')} editable={canManage} testID="emp-joining" />
+          {canManage ? <SelectField label="Reports To" value={form.reportingManagerId} onChange={set('reportingManagerId')} testID="emp-manager"
+            options={[{ value: '', label: 'Nobody' }, ...team.filter((t) => t.id !== member.id && t.isActive).map((t) => ({ value: t.id, label: t.name }))]} />
+            : <TextField label="Reports To" value={team.find((t) => t.id === form.reportingManagerId)?.name ?? 'Nobody'} editable={false} />}
+          <TextField label="Job Title" value={form.designation} onChangeText={set('designation')} placeholder={ROLE_LABEL[form.role]} editable={canManage} testID="emp-designation" />
+          <DepartmentPicker value={form.departmentId} onChange={set('departmentId')} testID="member-department" />
+          <WideField><TextField label="Address" value={form.address} onChangeText={set('address')} editable={canManage} testID="emp-address" /></WideField>
+        </FormGrid>
+        {form.role !== was.role ? <Text style={styles.muted} testID="role-note">After saving, this person gets the usual rights of a {ROLE_LABEL[form.role]}. You can then change them with Change Access.</Text> : null}
+      </Panel>
+      <Panel title="What This Person Can Do" testID="member-access">
+        <Lines items={[
+          { label: 'Sees', value: seesAll(member) ? 'Every Project' : 'Own Projects Only' },
+          { label: 'Parts open', value: `${isOwner ? parts.length : open} of ${parts.length}` },
+          { label: 'Can approve', value: isOwner ? 'Everything' : member.permissions.includes('approval.act') ? 'What Is Sent To Them' : 'Nothing' },
+        ]} />
+        {isOwner ? <Text style={styles.muted}>The owner always has full access. It cannot be changed.</Text>
+          : canManage ? <Button title="Change Access" variant="outline" onPress={() => { setMessage(''); setAccess(member.permissions); }} style={styles.tall} testID="change-access" /> : null}
+      </Panel>
+    </>
+  );
+  const side = (
+    <Panel title={isOwner ? 'Papers' : 'Projects'}>
+      {isOwner ? null : <ProjectAssignments userId={member.id} canEdit={canManage} />}
+      {isOwner ? null : <Text style={styles.heading} accessibilityRole="header">Papers</Text>}
+      {docs.length ? (
+        <Lines items={docs.map((d) => ({
+          label: d.label || d.name, sub: d.uploadedAt ? formatDate(d.uploadedAt.slice(0, 10)) : undefined, testID: `emp-doc-${d.id}`,
+          value: <Button title="Open" variant="outline" onPress={() => { teamApi.downloadDocument(member.id, d.id).then((b) => saveBlob(b, d.name)).catch(() => setDocMsg('Could not open it')); }} />,
+        }))} />
+      ) : <Text style={styles.muted}>No papers yet.</Text>}
+      {canManage ? (
+        <>
+          <TextField label="Name Of The Paper" value={docLabel} onChangeText={setDocLabel} placeholder="ID Proof, Contract" testID="emp-doc-label" />
+          <Button title="Add Paper" icon="upload" variant="outline" onPress={() => void uploadDoc()} testID="emp-doc-upload" />
+        </>
+      ) : null}
+      {docMsg ? <Text style={styles.muted} testID="emp-doc-msg">{docMsg}</Text> : null}
+      {phone ? keyButton : null}
+      {canManage && other ? (
+        <View style={styles.stop}>
+          {!member.isActive ? <Button title="Let This Person Sign In Again" variant="outline" onPress={() => void setActive(true)} loading={busy === 'active'} style={styles.tall} testID="reactivate" />
+            : stopping ? (
+              <>
+                <Text style={styles.text}>They are signed out at once and cannot sign in. Their records stay.</Text>
+                <View style={styles.row}>
+                  <Button title="Cancel" variant="outline" onPress={() => setStopping(false)} style={styles.grow} />
+                  <Button title="Yes, Stop" onPress={() => void setActive(false)} loading={busy === 'active'} style={styles.danger} testID="confirm-deactivate" />
+                </View>
+              </>
+            ) : <Button title="Stop This Person’s Login" variant="outline" onPress={() => setStopping(true)} style={styles.tall} testID="deactivate" />}
+        </View>
+      ) : null}
+    </Panel>
+  );
 
   return (
-    <AppScreen
-      title={member.name}
-      subtitle={`${member.email}${member.phone ? ` · ${member.phone}` : ''}`}
-      onBack={() => navigation.navigate('Team')}
-      right={
-        <View style={styles.chips}>
-          <StatusChip label={ROLE_LABEL[member.role]} tone={isOwner ? 'info' : 'neutral'} />
-          <StatusChip label={member.isActive ? 'Active' : 'Deactivated'} tone={member.isActive ? 'success' : 'danger'} testID="member-status" />
-        </View>
-      }
-      testID="member-detail-screen"
-    >
-      {message ? (
-        <View style={styles.notice} testID="member-message">
-          <Text style={styles.noticeText}>{message}</Text>
-        </View>
-      ) : null}
+    <AppScreen title={member.name} onBack={back} right={phone ? undefined : <>{keyButton}{saveButton}</>} footer={phone ? saveButton : undefined} testID="member-detail-screen">
+      {message ? <Text style={styles.ok} testID="member-message" accessibilityLiveRegion="polite">{message}</Text> : null}
       {error ? <ErrorBanner message={error} testID="member-error" /> : null}
-
-      <DepartmentPicker value={departmentId} onChange={setDepartmentId} testID="member-department" />
-      {isOwner ? (
-        <>
-          <Text style={styles.muted}>The owner always has full access. Their role and access cannot be changed.</Text>
-          <Button title="Save department" onPress={save} loading={busy === 'save'} disabled={!deptChanged && !empChanged} testID="save-member-department" />
-        </>
-      ) : (
-        <>
-          <ChoiceChips
-            label="Role"
-            testID="detail-role"
-            value={role}
-            onChange={onRoleChange}
-            options={meta.roles.map((r) => ({ value: r, label: ROLE_LABEL[r], hint: ROLE_HINT[r] }))}
-          />
-          <Text style={styles.section}>Access</Text>
-          <Text style={styles.muted}>Changing the role resets these to that role's defaults. You can then switch any of them on or off.</Text>
-          <PermissionEditor catalog={meta.permissions} value={perms} onChange={setPerms} />
-          <Button title="Save changes" onPress={save} loading={busy === 'save'} disabled={!changed} testID="save-member" />
-        </>
-      )}
-
-      <View style={styles.card} testID="member-employee">
-        <Text style={styles.section}>Employee details</Text>
-        <View style={styles.row}>
-          <View style={styles.half}><TextField label="Designation" value={emp.designation} onChangeText={(v) => setEmp({ ...emp, designation: v })} editable={canManage} testID="emp-designation" /></View>
-          <View style={styles.half}><TextField label="Joining date (YYYY-MM-DD)" value={emp.joiningDate} onChangeText={(v) => setEmp({ ...emp, joiningDate: v })} editable={canManage} testID="emp-joining" /></View>
-        </View>
-        <TextField label="Address" value={emp.address} onChangeText={(v) => setEmp({ ...emp, address: v })} editable={canManage} testID="emp-address" />
-        {canManage ? <ChoiceChips label="Reports to" value={emp.reportingManagerId} onChange={(v) => setEmp({ ...emp, reportingManagerId: v })} testID="emp-manager"
-          options={[{ value: '', label: 'Nobody' }, ...team.filter((t) => t.id !== member.id && t.isActive).map((t) => ({ value: t.id, label: t.name }))]} />
-          : <Text style={styles.muted}>Reports to: {team.find((t) => t.id === emp.reportingManagerId)?.name ?? '—'}</Text>}
-        {canManage && empChanged ? <Button title="Save employee details" onPress={save} loading={busy === 'save'} testID="emp-save" /> : null}
-        <Text style={styles.section}>Documents</Text>
-        {docs.length === 0 ? <Text style={styles.muted}>No documents yet.</Text> : null}
-        {docs.map((d) => (
-          <View key={d.id} style={styles.row}>
-            <Text style={styles.muted} testID={`emp-doc-${d.id}`}>{d.label ? `${d.label} · ` : ''}{d.name}{d.uploadedAt ? ` · ${formatDate(d.uploadedAt.slice(0, 10))}` : ''}</Text>
-            <Button title="Download" variant="ghost" onPress={() => teamApi.downloadDocument(member.id, d.id).then((b) => saveBlob(b, d.name)).catch(() => setDocMsg('Could not download'))} />
-          </View>
-        ))}
-        {canManage ? (
-          <View style={styles.row}>
-            <View style={styles.half}><TextField label="Label (ID proof, contract…)" value={docLabel} onChangeText={setDocLabel} testID="emp-doc-label" /></View>
-            <Button title="Upload document" variant="outline" onPress={uploadDoc} testID="emp-doc-upload" />
-          </View>
-        ) : null}
-        {docMsg ? <Text style={styles.muted} testID="emp-doc-msg">{docMsg}</Text> : null}
-      </View>
-
-      {!isOwner ? <ProjectAssignments userId={member.id} canEdit={can(me, PERMS.TEAM_MANAGE)} /> : null}
-
-      {!isOwner && !isSelf ? (
-        <View style={styles.card}>
-          <Text style={styles.section}>Reset password</Text>
-          <Text style={styles.muted}>They will be signed out and asked to set their own password after signing in.</Text>
-          <TextField label="New temporary password" value={newPassword} onChangeText={(v) => { setNewPassword(v); setPwError(''); }} error={pwError} testID="reset-password-input" autoCapitalize="characters" />
-          <View style={styles.row}>
-            <Button title="Generate" variant="ghost" onPress={() => setNewPassword(generateTempPassword())} />
-            <Button title="Reset password" variant="outline" onPress={resetPassword} loading={busy === 'reset'} testID="reset-password" />
-          </View>
-        </View>
-      ) : null}
-
-      {!isOwner && !isSelf ? (
-        <View style={styles.card}>
-          <Text style={styles.section}>{member.isActive ? 'Deactivate' : 'Re-activate'}</Text>
-          <Text style={styles.muted}>
-            {member.isActive
-              ? 'A deactivated member is signed out at once and cannot sign in. Their records stay.'
-              : 'Let this member sign in again.'}
-          </Text>
-          {member.isActive && !confirmDeactivate ? (
-            <Button title="Deactivate member" variant="outline" onPress={() => setConfirmDeactivate(true)} testID="deactivate" />
-          ) : null}
-          {member.isActive && confirmDeactivate ? (
-            <View style={styles.row}>
-              <Button title="Yes, deactivate" onPress={toggleActive} loading={busy === 'active'} testID="confirm-deactivate" style={styles.danger} />
-              <Button title="Cancel" variant="ghost" onPress={() => setConfirmDeactivate(false)} />
-            </View>
-          ) : null}
-          {!member.isActive ? <Button title="Re-activate member" onPress={toggleActive} loading={busy === 'active'} testID="reactivate" /> : null}
-        </View>
-      ) : null}
+      <Split main={main} side={side} />
+      {password === 'new' && tempPassword ? <NewPasswordDialog target={member} password={tempPassword} onClose={() => setPassword('')} /> : null}
+      {password === 'reset' ? <ResetPasswordDialog target={member} onClose={() => setPassword('')} /> : null}
     </AppScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  chips: { flexDirection: 'row', gap: spacing.sm },
-  section: { fontSize: 18, fontWeight: '700', color: colors.text, marginTop: spacing.sm },
-  muted: { fontSize: 14, color: colors.textMuted },
-  card: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm, marginTop: spacing.md },
-  row: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap', alignItems: 'flex-end' },
-  half: { flex: 1, minWidth: 160 },
-  notice: { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0', borderWidth: 1, borderRadius: radius.md, padding: spacing.md },
-  noticeText: { color: '#065F46', fontSize: 14, fontWeight: '600' },
-  danger: { backgroundColor: colors.danger },
+  grow: { flex: 1 },
+  tall: { minHeight: 46 },
+  heading: { fontSize: 17, fontWeight: '600', color: colors.text, marginTop: 10 },
+  text: { fontSize: 15, lineHeight: 21, color: colors.text },
+  muted: { fontSize: 14, lineHeight: 19, color: colors.textMuted },
+  ok: { fontSize: 15, color: colors.success, fontWeight: '600' },
+  fixed: { backgroundColor: colors.surfaceAlt },
+  row: { flexDirection: 'row', gap: 10 },
+  stop: { gap: 10, marginTop: 24 },
+  danger: { flex: 1, backgroundColor: colors.danger },
 });

@@ -54,7 +54,7 @@ export function AddExtraMaterial({ rows, onAdd, onCancel }: { rows: BalanceRow[]
           <Field label="2. Which material?" hint="Type the material name, e.g. clamp" value={matQ} onChangeText={setMatQ} testID="simple-extra-mat-search" />
           {found.slice(0, 8).map((m) => <ChoiceCard key={m.id} title={m.name} detail={`Unit: ${m.unit}`} onPress={() => pick(m)} testID={`simple-extra-mat-${m.code}`} />)}
           {matQ.trim().length > 1 && !found.length ? <Text style={styles.muted}>Not found. Close this and use “Add a new material”.</Text> : null}
-          <BigButton title="Choose another work" variant="quiet" onPress={() => setWork(null)} />
+          <BigButton title="Choose Another Work" variant="quiet" onPress={() => setWork(null)} />
         </>
       )}
       <BigButton title="Cancel" variant="quiet" onPress={onCancel} testID="simple-extra-cancel" />
@@ -111,7 +111,7 @@ export function AddNewMaterial({ initialName, onAdd, onCancel }: { initialName: 
       <Field label="Size or specification (optional)" hint="Example: 0.81 mm wall, ISI marked" value={specification} onChangeText={setSpecification} maxLength={500} testID="simple-new-spec" />
       <Field label="Why do you need it? (optional)" value={reason} onChangeText={setReason} maxLength={300} testID="simple-new-reason" />
       {problem ? <Notice tone="problem" testID="simple-new-problem">{problem}</Notice> : null}
-      <BigButton title="Add this material" icon="check" onPress={save} loading={saving} testID="simple-new-save" />
+      <BigButton title="Add This Material" icon="check" onPress={save} loading={saving} testID="simple-new-save" />
       <BigButton title="Cancel" variant="quiet" onPress={onCancel} testID="simple-new-cancel" />
     </View>
   );

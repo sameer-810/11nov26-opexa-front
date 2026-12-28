@@ -19,9 +19,9 @@ test('site workflow: the next step carries its actions; finished steps stay comp
   const nav = { navigate: jest.fn() } as unknown as Nav;
   const wf = flow('engineer', ['site', 'boq', 'boqApproval']);
   await render(<SiteWorkflow workflow={wf} navigation={nav} user={person('project_manager', ['project.manage', 'requisition.create'])} onAssignEngineer={onAssign} />);
-  expect(screen.getByTestId('site-workflow-next')).toHaveTextContent(/Next: engineer/);
-  expect(screen.getByTestId('wf-engineer-status')).toHaveTextContent('Not started');
-  expect(screen.getByTestId('wf-issue-status')).toHaveTextContent('Not needed');
+  expect(screen.getByTestId('site-workflow-next')).toHaveTextContent(/Next: Site Engineer/);
+  expect(screen.getByTestId('wf-engineer-status')).toHaveTextContent('Not Started');
+  expect(screen.getByTestId('wf-issue-status')).toHaveTextContent('Not Needed');
   await fireEvent.press(screen.getByTestId('wf-next-assign-engineer'));
   expect(onAssign).toHaveBeenCalled();
   expect(screen.queryByTestId('wf-site-edit-site')).toBeNull(); // done: no buttons

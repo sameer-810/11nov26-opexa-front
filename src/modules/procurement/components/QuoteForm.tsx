@@ -1,13 +1,15 @@
 import { useState } from 'react';
-import { Text, View } from 'react-native';
-import { parseNumber } from '../../../shared/format';
+import { View } from 'react-native';
+import { formatNumber, parseNumber } from '../../../shared/format';
 import { Button } from '../../../shared/ui/Button';
-import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
+import { FormGrid, List } from '../../../shared/ui/page';
+import { SelectField } from '../../../shared/ui/SelectField';
 import { TextField } from '../../../shared/ui/TextField';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { procurementApi } from '../api/procurementApi';
 import type { Rfq } from '../types';
-import { Section, errorText, styles } from '../ui';
+import { errorText, styles } from '../ui';
+import { DateBox, isDate } from './DateBox';
 
 type LineInput = { qty: string; rate: string; tax: string; disc: string };
 
@@ -30,39 +32,34 @@ export function QuoteForm({ rfq, onSaved, onCancel }: { rfq: Rfq; onSaved: () =>
       const x = lines[l.requisitionLineId];
       return { requisitionLineId: l.requisitionLineId, qty: parseNumber(x.qty) ?? 0, rate: parseNumber(x.rate) ?? 0, taxPercent: parseNumber(x.tax) ?? 0, discount: parseNumber(x.disc) ?? 0 };
     });
-    if (!number.trim()) return setProblem('Enter the quotation number');
+    if (!number.trim()) return setProblem('Enter the quote number');
     if (!priced.length) return setProblem('Enter a rate for at least one item');
     setBusy(true);
     try {
-      await procurementApi.addQuote(rfq.id, { vendorId, number: number.trim(), lines: priced, freight: parseNumber(freight) ?? 0, deliveryDays: parseNumber(deliveryDays) ?? undefined, paymentTerms, validUntil: /^\d{4}-\d{2}-\d{2}$/.test(validUntil) ? validUntil : undefined });
+      await procurementApi.addQuote(rfq.id, { vendorId, number: number.trim(), lines: priced, freight: parseNumber(freight) ?? 0, deliveryDays: parseNumber(deliveryDays) ?? undefined, paymentTerms, validUntil: isDate(validUntil) ? validUntil : undefined });
       onSaved();
     } catch (e) { setProblem(errorText(e)); setBusy(false); }
   };
 
   return (
-    <Section title="Record a quotation" testID="quote-form">
+    <View style={styles.list} testID="quote-form">
       {problem ? <ErrorBanner message={problem} /> : null}
-      <ChoiceChips label="Supplier" options={rfq.suppliers.map((s) => ({ value: s.vendorId, label: s.vendorName ?? '' }))} value={vendorId} onChange={setVendorId} testID="qf-vendor" />
-      <View style={styles.row}>
-        <View style={styles.cell}><TextField label="Quotation number" value={number} onChangeText={setNumber} testID="qf-number" /></View>
-        <View style={styles.cell}><TextField label="Valid until (YYYY-MM-DD)" value={validUntil} onChangeText={setValidUntil} /></View>
-        <View style={styles.cell}><TextField label="Delivery (days)" value={deliveryDays} onChangeText={setDeliveryDays} keyboardType="number-pad" /></View>
-        <View style={styles.cell}><TextField label="Freight (₹)" value={freight} onChangeText={setFreight} keyboardType="decimal-pad" /></View>
-      </View>
-      <TextField label="Payment terms" value={paymentTerms} onChangeText={setPaymentTerms} />
-      {rfq.lines.map((l) => (
-        <View key={l.requisitionLineId} style={styles.row}>
-          <Text style={[styles.title, styles.cell]}>S.No {l.serialNo} {l.description} ({l.qty} {l.unit})</Text>
-          <TextField label="Qty" value={lines[l.requisitionLineId].qty} onChangeText={setLine(l.requisitionLineId, 'qty')} keyboardType="decimal-pad" />
-          <TextField label="Rate ₹" value={lines[l.requisitionLineId].rate} onChangeText={setLine(l.requisitionLineId, 'rate')} keyboardType="decimal-pad" testID={`qf-rate-${l.serialNo}`} />
-          <TextField label="Discount ₹" value={lines[l.requisitionLineId].disc} onChangeText={setLine(l.requisitionLineId, 'disc')} keyboardType="decimal-pad" />
-          <TextField label="GST %" value={lines[l.requisitionLineId].tax} onChangeText={setLine(l.requisitionLineId, 'tax')} keyboardType="decimal-pad" />
-        </View>
-      ))}
-      <View style={styles.row}>
-        <Button title="Save quotation" onPress={save} loading={busy} testID="qf-save" />
-        <Button title="Cancel" variant="ghost" onPress={onCancel} />
-      </View>
-    </Section>
+      <FormGrid>
+        <SelectField label="Supplier" options={rfq.suppliers.map((s) => ({ value: s.vendorId, label: s.vendorName ?? '' }))} value={vendorId} onChange={setVendorId} testID="qf-vendor" />
+        <TextField label="Quote Number" value={number} onChangeText={setNumber} testID="qf-number" />
+        <DateBox label="Price Is Good Till" value={validUntil} onChange={setValidUntil} testID="qf-valid" />
+        <TextField label="Delivery (Days)" value={deliveryDays} onChangeText={setDeliveryDays} keyboardType="number-pad" />
+        <TextField label="Transport ₹" value={freight} onChangeText={setFreight} keyboardType="decimal-pad" />
+        <TextField label="Payment" value={paymentTerms} onChangeText={setPaymentTerms} placeholder="30 days" />
+      </FormGrid>
+      <List items={rfq.lines.map((l) => {
+        const box = (k: keyof LineInput, name: string, testID?: string) => <TextField label={name} value={lines[l.requisitionLineId][k]} onChangeText={setLine(l.requisitionLineId, k)} keyboardType="decimal-pad" testID={testID} />;
+        return {
+          key: l.requisitionLineId, title: l.description, sub: `${formatNumber(l.qty)} ${l.unit}`,
+          extra: <FormGrid columns={4}>{box('qty', 'Quantity')}{box('rate', 'Rate ₹', `qf-rate-${l.serialNo}`)}{box('disc', 'Discount ₹')}{box('tax', 'GST %')}</FormGrid>,
+        };
+      })} />
+      <View style={styles.end}><Button title="Cancel" variant="outline" onPress={onCancel} /><Button title="Save Quote" onPress={save} loading={busy} testID="qf-save" /></View>
+    </View>
   );
 }

@@ -4,7 +4,7 @@ import { ReminderForm } from '../src/modules/reminder/ReminderForm';
 import { reminderApi, type Reminder } from '../src/modules/reminder/reminderApi';
 import { placePopup } from '../src/modules/reminder/placePopup';
 import { formatTime12, parseTimeInput } from '../src/modules/reminder/timeInput';
-import { todayLocal } from '../src/shared/format';
+import { formatDate, todayLocal } from '../src/shared/format';
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -69,7 +69,7 @@ describe('where a floating popup goes', () => {
 });
 
 describe('Set reminder form: date and time pickers', () => {
-  test('calendar opens, will not offer past days, fills the date as YYYY-MM-DD, and closes', async () => {
+  test('calendar opens, will not offer past days, fills the date, and closes', async () => {
     await renderForm();
     expect(screen.queryByTestId(`${F}-calendar`)).toBeNull();
     await fireEvent.press(screen.getByTestId(`${F}-date-picker`));
@@ -82,14 +82,14 @@ describe('Set reminder form: date and time pickers', () => {
 
     await fireEvent.press(screen.getByTestId(`${F}-calendar-next`));
     await fireEvent.press(screen.getByTestId(`${F}-calendar-day-${nextMonth15Id}`));
-    expect(input('date').props.value).toBe(nextMonth15Id);
+    expect(input('date').props.value).toBe(formatDate(nextMonth15Id));
     expect(screen.queryByTestId(`${F}-calendar`)).toBeNull();
   });
 
   test('a date typed by hand still works, and the icon toggles the calendar', async () => {
     await renderForm();
     await fireEvent.changeText(input('date'), '2099-03-04');
-    expect(input('date').props.value).toBe('2099-03-04');
+    expect(input('date').props.value).toBe(formatDate('2099-03-04'));
     await fireEvent.press(screen.getByTestId(`${F}-date-picker`));
     expect(screen.getByTestId(`${F}-calendar-month`)).toHaveTextContent('March 2099'); // opens on the typed date's month
     expect(screen.getByTestId(`${F}-calendar-day-2099-03-04`)).toHaveProp('accessibilityState', expect.objectContaining({ selected: true }));
@@ -192,7 +192,7 @@ describe('Set reminder form: date and time pickers', () => {
     await fireEvent.changeText(input('time'), '09:00 AM');
     await fireEvent.changeText(input('date'), '2099-02-31');
     await fireEvent.press(screen.getByTestId(`${F}-save`));
-    expect(screen.getByTestId(`${F}-problem`)).toHaveTextContent(/YYYY-MM-DD/);
+    expect(screen.getByTestId(`${F}-problem`)).toHaveTextContent(/Choose the date and the time/);
     await fireEvent.changeText(input('date'), '2020-01-01');
     await fireEvent.press(screen.getByTestId(`${F}-save`));
     expect(screen.getByTestId(`${F}-problem`)).toHaveTextContent(/in the future/);
@@ -204,7 +204,7 @@ describe('Set reminder form: date and time pickers', () => {
     const editing = { id: 'r9', title: 'Call supplier', note: '', dueAt: due } as Reminder;
     const update = jest.spyOn(reminderApi, 'update').mockResolvedValue(savedReminder);
     await render(<ReminderForm module="general" editing={editing} onSaved={jest.fn()} onCancel={jest.fn()} testID={F} />);
-    expect(input('date').props.value).toBe('2099-06-07');
+    expect(input('date').props.value).toBe(formatDate('2099-06-07'));
     expect(input('time').props.value).toBe('04:30 PM');
     await fireEvent.press(screen.getByTestId(`${F}-save`));
     await waitFor(() => expect(update).toHaveBeenCalledWith('r9', { title: 'Call supplier', note: '', dueAt: due }));

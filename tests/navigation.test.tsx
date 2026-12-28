@@ -8,7 +8,7 @@ describe('Phase 0 - public flow (web)', () => {
   test('first page is the landing page', async () => {
     await renderApp();
     expect(await screen.findByTestId('landing-screen')).toBeTruthy();
-    expect(screen.getByText('Run every HVAC site from one app')).toBeTruthy();
+    expect(screen.getByText('Know where every material is')).toBeTruthy();
   });
 
   test('landing -> Sign in', async () => {

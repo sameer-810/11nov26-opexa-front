@@ -29,7 +29,6 @@ export const projectApi = {
   deleteItem: (id: string, itemId: string) => api<{ deleted: boolean }>(`/projects/${id}/boq/${itemId}`, { method: 'DELETE' }),
   importBoq: (id: string, form: FormData, dryRun: boolean, upsert = false) =>
     api<ImportResult>(`/projects/${id}/boq/import?${[dryRun ? 'dryRun=true' : '', upsert ? 'mode=upsert' : ''].filter(Boolean).join('&')}`, { method: 'POST', body: form }),
-  template: (format: BoqFormat = 'sitc') => apiBlob(`/projects/boq-template${format === 'sitc' ? '' : `?format=${format}`}`),
   boqView: (id: string) => api<BoqView>(`/projects/${id}/boq-view`),
   exportBoq: (id: string, format: 'xlsx' | 'csv' = 'xlsx') => apiBlob(`/projects/${id}/boq-export${format === 'csv' ? '?format=csv' : ''}`),
   boqPrintLink: (id: string) => api<{ url: string }>(`/projects/${id}/boq-print-link`),

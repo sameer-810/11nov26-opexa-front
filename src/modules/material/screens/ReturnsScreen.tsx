@@ -1,80 +1,110 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, StyleSheet } from 'react-native';
+import { ActivityIndicator, Pressable, Text } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
-import { ApiError } from '../../../shared/api/apiClient';
-import { useAuth } from '../../../shared/store/useAuthStore';
 import { formatDate, formatNumber } from '../../../shared/format';
-import { CreateNew } from '../../project/components/CreateNew';
-import { AppScreen } from '../../../shared/ui/AppScreen';
+import { can, PERMS } from '../../../shared/permissions';
+import { useAuth } from '../../../shared/store/useAuthStore';
 import { Button } from '../../../shared/ui/Button';
-import { StatusChip } from '../../../shared/ui/StatusChip';
-import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { ErrorState } from '../../../shared/ui/ErrorState';
-import { EmptyState } from '../../../shared/ui/EmptyState';
-import { DataTable, type Column } from '../../../shared/ui/DataTable';
+import { Board, BoardCard, Panel, Two, useWide } from '../../../shared/ui/page';
+import { StatusChip } from '../../../shared/ui/StatusChip';
+import { ActionPage, b, StepStrip, type Act } from '../../inventory/blocks';
+import { PickProject } from '../../inventory/components/PickProject';
+import { useData } from '../../inventory/ui';
 import { projectApi } from '../../project/api/projectApi';
 import { canRecordAtSite } from '../../receiving/canRecord';
-import { can, PERMS } from '../../../shared/permissions';
 import { materialApi } from '../api/materialApi';
-import { RETURN_STATUS_LABEL, RETURN_TONE, RETURN_TYPE_LABEL, type MaterialReturn } from '../types';
+import { returnSteps } from '../returnSteps';
+import type { MaterialReturn } from '../types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Returns' | 'ProjectReturns'>;
-
-const COLS: Column<MaterialReturn>[] = [
-  { key: 'number', label: 'Return', width: 110, render: (r) => r.number, sort: (r) => r.number },
-  { key: 'type', label: 'Type', width: 130, render: (r) => RETURN_TYPE_LABEL[r.type], sort: (r) => r.type },
-  { key: 'date', label: 'Date', width: 100, render: (r) => formatDate(r.createdAt), sort: (r) => r.createdAt },
-  { key: 'from', label: 'From', width: 200, render: (r) => r.projectName, sort: (r) => r.projectName },
-  { key: 'to', label: 'To', width: 180, render: (r) => r.toProject?.name ?? r.vendor?.name ?? 'Store' },
-  { key: 'by', label: 'By', width: 130, render: (r) => r.createdBy?.name ?? '—' },
-  { key: 'lines', label: 'Items', width: 320, render: (r) => r.lines.map((l) => `${l.serialNo}. ${l.description}: ${formatNumber(l.qty)} ${l.unit}`).join(' · ') },
-  { key: 'status', label: 'Status', width: 170, render: (r) => <StatusChip label={RETURN_STATUS_LABEL[r.status]} tone={RETURN_TONE[r.status]} />, sort: (r) => r.status },
+type Place = 'asked' | 'coming' | 'supplier' | 'done';
+const COLUMNS: { key: Place; title: string; note: string }[] = [
+  { key: 'asked', title: 'Return Asked', note: 'The site wants to give back. No challan yet' },
+  { key: 'coming', title: 'Coming To Main Store', note: 'Left the project store with a return challan' },
+  { key: 'supplier', title: 'Going Back To Supplier', note: 'Wrong or broken items the supplier must take back' },
+  { key: 'done', title: 'Return Finished', note: 'Counted, matched and added to the stock' },
 ];
+const FEW = 5;
 
-// Used two ways: all returns (managers/buyers confirm them here) or one project's returns.
+const placeOf = (r: MaterialReturn): Place => {
+  if (['accepted', 'received', 'rejected'].includes(r.status)) return 'done';
+  if (r.type === 'vendor') return 'supplier';
+  return ['requested', 'routed'].includes(r.status) ? 'asked' : 'coming';
+};
+const goingTo = (r: MaterialReturn) => (r.type === 'vendor' ? `To ${r.vendor?.name ?? 'the supplier'}` : r.type === 'transfer' ? `To ${r.toProject?.name ?? 'another project'}` : '');
+
+// Material going back: all projects together, or one project's own returns.
 export function ReturnsScreen({ navigation, route }: Props) {
   const projectId = route.name === 'ProjectReturns' ? (route.params as { id: string }).id : undefined;
   const { user } = useAuth();
-  const [rows, setRows] = useState<MaterialReturn[] | null>(null);
-  const [filter, setFilter] = useState(projectId ? 'all' : 'open');
-  const [mayAdd, setMayAdd] = useState(false);
-  const [error, setError] = useState('');
-  const load = useCallback(async () => {
-    setError('');
-    try {
-      setRows(await materialApi.returns(projectId));
-      if (projectId) {
-        const p = await projectApi.get(projectId);
-        setMayAdd(p.status !== 'closed' && (canRecordAtSite(user, p.memberIds) || can(user, PERMS.PURCHASE_MANAGE)));
-      }
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Could not load');
-    }
+  const wide = useWide(768);
+  const [picking, setPicking] = useState(false);
+  const [all, setAll] = useState(false);
+  const fetcher = useCallback(async () => {
+    const [returns, project] = await Promise.all([materialApi.returns(projectId), projectId ? projectApi.get(projectId) : null]);
+    return { returns, mayAdd: project ? project.status !== 'closed' && (canRecordAtSite(user, project.memberIds) || can(user, PERMS.PURCHASE_MANAGE)) : [PERMS.RECEIVING_RECORD, PERMS.PURCHASE_MANAGE, PERMS.PROJECT_MANAGE].some((x) => can(user, x)) };
   }, [projectId, user]);
-  useFocusEffect(useCallback(() => void load(), [load]));
+  const { data, error, reload } = useData(fetcher);
+  useFocusEffect(useCallback(() => void reload(), [reload]));
 
-  // Still to finish: one-step returns waiting, and routed store returns before (or short at) receipt (Phase 8).
-  const OPEN = ['pending', 'requested', 'routed', 'dispatched', 'discrepancy'];
-  const DONE = ['accepted', 'received'];
-  const pending = rows?.filter((r) => OPEN.includes(r.status)).length ?? 0;
-  const shown = (rows ?? []).filter((r) => filter === 'all' || (filter === 'open' ? OPEN.includes(r.status) : filter === 'accepted' ? DONE.includes(r.status) : r.status === filter));
+  const open = (r: MaterialReturn) => navigation.navigate('ReturnDetail', { id: r.id });
+  // The one thing this person can do next with a return.
+  const next = (r: MaterialReturn): { action: string; primary?: boolean } => {
+    const store = can(user, PERMS.STORE_MANAGE);
+    const sender = store || can(user, PERMS.RECEIVING_RECORD) || can(user, PERMS.PROJECT_MANAGE);
+    if (r.status === 'requested' && can(user, PERMS.PURCHASE_MANAGE)) return { action: 'Choose Main Store', primary: true };
+    if (r.status === 'routed' && sender) return { action: 'Make Challan', primary: true };
+    if (r.type === 'store' && ['dispatched', 'pending'].includes(r.status) && (store || user?.role === 'owner')) return { action: 'Count It', primary: true };
+    return { action: 'Open' };
+  };
+  const card = (r: MaterialReturn) => {
+    const place = placeOf(r);
+    const sent = r.dispatchedAt ?? (r.flow === 'routed' ? null : r.createdAt);
+    const matched = ['accepted', 'received'].includes(r.status) && !r.lines.some((l) => (l.qtyReceived ?? l.qty) < (l.qtyDispatched ?? l.qty));
+    const detail = r.lines.slice(0, 3).map((l) => `${l.description}, ${formatNumber(l.qtyDispatched ?? l.qty)} ${l.unit}`);
+    if (r.lines.length > 3) detail.push(`${r.lines.length - 3} more`);
+    const title = `${sent ? 'Challan' : 'Return'} ${r.number}`;
+    if (place === 'done') {
+      return (
+        <Pressable key={r.id} onPress={() => open(r)} accessibilityRole="link" accessibilityLabel={title} testID={`return-${r.number}-open`}>
+          <Panel testID={`return-${r.number}`}>
+            <Two title={title} sub={formatDate(r.receivedAt ?? r.decidedAt ?? r.createdAt)} />
+            {projectId ? null : <Text style={b.text}>{r.projectName}</Text>}
+            {detail.map((d) => <Text key={d} style={b.text}>{d}</Text>)}
+            <StatusChip label={r.status === 'rejected' ? 'Rejected' : matched ? 'Quantity Matched' : 'Came Short'} tone={r.status === 'rejected' ? 'neutral' : matched ? 'success' : 'warning'} />
+          </Panel>
+        </Pressable>
+      );
+    }
+    return (
+      <BoardCard key={r.id} title={title} line={projectId ? goingTo(r) || undefined : r.projectName ?? undefined} testID={`return-${r.number}`} onPress={() => open(r)} detail={detail} {...next(r)} onAction={() => open(r)} bad={r.status === 'discrepancy' ? 'Quantity does not match' : undefined}
+        sub={place === 'asked' ? `${r.createdBy?.name ?? 'Site'}, ${formatDate(r.createdAt)}` : [projectId ? '' : goingTo(r), `Left ${formatDate(sent ?? r.createdAt)}`].filter(Boolean).join(', ')} />
+    );
+  };
+  const actions: Act[] = data?.mayAdd ? [{ title: 'Return Material', icon: 'undo', onPress: () => (projectId ? navigation.navigate('NewReturn', { id: projectId }) : setPicking(true)), testID: projectId ? 'return-new' : 'create-return' }] : [];
+
   return (
-    <AppScreen
-      title={projectId ? 'Returns & transfers' : 'Returns to confirm'}
-      onBack={() => (projectId ? navigation.navigate('ProjectDetail', { id: projectId }) : navigation.navigate('Dashboard'))}
-      testID="returns-screen"
-    >
-      {mayAdd && projectId ? <Button title="+ Create return" onPress={() => navigation.navigate('NewReturn', { id: projectId })} testID="return-new" style={styles.self} /> : null}
-      {!projectId && [PERMS.RECEIVING_RECORD, PERMS.PURCHASE_MANAGE, PERMS.PROJECT_MANAGE].some((x) => can(user, x)) ? <CreateNew title="+ Create return" testID="create-return" onGo={({ project }) => navigation.navigate('NewReturn', { id: project.id })} /> : null}
-      <ChoiceChips label="Show" value={filter} onChange={setFilter} testID="returns-filter" options={[{ value: 'open', label: `Waiting (${pending})` }, { value: 'accepted', label: 'Confirmed' }, { value: 'rejected', label: 'Rejected' }, { value: 'all', label: 'All' }]} />
-      {error ? <ErrorState message={error} onRetry={load} /> : null}
-      {!rows && !error ? <ActivityIndicator /> : null}
-      {rows && shown.length === 0 ? <EmptyState title={filter === 'open' ? 'Nothing waiting' : 'No returns'} /> : null}
-      {shown.length ? <DataTable exportName="Material returns" columns={COLS} rows={shown} keyOf={(r) => r.id} testID="returns" serial rowTestID={(r) => `return-${r.number}`} onRowPress={(r) => navigation.navigate('ReturnDetail', { id: r.id })} /> : null}
-    </AppScreen>
+    <ActionPage title="Returns" actions={actions} onBack={() => (projectId ? navigation.navigate('ProjectDetail', { id: projectId }) : navigation.navigate('Dashboard'))} testID="returns-screen">
+      {wide ? <StepStrip steps={returnSteps()} /> : null}
+      {error ? <ErrorState message={error} onRetry={reload} /> : null}
+      {!data && !error ? <ActivityIndicator /> : null}
+      {data ? (
+        <Board testID="returns-board" columns={COLUMNS.map((c) => {
+          const rows = data.returns.filter((r) => placeOf(r) === c.key);
+          const few = c.key === 'done' && !all && rows.length > FEW;
+          return { ...c, count: rows.length, children: (
+            <>
+              {(few ? rows.slice(0, FEW) : rows).map(card)}
+              {few ? <Button title={`See All ${rows.length}`} variant="ghost" onPress={() => setAll(true)} testID="returns-all" /> : null}
+              {!rows.length ? <Text style={b.small}>Nothing here now.</Text> : null}
+            </>
+          ) };
+        })} />
+      ) : null}
+      {picking ? <PickProject title="Return Material" testID="create-return" onClose={() => setPicking(false)} onPick={(id) => { setPicking(false); navigation.navigate('NewReturn', { id }); }} /> : null}
+    </ActionPage>
   );
 }
-
-const styles = StyleSheet.create({ self: { alignSelf: 'flex-start' } });

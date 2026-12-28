@@ -25,14 +25,16 @@ describe('Phase 2 - Team management (owner)', () => {
     await fireEvent.changeText(screen.getByTestId('member-name'), 'Ravi Kumar');
     await fireEvent.changeText(screen.getByTestId('member-email'), 'ravi@airtech.in');
     await fireEvent.changeText(screen.getByTestId('member-phone'), '9000000001');
+    await fireEvent.press(screen.getByTestId('member-role'));
     await fireEvent.press(screen.getByTestId('member-role-engineer'));
     await fireEvent.changeText(screen.getByTestId('member-password'), 'Temp12345');
     await fireEvent.press(screen.getByTestId('member-submit'));
 
     expect(await screen.findByTestId('member-detail-screen')).toBeTruthy();
-    expect(await screen.findByTestId('member-message')).toHaveTextContent(/Temp12345/);
+    expect(await screen.findByTestId('reset-issued')).toHaveTextContent('Temp12345');
     expect(api.byEmail('ravi@airtech.in')?.role).toBe('engineer');
 
+    await fireEvent.press(screen.getByTestId('new-password-done'));
     await fireEvent.press(screen.getByTestId('back'));
     expect(await screen.findByTestId('member-ravi@airtech.in')).toBeTruthy();
   });
@@ -44,14 +46,15 @@ describe('Phase 2 - Team management (owner)', () => {
     await signInAs('owner@airtech.in', 'Owner12345');
     await openModule('team');
     await fireEvent.press(await screen.findByTestId('member-ravi@airtech.in'));
+    await fireEvent.press(await screen.findByTestId('change-access'));
     await screen.findByTestId('permission-editor');
-    await fireEvent(screen.getByTestId('perm-reports.view'), 'valueChange', true);
-    await fireEvent.press(screen.getByTestId('save-member'));
-    expect(await screen.findByTestId('member-message')).toHaveTextContent('Changes saved');
+    await fireEvent.press(screen.getByTestId('perm-reports.view'));
+    await fireEvent.press(screen.getByTestId('save-access'));
+    expect(await screen.findByTestId('member-message')).toHaveTextContent('Access saved');
     expect(eng.permissions).toContain('reports.view');
   });
 
-  test('deactivate asks for confirmation, then marks the member deactivated', async () => {
+  test('stopping a login asks for confirmation, then marks the person', async () => {
     const api = installMockApi();
     api.addUser({ email: 'owner@airtech.in', password: 'Owner12345' });
     const eng = api.addUser({ email: 'ravi@airtech.in', password: 'Temp12345', role: 'engineer', name: 'Ravi' });
@@ -61,7 +64,7 @@ describe('Phase 2 - Team management (owner)', () => {
     await fireEvent.press(await screen.findByTestId('deactivate'));
     expect(eng.isActive).toBe(true);
     await fireEvent.press(screen.getByTestId('confirm-deactivate'));
-    await waitFor(() => expect(screen.getByTestId('member-status')).toHaveTextContent('Deactivated'));
+    await waitFor(() => expect(screen.getByTestId('member-status')).toHaveTextContent('Login Stopped'));
     expect(eng.isActive).toBe(false);
   });
 });
@@ -73,7 +76,7 @@ describe('Phase 2 - Access by role', () => {
     api.addUser({ email: 'ravi@airtech.in', password: 'Ravi12345', role: 'engineer', name: 'Ravi Kumar' });
     await signInAs('ravi@airtech.in', 'Ravi12345');
     expect(await screen.findByTestId('dashboard-screen')).toBeTruthy();
-    expect(screen.getByTestId('dashboard-user')).toHaveTextContent(/Project Engineer/);
+    expect(screen.queryByTestId('new-project')).toBeNull();
     await openMenu();
     expect(screen.getByTestId('menu-expenses')).toBeTruthy();
     expect(screen.queryByTestId('menu-team')).toBeNull();

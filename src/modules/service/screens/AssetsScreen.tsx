@@ -1,131 +1,117 @@
-import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, Text } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
-import { ApiError } from '../../../shared/api/apiClient';
 import { formatDate, parseNumber, todayLocal } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
-import { Button } from '../../../shared/ui/Button';
-import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
-import { TextField } from '../../../shared/ui/TextField';
-import { StatusChip } from '../../../shared/ui/StatusChip';
-import { EmptyState } from '../../../shared/ui/EmptyState';
 import { ErrorBanner } from '../../../shared/ui/Banner';
-import { colors, radius, spacing } from '../../../shared/designSystem';
+import { DataTable, type Column } from '../../../shared/ui/DataTable';
+import { Button } from '../../../shared/ui/Button';
+import { ErrorState } from '../../../shared/ui/ErrorState';
+import { FormGrid, SearchBox, Split, Two, useWide } from '../../../shared/ui/page';
+import { SelectField } from '../../../shared/ui/SelectField';
+import { StatusChip } from '../../../shared/ui/StatusChip';
+import { TextField } from '../../../shared/ui/TextField';
+import { ActionPage, b, DateBox, noCode, SideForm } from '../../inventory/blocks';
+import { useAction, useData } from '../../inventory/ui';
 import { projectApi } from '../../project/api/projectApi';
-import type { Project } from '../../project/types';
-import { fullPublicUrl, serviceApi, shareLink, splitSerials, type Asset } from '../api/serviceApi';
+import { fullPublicUrl, monthYear, serviceApi, shareLink, splitSerials, type Asset } from '../api/serviceApi';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ServiceAssets'>;
+const MANY = 8;
+const SOON = 60; // days before the end of a warranty in which its chip turns orange
+const EMPTY = { name: '', brand: '', model: '', serials: '', location: '', warrantyMonths: '12', pmEveryMonths: '3' };
 
-export function AssetsScreen({ navigation }: Props) {
-  const [projects, setProjects] = useState<Project[] | null>(null);
-  const [projectId, setProjectId] = useState('');
-  const [rows, setRows] = useState<Asset[] | null>(null);
-  const [adding, setAdding] = useState(false);
-  const [f, setF] = useState({ name: '', brand: '', model: '', serials: '', location: '', installedOn: todayLocal(), warrantyMonths: '12', pmEveryMonths: '3' });
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState('');
-  const [linkInfo, setLinkInfo] = useState('');
-
-  useEffect(() => {
-    projectApi.list().then((p) => { setProjects(p); if (p[0]) setProjectId(p[0].id); }).catch(() => setProjects([]));
-  }, []);
-  const load = useCallback(async () => {
-    if (!projectId) return;
-    setRows(null);
-    try { setRows(await serviceApi.assets(projectId)); } catch (e) { setError(e instanceof ApiError ? e.message : 'Could not load'); }
-  }, [projectId]);
-  useEffect(() => { setLinkInfo(''); void load(); }, [load]);
-
-  const project = projects?.find((p) => p.id === projectId);
-  const set = (k: keyof typeof f) => (v: string) => setF((o) => ({ ...o, [k]: v }));
-
-  const save = async () => {
-    setError('');
-    const warrantyMonths = parseNumber(f.warrantyMonths);
-    const pmEveryMonths = parseNumber(f.pmEveryMonths || '0');
-    if (warrantyMonths === null || pmEveryMonths === null) return setError('Warranty and service gap must be numbers of months');
-    const serials = splitSerials(f.serials);
-    setBusy('save');
-    try {
-      await serviceApi.addAssets({ projectId, name: f.name.trim(), brand: f.brand.trim() || undefined, model: f.model.trim() || undefined, serials: serials.length ? serials : [''], location: f.location.trim() || undefined, installedOn: f.installedOn.trim(), warrantyMonths, pmEveryMonths });
-      setF((o) => ({ ...o, name: '', brand: '', model: '', serials: '', location: '' }));
-      setAdding(false);
-      await load();
-    } catch (e) {
-      setError(e instanceof ApiError ? [e.message, ...e.details.map((d) => d.message)].join(' - ') : 'Could not save');
-    }
-    setBusy('');
-  };
-
-  const share = async () => {
-    setError('');
-    setBusy('link');
-    try {
-      const url = fullPublicUrl((await serviceApi.publicLink(projectId)).path);
-      const how = await shareLink(url, project?.name ?? '');
-      setLinkInfo(how === 'copied' ? `Link copied. Send it to the client: ${url}` : how === 'shown' ? `Send this link to the client: ${url}` : `Client link: ${url}`);
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Could not make the link');
-    }
-    setBusy('');
-  };
-
-  const today = todayLocal();
-  return (
-    <AppScreen title="Equipment & warranty" onBack={() => navigation.navigate('Service')} testID="assets-screen">
-      {!projects ? <ActivityIndicator /> : <ChoiceChips label="Project / site" options={projects.map((p) => ({ value: p.id, label: `${p.code} ${p.name}` }))} value={projectId} onChange={setProjectId} testID="as-project" />}
-      {projectId ? (
-        <View style={styles.row}>
-          <Button title="Add equipment" onPress={() => setAdding((a) => !a)} variant={adding ? 'outline' : 'primary'} testID="as-add" />
-          <Button title="Send complaint link to client" variant="outline" onPress={share} loading={busy === 'link'} testID="as-link" />
-        </View>
-      ) : null}
-      {linkInfo ? <Text style={styles.info} selectable testID="as-link-info">{linkInfo}</Text> : null}
-      {adding ? (
-        <View style={styles.box}>
-          <TextField label="Equipment" value={f.name} onChangeText={set('name')} placeholder="e.g. Split AC 1.5 TR" testID="as-name" />
-          <View style={styles.row}>
-            <View style={styles.grow}><TextField label="Brand" value={f.brand} onChangeText={set('brand')} testID="as-brand" /></View>
-            <View style={styles.grow}><TextField label="Model" value={f.model} onChangeText={set('model')} testID="as-model" /></View>
-          </View>
-          <TextField label="Serial numbers (one per line or comma separated - one unit each)" value={f.serials} onChangeText={set('serials')} multiline testID="as-serials" />
-          <TextField label="Location at site" value={f.location} onChangeText={set('location')} placeholder="e.g. 3rd floor, cabin 2" testID="as-location" />
-          <View style={styles.row}>
-            <View style={styles.grow}><TextField label="Installed on (YYYY-MM-DD)" value={f.installedOn} onChangeText={set('installedOn')} testID="as-installed" /></View>
-            <View style={styles.grow}><TextField label="Warranty (months)" value={f.warrantyMonths} onChangeText={set('warrantyMonths')} keyboardType="number-pad" testID="as-warranty" /></View>
-            <View style={styles.grow}><TextField label="Service every (months, 0 = none)" value={f.pmEveryMonths} onChangeText={set('pmEveryMonths')} keyboardType="number-pad" testID="as-pm" /></View>
-          </View>
-          <Button title={`Save ${Math.max(1, splitSerials(f.serials).length)} unit(s)`} onPress={save} loading={busy === 'save'} testID="as-save" style={styles.self} />
-        </View>
-      ) : null}
-      {error ? <ErrorBanner message={error} testID="as-error" /> : null}
-      {projectId && !rows ? <ActivityIndicator /> : null}
-      {rows && !rows.length ? <EmptyState title="No equipment yet" body="Add the units you installed to track warranty and send service reminders." /> : null}
-      {rows?.map((a) => (
-        <View key={a.id} style={styles.card} testID={`as-row-${a.serialNo || a.id}`}>
-          <View style={styles.row}>
-            <Text style={styles.title}>{a.name}{a.brand || a.model ? ` · ${[a.brand, a.model].filter(Boolean).join(' ')}` : ''}</Text>
-            <StatusChip label={a.underWarranty ? `Warranty till ${formatDate(a.warrantyEnd)}` : `Warranty over ${formatDate(a.warrantyEnd)}`} tone={a.underWarranty ? 'success' : 'warning'} />
-          </View>
-          <Text style={styles.muted}>
-            S/N {a.serialNo || '-'}{a.location ? ` · ${a.location}` : ''} · installed {formatDate(a.installedOn)}
-            {a.nextPmDate ? ` · next service ${formatDate(a.nextPmDate)}${a.nextPmDate <= today ? ' (due)' : ''}` : ''}
-          </Text>
-        </View>
-      ))}
-    </AppScreen>
-  );
+function WarrantyChip({ asset }: { asset: Asset }) {
+  if (!asset.underWarranty) return <StatusChip label="Ended" tone="danger" />;
+  const days = (Date.parse(asset.warrantyEnd) - Date.parse(todayLocal())) / 86400000;
+  return days <= SOON ? <StatusChip label={`Ends ${formatDate(asset.warrantyEnd)}`} tone="warning" /> : <StatusChip label={monthYear(asset.warrantyEnd)} tone="success" />;
 }
 
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
-  grow: { flexGrow: 1, minWidth: 160 },
-  box: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
-  card: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: 4 },
-  title: { fontSize: 15, fontWeight: '700', color: colors.text },
-  muted: { fontSize: 13, color: colors.textMuted },
-  info: { fontSize: 14, color: colors.text, backgroundColor: '#E0F2FE', padding: spacing.sm, borderRadius: radius.md },
-  self: { alignSelf: 'flex-start' },
-});
+// Client machines with their place, warranty and next service.
+export function AssetsScreen({ navigation }: Props) {
+  const wide = useWide(1000);
+  const { data, error, reload } = useData(useCallback(async () => {
+    const [rows, projects] = await Promise.all([serviceApi.assets(), projectApi.list().catch(() => [])]);
+    return { rows, projects };
+  }, []));
+  const [form, setForm] = useState<'' | 'add' | 'link'>('');
+  const [projectId, setProjectId] = useState('');
+  const [f, setF] = useState({ ...EMPTY, installedOn: todayLocal() });
+  const [q, setQ] = useState('');
+  const [link, setLink] = useState('');
+  const { busy, problem, run, setProblem } = useAction(() => void reload());
+  const back = () => navigation.navigate('Service');
+  if (error) return <AppScreen title="Machines" onBack={back}><ErrorState message={error} onRetry={reload} /></AppScreen>;
+  if (!data) return <AppScreen title="Machines" onBack={back}><ActivityIndicator /></AppScreen>;
+
+  const set = (k: keyof typeof f) => (v: string) => setF((o) => ({ ...o, [k]: v }));
+  const show = (next: typeof form) => { setForm(next); setProblem(''); setLink(''); };
+  const serials = splitSerials(f.serials);
+  const count = Math.max(1, serials.length);
+  const save = async () => {
+    const warrantyMonths = parseNumber(f.warrantyMonths);
+    const pmEveryMonths = parseNumber(f.pmEveryMonths || '0');
+    if (!projectId) return setProblem('Choose the project');
+    if (warrantyMonths === null || pmEveryMonths === null) return setProblem('Write the warranty and the service gap in months');
+    if (await run('save', () => serviceApi.addAssets({ projectId, name: f.name.trim(), brand: f.brand.trim() || undefined, model: f.model.trim() || undefined, serials: serials.length ? serials : [''], location: f.location.trim() || undefined, installedOn: f.installedOn, warrantyMonths, pmEveryMonths }))) { setF({ ...EMPTY, installedOn: todayLocal() }); show(''); }
+  };
+  const share = () => run('link', async () => {
+    if (!projectId) throw new Error('Choose the project');
+    const url = fullPublicUrl((await serviceApi.publicLink(projectId)).path);
+    const how = await shareLink(url, noCode(data.projects.find((p) => p.id === projectId)?.name));
+    setLink(how === 'copied' ? `The link is copied. Send it to the client: ${url}` : `Send this link to the client: ${url}`);
+  });
+
+  const today = todayLocal();
+  const columns: Column<Asset>[] = [
+    { key: 'machine', label: 'Machine', width: 240, render: (a) => <Two title={[a.name, a.brand, a.model].filter(Boolean).join(', ')} sub={a.serialNo} /> },
+    { key: 'project', label: 'Project', width: 190, render: (a) => noCode(a.projectName) },
+    { key: 'place', label: 'Place', width: 150, render: (a) => a.location },
+    { key: 'warranty', label: 'Warranty', width: 170, render: (a) => <WarrantyChip asset={a} /> },
+    { key: 'next', label: 'Next Service', width: 130, render: (a) => (a.nextPmDate ? <Text style={a.nextPmDate <= today ? b.bad : b.text}>{formatDate(a.nextPmDate)}</Text> : 'Not planned') },
+  ];
+  const words = q.trim().toLowerCase();
+  const shown = data.rows.filter((a) => [a.name, a.brand, a.model, a.serialNo, a.location, a.projectName].join(' ').toLowerCase().includes(words));
+  const list = (
+    <>
+      {data.rows.length > MANY ? <SearchBox label="Find A Machine" value={q} onChange={setQ} placeholder="Machine, number or project" testID="as-search" /> : null}
+      <DataTable columns={columns} rows={shown} keyOf={(a) => a.id} rowTestID={(a) => `as-row-${a.serialNo || a.id}`} empty={data.rows.length ? 'No machine found.' : 'No machines yet. Add the machines you fixed to follow their warranty and service.'} testID="as-list" />
+      <Button title="Link For Client Complaints" variant="outline" onPress={() => show('link')} testID="as-link-open" style={b.self} />
+    </>
+  );
+  const pick = <SelectField label="Project" options={data.projects.map((p) => ({ value: p.id, label: noCode(p.name) }))} value={projectId} onChange={setProjectId} testID="as-project" />;
+  const wrong = problem ? <ErrorBanner message={problem} testID="as-error" /> : null;
+  const cancel = wide ? [{ title: 'Cancel', onPress: () => show('') }] : [];
+  const side = form === 'add' ? (
+    <SideForm page={!wide} title="Add Machine" onBack={() => show('')} testID="as-form" actions={[...cancel, { title: count > 1 ? `Save ${count} Machines` : 'Save Machine', primary: true, onPress: save, loading: busy === 'save', testID: 'as-save' }]}>
+      {wrong}
+      {pick}
+      <TextField label="Machine" value={f.name} onChangeText={set('name')} placeholder="Split AC, 1.5 TR" testID="as-name" />
+      <FormGrid>
+        <TextField label="Make" value={f.brand} onChangeText={set('brand')} testID="as-brand" />
+        <TextField label="Model" value={f.model} onChangeText={set('model')} testID="as-model" />
+      </FormGrid>
+      <TextField label="Machine Numbers, One On Each Line" value={f.serials} onChangeText={set('serials')} multiline testID="as-serials" />
+      <TextField label="Place" value={f.location} onChangeText={set('location')} placeholder="Floor 3, Cabin 2" testID="as-location" />
+      <DateBox label="Fixed On" value={f.installedOn} onChange={set('installedOn')} testID="as-installed" />
+      <FormGrid>
+        <TextField label="Warranty, Months" value={f.warrantyMonths} onChangeText={set('warrantyMonths')} keyboardType="number-pad" testID="as-warranty" />
+        <TextField label="Service Every, Months" value={f.pmEveryMonths} onChangeText={set('pmEveryMonths')} keyboardType="number-pad" testID="as-pm" />
+      </FormGrid>
+    </SideForm>
+  ) : form === 'link' ? (
+    <SideForm page={!wide} title="Link For Client Complaints" onBack={() => show('')} actions={[...cancel, { title: 'Make The Link', primary: true, onPress: share, loading: busy === 'link', testID: 'as-link' }]}>
+      {wrong}
+      <Text style={b.small}>The client opens this link and writes the complaint. It comes to New in Service Calls.</Text>
+      {pick}
+      {link ? <Text style={b.text} selectable testID="as-link-info">{link}</Text> : null}
+    </SideForm>
+  ) : null;
+  if (side && !wide) return side;
+  return (
+    <ActionPage title="Machines" onBack={back} testID="assets-screen" actions={form === 'add' ? [] : [{ title: 'Add Machine', icon: 'plus', primary: true, onPress: () => show('add'), testID: 'as-add' }]}>
+      {side ? <Split main={list} side={side} /> : list}
+    </ActionPage>
+  );
+}

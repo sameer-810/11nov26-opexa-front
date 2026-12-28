@@ -6,7 +6,10 @@ import { ApiError } from '../../../shared/api/apiClient';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { Button } from '../../../shared/ui/Button';
 import { ErrorBanner } from '../../../shared/ui/Banner';
-import { colors, radius, spacing } from '../../../shared/designSystem';
+import { Icon } from '../../../shared/ui/Icon';
+import { List, SearchBox, Two, useWide } from '../../../shared/ui/page';
+import { colors, radius } from '../../../shared/designSystem';
+import { brandName } from '../../../shared/format';
 import { ROLE_LABEL } from '../../team/types';
 import { UserActions } from '../../team/components/UserActions';
 import type { Role } from '../../auth/types';
@@ -16,6 +19,8 @@ import { projectApi } from '../api/projectApi';
 import type { AssignableUser } from '../types';
 import { PeopleTree } from '../components/PeopleTree';
 
+const roleOf = (u: AssignableUser) => ROLE_LABEL[u.role as Role] ?? u.role;
+
 type Props = NativeStackScreenProps<RootStackParamList, 'ProjectTeam'>;
 
 export function ProjectTeamScreen({ navigation, route }: Props) {
@@ -23,7 +28,9 @@ export function ProjectTeamScreen({ navigation, route }: Props) {
   const { user } = useAuth();
   const [users, setUsers] = useState<AssignableUser[] | null>(null);
   const [owners, setOwners] = useState<AssignableUser[]>([]);
-  const [tree, setTree] = useState(true);
+  const [view, setView] = useState<'tree' | 'list' | 'add'>('tree');
+  const [q, setQ] = useState('');
+  const canAdd = can(user, PERMS.PROJECT_MANAGE);
   const [selected, setSelected] = useState<string[]>([]);
   const [projectName, setProjectName] = useState('');
   const [error, setError] = useState('');
@@ -47,61 +54,74 @@ export function ProjectTeamScreen({ navigation, route }: Props) {
 
   const toggle = (uid: string) => setSelected((s) => (s.includes(uid) ? s.filter((x) => x !== uid) : [...s, uid]));
 
-  const save = async () => {
+  const saveMembers = async () => {
     setBusy(true);
     setError('');
     try {
       await projectApi.setMembers(id, selected);
-      navigation.navigate('ProjectDetail', { id });
+      setView('tree');
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Something went wrong');
+    } finally {
       setBusy(false);
     }
   };
 
+  const phone = !useWide(600);
+  const manageUsers = can(user, PERMS.TEAM_MANAGE);
+  const openPerson = (uid: string) => navigation.navigate('MemberDetail', { id: uid });
+  const onProject = [...owners, ...(users ?? []).filter((u) => selected.includes(u.id))];
+  const wide = phone ? styles.fill : undefined;
+  const add = canAdd ? <Button title="Add Person" icon="plus" onPress={() => setView('add')} style={wide} testID="team-add" /> : null;
+  const seeAs = <Button title={view === 'tree' ? 'See As List' : 'See As Tree'} variant="outline" onPress={() => setView(view === 'tree' ? 'list' : 'tree')} testID="team-view" />;
+  const save = <Button title={`Save People (${selected.length})`} onPress={saveMembers} loading={busy} style={wide} testID="save-project-team" />;
+  const cancel = <Button title="Cancel" variant="outline" onPress={() => { setView('tree'); void load(); }} style={wide} testID="team-cancel" />;
+  const adding = view === 'add';
   return (
-    <AppScreen title={projectName ? `People On ${projectName}` : 'People'} onBack={() => navigation.navigate('ProjectDetail', { id })} testID="project-team-screen"
-      right={<Button title={tree ? 'Add Or Remove People' : 'See As Tree'} variant={tree ? 'primary' : 'outline'} onPress={() => setTree((t) => !t)} testID="team-view" />}>
+    <AppScreen title={phone || !projectName ? 'People' : `People On ${brandName(projectName)}`} onBack={() => navigation.navigate('ProjectWorkspace', { id })} testID="project-team-screen"
+      right={phone ? (adding ? undefined : seeAs) : adding ? <>{cancel}{save}</> : <>{seeAs}{add}</>}
+      footer={phone && (adding || add) ? (adding ? <>{cancel}{save}</> : add) : undefined}>
       {error ? <ErrorBanner message={error} /> : null}
-      {!users ? <ActivityIndicator /> : null}
-      {users && users.length === 0 ? <Text style={styles.muted}>Add team members first (Dashboard → Team).</Text> : null}
-      {tree && users ? <PeopleTree people={[...owners, ...users.filter((u) => selected.includes(u.id))]} onOpen={can(user, PERMS.TEAM_MANAGE) ? (uid) => navigation.navigate('MemberDetail', { id: uid }) : undefined} /> : null}
-      {tree ? null : <>
-      <Text style={styles.muted}>Assigned people see this project and its BOQ. The owner and project managers see all projects.</Text>
-      <View style={styles.list}>
-        {users?.map((u) => {
-          const on = selected.includes(u.id);
-          return (
-            <View key={u.id} style={[styles.row, on && styles.on]}>
-              <Pressable onPress={() => toggle(u.id)} style={styles.pick} accessibilityRole="checkbox" accessibilityState={{ checked: on }} testID={`assign-${u.email}`}>
-                <View style={[styles.box, on && styles.boxOn]}>{on ? <Text style={styles.tick}>✓</Text> : null}</View>
-                <View style={styles.flex}>
-                  <Text style={styles.name}>{u.name}</Text>
-                  <Text style={styles.muted}>{ROLE_LABEL[u.role as Role] ?? u.role} · {u.email}</Text>
-                </View>
-              </Pressable>
-              {/* Same account as on the Team page; a deleted person leaves this list and the project. */}
-              <UserActions target={u} onEdit={() => navigation.navigate('MemberDetail', { id: u.id })} onDeleted={load} />
+      {!users && !error ? <ActivityIndicator /> : null}
+      {users && view === 'tree' ? <PeopleTree people={onProject} onOpen={manageUsers ? openPerson : undefined} onAdd={canAdd ? () => setView('add') : undefined} /> : null}
+      {users && view === 'list' ? (
+        <List testID="people-list" items={onProject.map((u) => ({ key: u.id, title: u.name, sub: `${roleOf(u)}, ${u.email}`, right: <UserActions target={u} onEdit={() => openPerson(u.id)} onDeleted={load} /> }))} />
+      ) : null}
+      {users && adding ? (
+        <>
+          <Text style={styles.text}>Tick the people who work on this project, then save. The owner sees every project.</Text>
+          {users.length > 8 ? <SearchBox label="Search people" value={q} onChange={setQ} testID="team-search" /> : null}
+          {users.length ? (
+            <View style={styles.card}>
+              {users.filter((u) => `${u.name} ${u.email} ${roleOf(u)}`.toLowerCase().includes(q.trim().toLowerCase())).map((u, i) => {
+                const on = selected.includes(u.id);
+                return (
+                  <View key={u.id} style={[styles.row, i > 0 && styles.line, on && styles.on]}>
+                    <Pressable onPress={() => toggle(u.id)} style={styles.pick} accessibilityRole="checkbox" accessibilityState={{ checked: on }} aria-checked={on} testID={`assign-${u.email}`}>
+                      <View style={[styles.box, on && styles.boxOn]}>{on ? <Icon name="check" size={16} color="#FFFFFF" /> : null}</View>
+                      <Two title={u.name} sub={`${roleOf(u)}, ${u.email}`} />
+                    </Pressable>
+                    {/* Same account as on the People page; a deleted person leaves this list and the project. */}
+                    <UserActions target={u} onEdit={() => openPerson(u.id)} onDeleted={load} />
+                  </View>
+                );
+              })}
             </View>
-          );
-        })}
-      </View>
-      <Button title={`Save team (${selected.length})`} onPress={save} loading={busy} testID="save-project-team" style={styles.self} />
-      </>}
+          ) : <Text style={styles.text}>Nobody to choose yet. Add people to the app first, on the People page.</Text>}
+        </>
+      ) : null}
     </AppScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  list: { gap: spacing.sm },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg },
-  on: { borderColor: colors.primary, backgroundColor: '#F8FAFC' },
-  box: { width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  fill: { flex: 1 },
+  text: { fontSize: 15, lineHeight: 21, color: colors.text },
+  card: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 8 },
+  line: { borderTopWidth: 1, borderColor: colors.border },
+  on: { backgroundColor: colors.primarySoft },
+  pick: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minHeight: 48 },
+  box: { width: 24, height: 24, borderRadius: 6, borderWidth: 1.5, borderColor: colors.borderStrong, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   boxOn: { backgroundColor: colors.primary, borderColor: colors.primary },
-  tick: { color: '#fff', fontWeight: '800', fontSize: 14 },
-  pick: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flex: 1 },
-  flex: { flexShrink: 1 },
-  name: { fontSize: 16, fontWeight: '700', color: colors.text },
-  muted: { fontSize: 14, color: colors.textMuted },
-  self: { alignSelf: 'flex-start' },
 });

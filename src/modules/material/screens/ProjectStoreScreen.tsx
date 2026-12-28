@@ -10,8 +10,8 @@ import { AppScreen } from '../../../shared/ui/AppScreen';
 import { Button } from '../../../shared/ui/Button';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { ErrorState } from '../../../shared/ui/ErrorState';
+import { QuickLinks } from '../../../shared/ui/page';
 import { errText } from '../../inventory/ui';
-import { RemindMe } from '../../reminder/RemindMe';
 import { materialApi } from '../api/materialApi';
 import { GiveMaterial } from '../components/GiveMaterial';
 import type { ProjectStore, StoreItem } from '../types';
@@ -45,18 +45,12 @@ export function ProjectStoreScreen({ navigation, route }: Props) {
   const can = Boolean(store?.canGive);
   const grid = () => ({ title: 'Project Store', head: ['Item', 'Unit', 'Came', 'Given', 'In Store', 'Last Given To', 'Contractor'], rows: items.map((i) => [`${i.serialNo} ${i.description}`, i.unit, i.came, i.given, i.inStore, i.lastGiven?.person ?? '', i.lastGiven?.contractor ?? '']) });
   const give = can ? <Button title="Give Material" onPress={() => setGiving({})} disabled={!items.some((i) => i.inStore > 0)} style={wide ? undefined : styles.flex} testID="store-give" /> : null;
-  const back = can ? <Button title="Return To Main Store" icon="undo" variant="outline" onPress={() => navigation.navigate('NewReturn', { id: projectId, type: 'store' })} style={wide ? undefined : styles.flex} testID="store-return" /> : null;
+  const back = can ? <Button title={wide ? 'Return To Main Store' : 'Return'} icon={wide ? 'undo' : undefined} variant="outline" onPress={() => navigation.navigate('NewReturn', { id: projectId, type: 'store' })} style={wide ? undefined : styles.flex} testID="store-return" /> : null;
   const giveOne = (i: StoreItem) => (can && i.inStore > 0 ? <Button title="Give" variant="outline" onPress={() => setGiving({ itemId: i.workOrderItemId })} testID={`store-give-${i.serialNo}`} /> : null);
 
   return (
     <AppScreen title="Project Store" onBack={() => navigation.navigate('ProjectWorkspace', { id: projectId })} testID="project-store-screen"
-      right={<>
-        <RemindMe about="the project store" projectId={projectId} />
-        {items.length ? <Button title="Excel" variant="outline" onPress={() => { const g = grid(); downloadCsv('project-store.csv', g); }} testID="store-excel" /> : null}
-        {items.length ? <Button title="PDF" variant="outline" onPress={() => { printGrid(grid()); }} testID="store-pdf" /> : null}
-        {can ? <Button title="Count Store" variant="outline" onPress={() => navigation.navigate('StockCount', { id: projectId })} testID="store-count" /> : null}
-        {wide ? <>{back}{give}</> : null}
-      </>}
+      right={wide ? <>{back}{give}</> : null}
       footer={!wide && can ? <>{back}{give}</> : undefined}>
       {done ? <View style={styles.done} accessibilityLiveRegion="polite"><Text style={styles.doneText} testID="store-done">{done}</Text></View> : null}
       {error ? <ErrorState message={error} onRetry={() => void load()} /> : null}
@@ -81,13 +75,22 @@ export function ProjectStoreScreen({ navigation, route }: Props) {
             </View>
           ) : (
             <View key={i.workOrderItemId} style={styles.card} testID={`store-item-${i.serialNo}`}>
-              <View style={styles.between}><Text style={[styles.person, styles.flex]}>{i.serialNo} {i.description}</Text><Text style={styles.big}>{formatNumber(i.inStore)} {i.unit}</Text></View>
+              <View style={styles.between}><Text style={[styles.person, styles.flex]}>{i.serialNo} {i.description}</Text><Text style={styles.person}>{formatNumber(i.inStore)} In Store</Text></View>
               <Share i={i} />
-              <Text style={styles.small}>{formatNumber(i.came)} came, {formatNumber(i.given)} given</Text>
-              <View style={styles.between}><View style={styles.flex}><Who i={i} /></View>{giveOne(i)}</View>
+              <View style={styles.between}>
+                <Text style={[styles.small, styles.flex]}>{formatNumber(i.came)} {i.unit} came, {formatNumber(i.given)} given{i.lastGiven?.person ? `, last to ${i.lastGiven.person}${i.lastGiven.contractor ? `, ${i.lastGiven.contractor}` : ''}` : ''}</Text>
+                {giveOne(i)}
+              </View>
             </View>
           )))}
         </View>
+      ) : null}
+      {store ? (
+        <QuickLinks label="More for this store" items={[
+          ...(can ? [{ label: 'Count Store', onPress: () => navigation.navigate('StockCount', { id: projectId }), testID: 'store-count' }] : []),
+          { label: 'Work Done', onPress: () => navigation.navigate('Usage', { id: projectId }), testID: 'store-usage' },
+          ...(items.length ? [{ label: 'Download Excel', onPress: () => { downloadCsv('project-store.csv', grid()); }, testID: 'store-excel' }, { label: 'Print PDF', onPress: () => { printGrid(grid()); }, testID: 'store-pdf' }] : []),
+        ]} />
       ) : null}
       {giving ? <GiveMaterial projectId={projectId} itemId={giving.itemId} onClose={() => setGiving(null)} onGiven={(m) => { setGiving(null); setDone(m); void load(); }} /> : null}
     </AppScreen>
@@ -116,7 +119,6 @@ const styles = StyleSheet.create({
   left: { backgroundColor: palette.sky },
   person: { fontSize: 15, fontWeight: '600', color: colors.text },
   small: { fontSize: 13.5, color: colors.textMuted },
-  big: { fontSize: 17, fontWeight: '700', color: colors.text },
   cards: { gap: 10 },
   card: { gap: 9, padding: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },

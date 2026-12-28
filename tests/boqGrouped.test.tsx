@@ -1,7 +1,7 @@
 import * as RN from 'react-native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { BoqGroupedTable } from '../src/modules/project/components/BoqGroupedTable';
-import { VariationCard } from '../src/modules/variation/components/VariationCard';
+import { ChangeSide } from '../src/modules/variation/components/ChangeSide';
 import type { BoqSummary, BoqViewLine } from '../src/modules/project/types';
 import type { Variation } from '../src/modules/variation/types';
 
@@ -17,14 +17,13 @@ const noMoney = (l: BoqViewLine): BoqViewLine => {
 };
 const size = (width: number) => { const d = { width, height: 900, scale: 2, fontScale: 1 }; RN.Dimensions.set({ window: d, screen: d }); };
 
-test('a minus variation card reads -1 and offers to add a document', async () => {
+test('the chosen change shows its paper and offers to add another', async () => {
   const v: Variation = {
     id: 'v1', number: 'VAR-0002', projectId: 'p', workOrderItemId: 'b', serialNo: '2', description: 'AC Stand', unit: 'Nos', extraQty: -1, boqQty: 10, approvedBefore: 0,
     reason: 'One stand deleted', status: 'pending_approval', requisition: null, requestedBy: { id: 'u', name: 'Pooja' }, approvedBy: null, approvedAt: null, decisionNote: '', createdAt: '2026-12-03T10:00:00Z',
     history: [], attachments: [{ id: 'd1', name: 'client-mail.pdf', contentType: 'application/pdf', size: 2048, uploadedAt: '2026-12-03T10:00:00Z' }],
   };
-  await render(<VariationCard v={v} busy={false} mayCancel={false} mayResubmit={false} onCancel={jest.fn()} onResubmit={jest.fn()} onOpenRequest={jest.fn()} mayAttach onAttach={jest.fn()} fetchFile={jest.fn()} />);
-  expect(screen.getByTestId('variation-VAR-0002')).toHaveTextContent(/S.No 2 · -1 Nos/);
+  await render(<ChangeSide v={v} busy={false} onOpenRequest={jest.fn()} onAttach={jest.fn()} fetchFile={jest.fn()} />);
   expect(screen.getByTestId('variation-attach-VAR-0002')).toBeTruthy();
   expect(screen.getByText(/client-mail\.pdf/)).toBeTruthy();
 });

@@ -1,81 +1,91 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Text } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
-import { ApiError } from '../../../shared/api/apiClient';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { can, PERMS } from '../../../shared/permissions';
 import { formatDate } from '../../../shared/format';
-import { AppScreen } from '../../../shared/ui/AppScreen';
-import { Button } from '../../../shared/ui/Button';
-import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
-import { EmptyState } from '../../../shared/ui/EmptyState';
+import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { ErrorState } from '../../../shared/ui/ErrorState';
+import { Board, BoardCard, Panel, QuickLinks, Tabs, Two, useWide } from '../../../shared/ui/page';
 import { StatusChip } from '../../../shared/ui/StatusChip';
-import { colors, radius, spacing } from '../../../shared/designSystem';
+import { ActionPage, b, type Act } from '../../inventory/blocks';
+import { errText } from '../../inventory/ui';
 import { COVERAGE_LABEL, COVERAGE_TONE, serviceApi, STATUS_LABEL, STATUS_TONE, type Ticket } from '../api/serviceApi';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Service'>;
-const FILTERS = [{ value: 'active', label: 'Open jobs' }, { value: 'resolved', label: 'Resolved' }, { value: 'closed', label: 'Closed' }, { value: '', label: 'All' }];
+const FEW = 6; // solved calls on the board; all of them are in the list
+const TABS = [{ value: '', label: 'All' }, { value: 'active', label: 'Going On' }, { value: 'resolved', label: 'Solved' }, { value: 'closed', label: 'Client Signed' }];
+const isOver = (t: Ticket) => t.status === 'resolved' || t.status === 'closed';
 
+const columns: Column<Ticket>[] = [
+  { key: 'call', label: 'Call', width: 220, render: (t) => <Two title={t.number} sub={t.title} /> },
+  { key: 'client', label: 'Project', width: 180, render: (t) => t.project.name ?? '' },
+  { key: 'machine', label: 'Machine', width: 200, render: (t) => (t.asset ? <Two title={t.asset.name} sub={[t.asset.location, t.asset.serialNo].filter(Boolean).join(', ')} /> : '') },
+  { key: 'who', label: 'Our Engineer', width: 140, render: (t) => t.assignedTo?.name ?? 'Not chosen' },
+  { key: 'cover', label: 'Who Pays', width: 140, render: (t) => (t.coverage ? <StatusChip label={COVERAGE_LABEL[t.coverage]} tone={COVERAGE_TONE[t.coverage]} /> : '') },
+  { key: 'date', label: 'Date', width: 110, render: (t) => formatDate(t.createdAt) },
+  { key: 'status', label: 'Status', width: 130, render: (t) => <StatusChip label={STATUS_LABEL[t.status]} tone={STATUS_TONE[t.status]} /> },
+];
+
+// Complaints and yearly visits: new, going on, due and solved. A person without the service right sees only their own calls.
 export function ServiceScreen({ navigation }: Props) {
   const { user } = useAuth();
   const manager = can(user, PERMS.SERVICE_MANAGE);
-  const [filter, setFilter] = useState('active');
+  const wide = useWide(768);
   const [rows, setRows] = useState<Ticket[] | null>(null);
   const [error, setError] = useState('');
+  const [list, setList] = useState(false);
+  const [tab, setTab] = useState('');
   const load = useCallback(async () => {
     setError('');
-    try {
-      setRows(await serviceApi.tickets({ status: filter }));
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Could not load');
-    }
-  }, [filter]);
+    try { setRows(await serviceApi.tickets()); } catch (e) { setError(errText(e)); }
+  }, []);
   useFocusEffect(useCallback(() => void load(), [load]));
 
+  const open = (t: Ticket) => navigation.navigate('TicketDetail', { id: t.id });
+  const all = rows ?? [];
+  const fresh = all.filter((t) => t.status === 'open' && t.kind !== 'preventive');
+  const due = all.filter((t) => t.status === 'open' && t.kind === 'preventive');
+  const going = all.filter((t) => !isOver(t) && t.status !== 'open');
+  const solved = all.filter(isOver);
+
+  const card = (t: Ticket, detail: string[], more: { action?: string; primary?: boolean } = {}) => {
+    const place = [t.project.name, t.asset?.location].filter(Boolean).join(', ');
+    return <BoardCard key={t.id} title={wide ? t.number : `${t.number}, ${t.title}`} line={wide ? t.title : place} sub={wide ? `${place}, ${formatDate(t.createdAt)}` : formatDate(t.createdAt)} detail={detail} bad={t.priority === 'urgent' && !isOver(t) ? 'Urgent' : undefined} {...more} onPress={() => open(t)} onAction={() => open(t)} testID={`svc-row-${t.number}`} />;
+  };
+  const cover = (t: Ticket) => (t.coverage ? [COVERAGE_LABEL[t.coverage]] : []);
+  const lastNote = (t: Ticket) => (t.status === 'in-progress' && t.visits.length ? [t.visits.at(-1)!.note] : []);
+  const none = (words: string) => <Text style={b.small}>{words}</Text>;
+
+  const actions: Act[] = manager ? [
+    ...(wide ? [{ title: 'Machines', onPress: () => navigation.navigate('ServiceAssets'), testID: 'svc-assets' }, { title: 'Clients', onPress: () => navigation.navigate('Customers'), testID: 'svc-customers' }] : []),
+    { title: 'New Call', icon: 'plus', primary: true, onPress: () => navigation.navigate('NewTicket'), testID: 'svc-new' },
+  ] : [];
   return (
-    <AppScreen
-      title={manager ? 'Service & warranty' : 'My service jobs'}
-      onBack={() => navigation.navigate('Dashboard')}
-      testID="service-screen"
-    >
-      {manager ? (
-        <View style={styles.row}>
-          <Button title="New complaint" onPress={() => navigation.navigate('NewTicket')} testID="svc-new" />
-          <Button title="Equipment & warranty" variant="outline" onPress={() => navigation.navigate('ServiceAssets')} testID="svc-assets" />
-          <Button title="Customers" variant="outline" onPress={() => navigation.navigate('Customers')} testID="svc-customers" />
-        </View>
-      ) : null}
-      <ChoiceChips label="Show" options={FILTERS} value={filter} onChange={(v) => { setRows(null); setFilter(v); }} testID="svc-filter" />
+    <ActionPage title={manager ? 'Service Calls' : 'My Service Calls'} onBack={() => (list ? setList(false) : navigation.navigate('Dashboard'))} testID="service-screen" actions={actions}>
       {error ? <ErrorState message={error} onRetry={load} /> : null}
       {!rows && !error ? <ActivityIndicator /> : null}
-      {rows && !rows.length ? <EmptyState title="Nothing here" body={filter === 'active' ? 'No open service jobs.' : undefined} /> : null}
-      {rows?.map((t) => (
-        <Pressable key={t.id} style={styles.card} onPress={() => navigation.navigate('TicketDetail', { id: t.id })} testID={`svc-row-${t.number}`}>
-          <View style={styles.row}>
-            <Text style={styles.num}>{t.number}</Text>
-            <StatusChip label={STATUS_LABEL[t.status]} tone={STATUS_TONE[t.status]} />
-            {t.priority === 'urgent' ? <StatusChip label="Urgent" tone="danger" /> : null}
-            {t.kind === 'preventive' ? <StatusChip label="Preventive" tone="info" /> : null}
-            {t.coverage ? <StatusChip label={COVERAGE_LABEL[t.coverage]} tone={COVERAGE_TONE[t.coverage]} testID={`svc-cover-${t.number}`} /> : t.asset ? <StatusChip label={t.underWarranty ? 'In warranty' : 'Chargeable'} tone={t.underWarranty ? 'success' : 'warning'} /> : null}
-          </View>
-          <Text style={styles.title}>{t.title}</Text>
-          <Text style={styles.muted}>
-            {t.project.name}{t.asset ? ` · ${[t.asset.location, t.asset.name, t.asset.serialNo].filter(Boolean).join(' · ')}` : ''} · {formatDate(t.createdAt)}
-            {t.assignedTo ? ` · ${t.assignedTo.name}` : manager ? ' · not assigned' : ''}
-          </Text>
-        </Pressable>
-      ))}
-    </AppScreen>
+      {rows && list ? (
+        <>
+          <Tabs label="Calls" options={TABS} value={tab} onChange={setTab} testID="svc-filter" />
+          <DataTable exportName="Service calls" columns={columns} rows={all.filter((t) => !tab || (tab === 'active' ? !isOver(t) : t.status === tab))} keyOf={(t) => t.id} onRowPress={open} rowTestID={(t) => `svc-list-${t.number}`} empty="No calls here." testID="svc-list" />
+        </>
+      ) : null}
+      {rows && !list ? (
+        <Board testID="svc-board" columns={[
+          { key: 'new', title: 'New', count: fresh.length, children: fresh.length ? fresh.map((t) => card(t, cover(t), manager ? { action: 'Give To Someone', primary: true } : { action: 'Open' })) : none('No new call.') },
+          { key: 'going', title: 'Going On', count: going.length, children: going.length ? going.map((t) => card(t, [`Engineer: ${t.assignedTo?.name ?? 'not chosen'}`, ...cover(t), ...lastNote(t)], { action: 'Open' })) : none('No call is going on.') },
+          { key: 'due', title: 'Visit Due', count: due.length, children: due.length ? due.map((t) => card(t, [`Engineer: ${t.assignedTo?.name ?? 'not chosen'}`], { action: manager ? 'Plan Visit' : 'Open' })) : none('No yearly visit is due.') },
+          { key: 'solved', title: 'Solved', count: solved.length, children: solved.length ? solved.slice(0, FEW).map((t) => card(t, [t.clientRating ? `Rated ${t.clientRating} of 5` : t.status === 'closed' ? 'Client signed' : 'Client has not signed yet'])) : none('No call is solved yet.') },
+        ]} />
+      ) : null}
+      {rows && !list ? (
+        <Panel title="More" testID="svc-more">
+          <QuickLinks label="More about service" items={[{ label: 'All Calls', onPress: () => setList(true), testID: 'svc-all' }, ...(manager && !wide ? [{ label: 'Machines', onPress: () => navigation.navigate('ServiceAssets'), testID: 'svc-assets' }, { label: 'Clients', onPress: () => navigation.navigate('Customers'), testID: 'svc-customers' }] : [])]} />
+        </Panel>
+      ) : null}
+    </ActionPage>
   );
 }
-
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
-  card: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: 4 },
-  num: { fontSize: 14, fontWeight: '800', color: colors.text },
-  title: { fontSize: 16, fontWeight: '600', color: colors.text },
-  muted: { fontSize: 13, color: colors.textMuted },
-});

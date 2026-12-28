@@ -1,23 +1,27 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Text } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
-import { ApiError } from '../../../shared/api/apiClient';
 import { formatDate, formatNumber } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
-import { StatusChip } from '../../../shared/ui/StatusChip';
+import { Button } from '../../../shared/ui/Button';
+import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { ErrorState } from '../../../shared/ui/ErrorState';
-import { EmptyState } from '../../../shared/ui/EmptyState';
-import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
-import { colors, radius, spacing } from '../../../shared/designSystem';
+import { Tabs, Two } from '../../../shared/ui/page';
+import { StatusChip } from '../../../shared/ui/StatusChip';
+import { StoreIssuesPanel } from '../../inventory/components/StoreIssuesPanel';
+import { b, Fit } from '../../inventory/blocks';
+import { errText } from '../../inventory/ui';
 import { receivingApi } from '../../receiving/api/receivingApi';
 import { LOT_LABEL, LOT_TONE, type Lot } from '../../receiving/types';
-import { StoreIssuesPanel } from '../../inventory/components/StoreIssuesPanel';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ProjectLots'>;
+const LATE = 2; // days on the way after which it is said
+const items = (l: Lot) => l.lines.map((x) => `${x.description}, ${formatNumber(x.qty)} ${x.unit}${x.qtyShort ? `, ${formatNumber(x.qtyShort)} short` : ''}${x.qtyDamaged ? `, ${formatNumber(x.qtyDamaged)} damaged` : ''}`).join('; ');
+const sent = (l: Lot) => `Sent ${formatDate(l.dispatchDate)}${l.status === 'in-transit' && (l.daysInTransit ?? 0) > LATE ? `, ${l.daysInTransit} days ago` : ''}`;
 
-// Every delivery (lot) to this site; tap one to check it in.
+// Every delivery to this project; open one to count it in.
 export function ProjectLotsScreen({ navigation, route }: Props) {
   const { id } = route.params;
   const [lots, setLots] = useState<Lot[] | null>(null);
@@ -25,57 +29,28 @@ export function ProjectLotsScreen({ navigation, route }: Props) {
   const [error, setError] = useState('');
   const load = useCallback(async () => {
     setError('');
-    try {
-      setLots(await receivingApi.lots(id));
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Could not load');
-    }
+    try { setLots(await receivingApi.lots(id)); } catch (e) { setError(errText(e)); }
   }, [id]);
   useFocusEffect(useCallback(() => void load(), [load]));
 
   const pending = lots?.filter((l) => l.status === 'in-transit').length ?? 0;
-  const shown = (lots ?? []).filter((l) => filter === 'all' || (filter === 'pending' ? l.status === 'in-transit' : l.status !== 'in-transit')).slice().reverse();
-
+  const shown = (lots ?? []).filter((l) => filter === 'all' || (filter === 'pending') === (l.status === 'in-transit')).reverse();
+  const open = (l: Lot) => navigation.navigate('LotDetail', { projectId: id, lotId: l.id });
+  const chip = (l: Lot) => <StatusChip label={LOT_LABEL[l.status]} tone={LOT_TONE[l.status]} testID={`lot-status-${l.lotNo}`} />;
+  const columns: Column<Lot>[] = [
+    { key: 'from', label: 'From', width: 190, render: (l) => <Two title={l.vendorName ?? ''} sub={`Challan ${l.challanNo}`} /> },
+    { key: 'items', label: 'Material', width: 300, render: (l) => <Fit><Text style={b.text}>{items(l)}</Text></Fit> },
+    { key: 'date', label: 'Date', width: 150, render: (l) => <Two title={sent(l)} sub={l.poNumber ? `Order ${l.poNumber}` : undefined} /> },
+    { key: 'status', label: 'Status', width: 140, render: chip },
+    { key: 'open', label: '', width: 110, align: 'right', render: (l) => <Button title={l.status === 'in-transit' ? 'Receive' : 'Open'} variant="outline" onPress={() => open(l)} /> },
+  ];
   return (
-    <AppScreen title="Deliveries (lots)" subtitle={pending ? `${pending} on the way - check them in when they arrive` : 'Every delivery sent to this site'} onBack={() => navigation.navigate('ProjectDetail', { id })} testID="project-lots-screen">
+    <AppScreen title="Deliveries" onBack={() => navigation.navigate('ProjectDetail', { id })} testID="project-lots-screen">
       {error ? <ErrorState message={error} onRetry={load} /> : null}
-      <StoreIssuesPanel projectId={id} />
       {!lots && !error ? <ActivityIndicator /> : null}
-      {lots && lots.length > 0 ? (
-        <ChoiceChips label="Show" value={filter} onChange={setFilter} testID="lots-filter" options={[{ value: 'all', label: 'All' }, { value: 'pending', label: `On the way (${pending})` }, { value: 'done', label: 'Checked in' }]} />
-      ) : null}
-      {lots && lots.length === 0 ? <EmptyState title="No deliveries yet" /> : null}
-      <View style={styles.list}>
-        {shown.map((l) => (
-          <Pressable key={l.id} onPress={() => navigation.navigate('LotDetail', { projectId: id, lotId: l.id })} style={({ pressed }) => [styles.card, pressed && styles.pressed]} testID={`project-lot-${l.lotNo}`}>
-            <View style={styles.top}>
-              <Text style={styles.title}>Lot {l.lotNo} · {l.vendorName}</Text>
-              <StatusChip label={LOT_LABEL[l.status]} tone={LOT_TONE[l.status]} testID={`lot-status-${l.lotNo}`} />
-            </View>
-            <Text style={styles.muted}>
-              Challan {l.challanNo} · {l.poNumber} · sent {formatDate(l.dispatchDate)}
-              {l.status === 'in-transit' && (l.daysInTransit ?? 0) > 2 ? ` · ${l.daysInTransit} days, not checked in` : ''}
-            </Text>
-            {l.lines.map((x) => (
-              <Text key={x.id} style={styles.line}>
-                {x.serialNo}. {x.description}: {formatNumber(x.qty)} {x.unit}
-                {x.qtyShort ? ` (short ${formatNumber(x.qtyShort)})` : ''}
-                {x.qtyDamaged ? ` (damaged ${formatNumber(x.qtyDamaged)})` : ''}
-              </Text>
-            ))}
-          </Pressable>
-        ))}
-      </View>
+      {lots?.length ? <Tabs label="Deliveries" value={filter} onChange={setFilter} testID="lots-filter" options={[{ value: 'all', label: 'All' }, { value: 'pending', label: pending ? `On The Way (${pending})` : 'On The Way' }, { value: 'done', label: 'Received' }]} /> : null}
+      {lots ? <DataTable columns={columns} rows={shown} keyOf={(l) => l.id} onRowPress={open} rowTestID={(l) => `project-lot-${l.lotNo}`} phoneRow={(l) => ({ title: l.vendorName ?? '', sub: `${items(l)}. ${sent(l)}`, right: chip(l) })} empty={lots.length ? 'No deliveries here.' : 'No deliveries yet.'} testID="project-lots" /> : null}
+      <StoreIssuesPanel projectId={id} />
     </AppScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  list: { gap: spacing.sm },
-  card: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: 4 },
-  pressed: { backgroundColor: colors.surfaceAlt },
-  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
-  title: { fontSize: 16, fontWeight: '700', color: colors.text },
-  muted: { fontSize: 13, color: colors.textMuted },
-  line: { fontSize: 14, color: colors.text },
-});

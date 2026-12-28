@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import { api } from '../../../shared/api/apiClient';
+import { api, apiBlob } from '../../../shared/api/apiClient';
 import type { PickedFile } from '../../service/api/handoverApi';
 import type { Vendor, VendorDetail, VendorDocument, VendorHistory, VendorInput, VendorPerformance, VendorPerformanceDetail } from '../types';
 
@@ -18,6 +18,7 @@ export const vendorApi = {
   detail: (id: string) => api<VendorDetail>(`/vendors/${id}`),
   history: (id: string) => api<VendorHistory>(`/vendors/${id}/history`),
   performance: (id: string, q: { from?: string; to?: string } = {}) => api<VendorPerformanceDetail>(`/vendors/${id}/performance${range(q)}`),
+  document: (id: string, docId: string) => apiBlob(`/vendors/${id}/documents/${docId}`),
   addDocument: (id: string, a: PickedFile, label: string, validUntil: string) => {
     const f = new FormData();
     if (Platform.OS === 'web' && a.file) f.append('file', a.file, a.name);

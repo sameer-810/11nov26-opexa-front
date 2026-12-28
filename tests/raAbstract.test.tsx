@@ -21,10 +21,10 @@ test('RA abstract: previous / this bill / cumulative / remaining per line, slabs
   (billingApi.raAbstract as jest.Mock).mockResolvedValue(data);
   const onInvoice = jest.fn();
   await render(<RaAbstractTab projectId="p1" onInvoice={onInvoice} />);
-  expect(await screen.findByTestId('ra-line-1')).toHaveTextContent(/1AC Unit 2 TRNos125384/);
+  expect(await screen.findByTestId('ra-line-1')).toHaveTextContent(/1 AC Unit 2 TRNos125₹\s?2,50,0003₹\s?1,50,0008₹\s?4,00,0004₹\s?2,00,000/);
   expect(screen.queryByTestId('ra-line-2')).toBeNull(); // nothing billed on it yet
   expect(screen.getByText(/This bill: Draft 3 \(draft\)/)).toBeTruthy();
-  expect(screen.getByTestId('ra-slab-Advance')).toHaveTextContent(/cumulative ₹\s?1,00,000.*remaining ₹\s?0/);
+  expect(screen.getByTestId('ra-slab-Advance')).toHaveTextContent(/Advance₹\s?1,00,000₹\s?1,00,000₹\s?0₹\s?1,00,000₹\s?0/);
   expect(screen.getByTestId('ra-pay-GAT/26-27/001')).toHaveTextContent('Paid');
   expect(screen.getByTestId('ra-pay-GAT/26-27/002')).toHaveTextContent('Part paid');
   await fireEvent.press(screen.getByTestId('ra-bill-GAT/26-27/002'));

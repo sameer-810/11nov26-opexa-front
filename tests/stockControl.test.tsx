@@ -33,15 +33,16 @@ describe('2F.4 - Physical count', () => {
     await fireEvent.press(await screen.findByTestId('count-location-w1'));
     await fireEvent.press(screen.getByTestId('count-start'));
     await screen.findByTestId('count-sheet');
-    expect(screen.getByTestId('count-totals')).toHaveTextContent(/^Short ₹0(\.00)? · excess/); // never "-₹0.00"
+    expect(screen.getByTestId('count-totals')).toHaveTextContent(/^Short ₹0(\.00)?, extra/); // never "-₹0.00"
     expect(mock.calls[0]).toMatchObject({ method: 'POST', path: '/inventory/counts', body: { location: { kind: 'warehouse', id: 'w1' }, scope: { type: 'all' } } });
 
     await fireEvent.changeText(screen.getByTestId('count-qty-MAT-00001'), '92');
     await fireEvent.changeText(screen.getByTestId('count-dmg-MAT-00001'), '3');
     await fireEvent.changeText(screen.getByTestId('count-qty-MAT-00002'), '22');
     await fireEvent.press(screen.getByTestId('count-save'));
-    expect(await screen.findByTestId('count-var-MAT-00001')).toHaveTextContent(/Variance -5 Rmt.*3 found damaged/);
-    expect(screen.getByTestId('count-totals')).toHaveTextContent(/Short ₹2,500.*excess ₹200.*net -?₹-?2,300/);
+    expect(await screen.findByTestId('count-var-MAT-00001')).toHaveTextContent('-5 Rmt');
+    expect(screen.getByTestId('count-value-MAT-00001')).toHaveTextContent(/3 found broken/);
+    expect(screen.getByTestId('count-totals')).toHaveTextContent(/Short ₹2,500.*extra ₹200.*net -?₹-?2,300/);
 
     await fireEvent.press(screen.getByTestId('count-submit'));
     await waitFor(() => expect(screen.getByTestId('count-status')).toHaveTextContent('Waiting for approval'));
@@ -80,7 +81,8 @@ describe('2F.4 - Physical count', () => {
     await fireEvent.changeText(screen.getByTestId('count-qty-MAT-00003'), '4');
     await fireEvent.changeText(screen.getByTestId('count-rate-input-MAT-00003'), '250');
     await fireEvent.press(screen.getByTestId('count-save'));
-    expect(await screen.findByTestId('count-var-MAT-00003')).toHaveTextContent(/Variance \+4 Nos \(₹1,000/);
+    expect(await screen.findByTestId('count-var-MAT-00003')).toHaveTextContent('+4 Nos');
+    expect(screen.getByTestId('count-value-MAT-00003')).toHaveTextContent(/₹1,000/);
     expect(screen.getByTestId('count-rate-MAT-00003')).toHaveTextContent(/₹250.*\(entered\)/);
     expect(mock.calls[1].body).toEqual({ lines: [{ materialId: 'm1', countedQty: 100 }, { materialId: 'm3', countedQty: 4, rate: 250 }] });
   });
@@ -93,10 +95,10 @@ describe('Main stores - add and edit (Phase 4)', () => {
     await fireEvent.press(await screen.findByTestId('store-tab-warehouses'));
     await fireEvent.press(await screen.findByTestId('warehouse-add'));
     await fireEvent.press(screen.getByTestId('warehouse-save'));
-    expect(screen.getByTestId('warehouse-problem')).toHaveTextContent('Enter the store name');
+    expect(screen.getByTestId('warehouse-problem')).toHaveTextContent('Write the store name');
     await fireEvent.changeText(screen.getByTestId('warehouse-name'), 'Central Warehouse');
     await fireEvent.press(screen.getByTestId('warehouse-save'));
-    expect(screen.getByTestId('warehouse-problem')).toHaveTextContent(/Enter the location name/);
+    expect(screen.getByTestId('warehouse-problem')).toHaveTextContent(/Write the name people see/);
     await fireEvent.changeText(screen.getByTestId('warehouse-location'), 'Thane Store');
     await fireEvent.changeText(screen.getByTestId('warehouse-code'), 'THN');
     await fireEvent.changeText(screen.getByTestId('warehouse-address'), 'Wagle Estate');
@@ -109,7 +111,7 @@ describe('Main stores - add and edit (Phase 4)', () => {
     await fireEvent.changeText(screen.getByTestId('warehouse-name'), 'Bhiwandi Store');
     await fireEvent.press(screen.getByTestId('warehouse-active-no'));
     await fireEvent.press(screen.getByTestId('warehouse-save'));
-    expect(await screen.findByTestId('warehouse-BHW')).toHaveTextContent(/Bhiwandi Store.*Inactive/);
+    expect(await screen.findByTestId('warehouse-BHW')).toHaveTextContent(/Bhiwandi Store.*Not In Use/);
     expect(mock.calls[1]).toEqual({ method: 'PATCH', path: '/inventory/warehouses/w2', body: { name: 'Bhiwandi Store', locationName: 'Bhiwandi', code: 'BHW', address: '', managerIds: [], isActive: false } });
     await fireEvent.press(screen.getByTestId('warehouse-edit-CS'));
     expect(screen.queryByTestId('warehouse-active-no')).toBeNull(); // the Central Store stays active
@@ -118,7 +120,7 @@ describe('Main stores - add and edit (Phase 4)', () => {
   test('store managers get the Main stores section (Phase 4: they may create stores)', async () => {
     setup();
     await signIn('store@airtech.in', 'Store12345');
-    expect(await screen.findByTestId('store-tab-warehouses')).toHaveTextContent('Main stores');
+    expect(await screen.findByTestId('store-tab-warehouses')).toHaveTextContent('Main Stores');
   });
 });
 
@@ -126,13 +128,16 @@ describe('2F.5 and Q16 - minimum per store and damaged stock (store in-charge)',
   test('sets a warehouse minimum and reorder quantity; marks stock damaged', async () => {
     const { mock } = setup();
     await signIn('store@airtech.in', 'Store12345');
-    await fireEvent.press(await screen.findByTestId('level-open-MAT-00002'));
+    await fireEvent.press(await screen.findByTestId('store-tab-stock'));
+    await fireEvent.press(await screen.findByTestId('stock-MAT-00002-warehouse'));
+    await fireEvent.press(screen.getByTestId('level-open-MAT-00002'));
     await fireEvent.changeText(screen.getByTestId('level-min-MAT-00002'), '30');
     await fireEvent.changeText(screen.getByTestId('level-reorder-MAT-00002'), '50');
     await fireEvent.press(screen.getByTestId('level-save-MAT-00002'));
-    expect(await screen.findByText(/Below minimum 30 · reorder 50/)).toBeTruthy();
+    expect(await screen.findByText(/Below 30, Buy 50/)).toBeTruthy();
     expect(mock.calls[0]).toMatchObject({ method: 'PUT', path: '/inventory/stock-levels', body: { materialId: 'm2', location: { kind: 'warehouse', id: 'w1' }, minQty: 30, reorderQty: 50 } });
 
+    await fireEvent.press(screen.getByTestId('stock-MAT-00001-warehouse'));
     await fireEvent.press(screen.getByTestId('damaged-open-MAT-00001'));
     await fireEvent.changeText(screen.getByTestId('damaged-qty'), '150');
     await fireEvent.changeText(screen.getByTestId('damaged-reason'), 'Dented in store');
@@ -150,19 +155,23 @@ describe('2G - Tools', () => {
     const { mock } = setup();
     await signIn('store@airtech.in', 'Store12345');
     await fireEvent.press(await screen.findByTestId('store-tab-tools'));
-    await fireEvent.changeText(await screen.findByTestId('tool-name'), 'Hilti drill');
+    await fireEvent.press(await screen.findByTestId('tools-new'));
+    await fireEvent.changeText(screen.getByTestId('tool-name'), 'Hilti drill');
     await fireEvent.changeText(screen.getByTestId('tool-serial'), 'HD-77');
     await fireEvent.press(screen.getByTestId('tool-add'));
-    await fireEvent.press(await screen.findByTestId('tool-issue-TL-0001'));
+    await fireEvent.press(await screen.findByTestId('tool-TL-0001'));
+    await fireEvent.press(await screen.findByTestId('tool-do-issue'));
     await fireEvent.changeText(screen.getByTestId('tool-holder'), 'Cool Fitters');
     await fireEvent.press(screen.getByTestId('tool-condition-fair'));
+    await fireEvent.press(screen.getByTestId('tool-project'));
     await fireEvent.press(screen.getByTestId('tool-project-p1'));
     await fireEvent.changeText(screen.getByTestId('tool-due'), '2026-12-01');
     await fireEvent.press(screen.getByTestId('tool-issue-save'));
-    expect(await screen.findByText(/With Cool Fitters.*issued fair/)).toBeTruthy();
+    await fireEvent.press(await screen.findByTestId('tool-TL-0001'));
+    expect(await screen.findByText(/With Cool Fitters.*given fair/)).toBeTruthy();
     expect(mock.calls[1].body).toEqual({ holder: { kind: 'employee', name: 'Cool Fitters' }, projectId: 'p1', expectedReturn: '2026-12-01', condition: 'fair' });
 
-    await fireEvent.press(screen.getByTestId('tool-return-TL-0001'));
+    await fireEvent.press(await screen.findByTestId('tool-do-return'));
     await fireEvent.changeText(screen.getByTestId('tool-date'), '2026-11-18');
     await fireEvent.press(screen.getByTestId('tool-return-save'));
     expect(await screen.findByTestId('tool-problem-TL-0001')).toHaveTextContent(/cannot be before the issue date/); // shown on the card, not only at the top
@@ -170,41 +179,50 @@ describe('2G - Tools', () => {
     await fireEvent.press(screen.getByTestId('tool-condition-damaged'));
     await fireEvent.changeText(screen.getByTestId('tool-text'), 'Motor burnt');
     await fireEvent.press(screen.getByTestId('tool-return-save'));
-    await screen.findByTestId('tool-repair-TL-0001');
+    await waitFor(() => expect(screen.queryByTestId('tool-form-return')).toBeNull());
+    await fireEvent.press(await screen.findByTestId('tool-TL-0001'));
+    await screen.findByTestId('tool-do-repair');
     expect(mock.calls[3].body).toEqual({ condition: 'damaged', returnedAt: '2026-11-20', remarks: 'Motor burnt' });
-    expect(screen.queryByTestId('tool-issue-TL-0001')).toBeNull(); // a damaged tool is repaired before it is issued
+    expect(screen.queryByTestId('tool-do-issue')).toBeNull(); // a damaged tool is repaired before it is issued
 
-    await fireEvent.press(screen.getByTestId('tool-repair-TL-0001'));
+    await fireEvent.press(screen.getByTestId('tool-do-repair'));
     await fireEvent.changeText(screen.getByTestId('tool-vendor'), 'Hilti service centre');
     await fireEvent.press(screen.getByTestId('tool-repair-save'));
-    expect(await screen.findByTestId('tool-status-TL-0001')).toHaveTextContent('In repair');
-    await fireEvent.press(await screen.findByTestId('tool-repaired-TL-0001'));
+    expect(await screen.findByTestId('tool-status-TL-0001')).toHaveTextContent('In Repair');
+    await fireEvent.press(await screen.findByTestId('tool-TL-0001'));
+    await fireEvent.press(await screen.findByTestId('tool-do-repaired'));
     await fireEvent.changeText(screen.getByTestId('tool-amount'), '3500');
+    await fireEvent.press(screen.getByTestId('tool-project'));
     await fireEvent.press(screen.getByTestId('tool-project-p1'));
     await fireEvent.press(screen.getByTestId('tool-repaired-save'));
-    await screen.findByTestId('tool-issue-TL-0001');
+    await waitFor(() => expect(screen.queryByTestId('tool-form-repaired')).toBeNull());
     expect(mock.calls[5].body).toMatchObject({ cost: 3500, projectId: 'p1' });
 
-    await fireEvent.press(screen.getByTestId('tool-history-TL-0001'));
-    expect(await screen.findByTestId('tool-maint-tm1')).toHaveTextContent(/repair · ₹3,500(.00)? · P-001 Worli/);
-    expect(screen.getByTestId('tool-history')).toHaveTextContent(/Repaired.*Sent for repair.*Returned · Cool Fitters · damaged · Motor burnt.*Issued/);
+    await fireEvent.press(await screen.findByTestId('tool-TL-0001'));
+    expect(await screen.findByTestId('tool-do-issue')).toBeTruthy();
+    expect(await screen.findByTestId('tool-maint-tm1')).toHaveTextContent(/Repair, ₹3,500(.00)?, Worli/);
+    expect(screen.getByTestId('tool-history')).toHaveTextContent(/Repaired.*Sent for repair.*Returned, Cool Fitters, damaged, Motor burnt.*Given out/);
   });
 
   test('lost with responsibility and an amount to recover; a duplicate serial is refused', async () => {
     const { mock } = setup();
     await signIn('store@airtech.in', 'Store12345');
     await fireEvent.press(await screen.findByTestId('store-tab-tools'));
-    await fireEvent.changeText(await screen.findByTestId('tool-name'), 'Hilti drill');
+    await fireEvent.press(await screen.findByTestId('tools-new'));
+    await fireEvent.changeText(screen.getByTestId('tool-name'), 'Hilti drill');
     await fireEvent.changeText(screen.getByTestId('tool-serial'), 'HD-77');
     await fireEvent.press(screen.getByTestId('tool-add'));
     await screen.findByTestId('tool-TL-0001');
+    await fireEvent.press(screen.getByTestId('tools-new'));
     await fireEvent.changeText(screen.getByTestId('tool-name'), 'Second drill');
     await fireEvent.changeText(screen.getByTestId('tool-serial'), 'hd-77');
     await fireEvent.press(screen.getByTestId('tool-add'));
     expect(await screen.findByTestId('tools-problem')).toHaveTextContent(/already on TL-0001/);
+    await fireEvent.press(screen.getByText('Cancel'));
 
-    await fireEvent.press(screen.getByTestId('tool-missing-TL-0001'));
-    await fireEvent.press(screen.getByText('Subcontractor'));
+    await fireEvent.press(screen.getByTestId('tool-TL-0001'));
+    await fireEvent.press(await screen.findByTestId('tool-do-missing'));
+    await fireEvent.press(screen.getByText('Contractor'));
     await fireEvent.changeText(screen.getByTestId('tool-responsible'), 'Cool Fitters');
     await fireEvent.changeText(screen.getByTestId('tool-amount'), '4000');
     await fireEvent.changeText(screen.getByTestId('tool-text'), 'Lost at Worli site');

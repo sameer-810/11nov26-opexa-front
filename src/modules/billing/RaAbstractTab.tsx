@@ -1,69 +1,62 @@
 import { useCallback } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { formatDate, formatMoney, formatNumber } from '../../shared/format';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { colors } from '../../shared/designSystem';
+import { formatDate, formatNumber } from '../../shared/format';
+import { DataTable, type Column } from '../../shared/ui/DataTable';
 import { ErrorState } from '../../shared/ui/ErrorState';
+import { List, Two } from '../../shared/ui/page';
 import { StatusChip } from '../../shared/ui/StatusChip';
-import { colors, radius } from '../../shared/designSystem';
-import { s, useData } from '../inventory/ui';
-import { billingApi, type PaymentStatus } from './billingApi';
+import { useData } from '../inventory/ui';
+import { Fill } from '../invoice/components/Fill';
+import { rupees } from '../invoice/money';
+import { billingApi, type PaymentStatus, type RaLine, type RaSlab } from './billingApi';
 
 export const PAYMENT_BADGE: Record<PaymentStatus, { label: string; tone: 'success' | 'warning' | 'danger' }> = {
-  paid: { label: 'Paid', tone: 'success' }, part_paid: { label: 'Part paid', tone: 'warning' }, unpaid: { label: 'Unpaid', tone: 'danger' },
+  paid: { label: 'Paid', tone: 'success' }, part_paid: { label: 'Part paid', tone: 'warning' }, unpaid: { label: 'Not paid', tone: 'danger' },
 };
-const HEAD = ['S.No', 'Item', 'Unit', 'Revised qty', 'Previous', 'This bill', 'Cumulative', 'Remaining', 'Previous ₹', 'This bill ₹', 'Cumulative ₹', 'Remaining ₹'];
-const W = [60, 220, 56, 90, 80, 80, 90, 90, 110, 110, 120, 120];
+// Quantity with its money below.
+const both = (key: string, label: string, qty: (l: RaLine) => number, amount: (l: RaLine) => number): Column<RaLine> => ({
+  key, label, width: 110, align: 'right', render: (l) => <View style={st.right}><Text style={[st.text, qty(l) < 0 && st.over]}>{formatNumber(qty(l))}</Text><Text style={st.muted}>{rupees(amount(l))}</Text></View>, total: (ls) => rupees(ls.reduce((n, l) => n + amount(l), 0)),
+});
+const LINES: Column<RaLine>[] = [
+  { key: 'item', label: 'Item', width: 190, render: (l) => <Fill><Two title={`${l.serialNo} ${l.description}`} sub={l.unit} /></Fill> },
+  { key: 'boq', label: 'BOQ', width: 70, align: 'right', render: (l) => formatNumber(l.revisedQty) },
+  both('before', 'Billed Before', (l) => l.previousQty, (l) => l.previousAmount),
+  both('now', 'This Bill', (l) => l.currentQty, (l) => l.currentAmount),
+  both('total', 'Billed In All', (l) => l.cumulativeQty, (l) => l.cumulativeAmount),
+  both('left', 'Left', (l) => l.remainingQty, (l) => l.remainingAmount),
+];
+const money = (key: string, label: string, f: (m: RaSlab) => number): Column<RaSlab> => ({ key, label, width: 120, align: 'right', render: (m) => rupees(f(m)) });
+const TERMS: Column<RaSlab>[] = [
+  { key: 'name', label: 'Payment Term', width: 180, render: (m) => <Two title={m.name} /> },
+  money('value', 'Amount', (m) => m.planAmount), money('before', 'Billed Before', (m) => m.previousAmount), money('now', 'This Bill', (m) => m.currentAmount), money('total', 'Billed In All', (m) => m.cumulativeAmount), money('left', 'Left', (m) => m.remainingAmount),
+];
 
-// Phase 5: the running-account abstract for the project, as on the RA bill print.
+// The running bill of the project item by item: billed before, in this bill, in all, and left.
 export function RaAbstractTab({ projectId, onInvoice }: { projectId: string; onInvoice: (id: string) => void }) {
-  const fetcher = useCallback(() => billingApi.raAbstract(projectId), [projectId]);
-  const { data, error, reload } = useData(fetcher);
+  const { data, error, reload } = useData(useCallback(() => billingApi.raAbstract(projectId), [projectId]));
   if (error) return <ErrorState message={error} onRetry={reload} />;
-  if (!data) return null;
-  const billedLines = data.lines.filter((l) => l.cumulativeQty > 0 || l.currentQty > 0);
+  if (!data) return <ActivityIndicator />;
+  const billed = data.lines.filter((l) => l.cumulativeQty > 0 || l.currentQty > 0);
   return (
-    <View style={s.list} testID="ra-tab">
-      <Text style={s.title}>{data.current ? `This bill: ${data.current.label} (${data.current.status === 'draft' ? 'draft' : 'issued'}) · ${formatDate(data.current.invoiceDate)}` : 'No RA bill yet.'}</Text>
-      <ScrollView horizontal>
-        <View style={st.table} testID="ra-lines">
-          <View style={[st.tr, st.head]}>{HEAD.map((h, i) => <Text key={h} style={[st.th, { width: W[i] }, i > 2 && st.right]}>{h}</Text>)}</View>
-          {billedLines.map((l) => {
-            const cells = [l.serialNo, l.description, l.unit, formatNumber(l.revisedQty), formatNumber(l.previousQty), formatNumber(l.currentQty), formatNumber(l.cumulativeQty), formatNumber(l.remainingQty),
-              formatMoney(l.previousAmount), formatMoney(l.currentAmount), formatMoney(l.cumulativeAmount), formatMoney(l.remainingAmount)];
-            return (
-              <View key={l.workOrderItemId} style={st.tr} testID={`ra-line-${l.serialNo}`}>
-                {cells.map((c, i) => <Text key={HEAD[i]} style={[st.td, { width: W[i] }, i > 2 && st.right, i === 5 && st.bold, i === 7 && l.remainingQty < 0 && st.over]}>{c}</Text>)}
-              </View>
-            );
-          })}
-        </View>
-      </ScrollView>
-      {billedLines.length === 0 ? <Text style={s.muted}>No BOQ quantity billed yet.</Text> : null}
-      {data.milestones.length ? (
-        <View style={s.list} testID="ra-slabs">
-          <Text style={s.title}>Payment-term slabs</Text>
-          {data.milestones.map((m) => (
-            <Text key={m.milestoneId} style={s.muted} testID={`ra-slab-${m.name}`}>{m.name}: value {formatMoney(m.planAmount)} · previous {formatMoney(m.previousAmount)} · this bill {formatMoney(m.currentAmount)} · cumulative {formatMoney(m.cumulativeAmount)} · remaining {formatMoney(m.remainingAmount)}</Text>
-          ))}
-        </View>
-      ) : null}
-      <Text style={s.title}>Bills issued</Text>
-      {data.bills.map((b) => (
-        <Pressable key={b.id} onPress={() => onInvoice(b.id)} style={s.card} testID={`ra-bill-${b.label}`}>
-          <View style={s.row}><Text style={s.number}>{b.label}</Text><StatusChip label={PAYMENT_BADGE[b.paymentStatus].label} tone={PAYMENT_BADGE[b.paymentStatus].tone} testID={`ra-pay-${b.label}`} /></View>
-          <Text style={s.muted}>{formatDate(b.invoiceDate)} · total {formatMoney(b.total)} · outstanding {formatMoney(b.outstanding)}</Text>
-        </Pressable>
-      ))}
+    <View style={st.gap} testID="ra-tab">
+      <Text style={st.text}>{data.current ? `This bill: ${data.current.label} (${data.current.status === 'draft' ? 'draft' : 'sent'}), ${formatDate(data.current.invoiceDate)}` : 'No RA bill yet.'}</Text>
+      <DataTable columns={LINES} rows={billed} keyOf={(l) => l.workOrderItemId} testID="ra-lines" rowTestID={(l) => `ra-line-${l.serialNo}`} empty="No BOQ quantity is billed yet." footLabel="Total"
+        phoneRow={(l) => ({ title: `${l.serialNo} ${l.description}`, sub: `BOQ ${formatNumber(l.revisedQty)} ${l.unit}, billed ${formatNumber(l.cumulativeQty)}, left ${formatNumber(l.remainingQty)}`, right: rupees(l.cumulativeAmount) })} />
+      {data.milestones.length ? <DataTable columns={TERMS} rows={data.milestones} keyOf={(m) => m.milestoneId} testID="ra-slabs" rowTestID={(m) => `ra-slab-${m.name}`}
+        phoneRow={(m) => ({ title: m.name, sub: `Billed ${rupees(m.cumulativeAmount)} of ${rupees(m.planAmount)}`, right: rupees(m.remainingAmount) })} /> : null}
+      <List title="Bills Sent" empty="No bill is sent yet." items={data.bills.map((b) => ({
+        key: b.id, title: `${b.label}, ${rupees(b.total)}`, sub: `${formatDate(b.invoiceDate)}${b.outstanding ? `, ${rupees(b.outstanding)} to come` : ''}`,
+        right: <StatusChip label={PAYMENT_BADGE[b.paymentStatus].label} tone={PAYMENT_BADGE[b.paymentStatus].tone} testID={`ra-pay-${b.label}`} />, onPress: () => onInvoice(b.id), testID: `ra-bill-${b.label}`,
+      }))} />
     </View>
   );
 }
 
 const st = StyleSheet.create({
-  table: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md },
-  tr: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.border, alignItems: 'center' },
-  head: { backgroundColor: colors.surfaceAlt },
-  th: { fontSize: 13, fontWeight: '700', padding: 8, color: colors.text },
-  td: { fontSize: 14, padding: 8, color: colors.text },
-  right: { textAlign: 'right' },
-  bold: { fontWeight: '700' },
-  over: { color: colors.danger, fontWeight: '700' },
+  gap: { gap: 14 },
+  right: { alignItems: 'flex-end' },
+  text: { fontSize: 15, lineHeight: 21, color: colors.text },
+  muted: { fontSize: 14, lineHeight: 19, color: colors.textMuted },
+  over: { color: colors.danger, fontWeight: '600' },
 });

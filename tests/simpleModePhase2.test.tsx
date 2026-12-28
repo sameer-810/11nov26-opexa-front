@@ -76,7 +76,7 @@ test('status sentence covers each state', () => {
   expect(statusSentence({ ...base, closedAt: '2026-12-01' }).text).toMatch(/^Closed/);
 });
 
-test('check in and out with big buttons; the month list offers a correction request', async () => {
+test('check in and out; the list of days offers a correction request', async () => {
   const api = installMockApi();
   api.addUser({ email: 'owner@airtech.in', password: 'Owner12345' });
   const tech = api.addUser({ email: 'raju@airtech.in', password: 'Raju123456', role: 'staff', name: 'Raju' });
@@ -86,7 +86,7 @@ test('check in and out with big buttons; the month list offers a correction requ
   await signIn('raju@airtech.in', 'Raju123456');
 
   await fireEvent.press(screen.getByTestId('simple-home-attendance'));
-  await waitFor(() => expect(screen.getByTestId('att-place-p1').props.accessibilityState.selected).toBe(true));
+  await waitFor(() => expect(screen.getByTestId('att-where')).toHaveTextContent(/Worli/)); // the only site is chosen for them
   expect(screen.getByTestId('att-fix-old')).toBeTruthy(); // P6: site staff ask to correct a punch from here
   await fireEvent.press(screen.getByTestId('att-check-in'));
   expect(await screen.findByTestId('att-message')).toHaveTextContent(/Checked in at 09:05/);
@@ -107,14 +107,11 @@ test('send material back from the home screen: back to store by default', async 
   await fireEvent.press(await screen.findByTestId('simple-home-return'));
   await screen.findByTestId('new-return-screen');
   expect(screen.getByTestId('rt-type-store').props.accessibilityState.selected).toBe(true);
-  expect(screen.queryByTestId('rt-challan')).toBeNull();
-  await fireEvent.changeText(screen.getByTestId('rt-search'), 'split');
-  await fireEvent.press(screen.getByTestId('rt-search-pick-1'));
   await fireEvent.changeText(screen.getByTestId('rt-qty-1'), '2');
   await fireEvent.changeText(screen.getByTestId('rt-reason'), 'Extra on floor 6');
   await fireEvent.press(screen.getByTestId('rt-save'));
   await waitFor(() => expect(api.returns).toHaveLength(1));
-  expect(api.returns[0]).toMatchObject({ type: 'store', reason: 'Extra on floor 6', lines: [{ workOrderItemId: 'i1', qty: 2 }] });
+  expect(api.returns[0]).toMatchObject({ type: 'store', reason: 'Work done, Extra on floor 6', lines: [{ workOrderItemId: 'i1', qty: 2 }] });
 });
 
 test('expense: "Yesterday" fills the date; one big button sends it for approval', async () => {
@@ -133,7 +130,7 @@ test('expense: "Yesterday" fills the date; one big button sends it for approval'
   const d = new Date();
   d.setDate(d.getDate() - 1);
   const yesterday = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  expect(screen.getByTestId('exp-date').props.value).toBe(yesterday);
+  expect(screen.getByTestId('exp-when-yesterday').props.accessibilityState.selected).toBe(true);
   await fireEvent.changeText(screen.getByTestId('exp-note'), 'Auto to Worli site');
   await fireEvent.press(screen.getByTestId('exp-camera'));
   expect(await screen.findByText(/to upload/)).toBeTruthy();
@@ -155,6 +152,7 @@ test('technician: call button, "Problem solved" card, big Save visit', async () 
   await fireEvent.press(screen.getByTestId('simple-home-service'));
   await fireEvent.press(await screen.findByTestId('svc-row-SR-0001'));
   expect(await screen.findByTestId('tk-call')).toHaveTextContent('Call Mr Shah');
+  await fireEvent.press(screen.getByTestId('tk-write'));
   await fireEvent.changeText(screen.getByTestId('tk-note'), 'Gas refilled');
   await fireEvent.press(screen.getByTestId('tk-vstatus-resolved'));
   await fireEvent.press(screen.getByTestId('tk-save-visit'));

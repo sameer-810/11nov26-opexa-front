@@ -14,9 +14,9 @@ test('transaction history shows where it happened, what it came from, who must a
     entry({ id: 'a2', entityType: 'stock_transfer', entityNumber: 'TRF-0001', action: 'dispatched', store: 'Central Store', assignedTo: 'Rizwan', changes: [{ field: 'status', old: 'approved', new: 'dispatched' }] }),
     entry({ id: 'a3', site: null, store: null, source: null }),
   ]} />);
-  expect(screen.getByTestId('activity-a1')).toHaveTextContent(/BOQ variation VAR-0001.*Requested/);
-  expect(screen.getByTestId('activity-a1-context')).toHaveTextContent('Site: Ground Floor · From: Material request MR-0003');
-  expect(screen.getByTestId('activity-a1-change-0')).toHaveTextContent('Status: — → pending_approval');
-  expect(screen.getByTestId('activity-a2-context')).toHaveTextContent('Store: Central Store · Assigned to: Rizwan');
+  expect(screen.getByTestId('activity-a1')).toHaveTextContent(/Asked For BOQ Change VAR-0001/);
+  expect(screen.getByTestId('activity-a1-context')).toHaveTextContent('Site Ground Floor, From Material Request MR-0003');
+  expect(screen.getByTestId('activity-a1-change-0')).toHaveTextContent('Status: Empty → Pending Approval');
+  expect(screen.getByTestId('activity-a2-context')).toHaveTextContent('Store Central Store, For Rizwan');
   expect(screen.queryByTestId('activity-a3-context')).toBeNull();
 });

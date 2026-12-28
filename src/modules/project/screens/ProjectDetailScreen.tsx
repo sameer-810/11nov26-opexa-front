@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
@@ -9,17 +9,20 @@ import { can, canSeeCosting, PERMS } from '../../../shared/permissions';
 import { brandName, formatMoney } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { Button } from '../../../shared/ui/Button';
-import { StatusChip } from '../../../shared/ui/StatusChip';
+import { Bar, Lines, Tabs } from '../../../shared/ui/page';
+import { colors } from '../../../shared/designSystem';
 import { ErrorState } from '../../../shared/ui/ErrorState';
-import { colors, radius, spacing } from '../../../shared/designSystem';
 import { projectApi } from '../api/projectApi';
 import { BoqListPanel } from '../components/BoqListPanel';
-import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
+import type { BoqFrame } from '../components/BoqFrame';
 import { ProjectCostingTab } from '../../costing/ProjectCostingTab';
 import { STATUS_LABEL, type Project } from '../types';
 
+const fact = (value: string, testID: string) => <Text style={styles.fact} testID={testID}>{value}</Text>;
+
 type Props = NativeStackScreenProps<RootStackParamList, 'ProjectDetail'>;
 
+// The BOQ of one project: the sheet is the page. Its cost, for people who may see it, is the other half.
 export function ProjectDetailScreen({ navigation, route }: Props) {
   const { id } = route.params;
   const [tab, setTab] = useState(route.params.tab === 'costing' ? 'costing' : 'overview');
@@ -39,56 +42,39 @@ export function ProjectDetailScreen({ navigation, route }: Props) {
   }, [id]);
   useFocusEffect(useCallback(() => void load(), [load]));
 
-  const back = () => navigation.navigate('Projects');
-  if (error) return <AppScreen title="Project" onBack={back}><ErrorState message={error} onRetry={load} /></AppScreen>;
-  if (!project) return <AppScreen title="Project" onBack={back}><ActivityIndicator /></AppScreen>;
+  const back = () => navigation.navigate('ProjectWorkspace', { id });
+  if (error) return <AppScreen title="BOQ" onBack={back}><ErrorState message={error} onRetry={load} /></AppScreen>;
+  if (!project) return <AppScreen title="BOQ" onBack={back}><ActivityIndicator /></AppScreen>;
 
-
-  return (
-    <AppScreen
-      title={brandName(project.name)}
-      subtitle={`${project.code} · ${brandName(project.clientName)}`}
-      onBack={back}
-      crumbs={[{ label: 'Projects', onPress: back }, { label: brandName(project.name) }]}
-      right={
-        <View style={styles.row}>
-          <StatusChip label={STATUS_LABEL[project.status]} tone={project.status === 'active' ? 'success' : 'warning'} />
-          {manage ? <Button title="Edit" variant="outline" onPress={() => navigation.navigate('EditProject', { id })} testID="edit-project" /> : null}
-        </View>
-      }
-      testID="project-detail-screen"
-    >
-      {canSeeCosting(user) ? <ChoiceChips label="Project" value={tab} onChange={setTab} options={[{ value: 'overview', label: 'BOQ' }, { value: 'costing', label: 'Project Costing' }]} testID="project-tab" /> : null}
-      {tab === 'costing' && canSeeCosting(user) ? <ProjectCostingTab projectId={id} onOpenStatement={() => navigation.navigate('ProjectCostLedger', { id })} /> : (<>
-      <View style={styles.facts}>
-        <Fact label="Client" value={brandName(project.clientName) || '—'} />
-        <Fact label="Project manager" value={project.projectManager?.name ?? 'Not set'} testID="fact-pm" />
-        <Fact label="Team" value={`${project.memberIds.length} member${project.memberIds.length === 1 ? '' : 's'}`} />
-        {project.boqValue !== undefined ? <Fact label="BOQ value" value={formatMoney(project.boqValue)} testID="fact-boq-value" /> : null}
-        <Fact label="Tender BOQ" value={project.boqLocked ? 'Approved and locked' : 'Open'} testID="fact-boq-lock" />
-      </View>
-      <Button title="Material Requests" variant="outline" onPress={() => navigation.navigate('Requisitions', { projectId: id })} testID="project-requisitions" />
-
-      <BoqListPanel project={project} navigation={navigation} onChanged={() => void load()} />
-      </>)}
-    </AppScreen>
+  const costing = canSeeCosting(user);
+  const part = costing ? <Tabs label="BOQ or project cost" value={tab} onChange={setTab} options={[{ value: 'overview', label: 'BOQ' }, { value: 'costing', label: 'Project Costing' }]} testID="project-tab" /> : null;
+  if (tab === 'costing' && costing) {
+    return (
+      <AppScreen title="Project Costing" help="What this project was planned to cost and what it has cost so far." onBack={back} links={part} testID="project-detail-screen">
+        <ProjectCostingTab projectId={id} onOpenStatement={() => navigation.navigate('ProjectCostLedger', { id })} />
+      </AppScreen>
+    );
+  }
+  const frame: BoqFrame = ({ title, help, links, right, footer, onBack, children }) => (
+    <AppScreen key={title ?? 'BOQ'} title={title ?? 'BOQ'} help={help} links={links} right={right} footer={footer} onBack={onBack ?? back} testID="project-detail-screen">{children}</AppScreen>
   );
-}
-
-function Fact({ label, value, testID, onPress }: { label: string; value: string; testID?: string; onPress?: () => void }) {
-  const body = (
+  const about = (
     <>
-      <Text style={styles.factLabel}>{label}</Text>
-      <Text style={[styles.factValue, onPress && { color: colors.primary }]} testID={testID}>{value}</Text>
+      <Lines items={[
+        { label: 'Client', value: brandName(project.clientName) || '—' },
+        { label: 'Project Manager', value: fact(project.projectManager?.name ?? 'Not set', 'fact-pm') },
+        { label: 'Project', value: STATUS_LABEL[project.status] },
+        ...(project.boqValue !== undefined ? [{ label: 'BOQ Value', value: fact(formatMoney(project.boqValue), 'fact-boq-value') }] : []),
+        { label: 'Tender BOQ', value: fact(project.boqLocked ? 'Approved and locked' : 'Open', 'fact-boq-lock') },
+      ]} />
+      <Bar>
+        {part}
+        <Button title="Material Requests" variant="outline" onPress={() => navigation.navigate('Requisitions', { projectId: id })} testID="project-requisitions" />
+        {manage ? <Button title="Edit Project" variant="outline" onPress={() => navigation.navigate('EditProject', { id })} testID="edit-project" /> : null}
+      </Bar>
     </>
   );
-  return onPress ? <Pressable style={styles.fact} onPress={onPress} accessibilityRole="link">{body}</Pressable> : <View style={styles.fact}>{body}</View>;
+  return <BoqListPanel project={project} navigation={navigation} onChanged={() => void load()} frame={frame} about={about} />;
 }
 
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center', flexWrap: 'wrap' },
-  facts: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  fact: { flexGrow: 1, flexBasis: 140, backgroundColor: colors.surfaceAlt, borderRadius: radius.md, padding: spacing.sm, gap: 2 },
-  factLabel: { fontSize: 12, fontWeight: '700', color: colors.textMuted, textTransform: 'uppercase' },
-  factValue: { fontSize: 15, color: colors.text, fontWeight: '600' },
-});
+const styles = StyleSheet.create({ fact: { fontSize: 15, lineHeight: 21, fontWeight: '600', color: colors.text } });

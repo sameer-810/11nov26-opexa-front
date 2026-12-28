@@ -7,10 +7,10 @@ export type DriveDoc = {
   meeting: { date: string | null; attendees: string[]; text: string } | null;
   linkedTo: { type: string; label: string } | null; currentVersion: number; versions: DriveVersion[];
   comments: { id: string; byName: string; at: string; text: string }[];
-  archived: { at: string; reason: string } | null;
+  archived: { at: string; reason: string } | null; addedBy?: string | null;
 };
 export type DriveAttachment = {
-  id: string; folder: string; name: string; label: string; size: number; uploadedAt: string;
+  id: string; folder: string; name: string; label: string; size: number; uploadedAt: string; addedBy?: string | null;
   source: { type: string; label: string; number: string; link: string };
 };
 export type DriveFolder = { name: string; count: number; attachments: number; access: 'all' | 'commercial' | 'billing' };

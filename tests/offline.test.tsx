@@ -64,8 +64,7 @@ describe('Phase 9 - Offline mode', () => {
     await openModule('receive');
     await screen.findByTestId('project-lot-1');
     await fireEvent.press(screen.getByTestId('back')); // project details (online)
-    await fireEvent.press(await screen.findByTestId('back'));
-    await fireEvent.press(await screen.findByTestId('project-P-001'));
+    await fireEvent.press(await screen.findByTestId('back')); // the project's home
     await screen.findByTestId('ws-menu-receiving');
     api.net.offline = true;
     await fireEvent.press(screen.getByTestId('ws-menu-receiving'));
@@ -95,6 +94,6 @@ describe('Phase 9 - Offline mode', () => {
     await fireEvent.press(screen.getByTestId('offline-open-outbox'));
     expect(await screen.findByTestId('outbox-error')).toHaveTextContent(/Already checked in/);
     await fireEvent.press(screen.getByTestId('outbox-discard'));
-    expect(await screen.findByText('Nothing waiting')).toBeTruthy();
+    expect(await screen.findByText('Nothing Waiting')).toBeTruthy();
   });
 });

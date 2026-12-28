@@ -26,6 +26,7 @@ export type NewReturn = {
 export type WarehouseChoice = { id: string; code: string; name: string; isCentral: boolean };
 
 export type Usage = {
+  workOrderId?: string | null; issuedToName?: string; // a contractor's work order, or the person
   id: string; date: string; area: string; note: string; createdBy: Person; createdAt: string;
   lines: { workOrderItemId: string; serialNo: string; description: string; unit: string; qty: number }[];
 };
@@ -44,6 +45,5 @@ export type StockCount = {
 };
 export type NewStockCount = { note?: string; lines: { workOrderItemId: string; countedQty: number; reason?: string }[] };
 
-export const RETURN_TYPE_LABEL: Record<ReturnType, string> = { store: 'Back to store', vendor: 'Back to vendor', transfer: 'To another project' };
-export const RETURN_STATUS_LABEL: Record<ReturnStatus, string> = { pending: 'Waiting to confirm', accepted: 'Confirmed', rejected: 'Rejected', requested: 'Requested', routed: 'Purchaser routed', dispatched: 'Dispatched', received: 'Received', discrepancy: 'Discrepancy' };
+export const RETURN_STATUS_LABEL: Record<ReturnStatus, string> = { pending: 'To Count', accepted: 'Confirmed', rejected: 'Rejected', requested: 'Return Asked', routed: 'Ready To Send', dispatched: 'On The Way', received: 'Quantity Matched', discrepancy: 'Came Short' };
 export const RETURN_TONE = { pending: 'warning', accepted: 'success', rejected: 'neutral', requested: 'warning', routed: 'info', dispatched: 'info', received: 'success', discrepancy: 'danger' } as const;

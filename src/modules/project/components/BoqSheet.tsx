@@ -26,7 +26,9 @@ export type SheetEdit = {
   // Enter on the last cell that takes input: the table's own way of adding a row, when it has one.
   onPastEnd?: () => void;
 };
-type Props = { lines: BoqViewLine[]; groups: SheetGroup[]; edit?: SheetEdit; onStatus?: (s: { saving: number; failed: number }) => void };
+// onCell: the cell that is chosen now. note: a hint on the right of the bar above the sheet, in place of the row count.
+// maxHeight: how tall the sheet may be before it scrolls inside (web).
+type Props = { lines: BoqViewLine[]; groups: SheetGroup[]; edit?: SheetEdit; onStatus?: (s: { saving: number; failed: number }) => void; onCell?: (line: BoqViewLine, key: SheetCol['key']) => void; note?: string; maxHeight?: string };
 type CellState = { value: string; saving?: boolean; error?: string };
 type Editing = { row: number; col: number; value: string; select?: boolean } | null;
 
@@ -79,7 +81,7 @@ const Row = memo(function Row({ line, index, cols, selCol, editing, cells, stage
         const state = isKey(c.key) ? cells?.[c.key] : undefined;
         const can = editable(line, c.key);
         const selected = selCol === ci;
-        const base = [styles.cell, { width: c.width }, !can && styles.calc, selected && styles.cellSelected, state?.error && styles.cellError, isKey(c.key) && staged?.[c.key] !== undefined && styles.cellStaged] as ViewStyle[];
+        const base = [styles.cell, { width: c.width }, !can && styles.calc, selected && styles.cellSelected, state?.error && styles.cellError, (isKey(c.key) ? staged?.[c.key] !== undefined : c.key === 'amount' && (staged?.quantity !== undefined || staged?.rate !== undefined)) && styles.cellStaged] as ViewStyle[];
         if (editing && selected && c.key === 'unit' && units.length) {
           // The company's unit list opens with the cell: Up / Down choose, Enter takes the unit and moves on.
           return (
@@ -99,6 +101,8 @@ const Row = memo(function Row({ line, index, cols, selCol, editing, cells, stage
                 value={editing.value}
                 onChangeText={onType}
                 onKeyPress={onKey as never}
+                // A phone app gives its keyboard's Next key here; a browser gives it as Enter above.
+                {...(web ? { enterKeyHint: 'next' } : { returnKeyType: 'next', submitBehavior: 'submit', onSubmitEditing: () => onKey({ nativeEvent: { key: 'Enter' } }) })}
                 onBlur={onBlur}
                 autoFocus
                 onFocus={editing.select ? (e) => (e.nativeEvent as unknown as { target?: { select?: () => void } }).target?.select?.() : undefined}
@@ -126,7 +130,7 @@ const Row = memo(function Row({ line, index, cols, selCol, editing, cells, stage
 
 // The BOQ as a spreadsheet: click a cell to type in it, Enter saves and moves down, Tab moves right, Escape cancels,
 // arrows move between cells. Only the cells `edit.canEdit` allows take input; totals are always calculated.
-export function BoqSheet({ lines, groups, edit, onStatus }: Props) {
+export function BoqSheet({ lines, groups, edit, onStatus, onCell, note, maxHeight }: Props) {
   const cols = useMemo(() => groups.flatMap((g) => g.cols), [groups]);
   const units = useUnits();
   const unitOptions = useMemo(() => units.map((u) => ({ id: u.code, label: u.code, hint: u.name })), [units]);
@@ -137,8 +141,8 @@ export function BoqSheet({ lines, groups, edit, onStatus }: Props) {
   const [viewH, setViewH] = useState(600);
   const box = useRef<React.ComponentRef<typeof View>>(null);
   const skipBlur = useRef(false);
-  const live = useRef({ lines, cols, sel, editing, cells, edit });
-  live.current = { lines, cols, sel, editing, cells, edit };
+  const live = useRef({ lines, cols, sel, editing, cells, edit, onCell });
+  live.current = { lines, cols, sel, editing, cells, edit, onCell };
   const dom = () => box.current as unknown as (HTMLElement & { focus: () => void }) | null;
 
   const editable = useCallback((line: BoqViewLine, key: keyof BoqViewLine) => {
@@ -181,6 +185,7 @@ export function BoqSheet({ lines, groups, edit, onStatus }: Props) {
     if (row < 0 || row >= ls.length || col < 0 || col >= cs.length) return;
     setSel({ row, col });
     e?.onSelect?.(ls[row]);
+    live.current.onCell?.(ls[row], cs[col].key);
     reveal(row, col);
   }, [reveal]);
 
@@ -191,6 +196,7 @@ export function BoqSheet({ lines, groups, edit, onStatus }: Props) {
     if (!line || !key || !isKey(key) || !e?.canEdit(line, key) || cl[line.id]?.[key]?.saving) return false;
     setSel({ row, col });
     e.onSelect?.(line);
+    live.current.onCell?.(line, key);
     setEditing({ row, col, select, value: typed ?? cl[line.id]?.[key]?.value ?? e.staged?.[line.id]?.[key] ?? raw(line, key) });
     return true;
   }, []);
@@ -308,6 +314,16 @@ export function BoqSheet({ lines, groups, edit, onStatus }: Props) {
     }
   };
 
+  // A new unit changes the quantity and the price of its line: a cell already open there, not typed in yet, follows.
+  const staged = edit?.staged;
+  useEffect(() => {
+    const { editing: ed, lines: ls, cols: cs } = live.current;
+    const line = ed ? ls[ed.row] : undefined;
+    const key = ed ? cs[ed.col].key : undefined;
+    const next = line && key && isKey(key) ? staged?.[line.id]?.[key] : undefined;
+    if (ed && line && key && next !== undefined && ed.value === raw(line, key)) setEditing({ ...ed, value: next });
+  }, [staged]);
+
   const focus = edit?.focus;
   useEffect(() => {
     if (!focus) return;
@@ -321,6 +337,15 @@ export function BoqSheet({ lines, groups, edit, onStatus }: Props) {
   const last = windowed ? Math.min(lines.length, Math.ceil((scrollTop + viewH) / ROW_H) + 15) : lines.length;
   const selected = sel ? lines[sel.row] : undefined;
   const selState = selected && sel && isKey(cols[sel.col].key) ? cells[selected.id]?.[cols[sel.col].key] : undefined;
+
+  // On the right of the bar: what the chosen cell was before the change, else the hint or which rows are on screen.
+  const chosen = selected && sel ? cols[sel.col] : undefined;
+  const was = chosen && selected && isKey(chosen.key) && edit?.staged?.[selected.id]?.[chosen.key] !== undefined ? `Was ${sheetText(selected, chosen)}` : '';
+  const top = web ? Math.floor(scrollTop / ROW_H) : 0;
+  const bottom = web ? Math.min(lines.length, top + Math.max(1, Math.floor((viewH - ROW_H * 2) / ROW_H))) : lines.length;
+  const typedNow = editing ? editing.value : chosen && selected && isKey(chosen.key) ? edit?.staged?.[selected.id]?.[chosen.key] : undefined;
+  const shownText = !chosen || !selected ? '' : typedNow ?? (chosen.kind === 'text' ? raw(selected, chosen.key) || '—' : sheetText(selected, chosen));
+  const side = was || note || (lines.length ? `Rows ${top + 1} to ${bottom} of ${lines.length}` : '');
 
   const table = (
     <View style={styles.table}>
@@ -352,11 +377,12 @@ export function BoqSheet({ lines, groups, edit, onStatus }: Props) {
       <View style={styles.bar} testID="boqg-bar">
         <Text style={styles.ref}>{selected && sel ? `${cols[sel.col].label} · Sr. ${selected.serialNo}` : 'No cell selected'}</Text>
         <Text style={[styles.barText, selState?.error ? styles.barError : null]} numberOfLines={2} testID="boqg-bar-text">
-          {selState?.error ? `Not saved: ${selState.error}` : selected && sel ? (cols[sel.col].kind === 'text' ? raw(selected, cols[sel.col].key) || '—' : sheetText(selected, cols[sel.col])) : edit ? 'Click a white cell to type in it. Grey cells are calculated or follow their own approval.' : 'This BOQ is read-only for you.'}
+          {selState?.error ? `Not saved: ${selState.error}` : selected && chosen ? shownText : edit ? 'Click a white cell to type in it. Grey cells are calculated or follow their own approval.' : 'This BOQ is read-only for you.'}
         </Text>
+        <Text style={styles.side} numberOfLines={1} testID="boqg-bar-side">{side}</Text>
       </View>
       {web ? (
-        <View ref={box} style={styles.scroller} testID="boq-grouped-table" {...({ tabIndex: 0, onKeyDown: onGridKey, role: 'grid', 'aria-label': 'Bill of quantities' } as object)}>{table}</View>
+        <View ref={box} style={[styles.scroller, maxHeight ? ({ maxHeight } as unknown as ViewStyle) : null]} testID="boq-grouped-table" {...({ tabIndex: 0, onKeyDown: onGridKey, role: 'region', 'aria-label': 'Bill of quantities' } as object)}>{table}</View>
       ) : (
         <ScrollView horizontal testID="boq-grouped-table">{table}</ScrollView>
       )}
@@ -368,25 +394,26 @@ const line = '#D9DEE5';
 const styles = StyleSheet.create({
   wrap: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, overflow: 'hidden', backgroundColor: colors.surface },
   bar: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 36, paddingHorizontal: 12, paddingVertical: 6, borderBottomWidth: 1, borderColor: colors.border, backgroundColor: '#FAFBFC' },
-  ref: { fontSize: 12, fontWeight: '700', color: colors.textMuted, minWidth: 150 },
+  ref: { fontSize: 13, fontWeight: '600', color: colors.textMuted, minWidth: 150 },
+  side: { fontSize: 13, color: colors.textMuted },
   barText: { flex: 1, fontSize: 13, color: colors.text },
   barError: { color: colors.danger, fontWeight: '600' },
-  scroller: { ...(web ? ({ overflow: 'auto', maxHeight: '68vh', outlineStyle: 'none' } as unknown as ViewStyle) : {}) },
+  scroller: { ...(web ? ({ overflow: 'auto', maxHeight: 'max(300px, calc(100vh - 372px))', outlineStyle: 'none' } as unknown as ViewStyle) : {}) },
   table: { alignSelf: 'flex-start', backgroundColor: colors.surface },
   sticky: { backgroundColor: colors.surfaceAlt },
   headRow: { flexDirection: 'row', height: ROW_H },
-  groupHead: { fontSize: 12, fontWeight: '800', color: colors.primaryDark, textAlign: 'center', lineHeight: ROW_H - 1, letterSpacing: 1, borderRightWidth: 1, borderBottomWidth: 1, borderColor: line },
-  th: { fontSize: 12, fontWeight: '700', color: colors.text, paddingHorizontal: 8, lineHeight: ROW_H - 1, borderRightWidth: 1, borderBottomWidth: 1, borderColor: line, backgroundColor: colors.surfaceAlt },
+  groupHead: { fontSize: 12, fontWeight: '700', color: colors.primaryDark, textAlign: 'center', lineHeight: ROW_H - 1, letterSpacing: 1, borderRightWidth: 1, borderBottomWidth: 1, borderColor: line },
+  th: { fontSize: 13, fontWeight: '600', color: colors.text, paddingHorizontal: 5, lineHeight: ROW_H - 1, borderRightWidth: 1, borderBottomWidth: 1, borderColor: line, backgroundColor: colors.surfaceAlt },
   row: { flexDirection: 'row', height: ROW_H },
   rowSelected: { backgroundColor: '#F2FAFC' },
-  cell: { height: ROW_H, justifyContent: 'center', paddingHorizontal: 8, borderRightWidth: 1, borderBottomWidth: 1, borderColor: line },
+  cell: { height: ROW_H, justifyContent: 'center', paddingHorizontal: 7, borderRightWidth: 1, borderBottomWidth: 1, borderColor: line },
   calc: { backgroundColor: '#F7F8FA' },
-  cellSelected: { borderWidth: 2, borderColor: colors.primary, paddingHorizontal: 7 },
+  cellSelected: { borderWidth: 2, borderColor: colors.primary, paddingHorizontal: 6 },
   cellEditing: { borderWidth: 2, borderColor: colors.primary, paddingHorizontal: 0, backgroundColor: colors.surface },
   cellPicker: { overflow: 'visible', zIndex: 5 },
   picker: { width: '100%', height: '100%' },
-  pickerInput: { width: '100%', minHeight: 0, height: '100%', borderWidth: 0, borderRadius: 0, fontSize: 13, paddingHorizontal: 6 },
-  cellError: { backgroundColor: '#FEF2F2', borderColor: colors.danger, borderWidth: 2, paddingHorizontal: 7 },
+  pickerInput: { width: '100%', minHeight: 0, height: '100%', borderWidth: 0, borderRadius: 0, fontSize: 13, paddingHorizontal: 6, ...(web ? ({ outlineStyle: 'none' } as object) : {}) },
+  cellError: { backgroundColor: '#FEF2F2', borderColor: colors.danger, borderWidth: 2, paddingHorizontal: 6 },
   cellStaged: { backgroundColor: '#FEF9C3' },
   text: { fontSize: 13, color: colors.text },
   calcText: { color: '#475569' },

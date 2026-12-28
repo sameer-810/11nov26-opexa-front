@@ -15,8 +15,9 @@ test('Phase D - the store issues to a named engineer', async () => {
   const send = jest.spyOn(inventoryApi, 'dispatch').mockResolvedValue(transfer());
   await render(<HandoverActions t={transfer({ status: 'approved', receiverId: null, issueNo: '' })} onDone={jest.fn()} />);
   await fireEvent.press(screen.getByTestId('mi-issue-STR-0001'));
-  await fireEvent.press(await screen.findByTestId('mi-to-STR-0001-eng'));
-  expect(screen.getByTestId('mi-to-STR-0001-eng')).toHaveTextContent('Salman · site engineer');
+  await fireEvent.press(await screen.findByTestId('mi-to-STR-0001'));
+  expect(screen.getByTestId('mi-to-STR-0001-eng')).toHaveTextContent('Salman, site engineer');
+  await fireEvent.press(screen.getByTestId('mi-to-STR-0001-eng'));
   await fireEvent.press(screen.getByTestId('mi-send-STR-0001'));
   await waitFor(() => expect(send).toHaveBeenCalledWith('t1', { receiverId: 'eng' }));
 });
@@ -25,7 +26,7 @@ test('Phase D - the engineer confirms 7 of 8 with 1 short', async () => {
   const confirm = jest.spyOn(inventoryApi, 'confirm').mockResolvedValue(transfer({ status: 'discrepancy' }));
   await render(<HandoverActions t={transfer()} onDone={jest.fn()} />);
   await fireEvent.changeText(screen.getByTestId('mi-accepted-Pipe'), '7');
-  expect(screen.getByTestId('mi-left-Pipe')).toHaveTextContent('1 Rmt not accounted for');
+  expect(screen.getByTestId('mi-left-Pipe')).toHaveTextContent('1 Rmt still to count');
   await fireEvent.changeText(screen.getByTestId('mi-short-Pipe'), '1');
   expect(screen.queryByTestId('mi-left-Pipe')).toBeNull();
   await fireEvent.changeText(screen.getByTestId('mi-note-STR-0001'), 'One length missing');
@@ -36,7 +37,7 @@ test('Phase D - the engineer confirms 7 of 8 with 1 short', async () => {
 test('Phase D - a discrepancy waits for the project manager', async () => {
   const pending = transfer({ status: 'discrepancy', discrepancy: { raisedAt: '2026-11-26', note: 'One length missing', resolvedAt: null, remarks: '' }, lines: [{ ...line, qtyReceived: 7, qtyDisputed: 1, inTransit: 0 }] });
   const { unmount } = await render(<HandoverActions t={pending} onDone={jest.fn()} />);
-  expect(screen.getByTestId('mi-discrepancy-STR-0001')).toHaveTextContent(/Discrepancy pending: One length missing[\s\S]*The project manager resolves this/);
+  expect(screen.getByTestId('mi-discrepancy-STR-0001')).toHaveTextContent(/Does not match: One length missing[\s\S]*The project team decides/);
   expect(screen.queryByTestId('mi-resolve-STR-0001')).toBeNull();
   unmount();
 

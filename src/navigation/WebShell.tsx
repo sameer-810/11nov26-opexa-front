@@ -6,17 +6,17 @@ import { Backdrop } from '../shared/ui/Glass';
 import { UpdatingNote } from '../shared/ui/UpdatingNote';
 import { Sidebar } from './Sidebar';
 
-type Props = { route?: string; go: (route: string, params?: object) => void; projectId?: string | null; children: ReactNode };
+type Props = { route?: string; tab?: unknown; go: (route: string, params?: object) => void; projectId?: string | null; children: ReactNode };
 
 // Wide-screen web frame: the navy side menu (with messages and the account) and the page.
-export function WebShell({ route, go, projectId, children }: Props) {
+export function WebShell({ route, tab, go, projectId, children }: Props) {
   const [unread, setUnread] = useState(0);
   // Refresh the bell whenever the page changes.
   useEffect(() => { cached(() => notificationApi.list(), (r) => setUnread(r.unread)).catch(() => undefined); }, [route]);
   return (
     <View style={styles.root}>
       <Backdrop />
-      <Sidebar route={route} go={go} projectId={projectId} unread={unread} />
+      <Sidebar route={route} tab={tab} go={go} projectId={projectId} unread={unread} />
       <View style={styles.main}>
         {children}
         <View style={styles.updating} pointerEvents="none"><UpdatingNote /></View>

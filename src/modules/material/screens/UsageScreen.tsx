@@ -1,91 +1,138 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { ApiError } from '../../../shared/api/apiClient';
-import { useAuth } from '../../../shared/store/useAuthStore';
 import { formatDate, formatNumber, parseNumber, todayLocal } from '../../../shared/format';
-import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
+import { submitOrQueue } from '../../../shared/offline/outbox';
+import { useAuth } from '../../../shared/store/useAuthStore';
 import { AppScreen } from '../../../shared/ui/AppScreen';
-import { Button } from '../../../shared/ui/Button';
-import { TextField } from '../../../shared/ui/TextField';
 import { ErrorBanner } from '../../../shared/ui/Banner';
+import { Button } from '../../../shared/ui/Button';
+import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
+import { DataTable, type Column } from '../../../shared/ui/DataTable';
+import { useEnterNav } from '../../../shared/ui/enterNav';
 import { ErrorState } from '../../../shared/ui/ErrorState';
-import { EmptyState } from '../../../shared/ui/EmptyState';
-import { colors, radius, spacing } from '../../../shared/designSystem';
-import { subcontractApi } from '../../subcontract/subcontractApi';
+import { Split, useWide } from '../../../shared/ui/page';
+import { SelectField } from '../../../shared/ui/SelectField';
+import { TextField } from '../../../shared/ui/TextField';
+import { ActionPage, b, DateBox, SideForm, Stepper, type Act } from '../../inventory/blocks';
+import { useData } from '../../inventory/ui';
+import { downloadCsv } from '../../../shared/tableExport';
+import { PhotoPick, sendPhotos } from '../../documents/PhotoBox';
+import type { PickedFile } from '../../requisition/api/requisitionApi';
 import { projectApi } from '../../project/api/projectApi';
 import { receivingApi } from '../../receiving/api/receivingApi';
 import { canRecordAtSite } from '../../receiving/canRecord';
+import { subcontractApi } from '../../subcontract/subcontractApi';
 import { materialApi } from '../api/materialApi';
-import { submitOrQueue } from '../../../shared/offline/outbox';
-import { ItemSearch, LineList, type Line, type PickItem } from '../ItemLines';
 import type { Usage } from '../types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Usage'>;
-const today = () => todayLocal();
+type Line = { itemId: string; qty: string };
+type Item = { id: string; serialNo: string; description: string; unit: string; atSite: number };
+type Row = Usage['lines'][number] & { entry: Usage; by: string };
 
-// Daily log of what was fixed/installed at site.
+// What was fixed at site, day by day: one row per item.
 export function UsageScreen({ navigation, route }: Props) {
   const { id } = route.params;
   const { user } = useAuth();
-  const [rows, setRows] = useState<Usage[] | null>(null);
-  const [items, setItems] = useState<PickItem[]>([]);
-  const [mayAdd, setMayAdd] = useState(false);
+  const wide = useWide(1000);
+  const fetcher = useCallback(async () => {
+    const [entries, m, p, orders, teams] = await Promise.all([
+      materialApi.usage(id), receivingApi.material(id), projectApi.get(id), subcontractApi.workOrders(id).catch(() => []), subcontractApi.subcontractors().catch(() => []),
+    ]);
+    const team = new Map(orders.map((o) => [o.id, teams.find((t) => t.id === o.subcontractorId)?.name ?? o.number]));
+    return {
+      rows: entries.flatMap((entry) => entry.lines.map((l): Row => ({ ...l, entry, by: (entry.workOrderId && team.get(entry.workOrderId)) || entry.issuedToName || 'Own Team' }))),
+      items: m.items.filter((r) => r.atSite > 0).map((r): Item => ({ id: r.workOrderItemId, serialNo: r.serialNo, description: r.description, unit: r.unit, atSite: r.atSite })),
+      mayAdd: p.status !== 'closed' && canRecordAtSite(user, p.memberIds),
+      orders: orders.filter((o) => o.status === 'approved').map((o) => ({ value: o.id, label: team.get(o.id) ?? o.number, hint: o.number })),
+    };
+  }, [id, user]);
+  const { data, error, reload } = useData(fetcher);
+  useFocusEffect(useCallback(() => void reload(), [reload]));
   const [adding, setAdding] = useState(false);
-  const [lines, setLines] = useState<Line[]>([]);
-  const [date, setDate] = useState(today());
-  const [area, setArea] = useState('');
-  const [issuedTo, setIssuedTo] = useState('');
-  const [ackBy, setAckBy] = useState('');
-  const [note, setNote] = useState('');
-  const [lineErrors, setLineErrors] = useState<Record<string, string>>({});
-  const [error, setError] = useState('');
-  const [loadError, setLoadError] = useState('');
-  const [workOrderId, setWorkOrderId] = useState(''); // P4: work done by a subcontractor is logged against their work order
-  const [workOrders, setWorkOrders] = useState<{ id: string; number: string; subcontractorId: string }[]>([]);
-  const shown = items;
-  const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
-  const load = useCallback(async () => {
-    setLoadError('');
-    try {
-      const [u, m, p] = await Promise.all([materialApi.usage(id), receivingApi.material(id), projectApi.get(id)]);
-      setRows(u);
-      setItems(m.items.filter((r) => r.atSite > 0).map((r) => ({ id: r.workOrderItemId, serialNo: r.serialNo, description: r.description, unit: r.unit, available: r.atSite })));
-      setMayAdd(p.status !== 'closed' && canRecordAtSite(user, p.memberIds));
-      subcontractApi.workOrders().then((w) => setWorkOrders(w.filter((x) => x.projectId === id && x.status === 'approved').map((x) => ({ id: x.id, number: x.number, subcontractorId: x.subcontractorId })))).catch(() => setWorkOrders([]));
-    } catch (e) {
-      setLoadError(e instanceof ApiError ? e.message : 'Could not load');
-    }
-  }, [id, user]);
-  useFocusEffect(useCallback(() => void load(), [load]));
+  const back = () => navigation.navigate('ProjectDetail', { id });
+  if (!data) return <AppScreen title="Work Done" onBack={back} testID="usage-screen">{error ? <ErrorState message={error} onRetry={reload} /> : <ActivityIndicator />}</AppScreen>;
+
+  const columns: Column<Row>[] = [
+    { key: 'item', label: 'What Was Fixed', width: 230, render: (r) => `${r.serialNo} ${r.description}`, sort: (r) => r.serialNo },
+    { key: 'area', label: 'Area', width: 140, render: (r) => r.entry.area || '-', sort: (r) => r.entry.area },
+    { key: 'qty', label: 'Qty', width: 90, align: 'right', render: (r) => `${formatNumber(r.qty)} ${r.unit}`, sort: (r) => r.qty },
+    { key: 'by', label: 'By', width: 130, render: (r) => r.by, sort: (r) => r.by },
+    { key: 'date', label: 'Date', width: 110, render: (r) => formatDate(r.entry.date), sort: (r) => r.entry.date },
+  ];
+  const excel = () => { downloadCsv('work-done.csv', { title: 'Work Done', head: [...columns.map((c) => c.label), 'Note', 'Written By'], rows: data.rows.map((r) => [`${r.serialNo} ${r.description}`, r.entry.area, `${formatNumber(r.qty)} ${r.unit}`, r.by, formatDate(r.entry.date), r.entry.note, r.entry.createdBy?.name ?? '']) }); };
+  const add = () => { setAdding(true); setMessage(''); };
+  const form = data.mayAdd && (wide || adding) ? <WorkForm projectId={id} items={data.items} orders={data.orders} page={!wide} onClose={() => setAdding(false)} canCancel={!wide || adding} onSaved={(m) => { setMessage(m); setAdding(false); void reload(); }} /> : null;
+  if (form && !wide) return form;
+  const actions: Act[] = [
+    ...(data.rows.length ? [{ title: 'Download Excel', short: 'Excel', icon: 'download' as const, onPress: excel, testID: 'usage-excel' }] : []),
+    ...(data.mayAdd ? [{ title: "Add Today's Work", short: 'Add Work', icon: 'plus' as const, primary: !wide, onPress: add, testID: 'usage-add' }] : []),
+  ];
+  return (
+    <ActionPage title="Work Done" onBack={back} testID="usage-screen" actions={actions}>
+      {message ? <Text style={b.good} accessibilityLiveRegion="polite" testID="usage-message">{message}</Text> : null}
+      <Split side={form} main={(
+        <DataTable testID="usage-table" columns={columns} rows={data.rows} keyOf={(r) => `${r.entry.id}${r.workOrderItemId}`} rowTestID={(r) => `usage-entry-${r.entry.id}`} empty="Nothing is written yet."
+          phoneRow={(r) => ({ title: r.description, sub: [r.entry.area, r.by, formatDate(r.entry.date)].filter(Boolean).join(', '), right: `${formatNumber(r.qty)} ${r.unit}` })} />
+      )} />
+    </ActionPage>
+  );
+}
+
+export function WorkForm({ projectId, items, orders, page = false, canCancel = false, onClose, onSaved }: { projectId: string; items: Item[]; orders: { value: string; label: string; hint: string }[]; page?: boolean; canCancel?: boolean; onClose: () => void; onSaved: (message: string) => void }) {
+  // Enter moves from one quantity to the next (it only moves the cursor).
+  const nav = useEnterNav();
+  const [lines, setLines] = useState<Line[]>([{ itemId: '', qty: '' }]);
+  const [date, setDate] = useState(todayLocal());
+  const [area, setArea] = useState('');
+  const [by, setBy] = useState('own');
+  const [workOrderId, setWorkOrderId] = useState('');
+  const [person, setPerson] = useState('');
+  const [seenBy, setSeenBy] = useState('');
+  const [note, setNote] = useState('');
+  const [photos, setPhotos] = useState<PickedFile[]>([]);
+  const [more, setMore] = useState(false);
+  const [lineErrors, setLineErrors] = useState<Record<string, string>>({});
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const phone = !useWide(600);
+  const itemOf = (l: Line) => items.find((i) => i.id === l.itemId);
+  const change = (n: number, patch: Partial<Line>) => setLines((ls) => ls.map((l, i) => (i === n ? { ...l, ...patch } : l)));
 
   const save = async () => {
     setError('');
     const errs: Record<string, string> = {};
-    const body = lines.map((l) => {
+    const body = lines.filter((l) => l.itemId).map((l) => {
       const q = parseNumber(l.qty);
-      const i = shown.find((x) => x.id === l.itemId)!;
-      if (!q || q <= 0) errs[l.itemId] = 'Enter the quantity';
-      else if (i.available !== undefined && q > i.available) errs[l.itemId] = `Only ${formatNumber(i.available)} ${i.unit} at site`;
+      const i = itemOf(l);
+      if (!q || q <= 0) errs[l.itemId] = 'Write how much was fixed';
+      else if (i && q > i.atSite) errs[l.itemId] = `Only ${formatNumber(i.atSite)} ${i.unit} at site`;
       return { workOrderItemId: l.itemId, qty: q ?? 0 };
     });
     setLineErrors(errs);
-    if (!lines.length) return setError('Add at least one item');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return setError('Date must be YYYY-MM-DD');
+    if (!body.length) return setError('Choose what was fixed');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return setError('Choose the date');
+    if (by === 'contractor' && !workOrderId) return setError('Choose the contractor');
     if (Object.keys(errs).length) return setError('Check the quantities');
     setBusy(true);
     try {
-      const r = await submitOrQueue('Installation ' + date + (area.trim() ? ` (${area.trim()})` : ''), 'POST', `/projects/${id}/usage`, { date, ...(workOrderId ? { workOrderId } : {}), area: area.trim() || undefined, note: note.trim() || undefined, ...(issuedTo.trim() ? { issuedToName: issuedTo.trim(), issuedToType: 'employee' } : {}), ...(ackBy.trim() ? { acknowledgedBy: ackBy.trim() } : {}), lines: body });
-      setMessage(r.queued ? 'No network. Saved on this phone - it will be sent when you are back online.' : 'Installation saved.');
-      setAdding(false);
-      setLines([]);
+      const r = await submitOrQueue<Usage>(`Work done ${date}${area.trim() ? ` (${area.trim()})` : ''}`, 'POST', `/projects/${projectId}/usage`, {
+        date, ...(by === 'contractor' ? { workOrderId } : {}), area: area.trim() || undefined, note: note.trim() || undefined,
+        ...(person.trim() ? { issuedToName: person.trim(), issuedToType: 'employee' } : {}), ...(seenBy.trim() ? { acknowledgedBy: seenBy.trim() } : {}), lines: body,
+      });
+      const lost = !photos.length ? 0 : r.queued ? photos.length : await sendPhotos({ projectId, type: 'usage', id: r.data.id, label: `Work done${area.trim() ? `, ${area.trim()}` : ''}` }, photos);
+      const sorry = lost ? ' The photo could not be sent: add it in Documents, Site Photos.' : '';
+      setPhotos([]);
+      setLines([{ itemId: '', qty: '' }]);
       setArea('');
       setNote('');
-      load();
+      onSaved(`${r.queued ? 'No network. Saved on this phone - it will be sent when you are back online.' : 'Work saved.'}${sorry}`);
     } catch (e) {
       if (e instanceof ApiError) {
         setLineErrors(Object.fromEntries(e.details.map((d) => [d.field, d.message])));
@@ -96,52 +143,37 @@ export function UsageScreen({ navigation, route }: Props) {
   };
 
   return (
-    <AppScreen title="Installation log" onBack={() => navigation.navigate('ProjectDetail', { id })} testID="usage-screen">
-      {loadError ? <ErrorState message={loadError} onRetry={load} /> : null}
-      {!rows && !loadError ? <ActivityIndicator /> : null}
-      {message ? <Text style={styles.ok} testID="usage-message">{message}</Text> : null}
-      {mayAdd && !adding ? <Button title="Add today's installation" onPress={() => { setAdding(true); setMessage(''); }} testID="usage-add" style={styles.self} /> : null}
-      {adding ? (
-        <View style={styles.box}>
-          {workOrders.length ? <ChoiceChips label="Done by subcontractor (work order)" options={[{ value: '', label: 'Own team' }, ...workOrders.map((w) => ({ value: w.id, label: w.number }))]} value={workOrderId} onChange={setWorkOrderId} testID="usage-wo" /> : null}
-          <View style={styles.two}>
-            <View style={styles.half}><TextField label="Date (YYYY-MM-DD)" value={date} onChangeText={setDate} testID="usage-date" /></View>
-            <View style={styles.half}><TextField label="Issued to (optional)" value={issuedTo} onChangeText={setIssuedTo} placeholder="Employee or subcontractor" testID="usage-issued-to" /></View>
-            <View style={styles.half}><TextField label="Acknowledged by (optional)" value={ackBy} onChangeText={setAckBy} testID="usage-ack-by" /></View>
-            <View style={styles.half}><TextField label="Area / floor (optional)" value={area} onChangeText={setArea} placeholder="e.g. Floor 3, east wing" testID="usage-area" /></View>
+    <SideForm page={page} title={page ? "Today's Work" : "Add Today's Work"} onBack={onClose} testID="usage-screen" formID="usage-form" actions={[
+      ...(canCancel ? [{ title: 'Cancel', onPress: onClose, testID: 'usage-cancel' }] : []), { title: 'Save', primary: true, onPress: () => void save(), loading: busy, testID: 'usage-save' },
+    ]}>
+      {lines.map((l, n) => {
+        const i = itemOf(l);
+        const label = i ? `How Much, ${formatNumber(i.atSite)} ${i.unit} At Site` : 'How Much';
+        const free = items.filter((x) => x.id === l.itemId || !lines.some((o) => o.itemId === x.id));
+        return (
+          <View key={n} style={b.list} testID={`usage-line-${n + 1}`}>
+            <SelectField label={phone ? 'What Was Fixed' : 'Item'} value={l.itemId} onChange={(v) => change(n, { itemId: v })} options={free.map((x) => ({ value: x.id, label: `${x.serialNo} ${x.description}`, hint: `${formatNumber(x.atSite)} ${x.unit} at site` }))} placeholder={items.length ? 'Choose the item' : 'Nothing is lying at site'} testID={`usage-item-${n + 1}`} />
+            {i && phone ? <View style={b.list}><Text style={b.bold}>{label}</Text><Stepper label={label} value={l.qty} onChange={(v) => change(n, { qty: v })} bad={Boolean(lineErrors[i.id])} testID={`usage-qty-${i.serialNo}`} /></View> : null}
+            {i && !phone ? <TextField {...nav.cell(n, 0)} label={label} value={l.qty} onChangeText={(v) => change(n, { qty: v })} keyboardType="decimal-pad" testID={`usage-qty-${i.serialNo}`} /> : null}
+            {i && lineErrors[i.id] ? <Text style={b.bad}>{lineErrors[i.id]}</Text> : null}
+            {lines.length > 1 ? <Button title="Remove" variant="ghost" onPress={() => setLines((ls) => ls.filter((_, x) => x !== n))} style={b.self} testID={`usage-remove-${n + 1}`} /> : null}
           </View>
-          <ItemSearch items={shown} exclude={lines.map((l) => l.itemId)} onPick={(i) => setLines((ls) => [...ls, { itemId: i.id, qty: '' }])} testID="usage-search" />
-          <LineList lines={lines} items={shown} errors={lineErrors} testID="usage"
-            onQty={(itemId, v) => setLines((ls) => ls.map((l) => (l.itemId === itemId ? { ...l, qty: v } : l)))}
-            onRemove={(itemId) => setLines((ls) => ls.filter((l) => l.itemId !== itemId))} />
-          <TextField label="Note (optional)" value={note} onChangeText={setNote} testID="usage-note" />
-          {error ? <ErrorBanner message={error} testID="usage-error" /> : null}
-          <View style={styles.two}>
-            <Button title="Save" onPress={save} loading={busy} testID="usage-save" />
-            <Button title="Cancel" variant="ghost" onPress={() => setAdding(false)} testID="usage-cancel" />
-          </View>
-        </View>
-      ) : null}
-      {rows && rows.length === 0 && !adding ? <EmptyState title="Nothing installed yet" /> : null}
-      {rows?.map((u) => (
-        <View key={u.id} style={styles.card} testID={`usage-entry-${u.id}`}>
-          <Text style={styles.title}>{formatDate(u.date)}{u.area ? ` · ${u.area}` : ''}</Text>
-          {u.lines.map((l) => <Text key={l.workOrderItemId} style={styles.line}>{l.serialNo}. {l.description}: {formatNumber(l.qty)} {l.unit}</Text>)}
-          <Text style={styles.muted}>by {u.createdBy?.name ?? '—'}{u.note ? ` · ${u.note}` : ''}</Text>
-        </View>
-      ))}
-    </AppScreen>
+        );
+      })}
+      {lines[lines.length - 1].itemId && lines.length < items.length ? <Button title="Add Another Item" variant="ghost" onPress={() => setLines((ls) => [...ls, { itemId: '', qty: '' }])} style={b.self} testID="usage-more-item" /> : null}
+      <TextField label="Area" value={area} onChangeText={setArea} placeholder="Example: First Floor" testID="usage-area" />
+      <ChoiceChips label="Done By" options={[{ value: 'own', label: 'Own Team' }, { value: 'contractor', label: 'Contractor' }]} value={by} onChange={setBy} testID="usage-by" />
+      {by === 'contractor' ? <SelectField label="Contractor" value={workOrderId} onChange={setWorkOrderId} options={orders} placeholder={orders.length ? 'Choose the contractor' : 'No approved work order here'} testID="usage-wo" /> : null}
+      <DateBox label="Date" value={date} onChange={setDate} testID="usage-date" />
+      <PhotoPick files={photos} onChange={setPhotos} testID="usage-photo" />
+      {more ? (
+        <>
+          <TextField label="Person Who Fixed It" value={person} onChangeText={setPerson} placeholder="Optional" testID="usage-issued-to" />
+          <TextField label="Checked By" value={seenBy} onChangeText={setSeenBy} placeholder="Optional" testID="usage-ack-by" />
+          <TextField label="Note" value={note} onChangeText={setNote} placeholder="Optional" testID="usage-note" />
+        </>
+      ) : <Button title="Add Names Or A Note" variant="ghost" onPress={() => setMore(true)} style={b.self} testID="usage-more" />}
+      {error ? <ErrorBanner message={error} testID="usage-error" /> : null}
+    </SideForm>
   );
 }
-
-const styles = StyleSheet.create({
-  self: { alignSelf: 'flex-start' },
-  ok: { fontSize: 14, color: colors.success, fontWeight: '700' },
-  box: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
-  two: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
-  half: { flex: 1, minWidth: 140 },
-  card: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: 4 },
-  title: { fontSize: 15, fontWeight: '700', color: colors.text },
-  line: { fontSize: 14, color: colors.text },
-  muted: { fontSize: 13, color: colors.textMuted },
-});

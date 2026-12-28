@@ -3,30 +3,35 @@ import { Text, View } from 'react-native';
 import { useNavigation, type NavigationProp } from '@react-navigation/native';
 import type { RootStackParamList } from '../../../navigation/types';
 import { formatDate, formatMoney, formatMoneyOpt, formatNumber } from '../../../shared/format';
-import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { ErrorState } from '../../../shared/ui/ErrorState';
+import { Bar, FormGrid, Lines, Panel, SearchBox, Split, Tabs, Two } from '../../../shared/ui/page';
 import { StatusChip } from '../../../shared/ui/StatusChip';
-import { TextField } from '../../../shared/ui/TextField';
+import { SelectField } from '../../../shared/ui/SelectField';
 import { inventoryApi } from '../api/inventoryApi';
 import type { StockRow } from '../types';
+import { b, noCode } from '../blocks';
 import { s, useData } from '../ui';
 import { Button } from '../../../shared/ui/Button';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { can, PERMS } from '../../../shared/permissions';
 import { DamagedStockActions } from './DamagedStockActions';
-import { ReceiptSettings } from './ReceiptSettings';
 import { StockLevelForm } from './StockLevelForm';
 
-export type StoreKind = 'site' | 'warehouse';
+type StoreKind = 'site' | 'warehouse';
+const KINDS = [{ value: 'warehouse', label: 'Main Store' }, { value: 'site', label: 'Project Stores' }];
 const n = (v?: number) => formatNumber(v ?? 0);
 const keyOf = (r: StockRow) => `${r.materialId}-${r.location.kind}-${r.location.id}-${r.location.siteId ?? ''}`;
-const last = (r: StockRow) => (r.lastMovementAt ? formatDate(r.lastMovementAt) : '—');
-const MAIN_VIEWS = [{ value: '', label: 'All stock' }, { value: 'low', label: 'Low stock' }, { value: 'transit', label: 'In transit' }];
+const MAIN_VIEWS = [{ value: '', label: 'All Stock' }, { value: 'low', label: 'Low Stock' }, { value: 'transit', label: 'On The Way' }];
 
 // Stock of the project stores (per project and site) or of the main stores (Bhiwandi, Thane, ...), one row per
 // material and location. Quantities come from the stock ledger; received / issued / returned are ledger totals.
-export function StockTab({ kind }: { kind: StoreKind }) {
+export function StockTab() {
+  const [kind, setKind] = useState<StoreKind>('warehouse');
+  return <><Tabs label="Which store" options={KINDS} value={kind} onChange={(v) => setKind(v as StoreKind)} testID="store-kind" /><StockTable key={kind} kind={kind} /></>;
+}
+
+function StockTable({ kind }: { kind: StoreKind }) {
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const { user } = useAuth();
   const storeStaff = can(user, PERMS.STORE_MANAGE) || can(user, PERMS.SETTINGS_MANAGE);
@@ -34,6 +39,7 @@ export function StockTab({ kind }: { kind: StoreKind }) {
   const [place, setPlace] = useState('');
   const [site, setSite] = useState('');
   const [q, setQ] = useState('');
+  const [openKey, setOpenKey] = useState('');
   const [acting, setActing] = useState('');
   const fetcher = useCallback(async () => {
     const query = kind === 'site' ? { kind: 'site' } : view === 'transit' ? { kind: 'transit' } : view === 'low' ? { low: 'true' } : { kind: 'warehouse' };
@@ -45,7 +51,7 @@ export function StockTab({ kind }: { kind: StoreKind }) {
 
   const places = useMemo(() => {
     const m = new Map<string, string>();
-    for (const r of data?.rows ?? []) if (!m.has(r.location.id)) m.set(r.location.id, kind === 'site' ? r.location.name.split(' - ')[0] : r.location.name);
+    for (const r of data?.rows ?? []) if (!m.has(r.location.id)) m.set(r.location.id, kind === 'site' ? noCode(r.location.name.split(' - ')[0]) : r.location.name);
     return [...m].map(([value, label]) => ({ value, label }));
   }, [data, kind]);
   const sites = useMemo(() => {
@@ -55,82 +61,68 @@ export function StockTab({ kind }: { kind: StoreKind }) {
   }, [data, place]);
   const rows = (data?.rows ?? []).filter((r) => (!place || r.location.id === place) && (!site || r.location.siteId === site));
 
-  const actions = (r: StockRow) => {
-    const key = keyOf(r);
-    return (
-      <View style={s.row}>
-        <Button title="History" variant="ghost" onPress={() => navigation.navigate('MaterialHistory', { id: r.materialId })} testID={`history-${r.code}-${r.location.kind}`} />
-        {storeStaff && r.location.kind === 'warehouse' ? <Button title="Damaged" variant="ghost" onPress={() => setActing(acting === key ? '' : key)} testID={`damaged-open-${r.code}`} /> : null}
-        {(storeStaff || (r.location.kind === 'site' && can(user, PERMS.PROJECT_MANAGE))) && ['warehouse', 'site'].includes(r.location.kind) ? (
-          <Button title={`Minimum${r.minStock ? ` ${formatNumber(r.minStock)}` : ''}`} variant="ghost" onPress={() => setActing(acting === `min-${key}` ? '' : `min-${key}`)} testID={`level-open-${r.code}`} />
-        ) : null}
-      </View>
-    );
-  };
-  const material: Column<StockRow>[] = [
-    { key: 'name', label: 'Material', width: 200, render: (r) => r.name, sort: (r) => r.name, search: (r) => r.name },
-    { key: 'code', label: 'Code', width: 110, render: (r) => r.code, sort: (r) => r.code, search: (r) => r.code },
-    { key: 'unit', label: 'Unit', width: 70, render: (r) => r.unit },
+  const flag = (r: StockRow) => (r.low ? <StatusChip label={`Below ${formatNumber(r.minStock)}${r.reorderQty ? `, Buy ${formatNumber(r.reorderQty)}` : ''}`} tone="danger" /> : null);
+  const cols: Column<StockRow>[] = [
+    { key: 'name', label: 'Material', width: 220, render: (r) => <Two title={r.name} sub={`${r.code}, ${r.unit}`} />, csv: (r) => `${r.name}, ${r.code}, ${r.unit}`, sort: (r) => r.name, search: (r) => `${r.name} ${r.code}` },
+    { key: 'location', label: kind === 'site' ? 'Project' : 'Main Store', width: 170, render: (r) => noCode(r.location.name), sort: (r) => r.location.name, search: (r) => r.location.name },
+    ...(kind === 'site' ? [
+      { key: 'received', label: 'Came', width: 80, align: 'right' as const, render: (r: StockRow) => n(r.received), sort: (r: StockRow) => r.received },
+      { key: 'consumed', label: 'Used', width: 80, align: 'right' as const, render: (r: StockRow) => n((r.consumed ?? 0) + (r.issued ?? 0)), sort: (r: StockRow) => (r.consumed ?? 0) + (r.issued ?? 0) },
+    ] : [
+      { key: 'available', label: 'Free', width: 80, align: 'right' as const, render: (r: StockRow) => n(r.available), sort: (r: StockRow) => r.available },
+      { key: 'reserved', label: 'Kept', width: 80, align: 'right' as const, render: (r: StockRow) => n(r.reserved), sort: (r: StockRow) => r.reserved },
+    ]),
+    { key: 'onHand', label: 'In Store', width: 90, align: 'right', render: (r) => n(r.onHand), sort: (r) => r.onHand },
+    { key: 'value', label: 'Value', width: 120, align: 'right', render: (r) => formatMoneyOpt(r.value), sort: (r) => r.value, total: (rs) => (rs.some((r) => r.value === undefined) ? '' : formatMoney(rs.reduce((a, r) => a + (r.value ?? 0), 0))) },
+    { key: 'low', label: 'Status', width: 150, csv: (r) => (r.low ? `Below ${r.minStock}` : ''), render: flag },
   ];
-  const flag: Column<StockRow> = { key: 'low', label: 'Alert', width: 170, csv: (r) => (r.low ? `Below minimum ${r.minStock}` : ''), render: (r) => (r.low ? <StatusChip label={`Below minimum ${formatNumber(r.minStock)}${r.reorderQty ? ` · reorder ${formatNumber(r.reorderQty)}` : ''}`} tone="danger" /> : '') };
-  const value: Column<StockRow> = { key: 'value', label: 'Value', width: 120, align: 'right', render: (r) => formatMoneyOpt(r.value), sort: (r) => r.value, total: (rs) => (rs.some((r) => r.value === undefined) ? '' : formatMoney(rs.reduce((a, r) => a + (r.value ?? 0), 0))) };
-  const act: Column<StockRow> = { key: 'actions', label: 'Actions', width: 260, noExport: true, render: actions };
-  const cols: Column<StockRow>[] = kind === 'site'
-    ? [
-      { key: 'location', label: 'Project / site', width: 200, render: (r) => r.location.name, sort: (r) => r.location.name, search: (r) => r.location.name },
-      ...material,
-      { key: 'received', label: 'Received', width: 90, align: 'right', render: (r) => n(r.received), sort: (r) => r.received },
-      { key: 'issued', label: 'Issued', width: 80, align: 'right', render: (r) => n(r.issued), sort: (r) => r.issued },
-      { key: 'consumed', label: 'Consumed', width: 90, align: 'right', render: (r) => n(r.consumed), sort: (r) => r.consumed },
-      { key: 'returned', label: 'Returned', width: 90, align: 'right', render: (r) => n(r.returned), sort: (r) => r.returned },
-      { key: 'onHand', label: 'Available', width: 90, align: 'right', render: (r) => n(r.onHand), sort: (r) => r.onHand },
-      value, { key: 'last', label: 'Last movement', width: 110, render: last, sort: (r) => r.lastMovementAt }, flag, act,
-    ]
-    : [
-      { key: 'location', label: 'Main store', width: 170, render: (r) => r.location.name, sort: (r) => r.location.name, search: (r) => r.location.name },
-      ...material,
-      { key: 'available', label: 'Available', width: 90, align: 'right', render: (r) => n(r.available), sort: (r) => r.available },
-      { key: 'reserved', label: 'Reserved', width: 90, align: 'right', render: (r) => n(r.reserved), sort: (r) => r.reserved },
-      { key: 'onHand', label: 'On hand', width: 90, align: 'right', render: (r) => n(r.onHand), sort: (r) => r.onHand },
-      { key: 'received', label: 'Received', width: 90, align: 'right', render: (r) => n(r.received), sort: (r) => r.received },
-      { key: 'issued', label: 'Dispatched', width: 95, align: 'right', render: (r) => n(r.issued), sort: (r) => r.issued },
-      { key: 'returned', label: 'Returned', width: 90, align: 'right', render: (r) => n(r.returned), sort: (r) => r.returned },
-      { key: 'damaged', label: 'Damaged', width: 85, align: 'right', render: (r) => n(r.damaged), sort: (r) => r.damaged },
-      value, { key: 'last', label: 'Last movement', width: 110, render: last, sort: (r) => r.lastMovementAt },
-      { key: 'manager', label: 'Stock manager', width: 150, render: (r) => data?.managers.get(r.location.id) || '—' }, flag, act,
-    ];
-  const open = rows.find((r) => acting === keyOf(r) || acting === `min-${keyOf(r)}`);
-  const label = kind === 'site' ? 'Project store' : 'Main store';
+  const label = kind === 'site' ? 'Project stores' : 'Main store';
+  const open = rows.find((r) => keyOf(r) === openKey);
+  const mayMark = storeStaff && open?.location.kind === 'warehouse';
+  const mayLevel = open && ['warehouse', 'site'].includes(open.location.kind) && (storeStaff || (open.location.kind === 'site' && can(user, PERMS.PROJECT_MANAGE)));
+  const manager = open ? data?.managers.get(open.location.id) : '';
+  const side = open ? (
+    <>
+      <Panel title={open.name} testID="stock-detail">
+        <Lines items={[
+          { label: 'Came in', value: n(open.received) },
+          { label: open.location.kind === 'site' ? 'Given out' : 'Sent out', value: n(open.issued) },
+          ...(open.location.kind === 'site' ? [{ label: 'Fixed at site', value: n(open.consumed) }] : []),
+          { label: 'Returned', value: n(open.returned) },
+          ...(open.damaged ? [{ label: 'Broken', value: n(open.damaged), bad: true }] : []),
+          { label: 'Last movement', value: open.lastMovementAt ? formatDate(open.lastMovementAt) : 'None' },
+          ...(manager ? [{ label: 'Looked after by', value: manager }] : []),
+        ]} />
+        <Button title="Product History" variant="outline" onPress={() => navigation.navigate('MaterialHistory', { id: open.materialId })} testID={`history-${open.code}-${open.location.kind}`} />
+        {mayMark ? <Button title="Broken Material" variant="outline" onPress={() => setActing(acting === 'broken' ? '' : 'broken')} testID={`damaged-open-${open.code}`} /> : null}
+        {mayLevel ? <Button title={open.minStock ? `Keep At Least ${formatNumber(open.minStock)}` : 'Keep At Least'} variant="outline" onPress={() => setActing(acting === 'level' ? '' : 'level')} testID={`level-open-${open.code}`} /> : null}
+        <Button title="Close" variant="outline" onPress={() => setOpenKey('')} />
+      </Panel>
+      {acting === 'broken' && mayMark ? <DamagedStockActions key={openKey} row={open} onDone={reload} /> : null}
+      {acting === 'level' && mayLevel ? <StockLevelForm key={openKey} row={open} onDone={() => { setActing(''); void reload(); }} /> : null}
+    </>
+  ) : null;
 
   return (
     <View style={s.list} testID="stock-tab">
-      {kind === 'warehouse' ? <ChoiceChips label="Show" options={MAIN_VIEWS} value={view} onChange={(v) => { setView(v); setPlace(''); }} testID="stock-view" /> : null}
+      <Bar>
+        {kind === 'warehouse' ? <Tabs label="Show" options={MAIN_VIEWS} value={view} onChange={(v) => { setView(v); setPlace(''); }} testID="stock-view" /> : null}
+        {(data?.rows.length ?? 0) > 8 || q ? <SearchBox label="Find A Material" value={q} onChange={setQ} testID="stock-search" /> : null}
+      </Bar>
       {error ? <ErrorState message={error} onRetry={reload} /> : null}
-      {kind === 'warehouse' && can(user, PERMS.SETTINGS_MANAGE) ? <ReceiptSettings /> : null}
       {data ? (
         <>
           {places.length > 1 || place ? (
-            <ChoiceChips label={kind === 'site' ? 'Project' : 'Store'} value={place} onChange={(v) => { setPlace(v); setSite(''); }} options={[{ value: '', label: kind === 'site' ? 'All projects' : 'All stores' }, ...places]} testID="stock-store" />
+            <FormGrid>
+              <SelectField label={kind === 'site' ? 'Project' : 'Main Store'} value={place} onChange={(v) => { setPlace(v); setSite(''); }} options={[{ value: '', label: kind === 'site' ? 'All Projects' : 'All Main Stores' }, ...places]} testID="stock-store" />
+              {kind === 'site' && sites.length > 1 ? <SelectField label="Site" value={site} onChange={setSite} options={[{ value: '', label: 'All Sites' }, ...sites]} testID="stock-site" /> : null}
+            </FormGrid>
           ) : null}
-          {kind === 'site' && sites.length > 1 ? <ChoiceChips label="Site" value={site} onChange={setSite} options={[{ value: '', label: 'All sites' }, ...sites]} testID="stock-site" /> : null}
+          <Split side={side} main={<DataTable testID={kind === 'site' ? 'project-stock' : 'main-stock'} columns={cols} rows={rows} keyOf={keyOf} search={q} empty="Nothing in stock here." exportName={`${label} stock`} onRowPress={(r) => { setOpenKey(keyOf(r)); setActing(''); }} rowStyle={(r) => (keyOf(r) === openKey ? b.on : undefined)} phoneRow={(r) => ({ title: r.name, sub: noCode(r.location.name), right: <Text style={b.bold}>{n(r.onHand)} {r.unit}</Text>, extra: flag(r) })} rowTestID={(r) => `stock-${r.code}-${r.location.kind}${r.location.siteId ? `-${r.location.siteId}` : ''}`} />} />
           <View style={s.row}>
-            <Text style={s.title} testID="stock-total">{rows.some((r) => r.value === undefined) ? '' : `${label} value ${formatMoney(rows.reduce((a, r) => a + (r.value ?? 0), 0))} · `}Company stock value {formatMoney(data.val.total)}</Text>
-            {data.rec ? <StatusChip label={data.rec.ok ? 'Ledger reconciled' : `${data.rec.mismatches.length} ledger mismatch(es)`} tone={data.rec.ok ? 'success' : 'danger'} /> : null}
+            <Text style={s.muted} testID="stock-total">All material of the company is worth {formatMoney(data.val.total)}</Text>
+            {data.rec && !data.rec.ok ? <StatusChip label={data.rec.mismatches.length === 1 ? '1 Number Does Not Match' : `${data.rec.mismatches.length} Numbers Do Not Match`} tone="danger" /> : null}
           </View>
-          <DataTable
-            testID={kind === 'site' ? 'project-stock' : 'main-stock'}
-            columns={cols}
-            rows={rows}
-            keyOf={keyOf}
-            serial
-            search={q}
-            empty="Nothing in stock here."
-            exportName={`${label} stock`}
-            toolbar={<TextField label="Search material, code, location" value={q} onChangeText={setQ} testID="stock-search" />}
-            rowTestID={(r) => `stock-${r.code}-${r.location.kind}${r.location.siteId ? `-${r.location.siteId}` : ''}`}
-          />
-          {open && acting === keyOf(open) ? <DamagedStockActions row={open} onDone={reload} /> : null}
-          {open && acting === `min-${keyOf(open)}` ? <StockLevelForm row={open} onDone={() => { setActing(''); void reload(); }} /> : null}
         </>
       ) : null}
     </View>

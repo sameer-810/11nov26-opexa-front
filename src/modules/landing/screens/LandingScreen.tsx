@@ -1,82 +1,67 @@
-import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { Button } from '../../../shared/ui/Button';
-import { colors, maxContentWidth, radius, spacing } from '../../../shared/designSystem';
-import { features, steps } from '../content';
-import { BrandMark } from '../../../shared/ui/BrandMark';
+import { useWide } from '../../../shared/ui/page';
+import { colors, palette } from '../../../shared/designSystem';
 import { BRAND } from '../../../shared/brand';
+import { StoryLine } from '../../auth/components/StoryLine';
+import { features, steps } from '../content';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Landing'>;
 
 export function LandingScreen({ navigation }: Props) {
-  const { width } = useWindowDimensions();
-  const wide = width >= 820;
-
+  const wide = useWide(900);
+  const signIn = () => navigation.navigate('SignIn');
   return (
-    <ScrollView contentContainerStyle={styles.page} testID="landing-screen">
-      <View style={[styles.container, styles.header]}>
-        <View accessibilityRole="header"><BrandMark /></View>
-        <View style={styles.row}>
-          <Button title="Sign in" variant="ghost" onPress={() => navigation.navigate('SignIn')} testID="header-signin" />
+    <ScrollView style={styles.page} testID="landing-screen">
+      <View style={[styles.hero, wide && styles.heroWide]}>
+        <View style={[styles.inner, wide && styles.innerWide]}>
+          <View style={styles.header}>
+            <Text style={styles.brand}>{BRAND.name}</Text>
+            <Button title="Sign In" variant="outline" onPress={signIn} testID="header-signin" />
+          </View>
+          <Text style={[styles.title, wide && styles.titleWide]} accessibilityRole="header">Know where every material is</Text>
+          <Text style={[styles.body, wide && styles.bodyWide]}>Ask, buy, receive, fix and bill from one app, on your phone at site or on the PC in the office.</Text>
+          {wide ? <View style={styles.line}><StoryLine steps={steps} at={steps.length - 1} /></View> : (
+            <>
+              <View style={styles.gap}><StoryLine steps={steps} at={steps.length - 1} labels={false} /></View>
+              <Button title="Sign In" onPress={signIn} testID="hero-signin" />
+            </>
+          )}
         </View>
       </View>
-
-      <View style={[styles.container, styles.hero]}>
-        <Text style={[styles.heroTitle, wide && styles.heroTitleWide]} accessibilityRole="header">
-          Run every HVAC site from one app
-        </Text>
-        <Text style={styles.heroBody}>
-          Material requests, deliveries, work orders, site attendance and billing for turnkey HVAC projects, in one place
-          instead of WhatsApp lists and Excel sheets.
-        </Text>
-        <View style={styles.row}>
-          <Button title="Sign in" onPress={() => navigation.navigate('SignIn')} testID="hero-signin" />
-        </View>
-      </View>
-
-      <View style={[styles.container, styles.grid, wide && styles.gridWide]}>
+      <View style={[styles.inner, wide && styles.innerWide, styles.features, wide && styles.featuresWide]}>
         {features.map((f) => (
-          <View key={f.title} style={[styles.card, wide && styles.cardWide]}>
-            <Text style={styles.cardTitle}>{f.title}</Text>
-            <Text style={styles.cardBody}>{f.body}</Text>
+          <View key={f.title} style={wide ? styles.flex : undefined}>
+            <Text style={styles.featureTitle} accessibilityRole="header">{f.title}</Text>
+            <Text style={styles.featureBody}>{f.body}</Text>
           </View>
         ))}
       </View>
-
-      <View style={[styles.container, styles.section]}>
-        <Text style={styles.sectionTitle} accessibilityRole="header">How it works</Text>
-        {steps.map((s, i) => (
-          <Text key={s} style={styles.step}>{`${i + 1}. ${s}`}</Text>
-        ))}
-      </View>
-
-      <View style={[styles.container, styles.footer]}>
-        <Text style={styles.footerText}>© {new Date().getFullYear()} {BRAND.name}</Text>
-        <Text style={styles.footerText}>{BRAND.address}</Text>
-      </View>
+      <Text style={[styles.inner, wide && styles.innerWide, styles.footer]}>© {new Date().getFullYear()} {BRAND.name}, {BRAND.address}</Text>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { backgroundColor: colors.surface, paddingBottom: spacing.xl },
-  container: { width: '100%', maxWidth: maxContentWidth, alignSelf: 'center', paddingHorizontal: spacing.lg },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: spacing.md },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' },
-  hero: { paddingVertical: spacing.xxl, gap: spacing.lg },
-  heroTitle: { fontSize: 34, fontWeight: '800', color: colors.text, lineHeight: 42 },
-  heroTitleWide: { fontSize: 48, lineHeight: 58, maxWidth: 760 },
-  heroBody: { fontSize: 18, color: colors.textMuted, lineHeight: 28, maxWidth: 680 },
-  grid: { gap: spacing.md },
-  gridWide: { flexDirection: 'row', flexWrap: 'wrap' },
-  card: { backgroundColor: colors.surfaceAlt, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.sm },
-  cardWide: { width: '48.5%' },
-  cardTitle: { fontSize: 18, fontWeight: '700', color: colors.text },
-  cardBody: { fontSize: 15, color: colors.textMuted, lineHeight: 22 },
-  section: { paddingVertical: spacing.xl, gap: spacing.sm },
-  sectionTitle: { fontSize: 24, fontWeight: '700', color: colors.text, marginBottom: spacing.sm },
-  step: { fontSize: 16, color: colors.text, lineHeight: 26 },
-  footer: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.lg },
-  footerText: { color: colors.textMuted, fontSize: 13 },
+  flex: { flex: 1 },
+  gap: { marginVertical: 12 },
+  page: { flex: 1, backgroundColor: colors.surface },
+  hero: { backgroundColor: palette.navy, paddingBottom: 36 },
+  heroWide: { minHeight: 560 },
+  inner: { width: '100%', alignSelf: 'center', paddingHorizontal: 24 },
+  innerWide: { maxWidth: 1440, paddingHorizontal: 80 },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 24 },
+  brand: { fontSize: 21, fontWeight: '600', color: '#fff' },
+  title: { marginTop: 28, fontSize: 33, lineHeight: 41, fontWeight: '600', color: '#fff' },
+  titleWide: { marginTop: 48, fontSize: 52, lineHeight: 62 },
+  body: { marginTop: 14, fontSize: 17, lineHeight: 25, color: '#E4EBF5' },
+  bodyWide: { maxWidth: 640, fontSize: 20, lineHeight: 30 },
+  line: { marginTop: 58, maxWidth: 1140 },
+  features: { gap: 24, paddingVertical: 32 },
+  featuresWide: { flexDirection: 'row', gap: 40, paddingVertical: 44 },
+  featureTitle: { fontSize: 18, fontWeight: '600', color: colors.text },
+  featureBody: { marginTop: 7, fontSize: 15.5, lineHeight: 23, color: colors.textMuted },
+  footer: { paddingVertical: 24, fontSize: 13, color: colors.textMuted },
 });

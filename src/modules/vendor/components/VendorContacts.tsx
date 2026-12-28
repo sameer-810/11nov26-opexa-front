@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Button } from '../../../shared/ui/Button';
+import { Dialog } from '../../../shared/ui/Dialog';
+import { FormGrid, Panel } from '../../../shared/ui/page';
 import { TextField } from '../../../shared/ui/TextField';
 import { StatusChip } from '../../../shared/ui/StatusChip';
-import { errText, s } from '../../inventory/ui';
+import { errText } from '../../inventory/ui';
+import { styles } from '../../procurement/ui';
 import { vendorApi } from '../api/vendorApi';
 import type { VendorContact } from '../types';
 
@@ -27,34 +30,27 @@ export function VendorContacts({ vendorId, contacts, onChanged }: { vendorId: st
   const set = (k: keyof Draft) => (v: string) => setDraft((d) => ({ ...(d ?? EMPTY), [k]: v }));
 
   return (
-    <View style={s.list} testID="vendor-contacts">
-      <Text style={s.title}>Contacts</Text>
-      {problem ? <Text style={s.danger} testID="contact-problem">{problem}</Text> : null}
-      {contacts.length === 0 ? <Text style={s.muted}>No contacts yet</Text> : null}
+    <Panel title="All Contacts" right={<Button title="Add Contact" variant="outline" onPress={() => setDraft(EMPTY)} testID="contact-add" />} testID="vendor-contacts">
+      {problem && !draft ? <Text style={styles.danger} testID="contact-problem">{problem}</Text> : null}
+      {contacts.length === 0 ? <Text style={styles.muted}>No contacts yet.</Text> : null}
       {contacts.map((c, i) => (
-        <View key={`${c.name}-${i}`} style={s.row} testID={`contact-${c.name}`}>
-          <Text style={s.title}>{c.name}</Text>
-          <Text style={s.muted}>{[c.role, c.phone, c.email].filter(Boolean).join(' · ')}</Text>
-          {c.isPrimary ? <StatusChip label="Primary" tone="info" /> : <Button title="Make primary" variant="ghost" onPress={() => void save(contacts.map((x, j) => ({ ...x, isPrimary: j === i })))} testID={`contact-primary-${c.name}`} />}
-          {contacts.length > 1 ? <Button title="Remove" variant="ghost" onPress={() => void save(contacts.filter((_, j) => j !== i))} testID={`contact-remove-${c.name}`} /> : null}
+        <View key={`${c.name}-${i}`} style={styles.row} testID={`contact-${c.name}`}>
+          <View style={styles.cell}><Text style={styles.title}>{c.name}</Text><Text style={styles.muted}>{[c.role, c.phone, c.email].filter(Boolean).join(', ')}</Text></View>
+          {c.isPrimary ? <StatusChip label="Main" tone="info" /> : <Button title="Make Main" variant="outline" onPress={() => void save(contacts.map((x, j) => ({ ...x, isPrimary: j === i })))} testID={`contact-primary-${c.name}`} />}
+          {contacts.length > 1 ? <Button title="Remove" variant="outline" onPress={() => void save(contacts.filter((_, j) => j !== i))} testID={`contact-remove-${c.name}`} /> : null}
         </View>
       ))}
       {draft ? (
-        <View style={s.form}>
-          <View style={s.row}>
-            <View style={s.cell}><TextField label="Name" value={draft.name} onChangeText={set('name')} testID="contact-name" /></View>
-            <View style={s.cell}><TextField label="Role (e.g. Sales, Accounts)" value={draft.role} onChangeText={set('role')} testID="contact-role" /></View>
-          </View>
-          <View style={s.row}>
-            <View style={s.cell}><TextField label="Mobile" value={draft.phone} onChangeText={set('phone')} keyboardType="phone-pad" testID="contact-phone" /></View>
-            <View style={s.cell}><TextField label="E-mail" value={draft.email} onChangeText={set('email')} keyboardType="email-address" autoCapitalize="none" testID="contact-email" /></View>
-          </View>
-          <View style={s.row}>
-            <Button title="Save contact" onPress={() => void add()} loading={busy} testID="contact-save" />
-            <Button title="Cancel" variant="ghost" onPress={() => setDraft(null)} />
-          </View>
-        </View>
-      ) : <Button title="Add contact" variant="outline" onPress={() => setDraft(EMPTY)} testID="contact-add" />}
-    </View>
+        <Dialog title="Add Contact" onClose={() => setDraft(null)} footer={<><Button title="Cancel" variant="outline" onPress={() => setDraft(null)} /><Button title="Save Contact" onPress={() => void add()} loading={busy} testID="contact-save" /></>}>
+          {problem ? <Text style={styles.danger} testID="contact-problem">{problem}</Text> : null}
+          <FormGrid>
+            <TextField label="Name" value={draft.name} onChangeText={set('name')} testID="contact-name" />
+            <TextField label="Work" value={draft.role} onChangeText={set('role')} placeholder="Sales, accounts" testID="contact-role" />
+            <TextField label="Phone" value={draft.phone} onChangeText={set('phone')} keyboardType="phone-pad" testID="contact-phone" />
+            <TextField label="E-mail" value={draft.email} onChangeText={set('email')} keyboardType="email-address" autoCapitalize="none" testID="contact-email" />
+          </FormGrid>
+        </Dialog>
+      ) : null}
+    </Panel>
   );
 }

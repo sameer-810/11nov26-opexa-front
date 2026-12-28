@@ -7,7 +7,7 @@ import { useEnterNav } from '../src/shared/ui/enterNav';
 import { BoqItemsEntry } from '../src/modules/project/components/BoqItemsEntry';
 import { BoqGroupedTable } from '../src/modules/project/components/BoqGroupedTable';
 import { MrSpreadsheet, newMrGridRow, type MrGridRow } from '../src/modules/requisition/components/MrSpreadsheet';
-import { LineList, type Line } from '../src/modules/material/ItemLines';
+import { WorkForm } from '../src/modules/material/screens/UsageScreen';
 import type { BoqItemInput, BoqSummary, BoqViewLine } from '../src/modules/project/types';
 
 jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn(async () => ({ canceled: true })) }));
@@ -341,16 +341,19 @@ describe('material request grid', () => {
   });
 });
 
-test('issue / return lines: Enter goes to the next line\'s quantity, changes nothing and adds nothing', async () => {
-  const items = [{ id: 'i1', serialNo: '1', description: 'Split AC', unit: 'Nos' }, { id: 'i2', serialNo: '2', description: 'Copper pipe', unit: 'Rmt' }];
-  const lines: Line[] = [{ itemId: 'i1', qty: '3' }, { itemId: 'i2', qty: '40' }];
-  const onQty = jest.fn();
-  await render(<LineList lines={lines} items={items} onQty={onQty} onRemove={jest.fn()} testID="usage" />);
+test('work done: Enter goes to the next item\'s quantity, changes nothing and adds nothing', async () => {
+  const items = [{ id: 'i1', serialNo: '1', description: 'Split AC', unit: 'Nos', atSite: 5 }, { id: 'i2', serialNo: '2', description: 'Copper pipe', unit: 'Rmt', atSite: 60 }];
+  await render(<WorkForm projectId="p1" items={items} orders={[]} onClose={jest.fn()} onSaved={jest.fn()} />);
+  await fireEvent.press(screen.getByTestId('usage-item-1'));
+  await fireEvent.press(screen.getByTestId('usage-item-1-i1'));
+  await fireEvent.changeText(screen.getByTestId('usage-qty-1'), '3');
+  await fireEvent.press(screen.getByTestId('usage-more-item'));
+  await fireEvent.press(screen.getByTestId('usage-item-2'));
+  await fireEvent.press(screen.getByTestId('usage-item-2-i2'));
   await enterTo('usage-qty-1', 'usage-qty-2');
   const moves = focusSpy.mock.calls.length;
-  await press('usage-qty-2'); // the last line: nowhere to go, and this table does not add lines by itself
+  await press('usage-qty-2'); // the last line: nowhere to go, and this form does not add lines by itself
   expect(focusSpy.mock.calls.length).toBe(moves);
-  expect(onQty).not.toHaveBeenCalled();
   expect(screen.getByTestId('usage-qty-1').props.value).toBe('3');
   expect(screen.getAllByTestId(/^usage-line-/)).toHaveLength(2);
 });

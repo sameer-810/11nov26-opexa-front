@@ -3,107 +3,146 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
-import { ApiError } from '../../../shared/api/apiClient';
-import { formatDate, formatMoney } from '../../../shared/format';
+import { colors } from '../../../shared/designSystem';
+import { formatDate } from '../../../shared/format';
+import { can, PERMS } from '../../../shared/permissions';
+import { useAuth } from '../../../shared/store/useAuthStore';
 import { AppScreen } from '../../../shared/ui/AppScreen';
-import { HubTabs } from '../../../shared/ui/HubTabs';
 import { Button } from '../../../shared/ui/Button';
-import { TextField } from '../../../shared/ui/TextField';
-import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
-import { StatusChip } from '../../../shared/ui/StatusChip';
-import { ErrorBanner } from '../../../shared/ui/Banner';
-import { ErrorState } from '../../../shared/ui/ErrorState';
 import { DataTable, type Column } from '../../../shared/ui/DataTable';
-import { colors, radius, spacing } from '../../../shared/designSystem';
+import { Dialog } from '../../../shared/ui/Dialog';
+import { ErrorState } from '../../../shared/ui/ErrorState';
+import { HubTabs } from '../../../shared/ui/HubTabs';
+import { Bar, Board, BoardCard, List, Panel, Row, SearchBox, Two, useWide } from '../../../shared/ui/page';
+import { SelectField } from '../../../shared/ui/SelectField';
+import { StatusChip } from '../../../shared/ui/StatusChip';
+import { errText } from '../../inventory/ui';
 import { projectApi } from '../../project/api/projectApi';
 import type { Project } from '../../project/types';
-import { CompanyLogo } from '../components/CompanyLogo';
-import { PAYMENT_BADGE } from '../../billing/RaAbstractTab';
-import type { PaymentStatus } from '../../billing/billingApi';
-import { invoiceApi, STATUS_LABEL, STATUS_TONE, type Billing, type Invoice } from '../invoiceApi';
+import { billName, daysWord, dueOf, lateDays, stageOf, type BillStage } from '../bills';
+import { CompanyBillDetails } from '../components/CompanyBillDetails';
+import { invoiceApi, type Billing, type Invoice } from '../invoiceApi';
+import { dayMonth, rupees, shortRupees } from '../money';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Invoices'>;
-// Phase 5: paid / part paid / unpaid, as the server works it out for the RA abstract.
-const payOf = (i: Invoice): PaymentStatus => ((i.outstanding ?? 0) <= 0.5 ? 'paid' : (i.received ?? 0) + (i.tds ?? 0) + (i.allocated ?? 0) > 0 ? 'part_paid' : 'unpaid');
-const sum = (rs: Invoice[], f: (i: Invoice) => number) => formatMoney(rs.reduce((s, i) => s + (i.status === 'cancelled' ? 0 : f(i)), 0));
+type Ready = { projectId: string; name: string; items: number };
+
+const STAGE: Record<BillStage, { label: string; tone: 'neutral' | 'warning' | 'info' | 'success' | 'danger' }> = {
+  making: { label: 'Making', tone: 'neutral' }, check: { label: 'To check', tone: 'warning' }, send: { label: 'To send', tone: 'info' },
+  waiting: { label: 'Waiting for money', tone: 'info' }, paid: { label: 'Paid', tone: 'success' }, cancelled: { label: 'Cancelled', tone: 'neutral' },
+};
+const live = (rs: Invoice[], f: (i: Invoice) => number) => rupees(rs.reduce((s, i) => s + (i.status === 'cancelled' ? 0 : f(i)), 0));
 const COLS: Column<Invoice>[] = [
-  { key: 'label', label: 'Invoice no.', width: 130, render: (i) => i.label, sort: (i) => i.label },
-  { key: 'date', label: 'Date', width: 110, render: (i) => formatDate(i.invoiceDate), sort: (i) => i.invoiceDate },
-  { key: 'project', label: 'Project', width: 200, render: (i) => `${i.project.code ?? ''} ${i.project.name ?? ''}`.trim(), sort: (i) => i.project.code },
-  { key: 'client', label: 'Client', width: 180, render: (i) => i.client.name, sort: (i) => i.client.name },
-  { key: 'taxable', label: 'Taxable', width: 120, align: 'right', render: (i) => formatMoney(i.taxable), csv: (i) => i.taxable, sort: (i) => i.taxable, total: (rs) => sum(rs, (i) => i.taxable) },
-  { key: 'gst', label: 'GST', width: 110, align: 'right', render: (i) => formatMoney(i.cgst + i.sgst + i.igst), csv: (i) => i.cgst + i.sgst + i.igst, total: (rs) => sum(rs, (i) => i.cgst + i.sgst + i.igst) },
-  { key: 'total', label: 'Total', width: 130, align: 'right', render: (i) => formatMoney(i.total), csv: (i) => i.total, sort: (i) => i.total, total: (rs) => sum(rs, (i) => i.total) },
-  { key: 'outstanding', label: 'Outstanding', width: 130, align: 'right', render: (i) => (i.status === 'issued' ? formatMoney(i.outstanding ?? 0) : '—'), csv: (i) => (i.status === 'issued' ? i.outstanding ?? 0 : ''), sort: (i) => i.outstanding ?? 0, total: (rs) => sum(rs, (i) => (i.status === 'issued' ? i.outstanding ?? 0 : 0)) },
-  { key: 'status', label: 'Status', width: 110, render: (i) => <StatusChip label={STATUS_LABEL[i.status]} tone={STATUS_TONE[i.status]} />, csv: (i) => STATUS_LABEL[i.status], search: (i) => STATUS_LABEL[i.status], sort: (i) => i.status },
-  { key: 'payment', label: 'Payment', width: 110, render: (i) => (i.status === 'issued' ? <StatusChip label={PAYMENT_BADGE[payOf(i)].label} tone={PAYMENT_BADGE[payOf(i)].tone} testID={`inv-pay-${i.label}`} /> : '—'), csv: (i) => (i.status === 'issued' ? PAYMENT_BADGE[payOf(i)].label : ''), search: (i) => (i.status === 'issued' ? PAYMENT_BADGE[payOf(i)].label : '') },
+  { key: 'label', label: 'Bill', width: 170, render: (i) => <Two title={billName(i)} sub={billName(i) === i.label ? null : i.label} />, csv: (i) => i.label, sort: (i) => i.label, search: (i) => `${billName(i)} ${i.label}` },
+  { key: 'project', label: 'Project', width: 220, render: (i) => <Two title={i.project.name ?? ''} sub={i.client.name} />, csv: (i) => i.project.name ?? '', sort: (i) => i.project.name, search: (i) => `${i.project.name} ${i.client.name}` },
+  { key: 'date', label: 'Date', width: 120, render: (i) => formatDate(i.invoiceDate), sort: (i) => i.invoiceDate },
+  { key: 'total', label: 'Bill With GST', width: 140, align: 'right', render: (i) => rupees(i.total), csv: (i) => i.total, sort: (i) => i.total, total: (rs) => live(rs, (i) => i.total) },
+  { key: 'outstanding', label: 'Still To Come', width: 140, align: 'right', render: (i) => (i.status === 'issued' ? rupees(i.outstanding ?? 0) : '—'), csv: (i) => (i.status === 'issued' ? i.outstanding ?? 0 : ''), sort: (i) => i.outstanding ?? 0, total: (rs) => live(rs, (i) => (i.status === 'issued' ? i.outstanding ?? 0 : 0)) },
+  { key: 'status', label: 'Status', width: 150, render: (i) => <StatusChip {...STAGE[stageOf(i)]} />, csv: (i) => STAGE[stageOf(i)].label, search: (i) => STAGE[stageOf(i)].label, sort: (i) => stageOf(i) },
 ];
-const FIELDS: [Exclude<keyof Billing, 'hasLogo'>, string][] = [['legalName', 'Company legal name'], ['address', 'Address'], ['gstin', 'Our GSTIN'], ['state', 'State'], ['email', 'Email'], ['bankName', 'Bank'], ['bankAccount', 'Account no.'], ['ifsc', 'IFSC'], ['invoicePrefix', 'Invoice number prefix'], ['terms', 'Terms printed on invoice']];
+
+// Items fixed at site and not billed yet, for each open project.
+async function readyToBill(projects: Project[]): Promise<Ready[]> {
+  const found = await Promise.all(projects.slice(0, 12).map(async (p) => {
+    try { return { projectId: p.id, name: p.name, items: (await invoiceApi.preview(p.id, 'installed')).lines.filter((l) => l.suggestedQty > 0).length }; } catch { return null; }
+  }));
+  return found.filter((x): x is Ready => Boolean(x?.items));
+}
 
 export function InvoicesScreen({ navigation }: Props) {
+  const { user } = useAuth();
+  const phone = !useWide(600);
   const [rows, setRows] = useState<Invoice[] | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
-  const [newFor, setNewFor] = useState('');
+  const [ready, setReady] = useState<Ready[]>([]);
   const [billing, setBilling] = useState<Billing | null>(null);
-  const [showBilling, setShowBilling] = useState(false);
-  const [error, setError] = useState('');
+  const [open, setOpen] = useState<'' | 'new' | 'company'>('');
+  const [newFor, setNewFor] = useState('');
+  const [all, setAll] = useState(false);
   const [loadError, setLoadError] = useState('');
-  const [saved, setSaved] = useState('');
   const [q, setQ] = useState('');
+  const makes = can(user, PERMS.INVOICE_CREATE);
 
   const load = useCallback(async () => {
     setLoadError('');
     try {
       const [i, p, b] = await Promise.all([invoiceApi.list(), projectApi.list(), invoiceApi.billing()]);
+      const running = p.filter((x) => x.status !== 'closed');
       setRows(i);
-      setProjects(p.filter((x) => x.status !== 'closed'));
+      setProjects(running);
       setBilling(b);
-    } catch (e) {
-      setLoadError(e instanceof ApiError ? e.message : 'Could not load');
-    }
-  }, []);
+      if (makes) setReady(await readyToBill(running));
+    } catch (e) { setLoadError(errText(e)); }
+  }, [makes]);
   useFocusEffect(useCallback(() => void load(), [load]));
 
-  const saveBilling = async () => {
-    if (!billing) return;
-    setError('');
-    try {
-      setBilling(await invoiceApi.setBilling(billing));
-      setSaved('Company billing details saved.');
-    } catch (e) {
-      setError(e instanceof ApiError ? [e.message, ...e.details.map((d) => d.message)].join(' - ') : 'Something went wrong');
-    }
-  };
+  const show = (i: Invoice) => navigation.navigate('InvoiceDetail', { id: i.id });
+  const make = (projectId: string) => { setOpen(''); navigation.navigate('InvoiceForm', { projectId }); };
+  const of = (...st: BillStage[]) => (rows ?? []).filter((i) => st.includes(stageOf(i)));
+  const [making, check, send, waiting] = [of('making'), of('check'), of('send'), of('waiting').sort((a, b) => lateDays(b) - lateDays(a))];
+  const title = (i: Invoice) => `${billName(i)}, ${shortRupees(i.status === 'issued' ? i.outstanding ?? 0 : i.total)}`;
+  const saved = (i: Invoice) => (i.earlyBilling?.status === 'pending' ? 'Waiting for approval' : `Saved ${dayMonth(i.createdAt)}`);
+  const wait = (i: Invoice) => { const late = lateDays(i); return late > 0 ? { bad: daysWord(late) } : { sub: `Due ${dayMonth(dueOf(i))}` }; };
+  const none = (text: string) => <Text style={styles.none}>{text}</Text>;
+  const card = (i: Invoice, action: string, primary = false) => <BoardCard key={i.id} title={title(i)} line={i.project.name} sub={saved(i)} action={action} primary={primary} onAction={() => show(i)} onPress={() => show(i)} testID={`inv-card-${i.label}`} />;
+  const readyCard = (r: Ready) => <BoardCard key={r.projectId} title="Next Bill" line={r.name} sub={`${r.items} ${r.items === 1 ? 'item' : 'items'} ready to bill`} action="Open" onAction={() => make(r.projectId)} onPress={() => make(r.projectId)} testID={`inv-ready-${r.projectId}`} />;
+  const makeButton = makes ? <Button title="Make A Bill" icon="plus" onPress={() => setOpen('new')} testID="inv-new" style={phone ? styles.flex : undefined} /> : null;
 
   return (
-    <AppScreen title="Client invoices" onBack={() => navigation.navigate('Dashboard')} testID="invoices-screen">
+    <AppScreen title="Client bills" help={phone ? 'Bills to check, send and collect' : undefined} onBack={() => navigation.navigate('Dashboard')} right={phone ? undefined : makeButton} footer={phone ? makeButton : undefined} testID="invoices-screen">
       <HubTabs hub="finance" />
-      <View style={styles.box}>
-        <Text style={styles.title}>New invoice</Text>
-        {projects.length ? <ChoiceChips label="Project" value={newFor} onChange={setNewFor} testID="inv-new-project" options={projects.map((p) => ({ value: p.id, label: `${p.code} ${p.name}` }))} /> : <Text style={styles.muted}>No open projects.</Text>}
-        <Button title="+ Create invoice" onPress={() => newFor && navigation.navigate('InvoiceForm', { projectId: newFor })} disabled={!newFor} testID="inv-new" style={styles.self} />
-      </View>
-      <Button title="Company billing details" variant="ghost" onPress={() => setShowBilling((x) => !x)} testID="inv-billing-toggle" style={styles.self} />
-      {showBilling && billing ? (
-        <View style={styles.box}>
-          {FIELDS.map(([k, label]) => <TextField key={k} label={label} value={billing[k]} onChangeText={(v) => setBilling({ ...billing, [k]: v })} testID={`bill-${k}`} />)}
-          <CompanyLogo billing={billing} onChange={setBilling} />
-          {error ? <ErrorBanner message={error} /> : null}
-          <Button title="Save" onPress={saveBilling} testID="bill-save" style={styles.self} />
-          {saved ? <Text style={styles.ok}>{saved}</Text> : null}
-        </View>
-      ) : null}
       {loadError ? <ErrorState message={loadError} onRetry={load} /> : null}
       {!rows && !loadError ? <ActivityIndicator /> : null}
-      {rows ? <DataTable columns={COLS} rows={rows} keyOf={(i) => i.id} serial search={q} toolbar={<TextField label="Search" value={q} onChangeText={setQ} placeholder="Invoice no., project, client" testID="inv-search" />} testID="inv-table" rowTestID={(i) => `inv-row-${i.label}`} onRowPress={(i) => navigation.navigate('InvoiceDetail', { id: i.id })} empty="No invoices yet" exportName="Client invoices" footLabel="Total" /> : null}
+      {rows && phone ? (
+        <>
+          {check.length + send.length + making.length + ready.length ? <Text style={styles.h2} accessibilityRole="header">Your Turn</Text> : null}
+          {check.map((i) => card(i, 'Check', true))}
+          {send.map((i) => card(i, 'Send', !check.length))}
+          {making.map((i) => card(i, 'Open'))}
+          {ready.map(readyCard)}
+          <List title={`Waiting For Money, ${shortRupees(waiting.reduce((n, i) => n + (i.outstanding ?? 0), 0))}`} empty="No money is waiting." testID="inv-waiting"
+            items={waiting.map((i) => ({ key: i.id, title: title(i), sub: i.project.name, right: <Text style={lateDays(i) > 0 ? styles.bad : styles.text}>{lateDays(i) > 0 ? daysWord(lateDays(i)) : dayMonth(dueOf(i))}</Text>, onPress: () => show(i), testID: `inv-row-${i.label}` }))} />
+        </>
+      ) : null}
+      {rows && !phone ? (
+        <Board testID="inv-board" columns={[
+          { key: 'making', title: 'Making', count: making.length + ready.length, children: making.length + ready.length ? <>{making.map((i) => card(i, 'Open'))}{ready.map(readyCard)}</> : none('Nothing new to bill.') },
+          { key: 'check', title: 'To Check', count: check.length, children: check.length ? check.map((i) => card(i, 'Check', true)) : none('Nothing to check.') },
+          { key: 'send', title: 'To Send', count: send.length, children: send.length ? send.map((i) => card(i, 'Send', true)) : none('Nothing to send.') },
+          { key: 'waiting', title: 'Waiting For Money', count: waiting.length, children: waiting.length ? waiting.map((i) => <BoardCard key={i.id} title={title(i)} line={i.project.name} {...wait(i)} onPress={() => show(i)} testID={`inv-card-${i.label}`} />) : none('No money is waiting.') },
+        ]} />
+      ) : null}
+      {rows ? (
+        <Panel title="More" testID="inv-more">
+          <Row style={styles.buttons}>
+            <Button title={all ? 'Hide All Bills' : `All Bills (${rows.length})`} icon="table" variant="outline" onPress={() => setAll((x) => !x)} testID="inv-all" />
+            {billing ? <Button title="Company Details On Bills" icon="edit" variant="outline" onPress={() => setOpen('company')} testID="inv-billing-toggle" /> : null}
+          </Row>
+        </Panel>
+      ) : null}
+      {rows && all ? (
+        <DataTable columns={COLS} rows={rows} keyOf={(i) => i.id} search={q} toolbar={rows.length > 8 ? <Bar><SearchBox value={q} onChange={setQ} placeholder="Bill, project or client" testID="inv-search" /></Bar> : undefined} testID="inv-table" rowTestID={(i) => `inv-all-${i.label}`} onRowPress={show}
+          phoneRow={(i) => ({ title: `${billName(i)}, ${shortRupees(i.total)}`, sub: `${i.project.name}, ${formatDate(i.invoiceDate)}`, right: <StatusChip {...STAGE[stageOf(i)]} /> })} empty="No bills yet" exportName="Client bills" footLabel="Total" />
+      ) : null}
+
+      {open === 'new' ? (
+        <Dialog title="Make A Bill" help="Choose the project to bill." onClose={() => setOpen('')} testID="inv-new-dialog"
+          footer={<><Button title="Close" variant="outline" onPress={() => setOpen('')} testID="inv-new-close" /><Button title="Continue" onPress={() => make(newFor)} disabled={!newFor} testID="inv-new-go" /></>}>
+          {projects.length ? <SelectField label="Project" value={newFor} onChange={setNewFor} placeholder="Choose the project" testID="inv-new-project" options={projects.map((p) => ({ value: p.id, label: p.name, hint: p.clientName }))} /> : <Text style={styles.none}>No open projects.</Text>}
+          <View style={styles.space} />
+        </Dialog>
+      ) : null}
+      {open === 'company' && billing ? <CompanyBillDetails billing={billing} onSaved={setBilling} onClose={() => setOpen('')} /> : null}
     </AppScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  box: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
-  title: { fontSize: 16, fontWeight: '700', color: colors.text },
-  muted: { fontSize: 13, color: colors.textMuted },
-  ok: { fontSize: 14, color: colors.success, fontWeight: '700' },
-  self: { alignSelf: 'flex-start' },
+  flex: { flex: 1 },
+  buttons: { gap: 10 },
+  space: { minHeight: 8 },
+  h2: { fontSize: 17, lineHeight: 23, fontWeight: '600', color: colors.text },
+  text: { fontSize: 15, color: colors.text },
+  bad: { fontSize: 15, fontWeight: '600', color: colors.danger },
+  none: { fontSize: 14, lineHeight: 19, color: colors.textMuted, paddingHorizontal: 4 },
 });

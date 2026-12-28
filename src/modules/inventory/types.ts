@@ -10,7 +10,7 @@ export type Location = { kind: 'warehouse' | 'site' | 'transit' | 'custody' | 'd
 // damaged: quantity in the warehouse's damaged holding area (Q16); never part of on hand or available.
 export type StockRow = { materialId: string; code: string; name: string; unit: string; location: Location; onHand: number; reserved: number; available: number; damaged?: number; value?: number; avgRate?: number; minStock: number; reorderQty?: number; low: boolean; received?: number; issued?: number; consumed?: number; returned?: number; lastMovementAt?: string | null };
 export type DamagedInput = { warehouseId: string; materialId: string; qty: number; reason: string; purchaseOrderId?: string };
-export type LedgerRow = { id: string; txnNo: string; date: string; type: string; material: string | null; unit: string; qty: number; rate?: number; value?: number; location: Location; refType: string; refNo: string; note: string };
+export type LedgerRow = { id: string; txnNo: string; date: string; type: string; material: string | null; unit: string; qty: number; rate?: number; value?: number; location: Location; refType: string; refNo: string; refId?: string; projectId?: string | null; note: string };
 export type TraceOrigin = { source: string; supplier: string; document: string; rate?: number | null; firstProject: string; qty: number };
 export type TraceRow = { id: string; date: string; txnNo: string; type: string; projectId: string | null; project: string; location: Location; inQty: number; outQty: number; balance: number; rate?: number; value?: number; refType: string; refId: string; refNo: string; note: string; origins: TraceOrigin[] };
 export type MaterialTrace = { material: { id: string; code: string; name: string; unit: string }; rows: TraceRow[]; projects: { id: string; name: string }[] };
@@ -22,9 +22,9 @@ export type Transfer = { id: string; number: string; status: string; fromWarehou
 // D2: an issue to an engineer waits for their acceptance; a rejected one is held until the store manager resolves it.
 export type IssueStatus = 'pending_acceptance' | 'issued' | 'rejected' | 'closed';
 export const ISSUE_STATUS = {
-  pending_acceptance: { label: 'Waiting for acceptance', tone: 'warning' },
-  issued: { label: 'With holder', tone: 'info' },
-  rejected: { label: 'Rejected - held', tone: 'danger' },
+  pending_acceptance: { label: 'To Accept', tone: 'warning' },
+  issued: { label: 'With Them', tone: 'info' },
+  rejected: { label: 'Not Accepted', tone: 'danger' },
   closed: { label: 'Closed', tone: 'neutral' },
 } as const;
 export type Issue = { id: string; number: string; status: IssueStatus; from: { kind: string; id: string }; projectId: string | null; issuedTo: { kind: string; name: string; refId?: string | null; workOrderId?: string | null }; purpose: string; createdAt: string; rejectReason?: string; resolution?: string; lines: { id: string; name: string; unit: string; qty: number; qtyReturned: number; qtyConsumed: number; withHolder: number }[] };

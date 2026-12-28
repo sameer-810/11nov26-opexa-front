@@ -21,7 +21,8 @@ export type Overview = {
 };
 
 // P7: company cards and six-month series (limited to the person's projects when they do not see every project).
-export type CompanyMonth = { month: string; expenses: number; purchases: number; revenue: number; subcontract: number; employee: number; stockIn: number; stockOut: number };
+// billed is before GST; revenue is the same invoices with GST (an older server sends only that).
+export type CompanyMonth = { month: string; billed?: number; expenses: number; purchases: number; revenue: number; subcontract: number; employee: number; stockIn: number; stockOut: number };
 export type Company = {
   asOf: string; scope: 'company' | 'my-projects';
   cards: { projects: { total: number; active: number; closed: number }; clients: number; employees: number | null; subcontractors: number | null; pendingSubBills: { count: number; amount: number }; companyExpenses: number | null; projectExpenses: number; revenue: number; cost: number; profit: number; purchases?: { total: number }; approvals?: { pending: number; approved: number; rejected: number; sentBack: number }; vouchers?: { count: number; value: number } };

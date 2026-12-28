@@ -1,9 +1,12 @@
 import { api, apiBlob } from '../../../shared/api/apiClient';
 import { attachmentForm, type PickedFile } from '../../requisition/api/requisitionApi';
 import type { Attachment } from '../../requisition/types';
+import type { LotToReceive } from '../../receiving/api/receivingApi';
 import type { DeliveryChallan, NewChallan } from '../types';
 
 export const challanApi = {
+  // Supplier lots of every project the person can see, received ones too.
+  lots: () => api<LotToReceive[]>('/lots/to-receive?all=true'),
   list: (q: { projectId?: string; requisitionId?: string; q?: string } = {}) => {
     const params = new URLSearchParams();
     if (q.projectId) params.set('projectId', q.projectId);

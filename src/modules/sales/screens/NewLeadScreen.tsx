@@ -1,22 +1,23 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { ApiError } from '../../../shared/api/apiClient';
 import { parseNumber } from '../../../shared/format';
-import { AppScreen } from '../../../shared/ui/AppScreen';
-import { Button } from '../../../shared/ui/Button';
-import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
-import { TextField } from '../../../shared/ui/TextField';
-import { ErrorBanner } from '../../../shared/ui/Banner';
-import { spacing } from '../../../shared/designSystem';
 import { useAuth } from '../../../shared/store/useAuthStore';
+import { AppScreen } from '../../../shared/ui/AppScreen';
+import { ErrorBanner } from '../../../shared/ui/Banner';
+import { Button } from '../../../shared/ui/Button';
+import { FormGrid, Panel, useWide, WideField } from '../../../shared/ui/page';
+import { SelectField } from '../../../shared/ui/SelectField';
+import { TextField } from '../../../shared/ui/TextField';
+import { DateField } from '../../invoice/components/DateField';
 import { salesApi, SOURCES } from '../salesApi';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'NewLead'>;
 
 export function NewLeadScreen({ navigation }: Props) {
   const { user } = useAuth();
+  const phone = !useWide(600);
   const [people, setPeople] = useState<{ id: string; name: string }[]>([]);
   const [f, setF] = useState({ clientName: '', contactName: '', phone: '', email: '', siteAddress: '', source: 'call', requirement: '', estValue: '', nextFollowUp: '', ownerId: user?.id ?? '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -43,30 +44,25 @@ export function NewLeadScreen({ navigation }: Props) {
     setBusy(false);
   };
 
+  const button = <Button title="Save Enquiry" onPress={save} loading={busy} testID="nl-save" style={phone ? { flex: 1 } : undefined} />;
   return (
-    <AppScreen title="New enquiry" onBack={() => navigation.navigate('Sales')} testID="new-lead-screen">
-      <TextField label="Client / company" value={f.clientName} onChangeText={set('clientName')} error={errors.clientName} testID="nl-client" />
-      <View style={styles.row}>
-        <View style={styles.grow}><TextField label="Contact person" value={f.contactName} onChangeText={set('contactName')} testID="nl-contact" /></View>
-        <View style={styles.grow}><TextField label="Phone" value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad" error={errors.phone} testID="nl-phone" /></View>
-        <View style={styles.grow}><TextField label="Email" value={f.email} onChangeText={set('email')} keyboardType="email-address" autoCapitalize="none" error={errors.email} testID="nl-email" /></View>
-      </View>
-      <TextField label="Site address" value={f.siteAddress} onChangeText={set('siteAddress')} testID="nl-site" />
-      <TextField label="What do they need?" value={f.requirement} onChangeText={set('requirement')} multiline placeholder="e.g. VRF for 3 floors, approx 60 TR" testID="nl-req" />
-      <ChoiceChips label="How did it come?" options={SOURCES} value={f.source} onChange={set('source')} testID="nl-source" />
-      <View style={styles.row}>
-        <View style={styles.grow}><TextField label="Estimated value (₹)" value={f.estValue} onChangeText={set('estValue')} keyboardType="decimal-pad" error={errors.estValue} testID="nl-value" /></View>
-        <View style={styles.grow}><TextField label="Next follow-up (YYYY-MM-DD)" value={f.nextFollowUp} onChangeText={set('nextFollowUp')} error={errors.nextFollowUp} testID="nl-follow" /></View>
-      </View>
-      {people.length > 1 ? <ChoiceChips label="Handled by" options={people.map((p) => ({ value: p.id, label: p.name }))} value={f.ownerId} onChange={set('ownerId')} testID="nl-owner" /> : null}
+    <AppScreen title="New Enquiry" onBack={() => navigation.navigate('Sales')} right={phone ? undefined : button} footer={phone ? button : undefined} testID="new-lead-screen">
       {error ? <ErrorBanner message={error} testID="nl-error" /> : null}
-      <Button title="Save enquiry" onPress={save} loading={busy} testID="nl-save" style={styles.self} />
+      <Panel>
+        <FormGrid>
+          <TextField label="Client or company" value={f.clientName} onChangeText={set('clientName')} error={errors.clientName} testID="nl-client" />
+          <TextField label="Contact person" value={f.contactName} onChangeText={set('contactName')} testID="nl-contact" />
+          <TextField label="Phone" value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad" error={errors.phone} testID="nl-phone" />
+          <TextField label="Email" value={f.email} onChangeText={set('email')} keyboardType="email-address" autoCapitalize="none" error={errors.email} testID="nl-email" />
+          <WideField><TextField label="Site address" value={f.siteAddress} onChangeText={set('siteAddress')} testID="nl-site" /></WideField>
+          <WideField><TextField label="What they need" value={f.requirement} onChangeText={set('requirement')} multiline placeholder="VRF for 3 floors, about 60 TR" testID="nl-req" /></WideField>
+          <SelectField label="How it came" options={SOURCES} value={f.source} onChange={set('source')} testID="nl-source" />
+          <TextField label="Value, about" value={f.estValue} onChangeText={set('estValue')} keyboardType="decimal-pad" error={errors.estValue} testID="nl-value" />
+          <DateField label="Call again on" value={f.nextFollowUp} onChange={set('nextFollowUp')} testID="nl-follow" />
+          {people.length > 1 ? <SelectField label="Handled by" options={people.map((p) => ({ value: p.id, label: p.name }))} value={f.ownerId} onChange={set('ownerId')} testID="nl-owner" /> : null}
+        </FormGrid>
+        {errors.nextFollowUp ? <ErrorBanner message={errors.nextFollowUp} /> : null}
+      </Panel>
     </AppScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
-  grow: { flexGrow: 1, minWidth: 180 },
-  self: { alignSelf: 'flex-start' },
-});

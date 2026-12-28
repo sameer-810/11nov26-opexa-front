@@ -50,10 +50,12 @@ test('Q29 - PM marks the project complete, fills the checklist and an install da
   await openModule('projects');
   await fireEvent.press(await screen.findByTestId('project-P-001'));
   await fireEvent.press(await screen.findByTestId('ws-menu-handover'));
-  expect(await screen.findByTestId('ho-completion')).toHaveTextContent('Not marked complete');
+  expect(await screen.findByTestId('ho-completion')).toHaveTextContent('Not Yet');
   await fireEvent.press(screen.getByTestId('ho-complete'));
-  await waitFor(() => expect(screen.getByTestId('ho-completion')).toHaveTextContent('Project complete'));
+  await fireEvent.press(screen.getByTestId('ho-ask-save'));
+  await waitFor(() => expect(screen.getByTestId('ho-completion')).toHaveTextContent('Done'));
 
+  await fireEvent.press(screen.getByTestId('ho-edit'));
   // Required items cannot be marked N/A.
   expect(screen.queryByTestId('ho-ck-client_signoff-na')).toBeNull();
   await fireEvent.press(screen.getByTestId('ho-ck-training-na'));
@@ -85,9 +87,8 @@ test('5C - AMC coverage badge, service invoice once, report print and feedback o
   const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
   await signIn('ravi@airtech.in', 'Ravi123456');
   await openModule('service');
-  expect(await screen.findByTestId('svc-cover-SR-0001')).toHaveTextContent('AMC');
-  await fireEvent.press(screen.getByTestId('svc-row-SR-0001'));
-  expect(await screen.findByTestId('tk-warranty')).toHaveTextContent('AMC - labour free, parts chargeable');
+  await fireEvent.press(await screen.findByTestId('svc-row-SR-0001'));
+  expect(await screen.findByTestId('tk-warranty')).toHaveTextContent(/Yearly service, work free, client pays for parts/);
   await fireEvent.press(screen.getByTestId('tk-invoice'));
   await screen.findByTestId('tk-open-invoice');
   expect(screen.queryByTestId('tk-invoice')).toBeNull();
@@ -98,7 +99,7 @@ test('5C - AMC coverage badge, service invoice once, report print and feedback o
   await fireEvent.press(screen.getByTestId('tk-close'));
   await waitFor(() => expect(calls.map((c) => c.path.split('/').pop())).toEqual(['invoice', 'close']));
   expect(calls[1].body).toMatchObject({ feedback: 'Quick visit', signOffName: 'Mr Shah' });
-  expect(await screen.findByTestId('tk-feedback')).toHaveTextContent('Feedback: Quick visit');
+  expect(await screen.findByTestId('tk-feedback')).toHaveTextContent(/Quick visit/);
   open.mockRestore();
 });
 
@@ -109,6 +110,7 @@ test('Q28 - Service Head and HR in the role picker; HR sees the team read-only',
   await signIn('owner@airtech.in', 'Owner12345');
   await openModule('team');
   await fireEvent.press(await screen.findByTestId('add-member'));
+  await fireEvent.press(await screen.findByTestId('member-role'));
   expect(await screen.findByTestId('member-role-service_head')).toHaveTextContent(/Service Head/);
   expect(screen.getByTestId('member-role-hr')).toHaveTextContent(/HR/);
 });

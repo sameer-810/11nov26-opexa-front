@@ -33,8 +33,8 @@ export const settingsApi = {
 
 export const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export const ALLOCATION_LABELS: Record<AllocationMethod, string> = {
-  attendance_hours: 'By hours worked at each project',
-  attendance_days: 'By days present at each project',
-  percentage: 'Fixed percentage per project',
-  manual: 'Manual, approved per month',
+  attendance_hours: 'By hours worked in each project',
+  attendance_days: 'By days worked in each project',
+  percentage: 'By a fixed part for each project',
+  manual: 'By hand, each month',
 };

@@ -1,44 +1,43 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../../shared/store/useAuthStore';
 import { can, PERMS } from '../../shared/permissions';
 import { brandFile } from '../../shared/brand';
 import { saveBlob } from '../../shared/download';
-import { formatDate, formatMoney, formatNumber } from '../../shared/format';
+import { formatDate, formatNumber } from '../../shared/format';
 import { Button } from '../../shared/ui/Button';
-import { ChoiceChips } from '../../shared/ui/ChoiceChips';
 import { DataTable, type Column } from '../../shared/ui/DataTable';
 import { ErrorBanner } from '../../shared/ui/Banner';
 import { ErrorState } from '../../shared/ui/ErrorState';
-import { StatusChip } from '../../shared/ui/StatusChip';
-import { TextField } from '../../shared/ui/TextField';
+import { Bar, Lines, Panel, SearchBox, Two, useWide, type Fact } from '../../shared/ui/page';
+import { SelectField } from '../../shared/ui/SelectField';
 import { openPrint } from '../invoice/invoiceApi';
 import { s, useAction, useData } from '../inventory/ui';
-import { LEDGER_CATEGORY, ledgerApi, SOURCE_LABEL, type CostBucket, type LedgerRow } from './costingApi';
-import { CostEntryForm } from './CostEntryForm';
+import { LEDGER_CATEGORY, costSource, costTitle, ledgerApi, SOURCE_LABEL, type CostBucket, type LedgerRow, rupees } from './costingApi';
+import { useCostRows } from './CostRows';
 
 type Props = { projectId: string; onOpenStatement: () => void };
-const TONE = { draft: 'neutral', submitted: 'warning', approved: 'success', void: 'danger' } as const;
-const money = (n: number | null | undefined) => formatMoney(n ?? 0);
+const money = (n: number | null | undefined) => rupees(n ?? 0);
 // Same split as the server: voucher rows are project expenses, the rest go by category.
 const bucketOf = (r: LedgerRow): CostBucket => r.bucket ?? (['expense_voucher', 'voucher_allocation', 'direct_expense'].includes(r.source) ? 'vouchers' : r.category === 'material' ? 'material' : r.category === 'labour' ? 'employee' : ['subcontract', 'installation'].includes(r.category) ? 'subcontractor' : 'other');
 const cell = (b: CostBucket) => (r: LedgerRow) => (bucketOf(r) === b ? r.amount : null);
 const sumOf = (b: CostBucket) => (rows: LedgerRow[]) => money(rows.filter((r) => r.counted && bucketOf(r) === b).reduce((a, r) => a + r.amount, 0));
 
-// The Project Costing tab of one project: estimated, committed (PO ordered / received / invoiced / paid) and actual
-// cost kept apart, then every cost row in the costing columns. Data comes from the existing cost statement, so a
-// source transaction and its voucher are never counted twice; manual rows are added, edited and approved here.
+// The Project Costing tab of one project: the plan, what is ordered, what is spent and what is billed kept apart,
+// then every cost line in its own column. Data comes from the cost statement, so a purchase and its voucher are
+// never counted two times.
 export function ProjectCostingTab({ projectId, onOpenStatement }: Props) {
   const { user } = useAuth();
+  const wide = useWide(1100);
   const mayEdit = can(user, PERMS.PROJECT_MANAGE) || can(user, PERMS.INVOICE_EDIT);
   const [category, setCategory] = useState('');
   const [q, setQ] = useState('');
-  const [editing, setEditing] = useState<string | null>(null);
   const query = useCallback(() => ({ category: category || undefined }), [category]);
   const fetcher = useCallback(() => ledgerApi.statement(projectId, query()), [projectId, query]);
   const { data, error, reload } = useData(fetcher);
-  const { busy, problem, run } = useAction(() => { reload(); setEditing(null); });
-  const excel = () => run('excel', async () => { if (!saveBlob(await ledgerApi.excel(projectId, query()), brandFile(`project-costing-${data?.project.code ?? projectId}.xlsx`))) throw new Error('Open this on the web to download the Excel file.'); });
+  const { busy, problem, run } = useAction(reload);
+  const manual = useCostRows(projectId, mayEdit, reload, 'pcost');
+  const excel = () => run('excel', async () => { if (!saveBlob(await ledgerApi.excel(projectId, query()), brandFile(`project-costing-${data?.project.code ?? projectId}.xlsx`))) throw new Error('Open this on a computer to download the Excel file.'); });
   const print = () => run('print', async () => openPrint((await ledgerApi.printLink(projectId, query())).url));
 
   if (error) return <ErrorState message={error} onRetry={reload} />;
@@ -46,86 +45,62 @@ export function ProjectCostingTab({ projectId, onOpenStatement }: Props) {
   const S = data.summary;
   const C = S.commitments;
   const B = S.breakdown;
-  const amountCol = (key: CostBucket, label: string): Column<LedgerRow> => ({ key, label, width: 130, align: 'right', render: (r) => { const v = cell(key)(r); return v == null ? '' : <Text style={!r.counted && s.muted}>{formatMoney(v)}</Text>; }, csv: (r) => cell(key)(r) ?? '', sort: (r) => cell(key)(r) ?? 0, total: sumOf(key) });
+  const amountCol = (key: CostBucket, label: string): Column<LedgerRow> => ({ key, label, width: 105, align: 'right', render: (r) => { const v = cell(key)(r); return v == null ? '' : <Text style={[s.title, styles.right, !r.counted && s.muted]}>{rupees(v)}</Text>; }, csv: (r) => cell(key)(r) ?? '', sort: (r) => cell(key)(r) ?? 0, total: sumOf(key) });
   const columns: Column<LedgerRow>[] = [
-    { key: 'sr', label: 'SR', width: 56, render: (r) => r.serialNo || '', sort: (r) => r.serialNo },
-    { key: 'desc', label: 'Description', width: 260, render: (r) => `${r.description}${r.date ? ` · ${formatDate(r.date)}` : ''}`, csv: (r) => r.description, search: (r) => `${r.serialNo} ${r.description} ${r.reference} ${r.note ?? ''}`, sort: (r) => r.description },
-    { key: 'qty', label: 'Quantity', width: 100, align: 'right', render: (r) => (r.qty != null ? `${formatNumber(r.qty)} ${r.unit || ''}`.trim() : ''), csv: (r) => r.qty ?? '', sort: (r) => r.qty ?? 0 },
-    { key: 'amt', label: 'Total Amount', width: 130, align: 'right', render: (r) => <Text style={!r.counted && s.muted}>{formatMoney(r.amount)}</Text>, csv: (r) => r.amount, sort: (r) => r.amount, total: (rows) => money(rows.filter((r) => r.counted).reduce((a, r) => a + r.amount, 0)) },
-    amountCol('material', 'Material Costing'), amountCol('vouchers', 'Project Expenses'), amountCol('employee', 'Employee Cost'), amountCol('subcontractor', 'Subcontractor Cost'), amountCol('other', 'Other Expenses'),
-    { key: 'src', label: 'Source · reference', width: 220, render: (r) => `${SOURCE_LABEL[r.source] ?? r.source}${r.reference ? ` · ${r.reference}` : ''}${r.attachments ? ` · ${r.attachments} file(s)` : ''}`, search: (r) => SOURCE_LABEL[r.source] ?? r.source },
-    { key: 'status', label: 'Status', width: 110, render: (r) => (r.source === 'manual' ? <StatusChip label={r.status} tone={TONE[r.status as keyof typeof TONE] ?? 'neutral'} /> : 'counted'), csv: (r) => (r.counted ? 'counted' : r.status) },
-    { key: 'act', label: '', width: 170, noExport: true, render: (r) => (r.source === 'manual' && r.entryId && mayEdit ? (
-      <View style={s.row}>
-        <Text style={link} onPress={() => setEditing(r.entryId ?? null)} testID={`pcost-edit-${r.entryId}`}>{r.status === 'approved' ? 'View' : 'Edit / files'}</Text>
-        {r.status !== 'approved' ? <Text style={link} onPress={() => { const e = r.entryId; if (e) void run(`approve:${e}`, () => ledgerApi.approve(projectId, e)); }} testID={`pcost-approve-${r.entryId}`}>Approve</Text> : null}
-      </View>
-    ) : null) },
+    { key: 'desc', label: 'What', width: 220, render: (r) => <Two title={costTitle(r)} sub={[costSource(r), r.date ? formatDate(r.date) : '', r.counted ? '' : 'not counted yet'].filter(Boolean).join(', ')} />, csv: (r) => r.description, search: (r) => `${r.serialNo} ${r.description} ${r.reference} ${r.note ?? ''} ${SOURCE_LABEL[r.source] ?? ''}`, sort: (r) => r.description },
+    { key: 'qty', label: 'Quantity', width: 90, align: 'right', render: (r) => (r.qty != null ? `${formatNumber(r.qty)} ${r.unit || ''}`.trim() : ''), csv: (r) => r.qty ?? '', sort: (r) => r.qty ?? 0 },
+    amountCol('material', 'Material'), amountCol('vouchers', 'Vouchers'), amountCol('employee', 'Own Team'), amountCol('subcontractor', 'Contractors'), amountCol('other', 'Other'),
+    { key: 'amt', label: 'Total', width: 110, align: 'right', render: (r) => <Text style={[s.title, styles.right, !r.counted && s.muted]}>{rupees(r.amount)}</Text>, csv: (r) => r.amount, sort: (r) => r.amount, total: (rows) => money(rows.filter((r) => r.counted).reduce((a, r) => a + r.amount, 0)) },
+    ...(data.rows.some((r) => r.source === 'manual') ? [{ key: 'act', label: '', width: 190, align: 'right' as const, noExport: true, render: manual.actions }] : []),
   ];
-  const Card = ({ label, value, testID, tone }: { label: string; value: number | null | undefined; testID: string; tone?: 'bad' }) => (
-    <View style={[s.card, s.cell]} testID={testID}><Text style={[s.number, tone === 'bad' && s.danger]}>{value == null ? '—' : formatMoney(value)}</Text><Text style={s.muted}>{label}</Text></View>
-  );
-  const estProfit = S.estimatedCost ? S.contractValue - S.estimatedCost : null; // no estimate yet: no estimated profit
+  const fact = (label: string, value: number | null | undefined, testID: string, bad?: boolean): Fact => ({ label, value: value == null ? 'Not Set' : rupees(value), testID, bad });
+  const estProfit = S.estimatedCost ? S.contractValue - S.estimatedCost : null; // no plan yet: no planned profit
+  const part = wide ? styles.half : undefined;
   return (
     <View style={s.list} testID="project-costing">
-      <Text style={s.title}>Estimated</Text>
-      <View style={s.row}>
-        <Card label="Total BOQ value (tender)" value={S.tenderValue} testID="pcost-boq" />
-        <Card label="Approved variations" value={S.approvedVariations} testID="pcost-variations" />
-        <Card label="Pending variations (not in contract)" value={S.pendingVariations?.net ?? 0} testID="pcost-pending" />
-        <Card label="Total estimated cost" value={S.estimatedCost} testID="pcost-estimated" />
-        <Card label="Estimated profit" value={estProfit} testID="pcost-est-profit" tone={estProfit != null && estProfit < 0 ? 'bad' : undefined} />
+      <View style={wide ? styles.pair : s.list}>
+        <Panel title="Planned" style={part}><Lines items={[
+          fact('Order value from the BOQ', S.tenderValue, 'pcost-boq'), fact('Approved changes', S.approvedVariations, 'pcost-variations'), fact('Changes waiting, not counted', S.pendingVariations?.net ?? 0, 'pcost-pending'),
+          fact('Planned cost', S.estimatedCost || null, 'pcost-estimated'), fact('Planned profit', estProfit, 'pcost-est-profit', estProfit != null && estProfit < 0),
+        ]} /></Panel>
+        {C ? <Panel title="Ordered, Before GST" style={part}><Lines items={[
+          fact('Ordered', C.poOrdered, 'pcost-po-ordered'), fact('Received', C.poReceived, 'pcost-po-received'), fact('Supplier bills, with GST', C.supplierInvoiced, 'pcost-invoiced'),
+          fact('Paid to suppliers', C.supplierPaid, 'pcost-paid'), fact('Local purchases on the way', C.localPurchaseCommitted, 'pcost-lp-committed'),
+        ]} /></Panel> : null}
       </View>
-      {C ? (<>
-        <Text style={s.title}>Committed (not yet actual cost)</Text>
-        <View style={s.row}>
-          <Card label="PO ordered (before GST)" value={C.poOrdered} testID="pcost-po-ordered" />
-          <Card label="PO received (before GST)" value={C.poReceived} testID="pcost-po-received" />
-          <Card label="Supplier invoiced" value={C.supplierInvoiced} testID="pcost-invoiced" />
-          <Card label="Paid to suppliers" value={C.supplierPaid} testID="pcost-paid" />
-          <Card label="Local purchases approved, to receive" value={C.localPurchaseCommitted} testID="pcost-lp-committed" />
-        </View>
-      </>) : null}
-      <Text style={s.title}>Actual</Text>
-      <View style={s.row}>
-        <Card label="Material" value={B?.material} testID="pcost-material" />
-        <Card label="Employee cost" value={B?.employee} testID="pcost-employee" />
-        <Card label="Subcontractor cost" value={B?.subcontractor} testID="pcost-sub" />
-        <Card label="Voucher expenses" value={B?.vouchers} testID="pcost-vouchers" />
-        <Card label="Other expenses" value={B?.other} testID="pcost-other" />
-        <Card label="Total actual project cost" value={S.actualCost} testID="pcost-actual" />
+      <View style={wide ? styles.pair : s.list}>
+        <Panel title="Spent Till Today" style={part}>
+          <Lines items={[
+            fact('Material', B?.material, 'pcost-material'), fact('Own team', B?.employee, 'pcost-employee'), fact('Contractors', B?.subcontractor, 'pcost-sub'),
+            fact('Vouchers', B?.vouchers, 'pcost-vouchers'), fact('Other', B?.other, 'pcost-other'), fact('All together', S.actualCost, 'pcost-actual'),
+          ]} />
+          {B?.localPurchases ? <Text style={s.muted} testID="pcost-lp-note">Local purchases of {rupees(B.localPurchases)} are already inside material, not added again.</Text> : null}
+        </Panel>
+        <Panel title="Billed To The Client" style={part}><Lines items={[
+          fact('Billed, before GST', S.billed, 'pcost-billed'), fact('Received', S.received, 'pcost-received'), fact('Still to come', S.outstanding, 'pcost-outstanding'),
+          fact('Billed minus spent', S.marginOnBilled, 'pcost-pl', S.marginOnBilled < 0),
+        ]} /></Panel>
       </View>
-      {B?.localPurchases ? <Text style={s.muted} testID="pcost-lp-note">Local purchases received: {formatMoney(B.localPurchases)} (already inside material; not added again).</Text> : null}
-      <Text style={s.title}>Client and profit</Text>
-      <View style={s.row}>
-        <Card label="Total invoiced (before GST)" value={S.billed} testID="pcost-billed" />
-        <Card label="Total received" value={S.received} testID="pcost-received" />
-        <Card label="Outstanding receivables" value={S.outstanding} testID="pcost-outstanding" />
-        <Card label="Actual profit / loss (on invoiced)" value={S.marginOnBilled} testID="pcost-pl" tone={S.marginOnBilled < 0 ? 'bad' : undefined} />
-      </View>
-      {S.pendingEntries ? <Text style={s.warn}>{S.pendingEntries} manual row(s) wait for approval and are not counted yet.</Text> : null}
-      <ChoiceChips label="Category" options={[{ value: '', label: 'All' }, ...Object.entries(LEDGER_CATEGORY).map(([value, label]) => ({ value, label }))]} value={category} onChange={setCategory} testID="pcost-category" />
-      <View style={s.row}>
-        {mayEdit ? <Button title="+ Add row" onPress={() => setEditing('new')} testID="pcost-add" /> : null}
-        <Button title="Excel (full statement)" variant="outline" onPress={excel} loading={busy === 'excel'} testID="pcost-excel" />
-        <Button title="Print / PDF" variant="outline" onPress={print} loading={busy === 'print'} testID="pcost-print" />
-        <Button title="Open cost statement" variant="ghost" onPress={onOpenStatement} testID="pcost-statement" />
-      </View>
+      {S.pendingEntries ? <Text style={s.warn}>{S.pendingEntries} line{S.pendingEntries === 1 ? ' waits' : 's wait'} for approval and {S.pendingEntries === 1 ? 'is' : 'are'} not counted yet.</Text> : null}
       {problem ? <ErrorBanner message={problem} /> : null}
-      {editing ? <CostEntryForm projectId={projectId} entryId={editing === 'new' ? null : editing} onDone={() => { setEditing(null); reload(); }} onCancel={() => setEditing(null)} /> : null}
-      <DataTable
-        exportName={`Project costing ${data.project.code}`}
-        testID="pcost"
-        columns={columns}
-        rows={data.rows}
-        keyOf={(r) => r.id}
-        search={q}
-        toolbar={<TextField label="Search description, reference, SR" value={q} onChangeText={setQ} testID="pcost-search" />}
-        empty="No cost rows yet."
-        footLabel="Total (counted rows)"
-      />
-      <Text style={s.muted}>A PO is a commitment until its material is received; supplier invoices and payments settle it, they do not add cost again. Approved, paid voucher debits are project expenses; credits and advances are not. Grey amounts are manual rows waiting for approval.</Text>
+      <DataTable testID="pcost" columns={columns} rows={data.rows} keyOf={(r) => r.id} search={q} empty="No cost yet." footLabel="Total Counted"
+        toolbar={(
+          <Bar>
+            <SearchBox label="Search A Cost" value={q} onChange={setQ} testID="pcost-search" />
+            <View style={styles.type}><SelectField compact label="Type" options={[{ value: '', label: 'All' }, ...Object.entries(LEDGER_CATEGORY).map(([value, label]) => ({ value, label }))]} value={category} onChange={setCategory} testID="pcost-category" /></View>
+            {mayEdit ? <Button title="Add A Line" variant="outline" onPress={manual.add} testID="pcost-add" /> : null}
+          </Bar>
+        )}
+        phoneRow={(r) => ({ title: costTitle(r), sub: costSource(r), right: <Text style={[s.title, styles.right, !r.counted && s.muted]}>{rupees(r.amount)}</Text>, extra: manual.actions(r) })} />
+      <View style={s.row}>
+        <Button title="Download Excel" icon="download" variant="outline" onPress={excel} loading={busy === 'excel'} testID="pcost-excel" />
+        <Button title="Print" variant="outline" onPress={print} loading={busy === 'print'} testID="pcost-print" />
+        <Button title="See Every Cost" variant="outline" onPress={onOpenStatement} testID="pcost-statement" />
+      </View>
+      <Text style={s.muted}>A purchase order counts as spent when its material is received. Paying the supplier does not add the cost again.</Text>
+      {manual.windows}
     </View>
   );
 }
-const link = { fontSize: 13, color: '#173460', fontWeight: '600' as const };
+
+const styles = StyleSheet.create({ pair: { flexDirection: 'row', gap: 16 }, half: { flex: 1 }, right: { textAlign: 'right' }, type: { width: 200 } });

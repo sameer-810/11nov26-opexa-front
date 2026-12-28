@@ -1,28 +1,32 @@
 import { useCallback, useRef } from 'react';
 import type { ComponentRef } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, View, type ScrollView } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { can, PERMS } from '../../../shared/permissions';
-import { colors, radius, spacing } from '../../../shared/designSystem';
 import { formatDate, formatNumber } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { Button } from '../../../shared/ui/Button';
+import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { ErrorState } from '../../../shared/ui/ErrorState';
+import { Lines, Panel, Split, type Fact } from '../../../shared/ui/page';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { useData } from '../../inventory/ui';
 import { requisitionApi } from '../../requisition/api/requisitionApi';
-import { REQ_STATUS_LABEL } from '../../requisition/types';
+import type { Requisition } from '../../requisition/types';
 import { projectApi } from '../api/projectApi';
 import { SitePanel } from '../components/SitePanel';
 import { SiteWorkflow } from '../components/SiteWorkflow';
 import { SiteStockPanel } from '../components/SiteStockPanel';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SiteDetail'>;
+const REQUEST: Record<Requisition['status'], [label: string, tone: 'neutral' | 'success' | 'danger' | 'warning']> = {
+  draft: ['Not Sent', 'neutral'], pending_approval: ['Waiting', 'warning'], open: ['Approved', 'success'], rejected: ['Rejected', 'danger'], sent_back: ['Sent Back', 'warning'], cancelled: ['Cancelled', 'neutral'],
+};
 
-// The project's site (one project = one site): where it is, its work areas, its engineer, workflow, BOQ use,
-// stock and material requests.
+// The project's site (one project = one site): where it is, its engineer, the steps of the work, its BOQ items, store
+// and material requests.
 export function SiteDetailScreen({ navigation, route }: Props) {
   const { projectId } = route.params;
   const { user } = useAuth();
@@ -35,112 +39,73 @@ export function SiteDetailScreen({ navigation, route }: Props) {
     return { project, engineer, boq, usage: new Map(usage.map((u) => [u.workOrderItemId, u])), requests, workflow };
   }, [projectId]);
   const { data, error, reload } = useData(fetcher);
-  // "Assign engineer" in the workflow scrolls down to the engineer panel on this page.
+  // "Choose Engineer" in the steps scrolls down to the engineer panel on this page.
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const teamY = useRef(0);
-  const teamRef = useRef<ComponentRef<typeof Text>>(null);
+  const teamRef = useRef<ComponentRef<typeof View>>(null);
   const toTeam = () => {
     // On the web the page itself scrolls: bring the heading into view; on phones scroll the screen's list.
     const el = teamRef.current as unknown as { scrollIntoView?: (o: { behavior: string; block: string }) => void } | null;
     if (Platform.OS === 'web' && el?.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     else scrollRef.current?.scrollTo({ y: teamY.current, animated: true });
   };
-  const back = () => navigation.navigate('ProjectDetail', { id: projectId });
+  const back = () => navigation.navigate('ProjectWorkspace', { id: projectId });
   if (error) return <AppScreen title="Site" onBack={back}><ErrorState message={error} onRetry={reload} /></AppScreen>;
-  if (!data) return <AppScreen title="Site" onBack={back}><Text style={styles.muted}>Loading…</Text></AppScreen>;
+  if (!data) return <AppScreen title="Site" onBack={back}><ActivityIndicator /></AppScreen>;
   const { project, engineer, boq, usage, requests, workflow } = data;
   const areas = (project.workAreas ?? []).filter((a) => a.isActive).map((a) => a.name);
-  const n = (v: number | undefined) => (v ? formatNumber(v) : '—');
+  const openRequests = requests.filter((r) => r.status === 'pending_approval' || r.status === 'open').length;
+  const facts: Fact[] = [
+    { label: 'Address', value: project.siteAddress || 'Not set' },
+    { label: 'Place On Map', value: project.location ? 'Set' : 'Not set', sub: project.location ? `${project.location.lat.toFixed(5)}, ${project.location.lng.toFixed(5)}` : undefined },
+    { label: 'Attendance', value: project.geofenceRadiusM ? `Within ${project.geofenceRadiusM} m of the site` : 'Same as the company' },
+    { label: 'Floors Or Areas', value: areas.length ? areas.join(', ') : 'Not set', testID: 'site-fact-areas' },
+    { label: 'Site Engineer', value: engineer.engineer?.name ?? 'Not chosen', testID: 'site-fact-engineer' },
+    { label: 'Open Material Requests', value: String(openRequests), testID: 'site-fact-requests' },
+  ];
+  const lines = boq.lines.map((l) => ({ ...l, used: usage.get(l.id) }));
+  type Line = (typeof lines)[number];
+  const n = (v: number | undefined) => formatNumber(v ?? 0);
+  const columns: Column<Line>[] = [
+    { key: 'no', label: 'No.', width: 60, render: (l) => l.serialNo },
+    { key: 'description', label: 'Item', width: 330, render: (l) => l.description },
+    { key: 'qty', label: 'BOQ Quantity', width: 130, align: 'right', render: (l) => `${n(l.quantity)} ${l.unit}` },
+    { key: 'requested', label: 'Asked', width: 90, align: 'right', render: (l) => n(l.used?.requested) },
+    { key: 'received', label: 'Received', width: 100, align: 'right', render: (l) => n(l.used?.received) },
+    { key: 'installed', label: 'Fixed', width: 90, align: 'right', render: (l) => n(l.used?.installed) },
+  ];
 
   return (
-    <AppScreen
-      title="Site"
-      subtitle={`${project.code} · ${project.name}`}
-      onBack={back}
-      scrollRef={scrollRef}
-      crumbs={[{ label: 'Projects', onPress: () => navigation.navigate('Projects') }, { label: project.name, onPress: () => navigation.navigate('ProjectDetail', { id: projectId }) }, { label: 'Site' }]}
-      right={<Button title="Open project" variant="outline" onPress={() => navigation.navigate('ProjectDetail', { id: projectId })} testID="site-open-project" />}
-      testID="site-detail-screen"
-    >
-      <View style={styles.facts}>
-        <Fact label="Status" value={project.status === 'closed' ? 'Closed' : 'Open'} />
-        <Fact label="Site engineer" value={engineer.engineer?.name ?? 'Not assigned'} testID="site-fact-engineer" />
-        <Fact label="Address" value={project.siteAddress || '—'} />
-        <Fact label="Location" value={project.location ? `${project.location.lat.toFixed(5)}, ${project.location.lng.toFixed(5)}` : 'Not set'} />
-        <Fact label="Attendance radius" value={project.geofenceRadiusM ? `${project.geofenceRadiusM} m` : 'Company default'} />
-        <Fact label="Work areas" value={areas.length ? areas.join(', ') : '—'} testID="site-fact-areas" />
-        <Fact label="Open material requests" value={String(requests.filter((r) => r.status === 'pending_approval').length + requests.filter((r) => r.status === 'open').length)} testID="site-fact-requests" />
-      </View>
-
-      <SiteWorkflow workflow={workflow} navigation={navigation} user={user} onAssignEngineer={toTeam} />
-
-      <Text style={styles.section}>BOQ · use at site</Text>
-      <Text style={styles.muted}>Requested, received (supplier lots checked in at the site) and installed per BOQ line; store issues are counted on the store side.</Text>
-      <ScrollView horizontal>
-        <View style={styles.table} testID="site-boq">
-          <View style={[styles.row, styles.head]}>
-            {COLS.map(([label, w]) => <Text key={label} style={[styles.th, { width: w }]}>{label}</Text>)}
-          </View>
-          {boq.lines.map((l) => {
-            const u = usage.get(l.id);
-            return (
-              <View key={l.id} style={styles.row} testID={`site-boq-${l.serialNo}`}>
-                {[l.serialNo, l.itemCode || '—', l.description, l.unit, formatNumber(l.quantity), n(u?.requested), n(u?.received), n(u?.installed)].map((v, i) => (
-                  <Text key={COLS[i][0]} style={[styles.td, { width: COLS[i][1] }, i >= 4 && styles.num]} numberOfLines={2}>{v}</Text>
-                ))}
-              </View>
-            );
-          })}
-          {!boq.lines.length ? <Text style={[styles.td, styles.muted]}>No BOQ lines yet.</Text> : null}
-        </View>
-      </ScrollView>
-
+    <AppScreen title="Site" onBack={back} scrollRef={scrollRef} testID="site-detail-screen">
+      <Split
+        main={(
+          <>
+            <Panel title="About The Site" right={project.status === 'closed' ? <StatusChip label="Closed" tone="neutral" /> : undefined}><Lines items={facts} /></Panel>
+            <SiteWorkflow workflow={workflow} navigation={navigation} user={user} onAssignEngineer={toTeam} />
+          </>
+        )}
+        side={(
+          <>
+            <View ref={teamRef} onLayout={(e) => { teamY.current = e.nativeEvent.layout.y; }} testID="site-team-section">
+              <SitePanel projectId={projectId} manage={manage} closed={project.status === 'closed'} onChanged={() => void reload()} />
+            </View>
+            <Panel title="Material Requests" note={requests.length ? undefined : 'No material requests yet.'}
+              right={can(user, PERMS.REQUISITION_CREATE) ? <Button title="Ask" icon="plus" variant="outline" onPress={() => navigation.navigate('NewRequisition', { projectId })} testID="site-new-request" /> : undefined}>
+              <Lines items={requests.map((r) => ({
+                label: r.number, sub: `${r.raisedBy.name}, ${formatDate(r.createdAt)}, ${r.lines.length} ${r.lines.length === 1 ? 'item' : 'items'}`, onPress: () => navigation.navigate('RequisitionDetail', { id: r.id }), testID: `site-request-${r.number}`,
+                value: <StatusChip label={REQUEST[r.status][0]} tone={REQUEST[r.status][1]} />,
+              }))} />
+            </Panel>
+          </>
+        )}
+      />
+      <Panel title="BOQ Items At Site" note={lines.length ? undefined : 'No BOQ items yet.'} flush={lines.length > 0} testID="site-boq">
+        {lines.length ? (
+          <DataTable columns={columns} rows={lines} keyOf={(l) => l.id} testID="site-boq-table" rowTestID={(l) => `site-boq-${l.serialNo}`} compactBelow={600}
+            phoneRow={(l) => ({ title: `${l.serialNo}. ${l.description}`, sub: `Asked ${n(l.used?.requested)}, received ${n(l.used?.received)}, fixed ${n(l.used?.installed)}`, right: `${n(l.quantity)} ${l.unit}` })} />
+        ) : null}
+      </Panel>
       <SiteStockPanel projectId={projectId} />
-
-      <View style={styles.headRow}>
-        <Text style={styles.section}>Material requests</Text>
-        {can(user, PERMS.REQUISITION_CREATE) ? <Button title="New material request" variant="outline" onPress={() => navigation.navigate('NewRequisition', { projectId })} testID="site-new-request" /> : null}
-      </View>
-      {requests.length ? requests.map((r) => (
-        <Pressable key={r.id} onPress={() => navigation.navigate('RequisitionDetail', { id: r.id })} style={({ pressed }) => [styles.card, pressed && styles.pressed]} testID={`site-request-${r.number}`}>
-          <View style={styles.cardTop}><Text style={styles.code}>{r.number}</Text><StatusChip label={REQ_STATUS_LABEL[r.status]} tone={r.status === 'open' ? 'success' : r.status === 'pending_approval' ? 'warning' : 'neutral'} /></View>
-          <Text style={styles.muted}>{r.raisedBy.name} · {formatDate(r.createdAt)} · {r.lines.length} item{r.lines.length === 1 ? '' : 's'}</Text>
-        </Pressable>
-      )) : <Text style={styles.muted}>No material requests yet.</Text>}
-
-      <Text ref={teamRef} style={styles.section} onLayout={(e) => { teamY.current = e.nativeEvent.layout.y; }} testID="site-team-section">Site engineer</Text>
-      <SitePanel projectId={projectId} manage={manage} closed={project.status === 'closed'} onChanged={() => void reload()} />
     </AppScreen>
   );
 }
-
-const COLS: [string, number][] = [['SR. NO.', 70], ['Item code', 100], ['Description', 300], ['Unit', 70], ['BOQ qty', 90], ['Requested', 110], ['Received', 110], ['Installed', 110]];
-
-function Fact({ label, value, testID }: { label: string; value: string; testID?: string }) {
-  return (
-    <View style={styles.fact}>
-      <Text style={styles.factLabel}>{label}</Text>
-      <Text style={styles.factValue} testID={testID}>{value}</Text>
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  facts: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  fact: { flexGrow: 1, flexBasis: 140, padding: spacing.md, borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  factLabel: { fontSize: 12, color: colors.textMuted, fontWeight: '700', textTransform: 'uppercase' },
-  factValue: { fontSize: 15, color: colors.text, marginTop: 4 },
-  section: { fontSize: 18, fontWeight: '800', color: colors.text, marginTop: spacing.sm },
-  muted: { fontSize: 13, color: colors.textMuted },
-  table: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface, overflow: 'hidden' },
-  row: { flexDirection: 'row', borderBottomWidth: 1, borderColor: colors.border },
-  head: { backgroundColor: colors.surfaceAlt },
-  th: { padding: 10, fontSize: 13, fontWeight: '700', color: colors.text },
-  td: { padding: 10, fontSize: 14, color: colors.text },
-  num: { textAlign: 'right' },
-  headRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-  card: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: 4, backgroundColor: colors.surface },
-  cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  code: { fontSize: 15, fontWeight: '800', color: colors.primary },
-  pressed: { backgroundColor: colors.surfaceAlt },
-});

@@ -36,17 +36,17 @@ test('each BOQ item shows its figures and one clearly marked box; the summary an
   await openNewRequest();
   expect(screen.getByTestId('mr-boq-1').props.value).toBe('BOQ-001');
   expect(screen.getByTestId('mr-material-1').props.value).toContain('Item 1');
-  expect(screen.getByTestId('req-extra-section')).toHaveTextContent(/Extra \/ non-BOQ material/);
+  expect(screen.getByTestId('req-extra-section')).toHaveTextContent(/Extra \/ Non-BOQ Material/);
 
   await fireEvent.changeText(screen.getByTestId('mr-qty-1'), '5');
   await selectMrApprover();
-  expect(screen.getByTestId('sum-boq-count')).toHaveTextContent('1');
-  expect(screen.getByTestId('sum-boq-qty')).toHaveTextContent('5 Nos');
-  expect(screen.getByTestId('sum-extra-count')).toHaveTextContent('0');
   expect(screen.queryByTestId('req-submit')).toBeNull();
 
   await fireEvent.press(screen.getByTestId('req-review-open'));
-  expect(screen.getByTestId('req-review')).toHaveTextContent(/Check your request before sending/);
+  expect(screen.getByText(/Check your request before sending/)).toBeTruthy();
+  expect(screen.getByTestId('sum-boq-count')).toHaveTextContent('1');
+  expect(screen.getByTestId('sum-boq-qty')).toHaveTextContent('5 Nos');
+  expect(screen.getByTestId('sum-extra-count')).toHaveTextContent('0');
   expect(screen.getByTestId('review-boq-1')).toHaveTextContent(/BOQ\s*5 Nos/);
   expect(api.reqs).toHaveLength(0);
   // Changing a quantity goes back to editing; the review must be opened again.
@@ -93,7 +93,7 @@ test('additional material on a sent request: needs a reason, goes as a new reque
   await selectMrApprover();
   await fireEvent.changeText(screen.getByTestId('mr-qty-1'), '1');
   await fireEvent.press(screen.getByTestId('req-review-open'));
-  expect(screen.getByTestId('req-error')).toHaveTextContent(/why the additional material is needed/);
+  expect(screen.getByTestId('req-error')).toHaveTextContent(/Write why more material is needed/);
 
   await fireEvent.changeText(screen.getByTestId('req-additional-reason'), 'Second server room');
   await fireEvent.press(screen.getByTestId('req-review-open'));
@@ -113,9 +113,11 @@ test('the approver sees BOQ figures for BOQ lines and extra material marked as e
     drafts={{}}
     onChange={jest.fn()}
   />);
-  expect(screen.getByTestId('approve-figures-1')).toHaveTextContent('BOQ 10 Nos · requested before 6 · balance 4 · this request 2');
-  expect(screen.getByTestId('approve-extra-MAT-00009')).toHaveTextContent('Extra / non-BOQ');
-  expect(screen.getByTestId('approve-extra-3')).toHaveTextContent('Extra for a BOQ item');
+  expect(screen.getByTestId('approve-line-1')).toHaveTextContent(/2 Nos/);
+  expect(screen.getByTestId('approve-figures-1')).toHaveTextContent(/4 left in BOQ/);
+  expect(screen.getByTestId('approve-line-1')).toHaveTextContent(/6 of 10 in the BOQ asked before/);
+  expect(screen.getByTestId('approve-extra-MAT-00009')).toHaveTextContent('Not In BOQ');
+  expect(screen.getByTestId('approve-extra-3')).toHaveTextContent('Extra For A BOQ Item');
   expect(screen.queryByTestId('approve-extra-1')).toBeNull();
   expect(screen.getByTestId('approve-line-3')).toHaveTextContent(/does not change the BOQ quantity or rate/);
 });

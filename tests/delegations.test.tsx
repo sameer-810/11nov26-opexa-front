@@ -30,6 +30,7 @@ describe('1F.2 - Delegation and approval history', () => {
     await openApprovals();
     await fireEvent.press(screen.getByTestId('open-delegations'));
     await screen.findByTestId('delegations-screen');
+    await fireEvent.press(screen.getByTestId('delegate-to'));
     expect(screen.queryByTestId('delegate-to-u8')).toBeNull(); // cannot approve
     await fireEvent.press(screen.getByTestId('delegate-save'));
     expect(screen.getByTestId('delegation-error')).toHaveTextContent(/Choose who/);
@@ -46,7 +47,7 @@ describe('1F.2 - Delegation and approval history', () => {
     const body = ap.sent.find((s) => s.path === '/approvals/delegations')?.body as { delegateId: string; startsAt: string; endsAt: string };
     expect(body.delegateId).toBe('u9');
     expect(new Date(body.endsAt).getTime()).toBeGreaterThan(new Date(body.startsAt).getTime());
-    expect(await screen.findByTestId(`delegation-${ap.delegations[0].id}`)).toHaveTextContent(/To Meera/);
+    expect(await screen.findByTestId(`delegation-${ap.delegations[0].id}`)).toHaveTextContent(/By Meera/);
 
     await fireEvent.press(screen.getByTestId(`end-delegation-${ap.delegations[0].id}`));
     expect(await screen.findByTestId('no-given')).toBeTruthy();
@@ -64,13 +65,13 @@ describe('1F.2 - Delegation and approval history', () => {
       ],
     });
     await openApprovals();
-    expect(await screen.findByText('No approvals waiting')).toBeTruthy();
+    expect(await screen.findByText('No Approvals Waiting')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('approvals-tab-completed'));
     await fireEvent.press(await screen.findByTestId('view-a5')); // the table row opens the request and its history
-    expect(await screen.findByTestId('history-a5-2')).toHaveTextContent(/Approved · level 2 \(Project Manager\)/);
-    expect(screen.getByTestId('history-a5-2')).toHaveTextContent(/Meera, Head of Department · on behalf of Kiran/);
+    expect(await screen.findByTestId('history-a5-2')).toHaveTextContent(/Approved, Project Manager level/);
+    expect(screen.getByTestId('history-a5-2')).toHaveTextContent(/Meera, Head of Department, on behalf of Kiran/);
     expect(screen.getByTestId('history-a5-2')).toHaveTextContent(/For Kiran on leave/);
-    expect(screen.getByTestId('history-a5-3')).toHaveTextContent(/Skipped · level 3 \(Director\)/);
+    expect(screen.getByTestId('history-a5-3')).toHaveTextContent(/Skipped, Director level/);
     expect(screen.queryByTestId('review-a5')).toBeNull();
   });
 });

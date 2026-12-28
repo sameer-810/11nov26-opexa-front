@@ -24,6 +24,8 @@ export type LineDecision = { lineId: string; qtyApproved?: number; reject?: bool
 export type BoqChangeSide = { serialNo: string; description: string; unit: string; quantity: number; rate?: number };
 export type ApprovalDetail = PendingApproval & {
   history: HistoryEntry[];
+  // The roles working on its project: who asked and who was told. Never names.
+  roles?: { role: string; asked: boolean; told: boolean }[];
   details: null | {
     kind: 'requisition' | 'supplier_selection' | 'po_revision' | 'expense' | 'over_receipt' | 'supplier_payment' | 'early_billing' | 'credit_note' | 'local_purchase' | 'closure_exception' | 'boq_variation' | 'attendance_correction' | 'boq_revision' | 'additional_work';
     // Tender BOQ revision / additional work: each line as approved and as asked for (rate only for those who may see it).
@@ -62,8 +64,9 @@ export type WorkflowInput = {
   levels: { sequence: number; approverRole?: string; approverUserId?: string }[]; isActive: boolean;
 };
 export type Person = { id: string; name: string; role: string; canApprove: boolean };
+export type WorkPart = 'approvals' | 'payments' | 'bills';
 export type Delegation = {
-  id: string; transactionType: string; startsAt: string; endsAt: string; active: boolean;
+  id: string; transactionType: string; parts?: WorkPart[]; reason?: string; startsAt: string; endsAt: string; revokedAt?: string | null; active: boolean;
   delegator: { id: string; name: string | null }; delegate: { id: string; name: string | null };
 };
 
@@ -81,7 +84,7 @@ export const approvalApi = {
   saveWorkflow: (body: WorkflowInput, id?: string) => api<Workflow>(id ? `/approvals/workflows/${id}` : '/approvals/workflows', { method: id ? 'PUT' : 'POST', body }),
   restoreDefault: () => api<Workflow[]>('/approvals/workflows/restore-default', { method: 'POST' }),
   people: () => api<Person[]>('/approvals/people'),
-  delegations: () => api<{ given: Delegation[]; received: Delegation[] }>('/approvals/delegations'),
-  delegate: (body: { delegateId: string; startsAt: string; endsAt: string }) => api<Delegation>('/approvals/delegations', { method: 'POST', body }),
+  delegations: () => api<{ given: Delegation[]; received: Delegation[]; past?: Delegation[] }>('/approvals/delegations'),
+  delegate: (body: { delegateId: string; startsAt: string; endsAt: string; parts?: WorkPart[]; reason?: string }) => api<Delegation>('/approvals/delegations', { method: 'POST', body }),
   endDelegation: (id: string) => api<Delegation>(`/approvals/delegations/${id}/end`, { method: 'POST' }),
 };

@@ -22,20 +22,20 @@ test('Phase 7 - full high-side slab billed with 1 AHU pending; the true position
   await fireEvent.press(await screen.findByTestId('project-P-001'));
   await fireEvent.press(await screen.findByTestId('ws-menu-billing'));
   const slab = await screen.findByTestId('slab-pos-High-side delivery');
-  expect(slab).toHaveTextContent(/delivered 9\/10 \(90%\)/);
-  expect(slab).toHaveTextContent(/Pending: S.No 4 AHU 10000 CFM — 1 Nos/);
+  expect(slab).toHaveTextContent(/delivered9 of 10 \(90%\)/);
+  expect(slab).toHaveTextContent(/Still to come: 4 AHU 10000 CFM, 1 Nos/);
   expect(slab).toHaveTextContent(/High-side delivery \(30%\)/);
   // An installation slab tracks installed quantity, not delivery.
   const ins = screen.getByTestId('slab-pos-Installation');
-  expect(ins).toHaveTextContent(/installed 0\/10 \(0%\)/);
-  expect(ins).toHaveTextContent(/Billed ahead of installation/);
-  expect(screen.getByTestId('slab-obligation-Installation')).toHaveTextContent(/billed but not yet installed/);
-  expect(screen.getByTestId('slab-base-value')).toHaveTextContent(/Slabs on contract value/);
+  expect(ins).toHaveTextContent(/fixed0 of 10 \(0%\)/);
+  expect(ins).toHaveTextContent(/Billed Before Fixing/);
+  expect(screen.getByTestId('slab-obligation-Installation')).toHaveTextContent(/billed but not yet fixed/);
+  expect(screen.getByTestId('slab-base-value')).toHaveTextContent(/Counted on the full contract/);
   // Not complete: early-billing warning; the amount defaults to what delivery supports (9/10 of 30%).
   expect(screen.getByTestId('slab-early-High-side delivery')).toHaveTextContent(/needs a reason and approval/);
   expect(screen.getByTestId('slab-amount-High-side delivery').props.value).toBe('270000');
   await fireEvent.changeText(screen.getByTestId('slab-amount-High-side delivery'), '300000');
-  expect(screen.getByTestId('slab-above-High-side delivery')).toHaveTextContent(/override record/);
+  expect(screen.getByTestId('slab-above-High-side delivery')).toHaveTextContent(/more than the .*reason is kept/);
   await fireEvent.changeText(screen.getByTestId('slab-reason-High-side delivery'), 'Contract allows the full 30%');
   await fireEvent.press(screen.getByTestId('slab-bill-High-side delivery'));
   await waitFor(() => expect(api.billing.invoices).toHaveLength(1));

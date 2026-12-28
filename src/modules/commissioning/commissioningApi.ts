@@ -3,7 +3,7 @@ import { api } from '../../shared/api/apiClient';
 export const TEST_TYPES = ['pressure', 'leak', 'airflow', 'water_balancing', 'electrical', 'performance', 'other'] as const;
 export type TestType = (typeof TEST_TYPES)[number];
 export type TestResult = 'pending' | 'passed' | 'failed';
-export const TEST_LABEL: Record<TestType, string> = { pressure: 'Pressure test', leak: 'Leak test', airflow: 'Airflow / air balancing', water_balancing: 'Water balancing', electrical: 'Electrical', performance: 'Performance run', other: 'Other' };
+export const TEST_LABEL: Record<TestType, string> = { pressure: 'Pressure', leak: 'Water Flow And Leak', airflow: 'Airflow', water_balancing: 'Water Balancing', electrical: 'Electrical', performance: 'Trial Run', other: 'Other' };
 
 export type CommissioningTest = { id: string; system: string; testType: TestType; testDate: string; result: TestResult; readings: string; witnessedBy: string; remarks: string; testedBy: { id: string; name: string } | null; updatedAt: string };
 export type TestInput = { system: string; testType: TestType; testDate: string; result: TestResult; readings: string; witnessedBy: string; remarks: string };

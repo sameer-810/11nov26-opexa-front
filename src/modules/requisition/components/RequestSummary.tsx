@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { formatNumber } from '../../../shared/format';
-import { colors, radius, spacing } from '../../../shared/designSystem';
+import { colors, radius } from '../../../shared/designSystem';
 
 // One line of the request as it will be sent: BOQ material, or extra / non-BOQ material for execution.
 export type SummaryLine = { key: string; label: string; kind: 'boq' | 'extra'; qty: number; unit: string; over: number };
@@ -12,61 +12,41 @@ const byUnit = (lines: SummaryLine[]) => {
   return [...m].map(([u, q]) => `${formatNumber(q)} ${u}`).join(' + ') || '—';
 };
 
-// What is about to be sent. `review` lists every line, so the requester checks it before submitting.
-export function RequestSummary({ lines, review = false }: { lines: SummaryLine[]; review?: boolean }) {
+// What is about to be sent, line by line, for the last look before it goes for approval.
+export function RequestSummary({ lines }: { lines: SummaryLine[] }) {
   const boq = lines.filter((l) => l.kind === 'boq');
   const extra = lines.filter((l) => l.kind === 'extra');
   const over = boq.filter((l) => l.over > 0);
-  const rows: Array<[string, string, string]> = [
-    ['BOQ items selected', String(boq.length), 'sum-boq-count'],
-    ['BOQ quantity requested', byUnit(boq), 'sum-boq-qty'],
-    ['Extra / non-BOQ items', String(extra.length), 'sum-extra-count'],
-    ['Extra quantity requested', byUnit(extra), 'sum-extra-qty'],
-    ['Lines awaiting approval once sent', String(lines.length), 'sum-total'],
-  ];
+  const fact = (label: string, value: string, id: string) => <View style={[styles.row, id !== 'sum-boq-count' && styles.rule]}><Text style={styles.text}>{label}</Text><Text style={styles.b} testID={id}>{value}</Text></View>;
   return (
-    <View style={[styles.box, review && styles.reviewBox]} testID={review ? 'req-review' : 'req-summary'}>
-      <Text style={styles.title}>{review ? 'Check your request before sending' : 'Request summary'}</Text>
-      <View style={styles.grid}>
-        {rows.map(([label, v, id]) => (
-          <View key={id} style={styles.cell}>
-            <Text style={styles.label}>{label}</Text>
-            <Text style={styles.value} testID={id}>{v}</Text>
+    <View style={styles.gap} testID="req-review">
+      <View style={styles.box}>
+        {lines.map((l, i) => (
+          <View key={l.key} style={[styles.row, i > 0 && styles.rule]} testID={`review-${l.key}`}>
+            <View style={styles.flex}><Text style={styles.text}>{l.label}</Text><Text style={styles.small}>{l.kind === 'extra' ? 'Extra, not in BOQ' : 'BOQ'}</Text></View>
+            <View><Text style={styles.b}>{formatNumber(l.qty)} {l.unit}</Text>{l.over > 0 ? <Text style={styles.over}>{formatNumber(l.over)} more than the BOQ</Text> : null}</View>
           </View>
         ))}
       </View>
-      {over.length ? <Text style={styles.over} testID="sum-over">{over.length} item{over.length === 1 ? '' : 's'} beyond the BOQ balance: sent as a BOQ variation for the MD's approval.</Text> : null}
-      {review ? (
-        <View style={styles.lines}>
-          {lines.map((l) => (
-            <View key={l.key} style={[styles.line, l.kind === 'extra' && styles.extraLine]} testID={`review-${l.key}`}>
-              <Text style={[styles.lineText, styles.flex]}>{l.label}</Text>
-              <Text style={[styles.kind, l.kind === 'extra' ? styles.kindExtra : styles.kindBoq]}>{l.kind === 'extra' ? 'Extra / non-BOQ' : 'BOQ'}</Text>
-              <Text style={styles.qty}>{formatNumber(l.qty)} {l.unit}{l.over > 0 ? ` (${formatNumber(l.over)} over BOQ)` : ''}</Text>
-            </View>
-          ))}
-        </View>
-      ) : null}
+      <View style={styles.box}>
+        {fact('BOQ Items', String(boq.length), 'sum-boq-count')}
+        {fact('BOQ Quantity', byUnit(boq), 'sum-boq-qty')}
+        {fact('Extra Items', String(extra.length), 'sum-extra-count')}
+        {extra.length ? fact('Extra Quantity', byUnit(extra), 'sum-extra-qty') : null}
+      </View>
+      {over.length ? <Text style={styles.over} testID="sum-over">{over.length} item{over.length === 1 ? ' goes' : 's go'} beyond the BOQ balance. A BOQ change is asked for {over.length === 1 ? 'it' : 'them'} too.</Text> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  box: { gap: spacing.sm, padding: spacing.md, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
-  reviewBox: { borderColor: colors.primary, borderWidth: 2 },
-  title: { fontSize: 16, fontWeight: '800', color: colors.text },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  cell: { flexGrow: 1, flexBasis: 150, padding: 8, borderRadius: radius.md, backgroundColor: colors.surfaceAlt },
-  label: { fontSize: 12, color: colors.textMuted },
-  value: { fontSize: 15, fontWeight: '700', color: colors.text },
-  over: { fontSize: 13, fontWeight: '700', color: colors.danger },
-  lines: { gap: 4 },
-  line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, paddingVertical: 6, paddingHorizontal: 8, borderRadius: radius.md, backgroundColor: colors.surfaceAlt },
-  extraLine: { backgroundColor: '#FFFBEB' },
-  flex: { flexGrow: 1, flexBasis: 180 },
-  lineText: { fontSize: 14, color: colors.text },
-  kind: { fontSize: 12, fontWeight: '700', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
-  kindBoq: { color: '#173460', backgroundColor: '#DCE8FA' },
-  kindExtra: { color: '#92400E', backgroundColor: '#FEF3C7' },
-  qty: { fontSize: 14, fontWeight: '700', color: colors.text },
+  gap: { gap: 12 },
+  box: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, paddingHorizontal: 14 },
+  row: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 9 },
+  rule: { borderTopWidth: 1, borderColor: colors.border },
+  flex: { flex: 1 },
+  text: { fontSize: 15, lineHeight: 21, color: colors.text },
+  b: { fontSize: 15, lineHeight: 21, fontWeight: '600', textAlign: 'right', color: colors.text },
+  small: { fontSize: 14, lineHeight: 19, color: colors.textMuted },
+  over: { fontSize: 14, lineHeight: 19, fontWeight: '600', color: colors.danger },
 });

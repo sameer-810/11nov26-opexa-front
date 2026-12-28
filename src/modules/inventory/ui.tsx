@@ -33,15 +33,15 @@ export function useAction(onDone: () => void) {
 }
 
 export const s = StyleSheet.create({
-  list: { gap: spacing.sm },
-  card: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: 4 },
+  list: { gap: 12 },
+  card: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: 6, backgroundColor: colors.surface },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' },
-  title: { fontSize: 15, fontWeight: '700', color: colors.text },
-  number: { fontSize: 15, fontWeight: '800', color: colors.primary },
-  muted: { fontSize: 13, color: colors.textMuted },
-  warn: { fontSize: 13, color: '#B45309', fontWeight: '600' },
-  danger: { fontSize: 13, color: colors.danger, fontWeight: '600' },
+  title: { fontSize: 15, lineHeight: 21, fontWeight: '600', color: colors.text },
+  number: { fontSize: 15, lineHeight: 21, fontWeight: '600', color: colors.primary },
+  muted: { fontSize: 14, lineHeight: 19, color: colors.textMuted },
+  warn: { fontSize: 14, lineHeight: 19, color: '#8A3F0C', fontWeight: '600' },
+  danger: { fontSize: 14, lineHeight: 19, color: colors.danger, fontWeight: '600' },
   cell: { flexGrow: 1, flexBasis: 160 },
   self: { alignSelf: 'flex-start' },
-  form: { borderWidth: 1, borderColor: colors.primary, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm, backgroundColor: '#F8FAFC' },
+  form: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: 18, gap: 14, backgroundColor: colors.surface },
 });

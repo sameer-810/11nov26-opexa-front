@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
@@ -8,17 +8,36 @@ import { formatNumber } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { Button } from '../../../shared/ui/Button';
 import { ErrorState } from '../../../shared/ui/ErrorState';
-import { EmptyState } from '../../../shared/ui/EmptyState';
-import { colors, radius, spacing } from '../../../shared/designSystem';
+import { DataTable, type Column } from '../../../shared/ui/DataTable';
+import { Lines, Panel, Row, Stat, useWide } from '../../../shared/ui/page';
+import { downloadCsv, printGrid, type Grid } from '../../../shared/tableExport';
+import { colors } from '../../../shared/designSystem';
 import { receivingApi } from '../api/receivingApi';
 import type { MaterialStatus } from '../types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'MaterialStatus'>;
 
-const COLS = [
-  ['S.No', 50], ['Item', 220], ['BOQ', 70], ['Requested', 90], ['Not ordered', 90], ['Awaiting dispatch', 100],
-  ['On the way', 90], ['Received', 80], ['Local buy', 80], ['Transfer in', 80], ['Returned', 80], ['Installed', 80], ['At site', 80], ['Damaged', 80], ['Pending', 80], ['BOQ left', 80],
-] as const;
+type Item = MaterialStatus['items'][number];
+const num = (key: string, label: string, get: (r: Item) => number, tone?: (r: Item) => object | null): Column<Item> => ({
+  key, label, width: 74, align: 'right', sort: get, noExport: true, render: (r) => { const t = tone?.(r); return t ? <Text style={[styles.num, t]}>{formatNumber(get(r))}</Text> : formatNumber(get(r)); },
+});
+// What happens less often is written under the item instead of in a column of its own.
+const others = (r: Item) => ([['Bought locally', r.localPurchased], ['from another store', r.transferredIn], ['returned', r.returned], ['broken', r.damaged]] as const).filter(([, q]) => q > 0).map(([t, q]) => `${t} ${formatNumber(q)}`).join(', ');
+const COLS: Column<Item>[] = [
+  {
+    key: 'item', label: 'Item', width: 210, sort: (r) => r.description, noExport: true,
+    render: (r) => <View><Text style={styles.text}>{r.serialNo} {r.description}</Text>{others(r) ? <Text style={styles.muted}>{others(r)}</Text> : null}</View>,
+  },
+  num('boq', 'BOQ', (r) => r.boqQty), num('asked', 'Asked', (r) => r.requested), num('buy', 'To Order', (r) => r.notOrdered), num('wait', 'Not Sent Yet', (r) => r.awaitingDispatch), num('way', 'On The Way', (r) => r.inTransit),
+  num('came', 'Came', (r) => r.received), num('used', 'Used', (r) => r.installed),
+  num('site', 'At Site', (r) => r.atSite), num('left', 'Still To Come', (r) => r.pending, (r) => (r.pending > 0 ? styles.warn : null)), num('boqleft', 'Left In BOQ', (r) => r.boqBalance, (r) => (r.boqBalance < 0 ? styles.danger : null)),
+];
+
+// Every figure, also the ones written under the item on the page.
+const grid = (d: MaterialStatus): Grid => ({
+  title: 'Material status', head: ['Item', 'Unit', 'BOQ', 'Asked', 'To Order', 'Not Sent Yet', 'On The Way', 'Came', 'Bought Locally', 'From Another Store', 'Returned', 'Used', 'At Site', 'Broken', 'Still To Come', 'Left In BOQ'],
+  rows: d.items.map((r) => [`${r.serialNo} ${r.description}`, r.unit, r.boqQty, r.requested, r.notOrdered, r.awaitingDispatch, r.inTransit, r.received, r.localPurchased, r.transferredIn, r.returned, r.installed, r.atSite, r.damaged, r.pending, r.boqBalance]),
+});
 
 export function MaterialStatusScreen({ navigation, route }: Props) {
   const { id } = route.params;
@@ -35,67 +54,40 @@ export function MaterialStatusScreen({ navigation, route }: Props) {
   useFocusEffect(useCallback(() => void load(), [load]));
 
   const s = data?.summary;
+  const pc = useWide(1024);
+  const lots = s && s.lotsInTransit > 0 ? <Button title="Receive Lots" onPress={() => navigation.navigate('ProjectLots', { id })} style={pc ? undefined : { flex: 1 }} testID="ms-lots" /> : undefined;
   return (
-    <AppScreen title="Material status" subtitle={data ? `${data.projectName}: what was asked for, where it is, what is pending` : undefined} onBack={() => navigation.navigate('ProjectDetail', { id })} testID="material-screen">
+    <AppScreen title="Material Status" onBack={() => navigation.navigate('ProjectDetail', { id })} testID="material-screen"
+      right={pc ? <>{data?.items.length ? <><Button title="Excel" icon="download" variant="outline" onPress={() => { downloadCsv('material-status.csv', grid(data)); }} testID="ms-excel" /><Button title="PDF" icon="download" variant="outline" onPress={() => { printGrid(grid(data)); }} testID="ms-pdf" /></> : null}{lots}</> : undefined} footer={pc ? undefined : lots}>
       {error ? <ErrorState message={error} onRetry={load} /> : null}
       {!data && !error ? <ActivityIndicator /> : null}
-      {s ? (
-        <View style={styles.tiles}>
-          <Tile label="Items pending" value={s.itemsPending} warn={s.itemsPending > 0} testID="ms-pending" />
-          <Tile label="Lots on the way" value={s.lotsInTransit} testID="ms-transit" />
-          <Tile label="Lots late (2+ days)" value={s.lotsOverdue} warn={s.lotsOverdue > 0} testID="ms-overdue" />
-          <Tile label="Items over BOQ" value={s.itemsOverBoq} warn={s.itemsOverBoq > 0} testID="ms-over" />
-        </View>
+      {s && !pc ? (
+        <Panel><Lines items={[
+          { label: 'Still to come', value: `${s.itemsPending} items`, testID: 'ms-pending' }, { label: 'On the way', value: `${s.lotsInTransit} lot${s.lotsInTransit === 1 ? '' : 's'}`, testID: 'ms-transit' },
+          { label: 'Late', value: `${s.lotsOverdue} lot${s.lotsOverdue === 1 ? '' : 's'}`, bad: s.lotsOverdue > 0, testID: 'ms-overdue' }, { label: 'More than the BOQ', value: `${s.itemsOverBoq} items`, bad: s.itemsOverBoq > 0, testID: 'ms-over' },
+        ]} /></Panel>
       ) : null}
-      {s && s.lotsInTransit > 0 ? <Button title="Check in deliveries" variant="outline" onPress={() => navigation.navigate('ProjectLots', { id })} testID="ms-lots" style={styles.self} /> : null}
-      {data && data.items.length === 0 ? <EmptyState title="No BOQ items yet" /> : null}
-      {data && data.items.length > 0 ? (
-        <ScrollView horizontal>
-          <View>
-            <View style={[styles.tr, styles.head]}>
-              {COLS.map(([h, w]) => <Text key={h} style={[styles.th, { width: w }]}>{h}</Text>)}
-            </View>
-            {data.items.map((r) => {
-              const vals = [r.serialNo, r.description, r.boqQty, r.requested, r.notOrdered, r.awaitingDispatch, r.inTransit, r.received, r.localPurchased, r.transferredIn, r.returned, r.installed, r.atSite, r.damaged, r.pending, r.boqBalance];
-              return (
-                <View key={r.workOrderItemId} style={styles.tr} testID={`ms-row-${r.serialNo}`}>
-                  {vals.map((v, i) => (
-                    <Text key={COLS[i][0]} style={[styles.td, { width: COLS[i][1] }, i > 1 && styles.num, i === 14 && r.pending > 0 && styles.warn, i === 15 && r.boqBalance < 0 && styles.danger]}>
-                      {typeof v === 'number' ? formatNumber(v) : v}
-                    </Text>
-                  ))}
-                </View>
-              );
-            })}
-          </View>
-        </ScrollView>
+      {s && pc ? (
+        <Row>
+          <Stat label="Still To Come" value={String(s.itemsPending)} sub="items" testID="ms-pending" />
+          <Stat label="On The Way" value={String(s.lotsInTransit)} sub="lots" testID="ms-transit" />
+          <Stat label="Late" value={String(s.lotsOverdue)} sub="lots, 2 days or more" testID="ms-overdue" />
+          <Stat label="More Than The BOQ" value={String(s.itemsOverBoq)} sub="items" testID="ms-over" />
+        </Row>
       ) : null}
-      <Text style={styles.muted}>Pending = requested minus good quantity received. At site = received + local buy + transfer in - returned - installed. BOQ left = BOQ minus (net supplied).</Text>
+      {data ? (
+        <DataTable columns={COLS} rows={data.items} keyOf={(r) => r.workOrderItemId} testID="ms" rowTestID={(r) => `ms-row-${r.serialNo}`} empty="No BOQ items yet"
+          phoneRow={(r) => ({ title: `${r.serialNo} ${r.description}`, sub: `Asked ${formatNumber(r.requested)}, came ${formatNumber(r.received)}, at site ${formatNumber(r.atSite)} ${r.unit ?? ''}`, right: <Text style={r.pending > 0 ? styles.warn : styles.text}>{r.pending > 0 ? `${formatNumber(r.pending)} To Come` : r.requested > 0 ? 'All Came' : 'Not Asked'}</Text> })} />
+      ) : null}
+      <Text style={styles.muted}>Still to come is what was asked minus the good quantity that came. At site is what came, minus what was returned and used.</Text>
     </AppScreen>
   );
 }
 
-function Tile({ label, value, warn, testID }: { label: string; value: number; warn?: boolean; testID: string }) {
-  return (
-    <View style={[styles.tile, warn && styles.tileWarn]} testID={testID}>
-      <Text style={styles.tileValue}>{value}</Text>
-      <Text style={styles.muted}>{label}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  tile: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.md, minWidth: 150, gap: 2 },
-  tileWarn: { borderColor: '#F59E0B', backgroundColor: '#FFFBEB' },
-  tileValue: { fontSize: 24, fontWeight: '800', color: colors.text },
-  tr: { flexDirection: 'row', borderBottomWidth: 1, borderColor: colors.border },
-  head: { backgroundColor: colors.surfaceAlt },
-  th: { padding: 8, fontSize: 12, fontWeight: '700', color: colors.textMuted },
-  td: { padding: 8, fontSize: 14, color: colors.text },
-  num: { textAlign: 'right' },
-  warn: { color: '#B45309', fontWeight: '700' },
-  danger: { color: colors.danger, fontWeight: '700' },
-  muted: { fontSize: 13, color: colors.textMuted },
-  self: { alignSelf: 'flex-start' },
+  num: { fontSize: 14, textAlign: 'right' },
+  text: { fontSize: 14, color: colors.text },
+  warn: { fontSize: 14, color: '#8A3F0C', fontWeight: '600' },
+  danger: { color: colors.danger, fontWeight: '600' },
+  muted: { fontSize: 14, lineHeight: 19, color: colors.textMuted },
 });

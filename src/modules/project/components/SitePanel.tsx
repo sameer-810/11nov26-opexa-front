@@ -1,16 +1,18 @@
 import { useCallback, useState } from 'react';
-import { Text, View } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
+import { colors } from '../../../shared/designSystem';
 import { formatDate } from '../../../shared/format';
 import { Button } from '../../../shared/ui/Button';
-import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
-import { TextField } from '../../../shared/ui/TextField';
 import { ErrorBanner } from '../../../shared/ui/Banner';
-import { s, useAction, useData } from '../../inventory/ui';
+import { Panel } from '../../../shared/ui/page';
+import { SelectField } from '../../../shared/ui/SelectField';
+import { TextField } from '../../../shared/ui/TextField';
+import { useAction, useData } from '../../inventory/ui';
 import { projectApi } from '../api/projectApi';
 
 type Props = { projectId: string; manage: boolean; closed: boolean; onChanged: () => void };
 
-// The project's primary site engineer (managers can change it) and who held it before.
+// The project's site engineer (managers can change it) and who it was before.
 export function SitePanel({ projectId, manage, closed, onChanged }: Props) {
   const fetcher = useCallback(() => Promise.all([projectApi.engineer(projectId), manage ? projectApi.siteEngineers(projectId) : Promise.resolve([])]), [projectId, manage]);
   const { data, error, reload } = useData(fetcher);
@@ -20,37 +22,35 @@ export function SitePanel({ projectId, manage, closed, onChanged }: Props) {
   if (error) return <ErrorBanner message={error} testID="site-panel-error" />;
   if (!data) return null;
   const [detail, engineers] = data;
-  const chosen = pick ?? detail.engineer?.id ?? '';
+  const changed = pick && pick !== detail.engineer?.id;
 
   return (
-    <View style={[s.form, { marginTop: 8 }]} testID="site-panel">
-      <Text style={s.title}>Site engineer</Text>
-      <Text style={s.muted} testID="site-engineer">{detail.engineer ? detail.engineer.name : 'No site engineer yet'}</Text>
+    <Panel title="Site Engineer" testID="site-panel">
+      <Text style={styles.name} testID="site-engineer">{detail.engineer ? detail.engineer.name : 'Not chosen yet'}</Text>
       {manage && !closed ? (
         <>
           {engineers.length ? (
-            <ChoiceChips label="Primary site engineer" value={chosen} onChange={setPick} options={engineers.map((e) => ({ value: e.id, label: e.name }))} testID="site-engineer-pick" />
-          ) : <Text style={s.muted}>Add a team member with the Project Engineer role first.</Text>}
-          {pick && pick !== detail.engineer?.id ? (
+            <SelectField label={detail.engineer ? 'Change Engineer' : 'Choose Engineer'} value={pick ?? detail.engineer?.id ?? ''} onChange={setPick} options={engineers.map((e) => ({ value: e.id, label: e.name }))} testID="site-engineer-pick" />
+          ) : <Text style={styles.small}>First add an engineer in People.</Text>}
+          {changed ? (
             <>
-              <TextField label="Note (optional)" value={note} onChangeText={setNote} maxLength={300} testID="site-engineer-note" />
-              <Button title={detail.engineer ? 'Reassign site engineer' : 'Assign site engineer'} onPress={() => run('set', () => projectApi.setEngineer(projectId, { userId: pick, note: note.trim() || undefined }))} loading={busy === 'set'} style={s.self} testID="site-engineer-save" />
+              <TextField label="Note" value={note} onChangeText={setNote} maxLength={300} placeholder="Optional" testID="site-engineer-note" />
+              <Button title="Save Engineer" onPress={() => run('set', () => projectApi.setEngineer(projectId, { userId: pick, note: note.trim() || undefined }))} loading={busy === 'set'} testID="site-engineer-save" />
             </>
           ) : null}
           {problem ? <ErrorBanner message={problem} testID="site-engineer-problem" /> : null}
         </>
       ) : null}
-
-      {detail.engineerHistory.length ? (
-        <>
-          <Text style={[s.title, { marginTop: 8 }]}>Engineer history</Text>
-          {detail.engineerHistory.map((h, i) => (
-            <Text key={`${h.userId}-${h.from}`} style={s.muted} testID={`site-history-${i}`}>
-              {h.name} · {formatDate(h.from)} – {h.to ? formatDate(h.to) : 'now'} · by {h.assignedBy}{h.note ? ` · ${h.note}` : ''}
-            </Text>
-          ))}
-        </>
-      ) : null}
-    </View>
+      {detail.engineerHistory.map((h, i) => (
+        <Text key={`${h.userId}-${h.from}`} style={styles.small} testID={`site-history-${i}`}>
+          {h.name}, {formatDate(h.from)} to {h.to ? formatDate(h.to) : 'now'}, chosen by {h.assignedBy}{h.note ? `. ${h.note}` : ''}
+        </Text>
+      ))}
+    </Panel>
   );
 }
+
+const styles = StyleSheet.create({
+  name: { fontSize: 16, fontWeight: '600', color: colors.text },
+  small: { fontSize: 14, lineHeight: 20, color: colors.textMuted },
+});

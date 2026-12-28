@@ -3,7 +3,9 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions,
 import { downloadCsv, printGrid } from '../tableExport';
 import { colors, glass, radius, spacing } from '../designSystem';
 import { Button } from './Button';
+import { List } from './page';
 import { lit } from './Glass';
+import { useHeaderTools } from './headerTools';
 
 export type Column<T> = {
   key: string;
@@ -43,6 +45,8 @@ type Props<T> = {
   // Narrow-screen cards: their container testID (defaults to testID) and an extra line per card.
   cardTestID?: string;
   cardExtra?: (row: T) => ReactNode;
+  // On a phone: the row as a name, a small line and one thing on the right, all rows in one card (instead of a card each).
+  phoneRow?: (row: T) => { title: string; sub?: string | null; right?: ReactNode; extra?: ReactNode };
   // Shows Excel and Print / PDF buttons (web) for the rows on screen; the name titles the file and the print.
   exportName?: string;
 };
@@ -52,11 +56,11 @@ const PAGE = 50;
 const text = (v: ReactNode, align?: 'left' | 'right', bold = false, extra?: TextStyle) =>
   typeof v === 'string' || typeof v === 'number' ? <Text style={[st.text, align === 'right' && st.right, bold && st.bold, extra]} numberOfLines={2}>{v}</Text> : v;
 
-// Excel-style grid with full borders: header row (tap to sort), optional S.No, search, totals, column show / hide,
+// One white card: header row (tap to sort), optional S.No, search, totals, column show / hide,
 // 50 rows per page and Load more; one card per row on narrow screens. Screens in Simple Mode should not render it.
 // ponytail: client-side sort and search over the loaded page; server sort when a list outgrows a few pages.
 export function DataTable<T>(p: Props<T>) {
-  const { columns, rows, keyOf, testID, empty = 'Nothing to show.', compactBelow = 700, serial, search, toolbar, onRowPress, rowStyle, rowTestID, footLabel, hasMore, onLoadMore, loadingMore, cardTestID, cardExtra, exportName } = p;
+  const { columns, rows, keyOf, testID, empty = 'Nothing to show.', compactBelow = 700, serial, search, toolbar, onRowPress, rowStyle, rowTestID, footLabel, hasMore, onLoadMore, loadingMore, cardTestID, cardExtra, exportName, phoneRow } = p;
   const { width } = useWindowDimensions();
   const [sortKey, setSortKey] = useState('');
   const [desc, setDesc] = useState(false);
@@ -98,6 +102,8 @@ export function DataTable<T>(p: Props<T>) {
     const longest = [...pageRows.map((r) => c.render(r)), c.total?.(shown)].reduce<number>((n, v) => Math.max(n, typeof v === 'string' || typeof v === 'number' ? String(v).length : 0), 0);
     return longest > 18 ? base : Math.max(base, longest * 9 + 24);
   };
+  // Columns share the width of the page in the same proportion, and scroll sideways only when they do not fit.
+  const size = (c: Column<T>): ViewStyle => { const w = widthOf(c); return { flexGrow: w, flexShrink: 0, flexBasis: w }; };
   const id = (s: string) => (testID ? `${testID}-${s}` : undefined);
   const rid = (r: T) => (rowTestID ? rowTestID(r) : id(`row-${keyOf(r)}`));
   const cell = (c: Column<T>, r: T, i: number) => (c.key === '__sno' ? String(at * PAGE + i + 1) : c.render(r));
@@ -111,12 +117,20 @@ export function DataTable<T>(p: Props<T>) {
     return { title: exportName ?? '', head: ex.map((c) => c.label), rows: shown.map((r, i) => ex.map((c) => val(c, r, i))) };
   };
   const choosable = columns.filter((c) => !c.hidden && c.label && !c.noExport);
-  const exportBar = (exportName && Platform.OS === 'web') || choosable.length > 4 ? (
+  const canExport = Boolean(exportName) && Platform.OS === 'web';
+  const toExcel = () => downloadCsv(`${(exportName ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.csv`, grid());
+  const inHeader = useHeaderTools(canExport && rows.length > 0, testID, toExcel, () => printGrid(grid()));
+  const exportBar = canExport && !inHeader ? (
+      <View style={st.bar}>
+        <Button title="Excel" icon="download" variant="outline" onPress={toExcel} testID={id('excel')} />
+        <Button title="PDF" icon="download" variant="outline" onPress={() => printGrid(grid())} testID={id('print')} />
+      </View>
+  ) : null;
+  // Choosing columns is for the wide lists only and stays out of the way, under the table.
+  const columnBar = choosable.length > 7 ? (
     <View style={st.gapCol}>
       <View style={st.bar}>
-        {exportName && Platform.OS === 'web' ? <Button title="Excel" variant="outline" onPress={() => downloadCsv(`${exportName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.csv`, grid())} testID={id('excel')} /> : null}
-        {exportName && Platform.OS === 'web' ? <Button title="Print / PDF" variant="outline" onPress={() => printGrid(grid())} testID={id('print')} /> : null}
-        {choosable.length > 4 ? <Button title={off.length ? `Show / hide columns (${off.length} hidden)` : 'Show / hide columns'} variant="ghost" onPress={() => setPickCols((x) => !x)} testID={id('showcols')} /> : null}
+        <Button title={off.length ? `Show / hide columns (${off.length} hidden)` : 'Show / hide columns'} variant="ghost" onPress={() => setPickCols((x) => !x)} testID={id('showcols')} />
       </View>
       {pickCols ? (
         <View style={st.bar} testID={id('showcols-list')}>
@@ -149,8 +163,9 @@ export function DataTable<T>(p: Props<T>) {
       <View style={st.gapCol}>
         {toolbar}
         {exportBar}
-        <View style={st.cards} testID={cardTestID ?? testID}>
-          {pageRows.map((r) => (
+        {phoneRow ? <List testID={cardTestID ?? testID} items={pageRows.map((r) => ({ key: keyOf(r), ...phoneRow(r), onPress: onRowPress ? () => onRowPress(r) : undefined, testID: rid(r) }))} /> : null}
+        <View style={st.cards} testID={phoneRow ? undefined : cardTestID ?? testID}>
+          {phoneRow ? null : pageRows.map((r) => (
             <Pressable key={keyOf(r)} onPress={onRowPress ? () => onRowPress(r) : undefined} style={[st.card, rowStyle?.(r)]} testID={rid(r)}>
               {text(first.render(r), 'left', true, first.textStyle?.(r))}
               {rest.map((c) => <View key={c.key} style={st.pair}><Text style={st.label}>{c.label}</Text>{text(c.render(r), 'right', false, c.textStyle?.(r))}</View>)}
@@ -173,24 +188,24 @@ export function DataTable<T>(p: Props<T>) {
     <View style={st.gapCol}>
       {toolbar}
       {exportBar}
-      <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={st.grid} testID={testID}>
-        <View>
+      <ScrollView horizontal showsHorizontalScrollIndicator style={st.grid} contentContainerStyle={st.full} testID={testID}>
+        <View style={st.table}>
           <View style={[st.row, st.head]}>
-            {cols.map((c, ci) => (
-              <Pressable key={c.key} onPress={() => tap(c)} disabled={!c.sort} style={[st.cell, ci > 0 && st.sep, { width: widthOf(c) }]} testID={id(`col-${c.key}`)}>
+            {cols.map((c) => (
+              <Pressable key={c.key} onPress={() => tap(c)} disabled={!c.sort} style={[st.cell, size(c)]} testID={id(`col-${c.key}`)}>
                 <Text style={[st.headText, c.align === 'right' && st.right]}>{c.label}{sortKey === c.key ? (desc ? ' ↓' : ' ↑') : ''}</Text>
               </Pressable>
             ))}
           </View>
           {pageRows.map((r, i) => (
             <Pressable key={keyOf(r)} onPress={onRowPress ? () => onRowPress(r) : undefined} style={(s) => [st.row, onRowPress && lit(s) ? st.hover : null, rowStyle?.(r)]} testID={rid(r)}>
-              {cols.map((c, ci) => <View key={c.key} style={[st.cell, ci > 0 && st.sep, { width: widthOf(c) }]}>{text(cell(c, r, i), c.align, false, c.textStyle?.(r))}</View>)}
+              {cols.map((c) => <View key={c.key} style={[st.cell, size(c)]}>{text(cell(c, r, i), c.align, false, c.textStyle?.(r))}</View>)}
             </Pressable>
           ))}
           {totals ? (
             <View style={[st.row, st.foot]}>
               {cols.map((c, i) => (
-                <View key={c.key} style={[st.cell, i > 0 && st.sep, { width: widthOf(c) }]} testID={c.total ? id(`total-${c.key}`) : undefined}>
+                <View key={c.key} style={[st.cell, size(c)]} testID={c.total ? id(`total-${c.key}`) : undefined}>
                   {text(c.total ? c.total(shown) : i === 0 ? footLabel ?? 'Total' : '', c.align, true)}
                 </View>
               ))}
@@ -200,6 +215,7 @@ export function DataTable<T>(p: Props<T>) {
       </ScrollView>
       {pager}
       {more}
+      {columnBar}
     </View>
   );
 }
@@ -208,19 +224,20 @@ const st = StyleSheet.create({
   gapCol: { gap: spacing.sm },
   bar: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   center: { alignItems: 'center' },
-  grid: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, overflow: 'hidden', backgroundColor: colors.surface },
-  row: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: glass.line, backgroundColor: colors.surface },
-  head: { backgroundColor: colors.surfaceAlt },
-  foot: { backgroundColor: colors.surfaceAlt, borderBottomWidth: 0 },
+  grid: { flexGrow: 0, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, backgroundColor: colors.surface },
+  full: { minWidth: '100%' },
+  table: { flex: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', minHeight: 56, paddingHorizontal: 8, borderTopWidth: 1, borderTopColor: glass.line, backgroundColor: colors.surface },
+  head: { minHeight: 46, borderTopWidth: 0 },
+  foot: { backgroundColor: colors.surfaceAlt },
   hover: { backgroundColor: colors.primarySoft },
-  cell: { paddingVertical: 10, paddingHorizontal: 12, justifyContent: 'center' },
-  sep: { borderLeftWidth: 1, borderLeftColor: glass.line },
+  cell: { paddingVertical: 8, paddingHorizontal: 12, justifyContent: 'center' },
   colChip: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.sm, paddingVertical: 6, paddingHorizontal: 10, backgroundColor: colors.surface },
   colOn: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
-  headText: { fontSize: 14, fontWeight: '500', color: colors.textMuted, textTransform: 'capitalize' },
-  text: { fontSize: 14.5, color: colors.text },
+  headText: { fontSize: 15, fontWeight: '500', color: '#3C4A63', textTransform: 'capitalize' },
+  text: { fontSize: 15, lineHeight: 21, color: colors.text },
   right: { textAlign: 'right' },
-  bold: { fontWeight: '700' },
+  bold: { fontWeight: '600' },
   empty: { fontSize: 15, color: colors.textMuted },
   cards: { gap: spacing.sm },
   card: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.md, gap: 6, backgroundColor: colors.surface },

@@ -1,11 +1,14 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ApiError } from '../../../shared/api/apiClient';
 import { Button } from '../../../shared/ui/Button';
+import { Dialog } from '../../../shared/ui/Dialog';
+import { Icon } from '../../../shared/ui/Icon';
+import { Steps, useWide } from '../../../shared/ui/page';
 import { TextField } from '../../../shared/ui/TextField';
 import { SelectField } from '../../../shared/ui/SelectField';
 import { ErrorBanner } from '../../../shared/ui/Banner';
-import { colors, radius, spacing } from '../../../shared/designSystem';
+import { colors, radius } from '../../../shared/designSystem';
 import { passwordProblem } from '../../auth/auth.validation';
 import type { Role } from '../../auth/types';
 import { teamApi } from '../api/teamApi';
@@ -14,33 +17,51 @@ import { ROLE_LABEL, type ActionTarget } from '../types';
 const roleName = (role: string) => ROLE_LABEL[role as Role] ?? role;
 const message = (e: unknown) => (e instanceof ApiError ? e.message : 'Something went wrong');
 
-function Dialog({ title, onClose, testID, children }: { title: string; onClose: () => void; testID: string; children: ReactNode }) {
+// A new temporary password in large letters with Copy beside it, and what happens next. It is shown only one time.
+export function IssuedPassword({ password }: { password: string }) {
+  const wide = useWide(600);
+  const [copied, setCopied] = useState(false);
+  const copy = async () => { try { await navigator.clipboard.writeText(password); setCopied(true); } catch { setCopied(false); } };
+  const button = Platform.OS === 'web' ? <Button title={copied ? 'Copied' : 'Copy'} icon={copied ? 'check' : 'clipboard'} onPress={() => void copy()} style={wide ? undefined : styles.big} testID="reset-copy" /> : null;
   return (
-    <Modal transparent visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <View style={styles.backdrop}>
-        <View style={styles.card} testID={testID} accessibilityViewIsModal accessibilityLabel={title}>
-          <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-            <Text style={styles.title} accessibilityRole="header">{title}</Text>
-            {children}
-          </ScrollView>
-        </View>
+    <>
+      <View style={[styles.secretBox, !wide && styles.center]}>
+        <Text style={styles.secret} selectable testID="reset-issued">{password}</Text>
+        {wide ? button : null}
       </View>
-    </Modal>
+      {wide ? (
+        <Steps items={[
+          { state: 'done', label: 'Password Is Made', sub: 'It is shown only one time' },
+          { state: 'now', label: 'Copy And Send It', sub: 'By WhatsApp or message' },
+          { state: 'later', label: 'They Sign In With It' },
+          { state: 'later', label: 'They Set A New Password', sub: 'They type the new one two times' },
+        ]} />
+      ) : (
+        <>
+          <Text style={styles.text}>It is shown only one time. Send it to the person. After signing in, they set their own password.</Text>
+          {button}
+        </>
+      )}
+    </>
   );
 }
 
-const Who = ({ target }: { target: ActionTarget }) => (
-  <View style={styles.who}>
-    <Text style={styles.name}>{target.name}</Text>
-    <Text style={styles.muted}>{roleName(target.role)} · {target.email}</Text>
-  </View>
-);
+// The password of a person who was just added.
+export function NewPasswordDialog({ target, password, onClose }: { target: ActionTarget; password: string; onClose: () => void }) {
+  const wide = useWide(600);
+  return (
+    <Dialog title="Temporary Password" help={`For ${target.name}, ${target.email}`} onClose={onClose} testID="new-password-dialog" footer={<Button title="Done" variant="outline" onPress={onClose} style={wide ? undefined : styles.wideButton} testID="new-password-done" />}>
+      <IssuedPassword password={password} />
+    </Dialog>
+  );
+}
 
 type ResetProps = { target: ActionTarget; onClose: () => void };
 
-// The administrator types a temporary password or leaves the box empty for the server to make one. Either way the
-// person is signed out everywhere and must set their own password at the next sign-in.
+// The app makes a temporary password (or takes a typed one). The person is signed out everywhere, so it asks once first,
+// and they must set their own password at the next sign-in.
 export function ResetPasswordDialog({ target, onClose }: ResetProps) {
+  const wide = useWide(600);
   const [password, setPassword] = useState('');
   const [fieldError, setFieldError] = useState('');
   const [error, setError] = useState('');
@@ -65,24 +86,18 @@ export function ResetPasswordDialog({ target, onClose }: ResetProps) {
   };
 
   return (
-    <Dialog title="Reset password" onClose={onClose} testID="reset-dialog">
-      <Who target={target} />
-      {issued ? (
+    <Dialog title="Temporary Password" help={`For ${target.name}, ${target.email}`} onClose={onClose} testID="reset-dialog"
+      footer={issued ? <Button title="Done" variant="outline" onPress={onClose} style={wide ? undefined : styles.wideButton} testID="reset-done" /> : (
         <>
-          <Text style={styles.text}>Password reset. Give this temporary password to {target.name}. It is shown only once.</Text>
-          <Text style={styles.secret} selectable testID="reset-issued">{issued}</Text>
-          <Text style={styles.muted}>They have been signed out everywhere and must set their own password at the next sign-in.</Text>
-          <View style={styles.actions}><Button title="Done" onPress={onClose} testID="reset-done" /></View>
+          <Button title="Cancel" variant="outline" onPress={onClose} testID="reset-cancel" />
+          <Button title="Make Password" icon="key" onPress={submit} loading={busy} testID="reset-confirm" />
         </>
-      ) : (
+      )}>
+      {issued ? <IssuedPassword password={issued} /> : (
         <>
-          <Text style={styles.text}>They will be signed out everywhere and must set their own password after signing in with the temporary one.</Text>
+          <Text style={styles.text}>The old password stops working and they are signed out everywhere. They sign in with the new one and then set their own.</Text>
           {error ? <ErrorBanner message={error} testID="reset-error" /> : null}
-          <TextField label="Temporary password (leave empty to generate one)" value={password} onChangeText={(v) => { setPassword(v); setFieldError(''); }} error={fieldError} autoCapitalize="none" testID="reset-temp-input" />
-          <View style={styles.actions}>
-            <Button title="Cancel" variant="ghost" onPress={onClose} testID="reset-cancel" />
-            <Button title="Reset password" onPress={submit} loading={busy} testID="reset-confirm" />
-          </View>
+          <TextField label="Your Own Choice (Leave Empty And The App Makes One)" value={password} onChangeText={(v) => { setPassword(v); setFieldError(''); }} error={fieldError} autoCapitalize="none" testID="reset-temp-input" />
         </>
       )}
     </Dialog>
@@ -116,49 +131,40 @@ export function DeleteUserDialog({ target, onClose, onDeleted }: DeleteProps) {
   };
 
   return (
-    <Dialog title="Delete user permanently" onClose={onClose} testID="delete-dialog">
-      <Who target={target} />
-      <Text style={styles.warn}>This cannot be undone.</Text>
-      <Text style={styles.text}>
-        The account, sign-in, personal details and documents of this person are erased, and they are signed out at once. Past records (requests, approvals, attendance, payments) are kept and show “Deleted user” in place of the name.
-      </Text>
+    <Dialog title={`Delete ${target.name}?`} help={`${target.name} cannot sign in after this. Old requests, challans and vouchers stay in the records, with “Deleted user” in place of the name.`} onClose={onClose} testID="delete-dialog"
+      footer={(
+        <>
+          <Button title="Cancel" variant="outline" onPress={onClose} testID="delete-cancel" />
+          <Button title="Delete Person" icon="trash" onPress={submit} loading={busy} disabled={!agreed} style={styles.danger} testID="delete-confirm" />
+        </>
+      )}>
       {error ? <ErrorBanner message={error} testID="delete-error" /> : null}
       <SelectField
-        label="Hand their current work to (optional)"
+        label="Give Pending Work To"
         value={replacement}
         onChange={setReplacement}
-        placeholder="Nobody – project managers will reassign"
-        options={[{ value: '', label: 'Nobody – project managers will reassign' }, ...people.map((p) => ({ value: p.id, label: p.name, hint: roleName(p.role) }))]}
+        placeholder="Nobody, a manager will give it later"
+        options={[{ value: '', label: 'Nobody, a manager will give it later' }, ...people.map((p) => ({ value: p.id, label: p.name, hint: roleName(p.role) }))]}
         testID="delete-replacement"
       />
-      <Pressable onPress={() => setAgreed((a) => !a)} style={styles.agree} accessibilityRole="checkbox" accessibilityState={{ checked: agreed }} testID="delete-agree">
-        <View style={[styles.box, agreed && styles.boxOn]}>{agreed ? <Text style={styles.tick}>✓</Text> : null}</View>
-        <Text style={styles.agreeText}>I understand that {target.name} will be deleted permanently.</Text>
+      <Pressable onPress={() => setAgreed((a) => !a)} style={styles.agree} accessibilityRole="checkbox" accessibilityState={{ checked: agreed }} aria-checked={agreed} testID="delete-agree">
+        <View style={[styles.box, agreed && styles.boxOn]}>{agreed ? <Icon name="check" size={16} color="#FFFFFF" strokeWidth={2.4} /> : null}</View>
+        <Text style={[styles.text, styles.shrink]}>Yes, delete this person. This cannot be undone.</Text>
       </Pressable>
-      <View style={styles.actions}>
-        <Button title="Cancel" variant="ghost" onPress={onClose} testID="delete-cancel" />
-        <Button title="Delete permanently" onPress={submit} loading={busy} disabled={!agreed} style={styles.danger} testID="delete-confirm" />
-      </View>
     </Dialog>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.45)', alignItems: 'center', justifyContent: 'center', padding: spacing.md },
-  card: { width: '100%', maxWidth: 480, maxHeight: '90%', backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border },
-  body: { padding: spacing.lg, gap: spacing.md },
-  title: { fontSize: 18, fontWeight: '700', color: colors.text },
-  who: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.sm, backgroundColor: colors.surfaceAlt },
-  name: { fontSize: 16, fontWeight: '700', color: colors.text },
-  muted: { fontSize: 13, color: colors.textMuted },
-  text: { fontSize: 14, color: colors.text, lineHeight: 20 },
-  warn: { fontSize: 14, fontWeight: '700', color: colors.danger },
-  secret: { fontSize: 22, fontWeight: '700', letterSpacing: 2, color: colors.text, textAlign: 'center', paddingVertical: spacing.sm, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surfaceAlt },
-  actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm, flexWrap: 'wrap' },
-  agree: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44 },
-  agreeText: { fontSize: 14, color: colors.text, flexShrink: 1 },
-  box: { width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  text: { fontSize: 15, lineHeight: 21, color: colors.text },
+  shrink: { flexShrink: 1 },
+  secretBox: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radius.lg, backgroundColor: colors.surfaceAlt, paddingHorizontal: 16, paddingVertical: 14 },
+  center: { justifyContent: 'center' },
+  secret: { fontSize: 25, fontWeight: '600', letterSpacing: 2, color: colors.text },
+  wideButton: { flex: 1 },
+  big: { minHeight: 50 },
+  agree: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
+  box: { width: 24, height: 24, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' },
   boxOn: { backgroundColor: colors.danger, borderColor: colors.danger },
-  tick: { color: '#fff', fontWeight: '800', fontSize: 14 },
   danger: { backgroundColor: colors.danger },
 });

@@ -32,13 +32,14 @@ describe('1G - Expense vouchers', () => {
     await fireEvent.press(await screen.findByTestId('exp-new'));
 
     await fireEvent.press(await screen.findByTestId('exp-submit'));
-    expect(screen.getByTestId('exp-error')).toHaveTextContent('Choose a category');
+    expect(screen.getByTestId('exp-error')).toHaveTextContent('Choose what it was');
     await fireEvent.press(screen.getByTestId('exp-category-c1'));
     await fireEvent.changeText(screen.getByTestId('exp-amount'), '1,250');
-    await fireEvent.press(screen.getByTestId('exp-project-p1'));
+    await fireEvent.press(screen.getByTestId('exp-project'));
+    await fireEvent.press(await screen.findByTestId('exp-project-p1'));
     await fireEvent.changeText(screen.getByTestId('exp-note'), 'Train to Worli site');
     await fireEvent.press(screen.getByTestId('exp-submit'));
-    expect(screen.getByTestId('exp-error')).toHaveTextContent(/Attach the receipt/);
+    expect(screen.getByTestId('exp-error')).toHaveTextContent(/Add the photo of the bill/);
     expect(exp.vouchers).toHaveLength(0);
 
     await fireEvent.press(screen.getByTestId('exp-camera'));
@@ -46,7 +47,7 @@ describe('1G - Expense vouchers', () => {
     await fireEvent.press(screen.getByTestId('exp-submit'));
 
     expect(await screen.findByTestId('my-expenses-screen')).toBeTruthy();
-    expect(await screen.findByTestId('exp-EXP-0001')).toHaveTextContent(/Waiting for approval/);
+    expect(await screen.findByTestId('exp-EXP-0001')).toHaveTextContent(/Waiting/);
     expect(exp.vouchers[0]).toMatchObject({ number: 'EXP-0001', status: 'submitted', amount: 1250, projectId: 'p1', category: 'Travel', note: 'Train to Worli site' });
     expect(exp.vouchers[0].attachments).toHaveLength(1);
   });
@@ -72,11 +73,11 @@ describe('1G - Expense vouchers', () => {
     await signIn('meena@airtech.in', 'Meena12345');
     await openModule('expenses');
     await fireEvent.press(await screen.findByTestId('open-expenses-to-pay'));
-    expect(await screen.findByTestId('pay-EXP-0001')).toHaveTextContent(/Ravi Kumar · Travel/);
+    expect(await screen.findByTestId('pay-EXP-0001')).toHaveTextContent(/Ravi Kumar, Travel/);
     expect(screen.getByText(/ticket\.pdf/)).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId('pay-submit-EXP-0001'));
-    expect(await screen.findByTestId('pay-problem')).toHaveTextContent('Enter the bank / UPI reference');
+    expect(await screen.findByTestId('pay-problem')).toHaveTextContent('Enter the payment number');
     await fireEvent.press(screen.getByTestId('pay-mode-EXP-0001-upi'));
     await fireEvent.changeText(screen.getByTestId('pay-ref-EXP-0001'), 'UPI-5521');
     await fireEvent.changeText(screen.getByTestId('pay-date-EXP-0001'), '2026-11-22');

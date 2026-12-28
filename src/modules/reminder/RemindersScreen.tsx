@@ -1,112 +1,140 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../navigation/types';
 import { routeForLink } from '../../navigation/routeForLink';
+import { colors } from '../../shared/designSystem';
 import { useAuth } from '../../shared/store/useAuthStore';
 import { AppScreen } from '../../shared/ui/AppScreen';
-import { Button } from '../../shared/ui/Button';
-import { ChoiceChips } from '../../shared/ui/ChoiceChips';
 import { ErrorBanner } from '../../shared/ui/Banner';
-import { ErrorState } from '../../shared/ui/ErrorState';
+import { Button } from '../../shared/ui/Button';
+import { DataTable, type Column } from '../../shared/ui/DataTable';
+import { Dialog } from '../../shared/ui/Dialog';
 import { EmptyState } from '../../shared/ui/EmptyState';
-import { SelectField } from '../../shared/ui/SelectField';
+import { ErrorState } from '../../shared/ui/ErrorState';
+import { List, SearchBox, Tabs, useWide } from '../../shared/ui/page';
 import { StatusChip } from '../../shared/ui/StatusChip';
-import { TextField } from '../../shared/ui/TextField';
-import { formatDateTime } from '../../shared/format';
-import { errText, s } from '../inventory/ui';
+import { errText } from '../inventory/ui';
+import { notificationApi, type AppNotification } from '../notification/api/notificationApi';
+import { messageTitle } from '../notification/words';
+import { useProjectNames } from '../project/useProjectName';
+import { KINDS } from './AboutFields';
+import { ReminderDetails } from './ReminderDetails';
 import { ReminderForm } from './ReminderForm';
-import { stateTone } from './SetReminder';
-import { MODULE_LABEL, reminderApi, STATE_LABEL, type Reminder, type ReminderModule } from './reminderApi';
+import { MODULE_LABEL, reminderApi, type Reminder } from './reminderApi';
+import { dayText, isPastOrToday, timeText, whenText } from './when';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Reminders'>;
-const STATES = [{ value: 'all', label: 'All' }, { value: 'due', label: 'Due' }, { value: 'upcoming', label: 'Upcoming' }, { value: 'completed', label: 'Completed' }];
-const MODULES = [{ value: 'all', label: 'All modules' }, ...(Object.keys(MODULE_LABEL) as ReminderModule[]).map((m) => ({ value: m, label: MODULE_LABEL[m] }))];
+const STATES = [{ value: 'open', label: 'To Do' }, { value: 'completed', label: 'Done' }];
+const TABS = [{ value: 'all', label: 'All' }, ...KINDS];
 
-// Every reminder of the company, for everyone: search, filter, open the record, tick off, change, delete.
+// Every reminder of the company, or of the open project: see it, tick it off, open what it is about.
 export function RemindersScreen({ navigation, route }: Props) {
   const projectId = route.params?.projectId; // inside a project: only that project's reminders
   const { user } = useAuth();
-  const [state, setState] = useState('all');
-  const [module, setModule] = useState('all');
+  const phone = !useWide(600);
+  const names = useProjectNames(!projectId);
+  const [state, setState] = useState('open');
+  const [kind, setKind] = useState('all');
   const [q, setQ] = useState('');
   const [data, setData] = useState<{ items: Reminder[]; due: number } | null>(null);
+  const [messages, setMessages] = useState<AppNotification[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
-  const [editing, setEditing] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState<string | null>(null);
-  const [history, setHistory] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      setData(await reminderApi.list({ state: state === 'all' ? undefined : state, module: module === 'all' ? undefined : module, projectId, q: q.trim() || undefined }));
+      setData(await reminderApi.list({ state: state === 'open' ? undefined : state, module: kind === 'all' || kind === 'other' ? undefined : kind, projectId, q: q.trim() || undefined }));
       setError(null);
     } catch (e) { setError(errText(e)); }
-  }, [state, module, projectId, q]);
+  }, [state, kind, projectId, q]);
   useEffect(() => { const t = setTimeout(() => void load(), 250); return () => clearTimeout(t); }, [load]);
+  useEffect(() => { if (phone) notificationApi.list(projectId).then((d) => setMessages(d.items.slice(0, 4))).catch(() => undefined); }, [phone, projectId]);
 
   const act = async (key: string, fn: () => Promise<unknown>) => {
     setBusy(key);
     setProblem(null);
-    try { await fn(); await load(); } catch (e) { setProblem(errText(e)); } finally { setBusy(null); }
+    try { await fn(); setOpenId(null); await load(); } catch (e) { setProblem(errText(e)); } finally { setBusy(null); }
   };
-  const open = (r: Reminder) => {
-    const target = routeForLink(r.link, user);
-    if (target) (navigation.navigate as (name: string, params?: object) => void)(target.name, target.params);
-    else setProblem('You do not have access to that record.');
+  const go = (link: string | null) => {
+    const target = routeForLink(link, user);
+    if (!target) return setProblem('You cannot open this page. Ask the owner for permission.');
+    setOpenId(null);
+    (navigation.navigate as (name: string, params?: object) => void)(target.name, target.params);
   };
+  const tick = (r: Reminder) => void act(`d-${r.id}`, () => (r.status === 'completed' ? reminderApi.reopen(r.id) : reminderApi.complete(r.id)));
 
-  if (error && !data) return <AppScreen title="Reminders" onBack={projectId ? () => navigation.navigate('ProjectWorkspace', { id: projectId }) : () => navigation.navigate('Dashboard')}><ErrorState message={error} onRetry={() => void load()} /></AppScreen>;
+  const back = () => (projectId ? navigation.navigate('ProjectWorkspace', { id: projectId }) : navigation.navigate('Dashboard'));
+  if (error && !data) return <AppScreen title="Reminders" onBack={back}><ErrorState message={error} onRetry={() => void load()} /></AppScreen>;
+
+  const items = (data?.items ?? []).filter((r) => (state !== 'open' || r.status === 'pending') && (kind !== 'other' || r.module === 'project' || r.module === 'general'));
+  const open = data?.items.find((r) => r.id === openId);
+  const project = (r: Reminder) => (r.projectId ? names[r.projectId] ?? '' : '');
+  const near = (r: Reminder) => r.status === 'pending' && isPastOrToday(r.dueAt);
+  const done = (r: Reminder) => <Button title={r.status === 'completed' ? 'Not Done' : 'Done'} variant="outline" onPress={() => tick(r)} loading={busy === `d-${r.id}`} testID={`rem-done-${r.id}`} />;
+  const late = (r: Reminder) => (r.overdue ? ', Late' : '');
+  const columns: Column<Reminder>[] = [
+    { key: 'title', label: 'Reminder', width: 270, render: (r) => <Text style={styles.b}>{r.title}</Text>, sort: (r) => r.title },
+    { key: 'about', label: 'About', width: 100, render: (r) => <StatusChip label={MODULE_LABEL[r.module]} /> },
+    ...(projectId ? [] : [{ key: 'project', label: 'Project', width: 180, render: project, sort: project } as Column<Reminder>]),
+    { key: 'when', label: 'When', width: 190, render: (r) => <Text style={[styles.text, near(r) && styles.red]} testID={`rem-status-${r.id}`}>{whenText(r.dueAt)}{late(r)}</Text>, sort: (r) => r.dueAt },
+    { key: 'by', label: 'Made By', width: 140, render: (r) => r.createdByName },
+    { key: 'done', label: '', width: 110, align: 'right', render: done },
+  ];
+  const filtered = state !== 'open' || Boolean(q);
+  const searching = items.length > 8 || filtered;
+  const row = (r: Reminder, day: boolean) => ({
+    key: r.id, testID: `rem-${r.id}`, title: r.title, right: done(r), onPress: () => setOpenId(r.id),
+    sub: [MODULE_LABEL[r.module], r.module === 'project' ? '' : r.recordLabel, project(r), (day ? dayText(r.dueAt) + ' ' : '') + timeText(r.dueAt)].filter(Boolean).join(', ') + late(r),
+  });
+  const today = items.filter(near);
+  const later = items.filter((r) => !near(r));
+  const add = <Button title="New Reminder" icon="plus" onPress={() => setAdding(true)} style={phone ? styles.fill : undefined} testID="rem-new" />;
+
   return (
-    <AppScreen title="Reminders" onBack={projectId ? () => navigation.navigate('ProjectWorkspace', { id: projectId }) : () => navigation.navigate('Dashboard')} testID="reminders-screen">
-      {problem ? <ErrorBanner message={problem} testID="rem-problem" /> : null}
-      {data?.due && !projectId ? <Text style={s.danger} testID="rem-due-count">{data.due} reminder{data.due === 1 ? ' is' : 's are'} due now</Text> : null}
-      <ChoiceChips label="Show" options={STATES} value={state} onChange={setState} testID="rem-state" />
-      <View style={s.row}>
-        <View style={s.cell}><SelectField label="Module" options={MODULES} value={module} onChange={setModule} testID="rem-module" /></View>
-        <View style={s.cell}><TextField label="Search" value={q} onChangeText={setQ} placeholder="Title, note or record" testID="rem-search" /></View>
-      </View>
-      {adding
-        ? <ReminderForm module={projectId ? 'project' : 'general'} recordId={projectId} onSaved={() => { setAdding(false); void load(); }} onCancel={() => setAdding(false)} testID="rem-new-form" />
-        : <Button title={projectId ? '+ New Reminder' : '+ New general reminder'} variant="outline" onPress={() => setAdding(true)} style={s.self} testID="rem-new" />}
+    <AppScreen title="Reminders" help={phone ? (projectId ? 'Reminders of this project' : 'Reminders of all your projects') : undefined} onBack={back} testID="reminders-screen" footer={phone ? add : undefined}
+      right={phone ? undefined : <>{projectId ? null : <Button title="Messages" variant="outline" onPress={() => navigation.navigate('Notifications')} testID="rem-messages" />}{add}</>}>
+      {problem && !open ? <ErrorBanner message={problem} testID="rem-problem" /> : null}
+      {phone && !searching ? null : <View style={styles.bar}>
+        {phone ? null : <View style={styles.grow}><Tabs label="About" options={TABS} value={kind} onChange={setKind} testID="rem-module" /></View>}
+        {searching ? <View style={styles.search}><SearchBox label="Search" value={q} onChange={setQ} placeholder="Reminder or number" testID="rem-search" /></View> : null}
+        {phone ? null : <Tabs label="Show" value={state} onChange={setState} options={STATES} testID="rem-state" />}
+      </View>}
       {!data ? <ActivityIndicator /> : null}
-      {data && !data.items.length ? <EmptyState title="No reminders here" body="Nothing matches this filter." /> : null}
-      <View style={s.list}>
-        {data?.items.map((r) => (
-          <View key={r.id} style={s.card} testID={`rem-${r.id}`}>
-            <View style={s.row}>
-              <Text style={s.title}>{r.title}</Text>
-              <StatusChip label={r.overdue ? 'Overdue' : STATE_LABEL[r.state]} tone={stateTone(r)} testID={`rem-status-${r.id}`} />
-            </View>
-            <Text style={r.overdue ? s.danger : s.muted}>{formatDateTime(r.dueAt)}</Text>
-            <Text style={s.muted}>{MODULE_LABEL[r.module]}{r.recordLabel ? ` · ${r.recordLabel}` : ''} · set by {r.createdByName} on {formatDateTime(r.createdAt)}</Text>
-            {r.note ? <Text style={s.muted}>{r.note}</Text> : null}
-            {editing === r.id ? (
-              <ReminderForm module={r.module} editing={r} recordLabel={r.recordLabel} onSaved={() => { setEditing(null); void load(); }} onCancel={() => setEditing(null)} testID={`rem-edit-form-${r.id}`} />
-            ) : (
-              <View style={s.row}>
-                {r.link ? <Button title="Open record" variant="outline" onPress={() => open(r)} testID={`rem-open-${r.id}`} /> : null}
-                <Button title={r.status === 'completed' ? 'Reopen' : 'Mark completed'} variant="outline" onPress={() => void act(`d-${r.id}`, () => (r.status === 'completed' ? reminderApi.reopen(r.id) : reminderApi.complete(r.id)))} loading={busy === `d-${r.id}`} testID={`rem-done-${r.id}`} />
-                {r.canManage ? <Button title="Change" variant="outline" onPress={() => setEditing(r.id)} testID={`rem-edit-${r.id}`} /> : null}
-                {r.canManage && confirming !== r.id ? <Button title="Delete" variant="outline" onPress={() => setConfirming(r.id)} testID={`rem-delete-${r.id}`} /> : null}
-                <Button title={history === r.id ? 'Hide history' : 'History'} variant="outline" onPress={() => setHistory(history === r.id ? null : r.id)} testID={`rem-history-${r.id}`} />
-              </View>
-            )}
-            {confirming === r.id ? (
-              <View style={s.row} testID={`rem-confirm-${r.id}`}>
-                <Text style={s.warn}>Delete this reminder for everyone?</Text>
-                <Button title="Yes, delete" onPress={() => void act(`x-${r.id}`, async () => { await reminderApi.remove(r.id); setConfirming(null); })} loading={busy === `x-${r.id}`} testID={`rem-delete-yes-${r.id}`} />
-                <Button title="Keep" variant="outline" onPress={() => setConfirming(null)} />
-              </View>
-            ) : null}
-            {history === r.id ? r.history.map((h, i) => (
-              <Text key={i} style={s.muted}>{formatDateTime(h.at)} · {h.action}{h.byName ? ` by ${h.byName}` : ''}{h.detail && h.action !== 'created' && h.action !== 'edited' ? ` · ${h.detail}` : ''}</Text>
-            )) : null}
+      {data && !items.length ? <EmptyState title="No Reminders Here" body={filtered || kind !== 'all' ? 'Nothing matches this filter.' : 'Make one here, or press Remind Me on any page.'} /> : null}
+      {phone ? (
+        <>
+          {today.length ? <List title={today.some((r) => dayText(r.dueAt) !== 'Today') ? 'Today And Late' : 'Today'} items={today.map((r) => row(r, dayText(r.dueAt) !== 'Today'))} /> : null}
+          {later.length ? <List title={state === 'completed' ? 'Done' : 'Coming Up'} items={later.map((r) => row(r, true))} /> : null}
+          {messages.length ? <List title="Messages" items={messages.map((m) => ({ key: m.id, title: messageTitle(m), right: dayText(m.createdAt) === 'Today' ? timeText(m.createdAt) : dayText(m.createdAt), onPress: () => go(m.link) }))} /> : null}
+          <View style={styles.bar}>
+            {projectId ? null : <Button title="All Messages" variant="outline" onPress={() => navigation.navigate('Notifications')} style={styles.fill} testID="rem-messages" />}
+            <Button title={state === 'completed' ? 'See To Do' : 'See Done Ones'} variant="outline" onPress={() => setState(state === 'completed' ? 'open' : 'completed')} style={styles.fill} testID={state === 'completed' ? 'rem-state-open' : 'rem-state-completed'} />
           </View>
-        ))}
-      </View>
+        </>
+      ) : items.length ? <DataTable columns={columns} rows={items} keyOf={(r) => r.id} testID="reminders" rowTestID={(r) => `rem-${r.id}`} onRowPress={(r) => setOpenId(r.id)} compactBelow={0} /> : null}
+      {open ? (
+        <ReminderDetails r={open} busy={busy !== null} problem={problem} onOpen={open.link ? () => go(open.link) : undefined} onDone={() => tick(open)} onChanged={() => void load()} onClose={() => { setOpenId(null); setProblem(null); }}
+          onDelete={() => void act(`x-${open.id}`, () => reminderApi.remove(open.id))} />
+      ) : null}
+      {adding ? (
+        <Dialog title="Remind Me" help={projectId ? 'This reminder is also shown on the All Projects reminder page.' : 'Choose what to remember and when.'} onClose={() => setAdding(false)} testID="rem-new-window">
+          <ReminderForm module={projectId ? 'project' : 'general'} recordId={projectId} choose onSaved={() => { setAdding(false); void load(); }} onCancel={() => setAdding(false)} testID="rem-new-form" />
+        </Dialog>
+      ) : null}
     </AppScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  bar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
+  grow: { flexGrow: 1 },
+  fill: { flex: 1 },
+  search: { flexGrow: 1, maxWidth: 260 },
+  text: { fontSize: 15, color: colors.text },
+  b: { fontSize: 15, lineHeight: 21, fontWeight: '600', color: colors.text },
+  red: { color: colors.danger, fontWeight: '600' },
+});

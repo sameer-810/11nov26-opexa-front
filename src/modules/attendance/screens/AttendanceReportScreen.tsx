@@ -3,20 +3,22 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-nat
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { saveBlob } from '../../../shared/download';
-import { todayLocal } from '../../../shared/format';
+import { brandName, todayLocal } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { Button } from '../../../shared/ui/Button';
-import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { TextField } from '../../../shared/ui/TextField';
 import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { colors, spacing } from '../../../shared/designSystem';
-import { errText, s } from '../../inventory/ui';
+import { Bar, FormGrid, Panel, Row, SearchBox, Stat, Two, useWide } from '../../../shared/ui/page';
+import { SelectField } from '../../../shared/ui/SelectField';
+import { DateBox } from '../../team/components/DateBox';
+import { errText } from '../../inventory/ui';
 import { projectApi } from '../../project/api/projectApi';
 import { approvalApi } from '../../approval/api/approvalApi';
 import { departmentApi } from '../../department/departmentApi';
 import { attendanceApi } from '../api/attendanceApi';
-import { hm, type AttendanceReport, type MusterCode, type ReportFilters, type ReportRow } from '../types';
+import { clock, CODE_LABEL, dayName, type AttendanceReport, type MusterCode, type ReportFilters, type ReportRow } from '../types';
 import { openPrint } from '../../invoice/invoiceApi';
 import { BRAND } from '../../../shared/brand';
 
@@ -27,19 +29,18 @@ const CODE_COLOR: Record<MusterCode, string> = { P: '#166534', L: '#B45309', A: 
 const monthStart = () => `${todayLocal().slice(0, 8)}01`;
 const lastMonth = () => { const d = new Date(`${monthStart()}T12:00:00`); d.setMonth(d.getMonth() - 1); const m = d.toISOString().slice(0, 7); const end = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); return { from: `${m}-01`, to: `${m}-${String(end).padStart(2, '0')}` }; };
 
-// 1H: attendance by date range, employee, site and department, with the daily muster and an Excel download.
-const n = (label: string, f: (r: ReportRow) => number, width = 70): Column<ReportRow> => ({ key: label, label, width, align: 'right', render: (r) => String(f(r)), sort: f, total: (rows) => String(rows.reduce((a, r) => a + f(r), 0)) });
+const n = (label: string, f: (r: ReportRow) => number, width = 72): Column<ReportRow> => ({ key: label, label, width, align: 'right', render: (r) => String(f(r)), sort: f, total: (rows) => String(rows.reduce((a, r) => a + f(r), 0)) });
 const ROW_COLS: Column<ReportRow>[] = [
-  { key: 'name', label: 'Employee', width: 180, render: (r) => r.user.name, sort: (r) => r.user.name, search: (r) => `${r.user.name} ${r.user.designation ?? ''} ${r.user.department ?? ''}` },
-  { key: 'designation', label: 'Designation', width: 130, render: (r) => r.user.designation ?? '—', sort: (r) => r.user.designation ?? '' },
-  { key: 'department', label: 'Department', width: 130, render: (r) => r.user.department ?? '—', sort: (r) => r.user.department ?? '' },
-  n('Present', (r) => r.daysPresent), n('Leave', (r) => r.leaveDays ?? 0), n('Absent', (r) => r.daysAbsent), n('Late', (r) => r.lateDays),
-  { key: 'hours', label: 'Hours', width: 90, align: 'right', render: (r) => hm(r.totalMinutes), sort: (r) => r.totalMinutes, total: (rows) => hm(rows.reduce((a, r) => a + r.totalMinutes, 0)) },
-  n('Outside-area check-ins', (r) => r.outsideAttempts, 120), n('Left before check-out', (r) => r.checkoutOutside, 120), n('Corrections', (r) => r.corrections, 100), n('Missed check-outs', (r) => r.missedCheckouts, 110),
+  { key: 'name', label: 'Name', width: 170, render: (r) => <Two title={r.user.name} sub={[r.user.designation, r.user.department].filter(Boolean).join(', ')} />, csv: (r) => r.user.name, sort: (r) => r.user.name, search: (r) => `${r.user.name} ${r.user.designation ?? ''} ${r.user.department ?? ''}` },
+  n('Days Worked', (r) => r.daysPresent, 76), n('Leave', (r) => r.leaveDays ?? 0), n('Absent', (r) => r.daysAbsent), n('Late', (r) => r.lateDays),
+  { key: 'hours', label: 'Hours', width: 76, align: 'right', render: (r) => clock(r.totalMinutes), sort: (r) => r.totalMinutes, total: (rows) => clock(rows.reduce((a, r) => a + r.totalMinutes, 0)) },
+  n('Refused, Not At Site', (r) => r.outsideAttempts, 100), n('Out Away From Site', (r) => r.checkoutOutside, 100), n('No Check Out', (r) => r.missedCheckouts, 80), n('Corrected', (r) => r.corrections, 86),
 ];
 
+// Attendance of everyone between two dates, with the day-by-day table, Excel and print.
 export function AttendanceReportScreen({ navigation }: Props) {
   const [f, setF] = useState({ from: `${todayLocal().slice(0, 8)}01`, to: todayLocal(), projectId: ALL, departmentId: ALL, userId: ALL, designation: '', lateAfter: '09:30' });
+  const phone = !useWide(700);
   const [q, setQ] = useState('');
   const [applied, setApplied] = useState(f);
   const [options, setOptions] = useState<{ projects: Option[]; departments: Option[]; people: Option[] }>({ projects: [], departments: [], people: [] });
@@ -49,7 +50,7 @@ export function AttendanceReportScreen({ navigation }: Props) {
 
   useEffect(() => {
     void Promise.all([projectApi.list(), departmentApi.list(), approvalApi.people()])
-      .then(([p, d, u]) => setOptions({ projects: p.map((x) => ({ value: x.id, label: x.code })), departments: d.map((x) => ({ value: x.id, label: x.name })), people: u.map((x) => ({ value: x.id, label: x.name })) }))
+      .then(([p, d, u]) => setOptions({ projects: p.map((x) => ({ value: x.id, label: brandName(x.name) })), departments: d.map((x) => ({ value: x.id, label: x.name })), people: u.map((x) => ({ value: x.id, label: x.name })) }))
       .catch((e: unknown) => setProblem(errText(e)));
   }, []);
   const filters = useCallback((): ReportFilters => ({ from: applied.from, to: applied.to, projectId: applied.projectId || undefined, departmentId: applied.departmentId || undefined, userId: applied.userId || undefined, designation: applied.designation.trim() || undefined, lateAfter: applied.lateAfter || undefined }), [applied]);
@@ -68,49 +69,61 @@ export function AttendanceReportScreen({ navigation }: Props) {
   };
   const set = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
   const all = (label: string, rest: Option[]) => [{ value: ALL, label }, ...rest];
+  const grow = phone ? styles.grow : undefined;
+  const buttons = (
+    <>
+      <Button title="Print" variant="outline" onPress={() => void print()} loading={busy === 'print'} style={grow} testID="ar-print" />
+      <Button title="Excel" icon="download" variant="outline" onPress={() => void download()} loading={busy === 'xlsx'} style={grow} testID="ar-excel" />
+    </>
+  );
 
   return (
-    <AppScreen title="Attendance report" onBack={() => navigation.navigate('TeamAttendance')} right={<View style={s.row}><Button title="Print / PDF" variant="outline" onPress={() => void print()} loading={busy === 'print'} testID="ar-print" /><Button title="Excel" variant="outline" onPress={() => void download()} loading={busy === 'xlsx'} testID="ar-excel" /></View>} testID="attendance-report-screen">
-      <View style={s.form}>
-        <View style={s.row}>
-          <View style={s.cell}><TextField label="From (YYYY-MM-DD)" value={f.from} onChangeText={set('from')} testID="ar-from" /></View>
-          <View style={s.cell}><TextField label="To (YYYY-MM-DD)" value={f.to} onChangeText={set('to')} testID="ar-to" /></View>
-          <View style={s.cell}><TextField label="Late after (HH:MM)" value={f.lateAfter} onChangeText={set('lateAfter')} testID="ar-late" /></View>
-          <View style={s.cell}><TextField label="Designation" value={f.designation} onChangeText={set('designation')} placeholder="Any" testID="ar-designation" /></View>
-        </View>
-        <View style={s.row}>
-          <Button title="This month" variant="ghost" onPress={() => setF((x) => ({ ...x, from: monthStart(), to: todayLocal() }))} testID="ar-this-month" />
-          <Button title="Last month" variant="ghost" onPress={() => setF((x) => ({ ...x, ...lastMonth() }))} testID="ar-last-month" />
-        </View>
-        <ChoiceChips label="Site" value={f.projectId} onChange={set('projectId')} options={all('All', [{ value: 'office', label: 'Office' }, ...options.projects])} testID="ar-project" />
-        <ChoiceChips label="Department" value={f.departmentId} onChange={set('departmentId')} options={all('All', options.departments)} testID="ar-department" />
-        <ChoiceChips label="Employee" value={f.userId} onChange={set('userId')} options={all('Everyone', options.people)} testID="ar-employee" />
-        <Button title="Show" onPress={() => setApplied(f)} loading={busy === 'load'} testID="ar-show" />
-      </View>
+    <AppScreen title="Attendance Report" onBack={() => navigation.navigate('TeamAttendance')} right={phone ? undefined : buttons} footer={phone ? buttons : undefined} testID="attendance-report-screen">
+      <Panel>
+        <FormGrid columns={4}>
+          <DateBox label="From" value={f.from} onChange={set('from')} testID="ar-from" />
+          <DateBox label="To" value={f.to} onChange={set('to')} testID="ar-to" />
+          <SelectField label="Place" value={f.projectId} onChange={set('projectId')} options={all('Everywhere', [{ value: 'office', label: 'Office' }, ...options.projects])} testID="ar-project" />
+          <SelectField label="Person" value={f.userId} onChange={set('userId')} options={all('Everyone', options.people)} testID="ar-employee" />
+          <SelectField label="Department" value={f.departmentId} onChange={set('departmentId')} options={all('All', options.departments)} testID="ar-department" />
+          <TextField label="Job Title" value={f.designation} onChangeText={set('designation')} placeholder="Any" testID="ar-designation" />
+          <DateBox type="time" label="Late After" value={f.lateAfter} onChange={set('lateAfter')} testID="ar-late" />
+        </FormGrid>
+        <Bar style={styles.left}>
+          <Button title="Show" onPress={() => setApplied(f)} loading={busy === 'load'} testID="ar-show" />
+          <Button title="This Month" variant="outline" onPress={() => { const x = { ...f, from: monthStart(), to: todayLocal() }; setF(x); setApplied(x); }} testID="ar-this-month" />
+          <Button title="Last Month" variant="outline" onPress={() => { const x = { ...f, ...lastMonth() }; setF(x); setApplied(x); }} testID="ar-last-month" />
+        </Bar>
+      </Panel>
       {problem ? <ErrorBanner message={problem} testID="ar-problem" /> : null}
       {!data && busy === 'load' ? <ActivityIndicator /> : null}
       {data ? (
         <>
-          <Text style={s.title} testID="ar-totals">
-            {data.totals.people} people · {data.totals.daysPresent} days present · {data.totals.lateDays} late · {data.totals.hours} h · {data.totals.outsideAttempts} refused outside the area · {data.totals.corrections} corrected
-          </Text>
-          <DataTable exportName="Attendance report" columns={ROW_COLS} rows={data.rows} keyOf={(r) => r.user.id} testID="ar-rows" serial search={q} rowTestID={(r) => `ar-row-${r.user.id}`}
-            toolbar={<TextField label="Search" value={q} onChangeText={setQ} placeholder="Name, designation, department" testID="ar-search" />} />
-          <Text style={s.title}>Daily muster (P present, L late, A absent, W weekly off, H holiday, LV leave)</Text>
-          <ScrollView horizontal testID="ar-muster">
-            <View>
-              <View style={styles.line}>
-                <Text style={styles.name}>Employee</Text>
-                {data.dates.map((d) => <Text key={d} style={styles.cell}>{d.slice(8)}</Text>)}
-              </View>
-              {data.muster.map((m) => (
-                <View key={m.userId} style={styles.line} testID={`ar-muster-${m.userId}`}>
-                  <Text style={styles.name}>{m.name}</Text>
-                  {m.cells.map((c) => <Text key={c.date} style={[styles.cell, { color: CODE_COLOR[c.code] }]}>{c.code || '·'}</Text>)}
+          <Row testID="ar-totals">
+            <Stat label="People" value={String(data.totals.people)} sub={`${dayName(data.from)} to ${dayName(data.to)}`} />
+            <Stat label="Days Worked" value={String(data.totals.daysPresent)} sub={`${data.totals.hours} hours`} />
+            <Stat label="Came Late" value={String(data.totals.lateDays)} sub={`after ${data.lateAfter}`} />
+            <Stat label="To Look At" value={String(data.totals.outsideAttempts)} sub={`not at the site, ${data.totals.corrections} corrected`} />
+          </Row>
+          {data.rows.length > 8 ? <Bar><SearchBox label="Search A Name Or Department" value={q} onChange={setQ} testID="ar-search" /></Bar> : null}
+          <DataTable columns={ROW_COLS} rows={data.rows} keyOf={(r) => r.user.id} testID="ar-rows" search={q} rowTestID={(r) => `ar-row-${r.user.id}`} footLabel="Total"
+            phoneRow={(r) => ({ title: r.user.name, sub: `${r.daysPresent} days worked, ${r.leaveDays ?? 0} leave, ${r.daysAbsent} absent, ${r.lateDays} late`, right: <Text style={styles.hours}>{clock(r.totalMinutes)}</Text> })} />
+          <Panel title="Day By Day" note={(['P', 'L', 'A', 'W', 'H', 'LV'] as MusterCode[]).map((c) => `${c} ${CODE_LABEL[c]}`).join(', ')}>
+            <ScrollView horizontal testID="ar-muster">
+              <View>
+                <View style={styles.line}>
+                  <Text style={styles.name}>Name</Text>
+                  {data.dates.map((d) => <Text key={d} style={styles.cell}>{Number(d.slice(8))}</Text>)}
                 </View>
-              ))}
-            </View>
-          </ScrollView>
+                {data.muster.map((m) => (
+                  <View key={m.userId} style={styles.line} testID={`ar-muster-${m.userId}`}>
+                    <Text style={styles.name}>{m.name}</Text>
+                    {m.cells.map((c) => <Text key={c.date} style={[styles.cell, { color: CODE_COLOR[c.code] }]}>{c.code || '·'}</Text>)}
+                  </View>
+                ))}
+              </View>
+            </ScrollView>
+          </Panel>
         </>
       ) : null}
     </AppScreen>
@@ -118,7 +131,10 @@ export function AttendanceReportScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  line: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.border, paddingVertical: 4 },
-  name: { width: 160, fontSize: 13, fontWeight: '600', color: colors.text, paddingRight: spacing.sm },
-  cell: { width: 28, textAlign: 'center', fontSize: 13, fontWeight: '700' },
+  grow: { flex: 1 },
+  left: { justifyContent: 'flex-start' },
+  line: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.border, paddingVertical: 8 },
+  name: { minWidth: 150, fontSize: 15, fontWeight: '600', color: colors.text, paddingRight: spacing.sm },
+  hours: { fontSize: 15, fontWeight: '600', color: colors.text },
+  cell: { width: 30, textAlign: 'center', fontSize: 14, fontWeight: '600', color: colors.text },
 });

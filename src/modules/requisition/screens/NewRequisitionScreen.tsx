@@ -7,15 +7,17 @@ import { formatNumber, parseNumber } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { AskedAbove } from '../../../shared/ui/AskedAbove';
 import { Button } from '../../../shared/ui/Button';
-import { SelectField } from '../../../shared/ui/SelectField';
+import { Dialog } from '../../../shared/ui/Dialog';
+import { FormGrid, Panel, useWide } from '../../../shared/ui/page';
 import { TextField } from '../../../shared/ui/TextField';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { EmptyState } from '../../../shared/ui/EmptyState';
-import { colors, radius, spacing } from '../../../shared/designSystem';
+import { colors, radius } from '../../../shared/designSystem';
 import { requisitionApi, type PickedFile } from '../api/requisitionApi';
 import type { Attachment, BalanceRow, NewRequisition, OverBoqLine, Requisition } from '../types';
 import { submitOrQueue } from '../../../shared/offline/outbox';
+import { DateField } from '../../invoice/components/DateField';
 import { projectApi } from '../../project/api/projectApi';
 import type { Project } from '../../project/types';
 import { PackageMaterialLines, packageLinesFor, type PackageLine } from '../../inventory/components/PackageMaterialLines';
@@ -40,12 +42,9 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
   const [rows, setRows] = useState<BalanceRow[] | null>(null);
   const [loadError, setLoadError] = useState('');
   const [mrRows, setMrRows] = useState<MrGridRow[]>([newMrGridRow()]);
-  const [search, setSearch] = useState('');
-  const [boqId, setBoqId] = useState('');
   const [extras, setExtras] = useState<PackageLine[]>([]);
   const [others, setOthers] = useState<ExtraLine[]>([]);
   const [address, setAddress] = useState('');
-  // Opened from a site's page: that site is already chosen.
   const [neededBy, setNeededBy] = useState('');
   const [remarks, setRemarks] = useState('');
   const [picked, setPicked] = useState<PickedFile[]>([]);
@@ -54,6 +53,9 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
   const [parent, setParent] = useState<Requisition | null>(null);
   const [whyMore, setWhyMore] = useState('');
   const [reviewing, setReviewing] = useState(false);
+  const [moreExtra, setMoreExtra] = useState(false); // the boxes to add extra material are open
+  const pc = useWide(1024);
+  const wide = useWide(600);
   const [queued, setQueued] = useState(false);
   const [error, setError] = useState('');
   const [over, setOver] = useState<OverBoqLine[] | null>(null);
@@ -71,7 +73,6 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
     let live = true;
     setRows(null);
     requisitionApi.balance(projectId).then((r) => { if (live) setRows(r); }).catch((e) => { if (live) setLoadError(message(e)); });
-    // People the requester may send it to (MD, project manager, other managers of this project).
     // Delivery address starts as the project's site address; the user may change it.
     if (!editing && !parentId) projectApi.get(projectId).then((p) => { if (live) setAddress(p.siteAddress ?? ''); }).catch(() => undefined);
     return () => { live = false; };
@@ -101,8 +102,6 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
 
   const chosen = mrRows.map((v) => ({ id: v.workOrderItemId, qty: parseNumber(v.qty), specification: v.specification.trim(), extra: makeRemarkOf(v) })).filter((x): x is { id: string; qty: number; specification: string; extra: ReturnType<typeof makeRemarkOf> } => Boolean(x.id) && x.qty !== null && x.qty > 0);
   const badQty = [...mrRows.map((v) => v.qty), ...extras.map((v) => v.qty), ...others.map((v) => v.qty)].some((q) => q.trim() !== '' && !((parseNumber(q) ?? 0) > 0));
-  const boqOptions = [...new Map((rows ?? []).map((r) => [r.boqId ?? '', r.boqNumber ?? 'BOQ-001'])).entries()].filter(([value]) => value).map(([value, label]) => ({ value, label }));
-  const visible = (rows ?? []).filter((r) => (!boqId || r.boqId === boqId) && (!search.trim() || `${r.boqNumber ?? ''} ${r.serialNo} ${r.description}`.toLowerCase().includes(search.trim().toLowerCase())));
   const current = projects.find((p) => p.id === projectId);
   const summary: SummaryLine[] = [
     ...chosen.map((c) => {
@@ -112,6 +111,7 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
     ...extras.filter((e) => (parseNumber(e.qty) ?? 0) > 0).map((e, i) => ({ key: `pkg-${i}`, label: e.label, kind: 'extra' as const, qty: parseNumber(e.qty) ?? 0, unit: e.unit ?? '', over: 0 })),
     ...others.filter((e) => (parseNumber(e.qty) ?? 0) > 0).map((e, i) => ({ key: `non-${i}`, label: e.label, kind: 'extra' as const, qty: parseNumber(e.qty) ?? 0, unit: e.unit, over: 0 })),
   ];
+  const extraSummary = summary.filter((l) => l.kind === 'extra');
   const count = summary.length;
 
   const edited = () => { setOver(null); setReviewing(false); };
@@ -133,8 +133,8 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
   const problem = (asDraft = false): string => {
     if (badQty) return 'Quantities must be numbers above 0. Clear any box you do not need.';
     if (!count) return 'Enter a quantity for at least one item.';
-    if (neededBy.trim() && !DATE.test(neededBy.trim())) return 'Required date must be YYYY-MM-DD';
-    if ((parentId || loaded?.parentId) && whyMore.trim().length < 3) return 'Say why the additional material is needed.';
+    if (neededBy.trim() && !DATE.test(neededBy.trim())) return 'Required Date must be a date, like 2026-12-31';
+    if ((parentId || loaded?.parentId) && whyMore.trim().length < 3) return 'Write why more material is needed.';
     return '';
   };
 
@@ -189,14 +189,15 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
     try { setExisting((await requisitionApi.removeAttachment(requisitionId, a.id)).attachments ?? []); } catch (e) { setError(message(e)); }
   };
 
+  const noExtra = () => { setOver(null); setReason(''); setReviewing(false); };
   const confirmOver = () => {
-    if (reason.trim().length < 3) return setReasonError('Say why the extra quantity is needed (e.g. client approved on call)');
+    if (reason.trim().length < 3) return setReasonError('Write why the extra quantity is needed');
     setReasonError('');
     send(reason.trim());
   };
 
-  const title = parentId ? `Additional material${parent ? ` for ${parent.number}` : ''}` : isDraft ? `Draft ${loaded?.number ?? ''}` : loaded?.status === 'open' ? 'Correct rejected material lines' : editing ? 'Change and resubmit request' : 'New material request';
-  const back = () => (requisitionId ? navigation.navigate('RequisitionDetail', { id: requisitionId }) : parentId ? navigation.navigate('RequisitionDetail', { id: parentId }) : navigation.navigate('ProjectDetail', { id: projectId }));
+  const title = parentId ? `More Material${parent ? ` For ${parent.number}` : ''}` : isDraft ? `Draft ${loaded?.number ?? ''}` : loaded?.status === 'open' ? `Correct ${loaded.number}` : editing ? `Correct ${loaded?.number ?? 'The Request'}` : 'New Material Request';
+  const back = () => (requisitionId ? navigation.navigate('RequisitionDetail', { id: requisitionId }) : parentId ? navigation.navigate('RequisitionDetail', { id: parentId }) : navigation.navigate('Requisitions', { projectId }));
   if (loadError) return <AppScreen title={title} onBack={back}><ErrorState message={loadError} /></AppScreen>;
   if (!rows) return <AppScreen title={title} onBack={back}><ActivityIndicator /></AppScreen>;
 
@@ -205,99 +206,103 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
       <AppScreen title={title} onBack={back} testID="new-requisition-screen">
         <Text style={styles.queued} testID="req-queued">
           No network. Your request is saved on this phone and will be sent automatically when you are back online. You will see it in the request list after that.
-          {picked.length ? ' Attachments are not saved offline: add them to the request once it is sent.' : ''}
+          {picked.length ? ' Files are not saved offline: add them to the request once it is sent.' : ''}
         </Text>
-        <Button title="Back to project" onPress={back} testID="req-queued-back" />
+        <Button title="Back To Requests" onPress={back} testID="req-queued-back" />
       </AppScreen>
     );
   }
 
   const sending = !editing || isDraft;
+  // On a phone the date comes first, the sheet next, and the address and remarks after the material.
+  const dateField = <DateField label={wide ? '4. Required Date' : 'Required Date'} value={neededBy} onChange={setNeededBy} testID="req-needed-by" />;
+  const addressField = <TextField label={wide ? '2. Delivery Address' : 'Delivery Address'} value={address} onChangeText={setAddress} placeholder="Site address, gate, floor" maxLength={300} testID="req-address" />;
+  const noteField = <TextField label={wide ? '5. Remarks' : 'Remarks'} value={remarks} onChangeText={setRemarks} testID="req-note" placeholder="For terrace and first floor" maxLength={500} />;
+  const grow = pc ? undefined : styles.flex;
+  const buttons = (
+    <>
+      {pc && !editing && !parentId ? <Button title="Upload The Request From Excel" icon="upload" variant="outline" onPress={() => navigation.navigate('MrImport', { projectId })} testID="req-upload-excel" /> : null}
+      {sending ? <Button title="Save Draft" variant="outline" onPress={() => send(undefined, true)} loading={busy === 'draft'} style={grow} testID="req-save-draft" /> : null}
+      <Button title={pc ? `Review Request, ${count} Item${count === 1 ? '' : 's'}` : 'Review Request'} onPress={review} style={grow} testID="req-review-open" />
+    </>
+  );
   return (
-    <AppScreen title={title} onBack={back} testID="new-requisition-screen">
+    <AppScreen title={title} help="Write what material the site needs. Then review it and send it for approval." onBack={back} right={pc ? buttons : undefined} footer={pc ? undefined : buttons} testID="new-requisition-screen">
+      {error && !reviewing ? <ErrorBanner message={error} testID="req-error" /> : null}
       {linkedTo ? (
-        <View style={styles.linkBox} testID="req-additional-info">
-          <Text style={styles.linkText}>This is a new request linked to {linkedTo.number}, for the same project. {linkedTo.number} and its approvals stay as they are; this one gets its own number and approval.</Text>
-          <TextField label="Why is more material needed? (required)" value={whyMore} onChangeText={(v) => { setWhyMore(v); setError(''); }} maxLength={300} placeholder="e.g. Second server room added; clamps short for floor 3" testID="req-additional-reason" />
-        </View>
+        <Panel testID="req-additional-info">
+          <Text style={styles.text}>This is a new request linked to {linkedTo.number}, for the same project. {linkedTo.number} stays as it is. This one gets its own number and its own approval.</Text>
+          <TextField label="Why Is More Material Needed" value={whyMore} onChangeText={(v) => { setWhyMore(v); setError(''); }} maxLength={300} placeholder="Second server room added" testID="req-additional-reason" />
+        </Panel>
       ) : null}
-      {!editing && !parentId && projectId ? <Button title="Upload the request from Excel" variant="outline" onPress={() => navigation.navigate('MrImport', { projectId })} testID="req-upload-excel" style={{ alignSelf: 'flex-start' }} /> : null}
-      {/* The project is chosen before this page opens. Inside a project no other project is named. */}
-      {current ? (
-        <Text style={styles.section} testID="req-project-fixed">1. Project: {current.code} · {current.name}</Text>
-      ) : null}
-      <TextField label="2. Delivery address" value={address} onChangeText={setAddress} placeholder="Site address, gate, floor…" maxLength={300} multiline testID="req-address" />
+      {wide ? (
+        <Panel>
+          <FormGrid columns={pc ? 4 : 2}>
+            {/* The project is chosen before this page opens. Inside a project no other project is named. */}
+            <View style={styles.field}><Text style={styles.label}>1. Project</Text><View style={styles.fixed}><Text style={styles.text} numberOfLines={1} testID="req-project-fixed">{current?.name ?? ''}</Text></View></View>
+            {addressField}{dateField}{noteField}
+          </FormGrid>
+        </Panel>
+      ) : dateField}
 
-      <View style={styles.sectionHead}>
-        <Text style={styles.section}>3A. BOQ material</Text>
-        <Text style={styles.muted}>Type the quantity you need now in the blue “Quantity to request” box of each item. Leave it empty for items you do not need.</Text>
-      </View>
-      {rows.length === 0 ? <EmptyState title="No BOQ items" body="Add extra / non-BOQ material below, or ask the office to load this project's work order." /> : null}
-      {over ? (
-        <View style={styles.warn} testID="over-boq-warning">
-          <Text style={styles.warnTitle}>This goes beyond the work order (BOQ)</Text>
-          {over.map((o) => (
-            <Text key={o.field} style={styles.warnLine}>
-              S.No {o.serialNo}: BOQ {formatNumber(o.boqQty)}, already requested {formatNumber(o.previouslyRequested)}, now {formatNumber(o.qtyRequested)} →{' '}
-              <Text style={styles.extra}>{formatNumber(o.overBy)} extra</Text>
-            </Text>
-          ))}
-          <Text style={styles.warnBody}>Do you really need the extra quantity? The extra goes as a separate BOQ variation: the MD or an authorized project manager must approve it before this request can be approved and anything extra bought.</Text>
-          <TextField label="Reason" testID="over-reason" value={reason} onChangeText={(v) => { setReason(v); setReasonError(''); }} error={reasonError} placeholder="e.g. Client approved 2 extra on call, PO amendment coming" />
-          <View style={styles.row}>
-            <Button title="Yes, request with a variation" onPress={confirmOver} loading={busy === 'send'} testID="over-confirm" />
-            <Button title="No, change quantities" variant="ghost" onPress={() => { setOver(null); setReason(''); setReviewing(false); }} testID="over-cancel" />
-          </View>
-        </View>
-      ) : null}
-      {rows.length > 5 ? <TextField label="Search BOQ items" value={search} onChangeText={setSearch} placeholder="S.No or description" testID="req-search" /> : null}
-      {boqOptions.length > 1 ? <SelectField label="BOQ number" placeholder="All approved BOQs" options={[{ value: '', label: 'All approved BOQs' }, ...boqOptions]} value={boqId} onChange={setBoqId} testID="req-boq-filter" /> : null}
+      <Text style={styles.section} accessibilityRole="header">3A. BOQ Material</Text>
+      {rows.length === 0 ? <EmptyState title="No BOQ items" body="Add extra material below, or ask the office to load the BOQ of this project." /> : null}
       <MrSpreadsheet items={rows} value={mrRows} onChange={(next) => { setMrRows(next); edited(); }} />
+      {wide ? null : <Text style={styles.muted}>Slide for more columns</Text>}
 
       <View style={styles.extraSection} testID="req-extra-section">
-        <Text style={styles.section}>3B. Extra / non-BOQ material (for execution)</Text>
-        <Text style={styles.muted}>Material needed on site that is not a separate BOQ line. It is marked as extra for the approver and never changes the BOQ quantity or rate.</Text>
-        {rows.length ? <PackageMaterialLines boq={rows} value={extras} onChange={(v) => { setExtras(v); edited(); }} /> : null}
-        <ExtraMaterialLines value={others} onChange={(v) => { setOthers(v); edited(); }} />
-      </View>
-
-      <AskedAbove testID="req-asked-above" />
-      <TextField label="4. Required date (YYYY-MM-DD, optional)" value={neededBy} onChangeText={setNeededBy} placeholder="2026-12-01" maxLength={10} testID="req-needed-by" />
-      <TextField label="5. Remarks (optional)" value={remarks} onChangeText={setRemarks} testID="req-note" placeholder="e.g. Needed for floors 1-5" maxLength={500} multiline />
-      <AttachmentPicker picked={picked} onPick={setPicked} existing={existing} onRemoveExisting={editing ? removeExisting : undefined} />
-
-      <RequestSummary lines={summary} review={reviewing} />
-      {error ? <ErrorBanner message={error} testID="req-error" /> : null}
-      {!over ? (
-        <View style={styles.actions}>
-          {reviewing ? (
-            <>
-              <Button title={sending ? 'Submit for approval' : 'Resubmit for approval'} onPress={() => send()} loading={busy === 'send'} testID="req-submit" />
-              <Button title="Back to edit" variant="ghost" onPress={() => setReviewing(false)} testID="req-edit" />
-            </>
-          ) : (
-            <Button title={`Review request (${count} item${count === 1 ? '' : 's'})`} onPress={review} testID="req-review-open" />
-          )}
-          {sending ? <Button title="Save draft" variant="outline" onPress={() => send(undefined, true)} loading={busy === 'draft'} testID="req-save-draft" /> : null}
+        <View style={styles.between}>
+          <Text style={[styles.section, styles.flex]} accessibilityRole="header">3B. Extra / Non-BOQ Material</Text>
+          {moreExtra ? null : <Button title={wide ? '+ Add Extra Material' : '+ Add'} variant="outline" onPress={() => setMoreExtra(true)} testID="req-extra-add" />}
         </View>
+        {moreExtra ? (
+          <>
+            {rows.length ? <PackageMaterialLines boq={rows} value={extras} onChange={(v) => { setExtras(v); edited(); }} /> : null}
+            <ExtraMaterialLines value={others} onChange={(v) => { setOthers(v); edited(); }} />
+            <Button title="Done" variant="outline" onPress={() => setMoreExtra(false)} style={styles.self} testID="req-extra-done" />
+          </>
+        ) : extraSummary.length ? (
+          <FormGrid>{extraSummary.map((l) => <View key={l.key} style={styles.between}><Text style={[styles.text, styles.flex]}>{l.label}</Text><Text style={styles.b}>{formatNumber(l.qty)} {l.unit}</Text></View>)}</FormGrid>
+        ) : <Text style={styles.muted}>Material the site needs that is not in the BOQ. It does not change the BOQ.</Text>}
+      </View>
+      {wide ? null : <Panel>{addressField}{noteField}</Panel>}
+      <AttachmentPicker picked={picked} onPick={setPicked} existing={existing} onRemoveExisting={editing ? removeExisting : undefined} />
+      <AskedAbove testID="req-asked-above" />
+      {!pc && !editing && !parentId ? <Button title="Upload The Request From Excel" icon="upload" variant="outline" onPress={() => navigation.navigate('MrImport', { projectId })} testID="req-upload-excel" /> : null}
+
+      {reviewing && !over ? (
+        <Dialog title="Check Your Request" help="Check your request before sending. All levels above get the message, and one of them approves." onClose={() => setReviewing(false)} width={620}
+          footer={<><Button title="Back To Edit" variant="outline" onPress={() => setReviewing(false)} testID="req-edit" /><Button title={sending ? 'Send For Approval' : 'Send Again'} onPress={() => send()} loading={busy === 'send'} testID="req-submit" /></>}>
+          {error ? <ErrorBanner message={error} testID="req-error" /> : null}
+          <RequestSummary lines={summary} />
+        </Dialog>
+      ) : null}
+      {over ? (
+        <Dialog title="This Is More Than The BOQ" help="Do you really need the extra quantity? A BOQ change is asked for it. The request can be approved after that change is approved." onClose={noExtra} testID="over-boq-warning"
+          footer={<><Button title="No, Change Quantities" variant="outline" onPress={noExtra} testID="over-cancel" /><Button title="Yes, Send It" onPress={confirmOver} loading={busy === 'send'} testID="over-confirm" /></>}>
+          {error ? <ErrorBanner message={error} testID="req-error" /> : null}
+          {over.map((o) => (
+            <Text key={o.field} style={styles.text}>{o.serialNo}: BOQ {formatNumber(o.boqQty)}, already requested {formatNumber(o.previouslyRequested)}, now {formatNumber(o.qtyRequested)}. <Text style={styles.extra}>{formatNumber(o.overBy)} extra</Text></Text>
+          ))}
+          <TextField label="Reason" testID="over-reason" value={reason} onChangeText={(v) => { setReason(v); setReasonError(''); }} error={reasonError} placeholder="Client approved 2 extra on call" />
+        </Dialog>
       ) : null}
     </AppScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  queued: { fontSize: 15, color: colors.text, lineHeight: 22 },
-  section: { fontSize: 16, fontWeight: '800', color: colors.text },
-  sectionHead: { gap: 2 },
-  muted: { fontSize: 13, color: colors.textMuted },
-  extra: { color: colors.danger, fontWeight: '700' },
-  extraSection: { gap: spacing.sm, padding: spacing.md, borderRadius: radius.lg, borderWidth: 1, borderColor: '#FCD34D', backgroundColor: '#FFFBEB' },
-  linkBox: { gap: spacing.sm, padding: spacing.md, borderRadius: radius.lg, borderWidth: 1, borderColor: '#8EB0E2', backgroundColor: '#EDF4FE' },
-  linkText: { fontSize: 14, color: '#173460' },
-  warn: { borderWidth: 1, borderColor: '#FCA5A5', backgroundColor: '#FEF2F2', borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
-  warnTitle: { fontSize: 17, fontWeight: '800', color: colors.danger },
-  warnLine: { fontSize: 14, color: colors.text },
-  warnBody: { fontSize: 14, color: colors.textMuted },
-  row: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
-  actions: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap', alignItems: 'center' },
+  flex: { flex: 1 },
+  self: { alignSelf: 'flex-start' },
+  queued: { fontSize: 15, lineHeight: 22, color: colors.text },
+  section: { fontSize: 17, lineHeight: 23, fontWeight: '600', color: colors.text },
+  field: { gap: 6 },
+  label: { fontSize: 14, lineHeight: 19, color: colors.textMuted },
+  fixed: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radius.md, backgroundColor: colors.surfaceAlt },
+  text: { fontSize: 15, lineHeight: 21, color: colors.text },
+  b: { fontSize: 15, lineHeight: 21, fontWeight: '600', color: colors.text },
+  muted: { fontSize: 14, lineHeight: 19, color: colors.textMuted },
+  extra: { color: colors.danger, fontWeight: '600' },
+  between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  extraSection: { gap: 10, padding: 16, borderRadius: radius.lg, borderWidth: 1, borderColor: '#F3D27A', backgroundColor: '#FFFBEB' },
 });

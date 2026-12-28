@@ -50,31 +50,31 @@ export function SimpleHome({ navigation }: { navigation: Nav }) {
   const sendBack = () => (siteProjects.length === 1 ? navigation.navigate('NewReturn', { id: siteProjects[0] }) : navigation.navigate('Projects'));
 
   const actions: Action[] = [
-    { show: can(user, PERMS.REQUISITION_CREATE), title: 'Request materials', detail: 'Ask for material for your site', icon: 'clipboard', onPress: go('RequestMaterials'), testID: 'simple-home-request' },
-    { show: can(user, PERMS.REQUISITION_CREATE), title: 'My requests', detail: 'See what you asked for and what happened', icon: 'layers', onPress: go('Requisitions'), testID: 'simple-home-requests' },
+    { show: can(user, PERMS.REQUISITION_CREATE), title: 'Ask For Material', detail: 'Material for your site', icon: 'clipboard', onPress: go('RequestMaterials'), testID: 'simple-home-request' },
+    { show: can(user, PERMS.REQUISITION_CREATE), title: 'My Requests', detail: 'See what you asked for and what happened', icon: 'layers', onPress: go('Requisitions'), testID: 'simple-home-requests' },
     {
       show: receiving,
-      title: 'Receive a delivery',
-      detail: toReceive?.length ? `${toReceive.length} on the way to your site` : 'Record material that arrived at site',
+      title: 'Receive Material',
+      detail: toReceive?.length ? `${toReceive.length} on the way to your site` : 'Write what came to site',
       icon: 'truck', onPress: deliveries, testID: 'simple-home-receive',
     },
-    { show: receiving && siteProjects.length > 0, title: 'Send material back', detail: 'Return extra or wrong material', icon: 'undo', onPress: sendBack, testID: 'simple-home-return' },
+    { show: receiving && siteProjects.length > 0, title: 'Send Material Back', detail: 'Return extra or wrong material', icon: 'undo', onPress: sendBack, testID: 'simple-home-return' },
     {
       show: attendance,
-      title: att?.open ? 'Check out' : 'Check in',
+      title: att?.open ? 'Check Out' : 'Check In',
       detail: att?.open ? `You checked in at ${att.open.checkIn.time}` : 'You have not checked in today',
       icon: 'clock', onPress: go('Attendance'), testID: 'simple-home-attendance',
     },
-    { show: true, title: 'My expenses', detail: 'Claim money you spent for work', icon: 'wallet', onPress: go('MyExpenses'), testID: 'simple-home-expenses' },
-    { show: attendance || can(user, PERMS.SERVICE_MANAGE), title: 'My service jobs', detail: 'Complaints given to you', icon: 'tool', onPress: go('Service'), testID: 'simple-home-service' },
-    { show: canSeeApprovals(user), title: 'Approvals', detail: 'Requests waiting for you', icon: 'check', onPress: go('Approvals'), testID: 'simple-home-approvals' },
+    { show: true, title: 'My Money', detail: 'Money you spent for work', icon: 'wallet', onPress: go('MyExpenses'), testID: 'simple-home-expenses' },
+    { show: attendance || can(user, PERMS.SERVICE_MANAGE), title: 'My Service Jobs', detail: 'Complaints given to you', icon: 'tool', onPress: go('Service'), testID: 'simple-home-service' },
+    { show: canSeeApprovals(user), title: 'Approvals', detail: 'See what is waiting for you', icon: 'check', onPress: go('Approvals'), testID: 'simple-home-approvals' },
     { show: true, title: unread ? `Messages (${unread} new)` : 'Messages', detail: unread ? 'You have new updates' : 'No new updates', icon: 'bell', onPress: go('Notifications'), testID: 'simple-home-messages' },
   ];
 
   return (
     <ScrollView contentContainerStyle={styles.page} testID="simple-home">
       <Text style={styles.hello} accessibilityRole="header" testID="simple-home-hello">Hello, {user?.name?.split(' ')[0] ?? ''}</Text>
-      <Text style={styles.ask}>What do you want to do?</Text>
+      <Text style={styles.ask}>What do you want to do today?</Text>
       <IssuesAwaitingMe />
       <View style={styles.list}>
         {actions.filter((a) => a.show).map((a) => (
@@ -82,8 +82,8 @@ export function SimpleHome({ navigation }: { navigation: Nav }) {
         ))}
       </View>
       <View style={styles.footer}>
-        {user ? <BigButton title="Show full app" variant="secondary" icon="sliders" onPress={() => void setUiMode(user.id, 'advanced')} testID="simple-home-full" /> : null}
-        <BigButton title="Sign out" variant="quiet" icon="logout" onPress={() => void signOut()} testID="simple-home-signout" />
+        {user ? <BigButton title="See Full App" variant="secondary" icon="sliders" onPress={() => void setUiMode(user.id, 'advanced')} testID="simple-home-full" /> : null}
+        <BigButton title="Sign Out" variant="quiet" icon="logout" onPress={() => void signOut()} testID="simple-home-signout" />
       </View>
     </ScrollView>
   );
@@ -91,8 +91,8 @@ export function SimpleHome({ navigation }: { navigation: Nav }) {
 
 const styles = StyleSheet.create({
   page: { padding: spacing.md, paddingBottom: spacing.xxl, gap: spacing.md, width: '100%', maxWidth: maxContentWidth, alignSelf: 'center' },
-  hello: { fontSize: 28, fontWeight: '800', color: colors.text, marginTop: spacing.sm },
-  ask: { fontSize: 19, color: colors.textMuted },
+  hello: { fontSize: 26, fontWeight: '600', color: colors.text, marginTop: spacing.sm },
+  ask: { fontSize: 17, color: colors.textMuted },
   list: { gap: spacing.sm },
   footer: { gap: spacing.sm, marginTop: spacing.lg },
 });

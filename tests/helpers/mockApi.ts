@@ -402,10 +402,12 @@ export function installMockApi() {
       if (path === '/subcontract/subcontractors') return ok(sc.subs);
       if (path === '/subcontract/agreements') return ok(sc.agreements);
       if (path === '/subcontract/work-orders') return ok(sc.wos);
-      if (path.startsWith('/subcontract/progress') && method === 'POST') { const p = { id: `pg${sc.progress.length + 1}`, status: 'submitted', verifiedQty: null, approvedQty: null, location: '', remarks: '', certificateId: null, ...body }; sc.progress.push(p); return ok(p, 201); }
+      const one = path.match(/^\/subcontract\/(work-orders|certificates)\/(\w+)$/);
+      if (one) { const row = (one[1] === 'certificates' ? sc.certs : sc.wos).find((x) => x.id === one[2]); return ok({ documents: [], certificates: [], ...row }); }
+      if (path.startsWith('/subcontract/progress') && method === 'POST') { const p = { photoIds: [], history: [], id: `pg${sc.progress.length + 1}`, status: 'submitted', verifiedQty: null, approvedQty: null, location: '', remarks: '', certificateId: null, ...body }; sc.progress.push(p); return ok(p, 201); }
       if (path.startsWith('/subcontract/progress')) return ok(sc.progress.filter((p: { status: string }) => ['submitted', 'verified'].includes(p.status)));
-      if (path === '/subcontract/certificates' && method === 'POST') { const c = { id: `pc${sc.certs.length + 1}`, number: `PC-000${sc.certs.length + 1}`, workOrderId: body.workOrderId, status: 'approved', lines: [{ description: 'S.No 1 Copper pipe', unit: 'Rmt', qty: 50, reportedQty: 60, rate: 120, amount: 6000 }], gross: 6000, retention: 300, advanceRecovery: 0, net: 5700, paid: 0, outstanding: 5700, extraLines: [], gstAmount: 0, tdsAmount: 0, otherDeductions: [], paymentStatus: 'unpaid', payments: [], invoiceNo: '', createdAt: new Date().toISOString() }; sc.certs.push(c); return ok(c, 201); }
-      if (path === '/subcontract/certificates') return ok(sc.certs);
+      if (path === '/subcontract/certificates' && method === 'POST') { const c = { id: `pc${sc.certs.length + 1}`, number: `PC-000${sc.certs.length + 1}`, workOrderId: body.workOrderId, status: 'approved', lines: [{ lineId: 'l1', description: 'S.No 1 Copper pipe', unit: 'Rmt', qty: 50, reportedQty: 60, rate: 120, amount: 6000 }], gross: 6000, retention: 300, advanceRecovery: 0, net: 5700, paid: 0, outstanding: 5700, extraLines: [], gstAmount: 0, tdsAmount: 0, otherDeductions: [], paymentStatus: 'unpaid', payments: [], invoiceNo: '', createdAt: new Date().toISOString() }; sc.certs.push(c); return ok(c, 201); }
+      if (path.split('?')[0] === '/subcontract/certificates') return ok(sc.certs);
       if (path === '/subcontract/summary') return ok({ rows: [], pendingReview: 0 });
       return fail(404, 'NOT_FOUND', 'not found');
     }
@@ -448,6 +450,7 @@ export function installMockApi() {
       if (path === '/inventory/reports/valuation') return ok({ locations: [], total: inventory.stock.reduce((a: number, r: { value: number }) => a + r.value, 0) });
       if (path === '/inventory/reconciliation') return ok({ ok: true, checked: 1, mismatches: [], negatives: [] });
       if (path === '/inventory/tools' && method === 'POST') { const t = { id: `t${inventory.tools.length + 1}`, code: `TL-000${inventory.tools.length + 1}`, serialNo: '', category: '', condition: 'good', status: 'available', holder: null, ...body }; inventory.tools.push(t); return ok(t, 201); }
+      if (/^\/inventory\/tools\/[^/]+$/.test(path) && method === 'GET') return ok({ ...inventory.tools.find((t) => (t as { id: string }).id === path.split('/')[3]), maintenance: [], history: [] });
       if (path.startsWith('/inventory/tools') && method === 'GET') return ok(inventory.tools);
       const ti = path.match(/^\/inventory\/tools\/([^/]+)\/issue$/);
       if (ti) { const t = inventory.tools.find((x) => x.id === ti[1]); t.status = 'issued'; t.holder = { ...body.holder, projectId: null, issuedAt: new Date().toISOString(), expectedReturn: null, overdue: false }; return ok(t); }

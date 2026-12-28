@@ -1,78 +1,78 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Text } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
-import { ApiError } from '../../../shared/api/apiClient';
-import { AppScreen } from '../../../shared/ui/AppScreen';
-import { Button } from '../../../shared/ui/Button';
-import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
-import { TextField } from '../../../shared/ui/TextField';
 import { ErrorBanner } from '../../../shared/ui/Banner';
-import { spacing, colors } from '../../../shared/designSystem';
+import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
+import { FormGrid, Panel, WideField } from '../../../shared/ui/page';
+import { SelectField } from '../../../shared/ui/SelectField';
+import { TextField } from '../../../shared/ui/TextField';
+import { ActionPage, b, noCode } from '../../inventory/blocks';
+import { errText } from '../../inventory/ui';
 import { projectApi } from '../../project/api/projectApi';
 import type { Project } from '../../project/types';
-import { serviceApi, type Asset } from '../api/serviceApi';
+import { PRIORITY_LABEL, serviceApi, type Asset, type NewTicket } from '../api/serviceApi';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'NewTicket'>;
+type Priority = NewTicket['priority'];
+const PRIORITIES = (['urgent', 'normal', 'low'] as Priority[]).map((v) => ({ value: v, label: PRIORITY_LABEL[v] }));
 
+// A client's complaint: where, which machine, what is wrong and who will go.
 export function NewTicketScreen({ navigation, route }: Props) {
   const [projects, setProjects] = useState<Project[] | null>(null);
-  const [projectId, setProjectId] = useState(route.params?.projectId ?? '');
+  const [people, setPeople] = useState<{ id: string; name: string }[]>([]);
   const [assets, setAssets] = useState<Asset[]>([]);
-  const [assetId, setAssetId] = useState('');
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [priority, setPriority] = useState<'low' | 'normal' | 'urgent'>('normal');
-  const [contactName, setContactName] = useState('');
-  const [contactPhone, setContactPhone] = useState('');
+  const [f, setF] = useState({ projectId: route.params?.projectId ?? '', assetId: '', title: '', description: '', priority: 'normal' as Priority, contactName: '', contactPhone: '', person: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const set = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
 
   useEffect(() => {
     projectApi.list().then((p) => setProjects(p.filter((x) => x.status !== 'closed'))).catch(() => setProjects([]));
+    serviceApi.technicians().then(setPeople).catch(() => setPeople([]));
   }, []);
   useEffect(() => {
-    setAssetId('');
-    if (projectId) serviceApi.assets(projectId).then(setAssets).catch(() => setAssets([]));
-  }, [projectId]);
+    setF((x) => ({ ...x, assetId: '' }));
+    if (f.projectId) serviceApi.assets(f.projectId).then(setAssets).catch(() => setAssets([]));
+  }, [f.projectId]);
 
   const save = async () => {
     setError('');
-    if (!projectId) return setError('Pick the project / site');
+    if (!f.projectId) return setError('Choose the project');
+    if (f.title.trim().length < 3) return setError('Write what is wrong');
     setBusy(true);
+    let made = '';
     try {
-      const t = await serviceApi.create({ projectId, assetId: assetId || undefined, title: title.trim(), description: description.trim() || undefined, priority, contactName: contactName.trim() || undefined, contactPhone: contactPhone.trim() || undefined });
-      navigation.replace('TicketDetail', { id: t.id });
+      made = (await serviceApi.create({ projectId: f.projectId, assetId: f.assetId || undefined, title: f.title.trim(), description: f.description.trim() || undefined, priority: f.priority, contactName: f.contactName.trim() || undefined, contactPhone: f.contactPhone.trim() || undefined })).id;
+      if (f.person) await serviceApi.assign(made, f.person);
+      navigation.replace('TicketDetail', { id: made });
     } catch (e) {
-      setError(e instanceof ApiError ? [e.message, ...e.details.map((d) => d.message)].join(' - ') : 'Could not save');
+      // The call itself is saved: it opens, and the person can be chosen there.
+      if (made) return navigation.replace('TicketDetail', { id: made });
+      setError(errText(e));
     }
     setBusy(false);
   };
 
   return (
-    <AppScreen title="New complaint" onBack={() => navigation.navigate('Service')} testID="new-ticket-screen">
-      {!projects ? <ActivityIndicator /> : (
-        <ChoiceChips label="Project / site" options={projects.map((p) => ({ value: p.id, label: `${p.code} ${p.name}` }))} value={projectId} onChange={setProjectId} testID="nt-project" />
-      )}
-      {projectId && assets.length ? (
-        <ChoiceChips label="Which unit? (optional)" options={[{ value: '', label: 'Not sure' }, ...assets.map((a) => ({ value: a.id, label: `${[a.location, a.name, a.serialNo].filter(Boolean).join(' · ')}${a.underWarranty ? '' : ' (warranty over)'}` }))]} value={assetId} onChange={setAssetId} testID="nt-asset" />
-      ) : projectId ? <Text style={styles.muted}>No equipment registered for this site yet - you can still log the complaint.</Text> : null}
-      <TextField label="Problem" value={title} onChangeText={setTitle} placeholder="e.g. AC not cooling in cabin 2" testID="nt-title" />
-      <TextField label="Details (optional)" value={description} onChangeText={setDescription} multiline testID="nt-desc" />
-      <ChoiceChips label="Priority" options={[{ value: 'low', label: 'Low' }, { value: 'normal', label: 'Normal' }, { value: 'urgent', label: 'Urgent' }]} value={priority} onChange={(v) => setPriority(v as typeof priority)} testID="nt-priority" />
-      <View style={styles.row}>
-        <View style={styles.grow}><TextField label="Client contact name" value={contactName} onChangeText={setContactName} testID="nt-cname" /></View>
-        <View style={styles.grow}><TextField label="Contact phone" value={contactPhone} onChangeText={setContactPhone} keyboardType="phone-pad" testID="nt-cphone" /></View>
-      </View>
+    <ActionPage title="New Call" onBack={() => navigation.navigate('Service')} testID="new-ticket-screen" actions={[{ title: 'Save Call', primary: true, onPress: save, loading: busy, testID: 'nt-save' }]}>
       {error ? <ErrorBanner message={error} testID="nt-error" /> : null}
-      <Button title="Save complaint" onPress={save} loading={busy} testID="nt-save" style={styles.self} />
-    </AppScreen>
+      {projects ? (
+        <Panel>
+          <FormGrid>
+            <SelectField label="Project" options={projects.map((p) => ({ value: p.id, label: noCode(p.name) }))} value={f.projectId} onChange={set('projectId')} testID="nt-project" />
+            {f.projectId && !assets.length ? <Text style={b.small}>No machine is added for this project yet. The call can still be saved.</Text> : (
+              <SelectField label="Machine (If Known)" options={[{ value: '', label: 'Not Known' }, ...assets.map((a) => ({ value: a.id, label: `${[a.name, a.location, a.serialNo].filter(Boolean).join(', ')}${a.underWarranty ? '' : ' (Warranty Ended)'}` }))]} value={f.assetId} onChange={set('assetId')} testID="nt-asset" />
+            )}
+            <WideField><TextField label="What Is Wrong" value={f.title} onChangeText={set('title')} placeholder="AC not cooling in cabin 2" testID="nt-title" /></WideField>
+            <WideField><TextField label="More Details (If Any)" value={f.description} onChangeText={set('description')} multiline testID="nt-desc" /></WideField>
+            <ChoiceChips label="How Soon" options={PRIORITIES} value={f.priority} onChange={set('priority')} testID="nt-priority" />
+            <SelectField label="Our Engineer (If Known)" options={[{ value: '', label: 'Choose Later' }, ...people.map((p) => ({ value: p.id, label: p.name }))]} value={f.person} onChange={set('person')} testID="nt-person" />
+            <TextField label="Client Name" value={f.contactName} onChangeText={set('contactName')} testID="nt-cname" />
+            <TextField label="Client Phone" value={f.contactPhone} onChangeText={set('contactPhone')} keyboardType="phone-pad" testID="nt-cphone" />
+          </FormGrid>
+        </Panel>
+      ) : <ActivityIndicator />}
+    </ActionPage>
   );
 }
-
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
-  grow: { flexGrow: 1, minWidth: 200 },
-  muted: { fontSize: 13, color: colors.textMuted },
-  self: { alignSelf: 'flex-start' },
-});

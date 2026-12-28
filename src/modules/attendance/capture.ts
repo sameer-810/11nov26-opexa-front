@@ -18,6 +18,21 @@ export async function currentPosition() {
   };
 }
 
+// How far the person is from a place, when they already allowed their location; null when it is not known. Never asks.
+export async function metresFrom(places: { lat: number; lng: number }[]): Promise<number[] | null> {
+  try {
+    if ((await Location.getForegroundPermissionsAsync()).status !== 'granted') return null;
+    const { latitude, longitude } = (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High })).coords;
+    const rad = (d: number) => (d * Math.PI) / 180;
+    return places.map(({ lat, lng }) => {
+      const a = Math.sin(rad(lat - latitude) / 2) ** 2 + Math.cos(rad(latitude)) * Math.cos(rad(lat)) * Math.sin(rad(lng - longitude) / 2) ** 2;
+      return Math.round(2 * 6371000 * Math.asin(Math.sqrt(a)));
+    });
+  } catch {
+    return null;
+  }
+}
+
 // Front-camera selfie, shrunk to ~480 px so it uploads quickly on site networks.
 export async function takeSelfie(): Promise<Blob | { uri: string; name: string; type: string }> {
   const perm = await ImagePicker.requestCameraPermissionsAsync();

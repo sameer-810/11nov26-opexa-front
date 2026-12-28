@@ -1,51 +1,62 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { api, ApiError } from '../../../shared/api/apiClient';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { formatNumber, parseNumber } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
-import { useEnterNav } from '../../../shared/ui/enterNav';
 import { Button } from '../../../shared/ui/Button';
 import { TextField } from '../../../shared/ui/TextField';
 import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
+import { Dialog } from '../../../shared/ui/Dialog';
+import { Icon } from '../../../shared/ui/Icon';
+import { FormGrid, Lines, Panel, useWide } from '../../../shared/ui/page';
+import { SelectField } from '../../../shared/ui/SelectField';
+import { downloadCsv, printGrid } from '../../../shared/tableExport';
 import { ErrorBanner } from '../../../shared/ui/Banner';
-import { colors, radius, spacing } from '../../../shared/designSystem';
+import { can, PERMS } from '../../../shared/permissions';
+import { colors, radius } from '../../../shared/designSystem';
 import { requisitionApi, type PickedFile } from '../../requisition/api/requisitionApi';
-import { AttachmentPicker } from '../../requisition/components/Attachments';
-import type { Requisition, RequisitionLine } from '../../requisition/types';
+import { AttachmentPicker, pickAttachment } from '../../requisition/components/Attachments';
+import { CloseRequest } from '../../requisition/components/CloseRequest';
+import { issueGrid } from '../../requisition/components/IssueSheet';
+import { emptyEntry, LotSheet, type LotEntry } from '../../requisition/components/LotSheet';
+import type { IssueSheet, Requisition, RequisitionLine } from '../../requisition/types';
 import { challanApi } from '../api/challanApi';
 import { CHALLAN_TYPES } from '../types';
 import { useIsSimple } from '../../../shared/uiMode';
-import { BigButton, Notice, QtyStepper } from '../../../shared/ui/simple';
+import { BigButton, QtyStepper } from '../../../shared/ui/simple';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'MaterialReceived'>;
 type Vendor = { id: string; name: string };
 
 const receivable = (l: RequisitionLine) => l.receivable ?? Math.max(0, (l.qtyApproved ?? l.qtyRequested) - (l.received ?? 0));
 
-// "Material received" on an approved MR: quantity per item, delivery details, then OK and Create challan (Q7).
+// "Material received" on an approved MR: how much came of each item as the next lot, the delivery details, a last look,
+// then the challan is made (Q7).
 export function MaterialReceivedScreen({ navigation, route }: Props) {
   const { requisitionId } = route.params;
   const { user } = useAuth();
   const simple = useIsSimple();
-  // Enter moves through the quantity boxes, row after row (it only moves the cursor).
-  const nav = useEnterNav();
+  const wide = useWide(700);
   const [details, setDetails] = useState(false);
   const [req, setReq] = useState<Requisition | null>(null);
   const [vendors, setVendors] = useState<Vendor[]>([]);
-  const [qty, setQty] = useState<Record<string, string>>({});
+  const [sheet, setSheet] = useState<IssueSheet | null>(null);
+  const [held, setHeld] = useState(0); // challans waiting for confirmation: lots already, not in stock yet
+  const [entries, setEntries] = useState<Record<string, LotEntry>>({});
+  const [closing, setClosing] = useState(false);
   const [vendorId, setVendorId] = useState('');
   const [supplierName, setSupplierName] = useState('');
   const [vendorChallanNo, setVendorChallanNo] = useState('');
   const [vehicleNo, setVehicleNo] = useState('');
   const [receivedByName, setReceivedByName] = useState(user?.name ?? '');
   const [remarks, setRemarks] = useState('');
-  const [rejected, setRejected] = useState<Record<string, { qty: string; reason: string }>>({});
   const [challanType, setChallanType] = useState('normal');
-  const setRej = (id: string, k: 'qty' | 'reason', v: string) => setRejected((s) => ({ ...s, [id]: { ...(s[id] ?? { qty: '', reason: '' }), [k]: v } }));
-  const rejectedQty = (id: string) => parseNumber(rejected[id]?.qty ?? '') ?? 0;
+  const of = (id: string) => entries[id] ?? emptyEntry;
+  const setQty = (id: string, qty: string) => setEntries((all) => ({ ...all, [id]: { ...(all[id] ?? emptyEntry), qty } }));
+  const rejectedQty = (id: string) => parseNumber(of(id).bad) ?? 0;
   const [picked, setPicked] = useState<PickedFile[]>([]);
   const [lineErrors, setLineErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
@@ -54,28 +65,31 @@ export function MaterialReceivedScreen({ navigation, route }: Props) {
 
   useEffect(() => {
     requisitionApi.get(requisitionId).then(setReq).catch((e) => setError(e instanceof ApiError ? e.message : 'Could not load the request'));
+    // Earlier lots are for reading only: without them the page still works.
+    requisitionApi.issues(requisitionId).then((x) => setSheet(x?.lines ? x : null)).catch(() => undefined);
+    challanApi.list({ requisitionId }).then((all) => setHeld(all.filter((c) => c.status === 'pending_confirmation').length)).catch(() => undefined);
     api<Vendor[]>('/vendors/names').then(setVendors).catch(() => undefined);
   }, [requisitionId]);
 
   const back = () => navigation.navigate('RequisitionDetail', { id: requisitionId });
-  if (!req) return <AppScreen title="Material received" onBack={back}>{error ? <ErrorBanner message={error} /> : <ActivityIndicator />}</AppScreen>;
+  if (!req) return <AppScreen title="Material Received" onBack={back}>{error ? <ErrorBanner message={error} /> : <ActivityIndicator />}</AppScreen>;
 
   const lines = req.lines.filter((l) => l.status !== 'rejected');
-  const entered = lines.map((l) => ({ l, q: parseNumber(qty[l.id] ?? '') ?? 0, r: rejectedQty(l.id) })).filter((x) => x.q > 0 || x.r > 0);
+  const entered = lines.map((l) => ({ l, q: parseNumber(of(l.id).qty) ?? 0, r: rejectedQty(l.id) })).filter((x) => x.q > 0 || x.r > 0);
 
   const check = () => {
     setError('');
     const le: Record<string, string> = {};
     for (const l of lines) {
-      const raw = (qty[l.id] ?? '').trim();
+      const raw = of(l.id).qty.trim();
       const q = raw ? parseNumber(raw) : 0;
-      if (q === null || q < 0) le[l.id] = 'Enter a quantity (0 if nothing came)';
+      if (q === null || q < 0) le[l.id] = 'Write a quantity, 0 if nothing came';
       else if (q > receivable(l) + 1e-9) le[l.id] = `Only ${formatNumber(receivable(l))} ${l.unit} pending`;
-      else if (rejectedQty(l.id) > 0 && (rejected[l.id]?.reason ?? '').trim().length < 3) le[l.id] = 'Say why it was rejected';
+      else if (rejectedQty(l.id) > 0 && of(l.id).reason.trim().length < 3) le[l.id] = 'Write why it was not taken';
     }
     setLineErrors(le);
-    if (Object.keys(le).length) return setError('Please fix the highlighted quantities');
-    if (!entered.length) return setError('Enter the quantity received for at least one item');
+    if (Object.keys(le).length) return setError('Correct the quantities marked in red');
+    if (!entered.length) return setError('Write how much came for at least one item');
     setConfirming(true);
   };
 
@@ -86,7 +100,7 @@ export function MaterialReceivedScreen({ navigation, route }: Props) {
       const vendor = vendors.find((v) => v.id === vendorId);
       const dc = await challanApi.create({
         requisitionId,
-        lines: entered.map((x) => ({ lineId: x.l.id, qty: x.q, ...(x.r > 0 ? { rejectedQty: x.r, rejectReason: rejected[x.l.id].reason.trim() } : {}) })),
+        lines: entered.map((x) => ({ lineId: x.l.id, qty: x.q, ...(x.r > 0 ? { rejectedQty: x.r, rejectReason: of(x.l.id).reason.trim() } : {}) })),
         ...(challanType === 'returnable' ? { challanType: 'returnable' as const } : {}),
         ...(vendor ? { vendorId: vendor.id } : {}),
         supplierName: supplierName.trim() || vendor?.name || undefined,
@@ -108,136 +122,122 @@ export function MaterialReceivedScreen({ navigation, route }: Props) {
     }
   };
 
+  const lotNo = (sheet?.lots.length ?? 0) + held + 1;
+  const mayClose = !req.closedAt && req.status === 'open' && (req.raisedBy.id === user?.id || [PERMS.PROJECT_MANAGE, PERMS.STORE_MANAGE, PERMS.PURCHASE_MANAGE].some((p) => can(user, p)));
+  if (closing) return <CloseRequest req={req} page={(p) => <AppScreen {...p} testID="material-received-screen">{p.children}</AppScreen>} onKeep={() => setClosing(false)} onClosed={back} />;
+
   // Nothing pending on any item: no entry form, nothing to create.
   if (lines.every((l) => (l.pending ?? receivable(l)) <= 1e-9)) {
     return (
-      <AppScreen title="Material received" subtitle={`${req.number} · ${req.projectCode} ${req.projectName}`} onBack={back} testID="material-received-screen">
-        <Text style={styles.title} testID="mr-recv-all-done">Everything on this request has been received.</Text>
-        {lines.map((l) => (
-          <Text key={l.id} style={styles.text} testID={`mr-recv-line-${l.serialNo}`}>{l.serialNo}. {l.description}: delivered {formatNumber(l.received ?? 0)} of {formatNumber(l.qtyApproved ?? l.qtyRequested)} {l.unit}</Text>
-        ))}
-        <Button title="Create challan" onPress={() => undefined} disabled testID="mr-recv-create" style={styles.self} />
+      <AppScreen title={req.number} help="Nothing more has to come on this request." onBack={back} right={<Button title="Save Lot" onPress={() => undefined} disabled testID="mr-recv-create" />} testID="material-received-screen">
+        <Panel>
+          <Text style={styles.b} testID="mr-recv-all-done">Everything on this request has been received.</Text>
+          <Lines items={lines.map((l) => ({ label: `${l.serialNo} ${l.description}`, value: `${formatNumber(l.received ?? 0)} of ${formatNumber(l.qtyApproved ?? l.qtyRequested)} ${l.unit}`, testID: `mr-recv-line-${l.serialNo}` }))} />
+        </Panel>
       </AppScreen>
     );
   }
-
-  if (confirming) {
-    return (
-      <AppScreen title={simple ? "Check and save" : "Check and create the challan"} subtitle={`${req.number} · ${req.projectCode} ${req.projectName}`} onBack={() => setConfirming(false)} testID="material-received-confirm">
-        {entered.map(({ l, q }) => (
-          <View key={l.id} style={styles.card} testID={`mr-confirm-${l.serialNo}`}>
-            <Text style={styles.title}>{l.serialNo}. {l.description}</Text>
-            <Text style={styles.text}>Received now {formatNumber(q)} {l.unit}{rejectedQty(l.id) > 0 ? ` · rejected ${formatNumber(rejectedQty(l.id))}` : ''} · still to receive after this {formatNumber(Math.max(0, receivable(l) - q))}</Text>
-          </View>
-        ))}
-        <Text style={styles.muted}>{[supplierName || vendors.find((v) => v.id === vendorId)?.name, vendorChallanNo && `supplier challan ${vendorChallanNo}`, vehicleNo && `vehicle ${vehicleNo}`, picked.length ? `${picked.length} attachment(s)` : null].filter(Boolean).join(' · ')}</Text>
-        {error ? <ErrorBanner message={error} testID="mr-recv-error" /> : null}
-        {simple ? (
-          <>
-            <Notice tone="info">The store or your manager will check and confirm it. Stock is added only after they confirm.</Notice>
-            <BigButton title="Save" icon="check" onPress={create} loading={busy} testID="mr-recv-create" />
-            <BigButton title="Change" variant="quiet" onPress={() => setConfirming(false)} disabled={busy} />
-          </>
-        ) : (
-          <View style={styles.row}>
-            <Button title="Create challan" onPress={create} loading={busy} testID="mr-recv-create" />
-            <Button title="Change" variant="ghost" onPress={() => setConfirming(false)} />
-          </View>
-        )}
-      </AppScreen>
-    );
-  }
+  const save = simple ? 'Save' : `Save Lot ${lotNo}`;
+  const facts = [supplierName || vendors.find((v) => v.id === vendorId)?.name, vendorChallanNo && `supplier challan ${vendorChallanNo}`, vehicleNo && `vehicle ${vehicleNo}`, picked.length ? `${picked.length} file${picked.length === 1 ? '' : 's'}` : null].filter(Boolean).join(', ');
+  const lastLook = confirming ? (
+    <Dialog title={simple ? 'Check And Save' : `Check Lot ${lotNo}`} help="The store or the project manager checks it. Stock is added only after they confirm." onClose={() => setConfirming(false)} testID="material-received-confirm"
+      footer={<><Button title="Change" variant="outline" onPress={() => setConfirming(false)} disabled={busy} /><Button title={save} icon="check" onPress={create} loading={busy} testID="mr-recv-create" /></>}>
+      {error ? <ErrorBanner message={error} testID="mr-recv-error" /> : null}
+      <Lines items={entered.map(({ l, q }) => ({ label: `${l.serialNo} ${l.description}`, value: `${formatNumber(q)} ${l.unit}`, sub: [`${formatNumber(Math.max(0, receivable(l) - q))} still to come after this`, rejectedQty(l.id) > 0 ? `${formatNumber(rejectedQty(l.id))} not taken` : ''].filter(Boolean).join(', '), testID: `mr-confirm-${l.serialNo}` }))} />
+      {facts ? <Text style={styles.muted}>{facts}</Text> : null}
+    </Dialog>
+  ) : null;
 
   const deliveryDetails = (
     <>
-      {vendors.length ? (
-        <ChoiceChips label="Supplier (optional)" value={vendorId} onChange={(v) => setVendorId(v === vendorId ? '' : v)} testID="mr-recv-vendor" options={vendors.map((v) => ({ value: v.id, label: v.name }))} />
-      ) : null}
-      <TextField label="Supplier name (if not in the list, or our store)" value={supplierName} onChangeText={setSupplierName} testID="mr-recv-supplier" />
-      <TextField label="Supplier challan no. (reference)" value={vendorChallanNo} onChangeText={setVendorChallanNo} testID="mr-recv-vendor-challan" />
-      <TextField label="Vehicle no." value={vehicleNo} onChangeText={setVehicleNo} autoCapitalize="characters" testID="mr-recv-vehicle" />
-      <TextField label="Received by" value={receivedByName} onChangeText={setReceivedByName} testID="mr-recv-received-by" />
-      <TextField label="Remarks" value={remarks} onChangeText={setRemarks} multiline testID="mr-recv-remarks" />
+      <TextField label="Supplier Challan" value={vendorChallanNo} onChangeText={setVendorChallanNo} placeholder="SC-2241" testID="mr-recv-vendor-challan" />
+      <TextField label="Vehicle Number" value={vehicleNo} onChangeText={setVehicleNo} autoCapitalize="characters" testID="mr-recv-vehicle" />
+      {vendors.length ? <SelectField label="Supplier" value={vendorId} onChange={setVendorId} placeholder="Choose the supplier" options={[{ value: '', label: 'Not in the list' }, ...vendors.map((v) => ({ value: v.id, label: v.name }))]} testID="mr-recv-vendor" /> : null}
+      {vendorId ? null : <TextField label="Supplier Name" value={supplierName} onChangeText={setSupplierName} placeholder="Our own store, or a supplier" testID="mr-recv-supplier" />}
+      <TextField label="Received By" value={receivedByName} onChangeText={setReceivedByName} testID="mr-recv-received-by" />
+      <TextField label="Remarks" value={remarks} onChangeText={setRemarks} testID="mr-recv-remarks" />
     </>
   );
 
   // Simple Mode: how much came of each item, with "All came" for the usual case; delivery details are optional.
   if (simple) {
     return (
-      <AppScreen title="Material arrived" subtitle={`${req.number} · ${req.projectName ?? ''}`} onBack={back} testID="material-received-screen">
-        <Text style={styles.ask}>How much came today?</Text>
+      <AppScreen title={`${req.number}, Lot ${lotNo}`} help="Write how much came today." onBack={back} footer={<Button title="Next" onPress={check} style={styles.flex} testID="mr-recv-ok" />} testID="material-received-screen">
+        <Text style={styles.head}>How much came today?</Text>
         {lines.map((l) => {
           const max = receivable(l);
           return (
             <View key={l.id} style={styles.card} testID={`mr-recv-line-${l.serialNo}`}>
-              <Text style={styles.big}>{l.description}</Text>
+              <Text style={styles.b}>{l.description}</Text>
               <Text style={styles.text}>{max > 0 ? `Still to come: ${formatNumber(max)} ${l.unit}` : 'Nothing more to receive here'}</Text>
               {(l.awaitingConfirmation ?? 0) > 0 ? <Text style={styles.muted}>{formatNumber(l.awaitingConfirmation ?? 0)} {l.unit} already recorded, waiting for confirmation.</Text> : null}
               {max > 0 ? (
                 <>
-                  <QtyStepper value={qty[l.id] ?? ''} onChange={(v) => setQty((q) => ({ ...q, [l.id]: v }))} unit={l.unit} testID={`mr-recv-qty-${l.serialNo}`} />
-                  <BigButton title={`All ${formatNumber(max)} came`} variant="secondary" onPress={() => setQty((q) => ({ ...q, [l.id]: String(max) }))} testID={`mr-recv-all-${l.serialNo}`} />
+                  <QtyStepper value={of(l.id).qty} onChange={(v) => setQty(l.id, v)} unit={l.unit} testID={`mr-recv-qty-${l.serialNo}`} />
+                  <BigButton title={`All ${formatNumber(max)} Came`} variant="secondary" onPress={() => setQty(l.id, String(max))} testID={`mr-recv-all-${l.serialNo}`} />
                 </>
               ) : null}
               {lineErrors[l.id] ? <Text style={styles.err}>{lineErrors[l.id]}</Text> : null}
             </View>
           );
         })}
-        <BigButton title={details ? 'Hide delivery details' : 'Add supplier, vehicle or note (optional)'} variant="quiet" onPress={() => setDetails((d) => !d)} testID="mr-recv-more" />
+        <BigButton title={details ? 'Hide Delivery Details' : 'Add Supplier, Vehicle Or Note'} variant="quiet" onPress={() => setDetails((d) => !d)} testID="mr-recv-more" />
         {details ? deliveryDetails : null}
         <AttachmentPicker picked={picked} onPick={setPicked} />
-        {error ? <ErrorBanner message={error} testID="mr-recv-error" /> : null}
-        <BigButton title="Next" onPress={check} testID="mr-recv-ok" />
+        {error && !confirming ? <ErrorBanner message={error} testID="mr-recv-error" /> : null}
+        {lastLook}
       </AppScreen>
     );
   }
 
+  const grow = wide ? undefined : styles.flex;
+  const main = (
+    <>
+      {mayClose ? <Button title="Close MR" variant="outline" onPress={() => setClosing(true)} style={grow} testID="mr-recv-close" /> : null}
+      <Button title={save} icon="check" onPress={check} style={grow} testID="mr-recv-ok" />
+    </>
+  );
+  const photo = async () => { const f = await pickAttachment(); if (f) setPicked((all) => [...all, f]); };
+  const openAfter = lines.filter((l) => (l.pending ?? 0) - (parseNumber(of(l.id).qty) ?? 0) > 1e-9).length;
   return (
-    <AppScreen title="Material received" subtitle={`${req.number} · ${req.projectCode} ${req.projectName}`} onBack={back} testID="material-received-screen">
-      {req.deliveryAddress ? <Text style={styles.text}>Delivered to: {req.deliveryAddress}</Text> : null}
-      {lines.map((l, i) => (
-        <View key={l.id} style={styles.card} testID={`mr-recv-line-${l.serialNo}`}>
-          <Text style={styles.title}>{l.serialNo}. {l.description}</Text>
-          {l.specification ? <Text style={styles.muted}>Spec: {l.specification}</Text> : null}
-          <Text style={styles.text}>
-            Requested {formatNumber(l.qtyRequested)} · approved {formatNumber(l.qtyApproved ?? l.qtyRequested)} · delivered {formatNumber(l.received ?? 0)} · pending {formatNumber(l.pending ?? 0)} {l.unit}
-          </Text>
-          {(l.inTransit ?? 0) > 0 ? <Text style={styles.muted}>{formatNumber(l.inTransit ?? 0)} {l.unit} is on the way on a supplier lot: check it in on the lot.</Text> : null}
-          {(l.awaitingConfirmation ?? 0) > 0 ? <Text style={styles.muted} testID={`mr-recv-awaiting-${l.serialNo}`}>{formatNumber(l.awaitingConfirmation ?? 0)} {l.unit} is on a challan waiting for confirmation.</Text> : null}
-          <View style={styles.row}>
-            <TextInput {...nav.cell(i, 0)} value={qty[l.id] ?? ''} onChangeText={(v) => setQty((s) => ({ ...s, [l.id]: v }))} keyboardType="decimal-pad" inputMode="decimal" placeholder="0" editable={receivable(l) > 0}
-              style={styles.input} testID={`mr-recv-qty-${l.serialNo}`} accessibilityLabel={`Quantity received for ${l.description}`} />
-            <Text style={styles.muted}>{l.unit} received now (up to {formatNumber(receivable(l))})</Text>
-          </View>
-          {receivable(l) > 0 ? (
-            <View style={styles.row}>
-              <TextInput {...nav.cell(i, 1)} value={rejected[l.id]?.qty ?? ''} onChangeText={(v) => setRej(l.id, 'qty', v)} keyboardType="decimal-pad" inputMode="decimal" placeholder="0" style={styles.input} testID={`mr-recv-rej-${l.serialNo}`} accessibilityLabel={`Quantity rejected for ${l.description}`} />
-              <Text style={styles.muted}>{l.unit} rejected (not received, stays pending)</Text>
-              {rejectedQty(l.id) > 0 ? <TextInput {...nav.cell(i, 2)} value={rejected[l.id]?.reason ?? ''} onChangeText={(v) => setRej(l.id, 'reason', v)} placeholder="Why rejected" maxLength={300} style={[styles.input, styles.reason]} testID={`mr-recv-rej-reason-${l.serialNo}`} accessibilityLabel={`Reason for rejecting ${l.description}`} /> : null}
-            </View>
-          ) : null}
-          {lineErrors[l.id] ? <Text style={styles.err}>{lineErrors[l.id]}</Text> : null}
-        </View>
-      ))}
-      <ChoiceChips label="Challan type" options={CHALLAN_TYPES} value={challanType} onChange={setChallanType} testID="mr-recv-type" />
-      {deliveryDetails}
-      <AttachmentPicker picked={picked} onPick={setPicked} />
-      {error ? <ErrorBanner message={error} testID="mr-recv-error" /> : null}
-      <Button title="OK" onPress={check} testID="mr-recv-ok" style={styles.self} />
+    <AppScreen title={wide ? req.number : `${req.number}, Lot ${lotNo}`} help={wide ? 'Write how much came today as a new lot. The request stays open until everything comes.' : 'Write how much came today.'} onBack={back} testID="material-received-screen"
+      right={wide ? <>{sheet ? <><Button title="Excel" icon="download" variant="outline" onPress={() => { downloadCsv(`${req.number}.csv`, issueGrid(sheet)); }} testID="mr-recv-excel" /><Button title="PDF" icon="download" variant="outline" onPress={() => { printGrid(issueGrid(sheet)); }} testID="mr-recv-pdf" /></> : null}{main}</> : undefined}
+      footer={wide ? undefined : main}>
+      {error && !confirming ? <ErrorBanner message={error} testID="mr-recv-error" /> : null}
+      <LotSheet req={req} lines={lines} lots={sheet?.lots ?? []} lotNo={lotNo} came={(id, lot) => sheet?.lines.find((l) => l.lineId === id)?.lots[lot - 1] ?? 0} most={receivable} value={entries} onChange={(id, v) => setEntries((all) => ({ ...all, [id]: v }))} errors={lineErrors} />
+      {wide ? null : (
+        <Pressable onPress={() => void photo()} accessibilityRole="button" style={styles.photo} testID="mr-recv-photo"><Icon name="camera" size={26} color={colors.text} /><Text style={styles.b}>{picked.length ? `${picked.length} File${picked.length === 1 ? '' : 's'} Added` : 'Photo Of The Challan'}</Text></Pressable>
+      )}
+      <View style={[styles.three, wide && styles.across]}>
+        <Panel title={`Lot ${lotNo}`} style={wide ? styles.wideCard : undefined}>
+          <FormGrid>{deliveryDetails}</FormGrid>
+          <ChoiceChips label="Challan Type" options={CHALLAN_TYPES} value={challanType} onChange={setChallanType} testID="mr-recv-type" />
+          {wide || picked.length ? <AttachmentPicker picked={picked} onPick={setPicked} /> : null}
+        </Panel>
+        <Panel title="When You Save" style={wide ? styles.flex : undefined}>
+          <Lines items={[{ label: 'Challan made', value: 'New number' }, { label: 'Added to', value: 'Project Store' }, { label: 'Request still open', value: openAfter ? `${openAfter} Item${openAfter === 1 ? '' : 's'}` : 'No' }]} />
+          <Text style={styles.muted}>The store or the project manager confirms the challan. The stock is added then.</Text>
+          {req.deliveryAddress ? <Text style={styles.muted}>Deliver to: {req.deliveryAddress}</Text> : null}
+        </Panel>
+        <Panel title={`When Does ${req.number} Close`} style={wide ? styles.flex : undefined}>
+          <Text style={styles.text}>{req.number} stays open until everything comes. If something will not come, press Close MR. Until then you can keep adding lots.</Text>
+        </Panel>
+      </View>
+      {lastLook}
     </AppScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.md, gap: 6 },
-  ask: { fontSize: 20, fontWeight: '700', color: colors.text },
-  big: { fontSize: 18, fontWeight: '700', color: colors.text },
-  title: { fontSize: 15, fontWeight: '700', color: colors.text },
-  text: { fontSize: 14, color: colors.text },
-  muted: { fontSize: 13, color: colors.textMuted, flexShrink: 1 },
-  err: { fontSize: 13, color: colors.danger },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
-  input: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.sm, paddingHorizontal: 10, paddingVertical: 8, fontSize: 15, minWidth: 110, color: colors.text },
-  self: { alignSelf: 'flex-start' },
-  reason: { flexGrow: 1, minWidth: 180 },
+  flex: { flex: 1 },
+  three: { gap: 12 },
+  across: { flexDirection: 'row', alignItems: 'flex-start' },
+  wideCard: { flex: 1.5 },
+  photo: { alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 104, borderWidth: 2, borderStyle: 'dashed', borderColor: colors.borderStrong, borderRadius: radius.lg, backgroundColor: colors.surface },
+  card: { gap: 8, padding: 14, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, backgroundColor: colors.surface },
+  head: { fontSize: 18, lineHeight: 24, fontWeight: '600', color: colors.text },
+  b: { fontSize: 15, lineHeight: 21, fontWeight: '600', color: colors.text },
+  text: { fontSize: 15, lineHeight: 21, color: colors.text },
+  muted: { fontSize: 14, lineHeight: 19, color: colors.textMuted },
+  err: { fontSize: 14, lineHeight: 19, color: colors.danger },
 });

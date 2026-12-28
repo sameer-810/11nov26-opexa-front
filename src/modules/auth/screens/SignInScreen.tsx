@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { useAuth } from '../../../shared/store/useAuthStore';
@@ -42,42 +42,35 @@ export function SignInScreen({ navigation }: Props) {
   };
 
   return (
-    <AuthLayout
-      title="Sign in"
-      subtitle="Welcome back. Sign in to your company account."
-      onLogoPress={Platform.OS === 'web' ? () => navigation.navigate('Landing') : undefined}
-    >
-      <View testID="signin-screen" style={styles.gap}>
-        {formError ? <ErrorBanner message={formError} testID="signin-error" /> : notice ? <ErrorBanner message={notice} testID="signin-notice" /> : null}
-        <TextField
-          label="Email"
-          testID="signin-email"
-          value={form.email}
-          onChangeText={set('email')}
-          error={errors.email}
-          autoCapitalize="none"
-          autoComplete="email"
-          keyboardType="email-address"
-          inputMode="email"
-        />
-        <TextField
-          label="Password"
-          testID="signin-password"
-          value={form.password}
-          onChangeText={set('password')}
-          error={errors.password}
-          secureTextEntry
-          autoComplete="current-password"
-          onSubmitEditing={submit}
-        />
-        <Button title="Sign in" onPress={submit} loading={busy} testID="signin-submit" />
-        <Text style={styles.footer} testID="signin-ask-admin">Need an account? Ask your company admin.</Text>
-      </View>
+    <AuthLayout title="Sign In" testID="signin-screen" onLogoPress={Platform.OS === 'web' ? () => navigation.navigate('Landing') : undefined}>
+      {formError ? <ErrorBanner message={formError} testID="signin-error" /> : notice ? <ErrorBanner message={notice} testID="signin-notice" /> : null}
+      <TextField
+        label="Email"
+        testID="signin-email"
+        value={form.email}
+        onChangeText={set('email')}
+        error={errors.email}
+        autoCapitalize="none"
+        autoComplete="email"
+        keyboardType="email-address"
+        inputMode="email"
+      />
+      <TextField
+        label="Password"
+        testID="signin-password"
+        value={form.password}
+        onChangeText={set('password')}
+        error={errors.password}
+        secureTextEntry
+        autoComplete="current-password"
+        onSubmitEditing={submit}
+      />
+      <Button title="Sign In" onPress={submit} loading={busy} testID="signin-submit" />
+      <Text style={styles.footer} testID="signin-ask-admin">No account? Ask your company admin.</Text>
     </AuthLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  gap: { gap: 16 },
-  footer: { textAlign: 'center', color: colors.textMuted, fontSize: 14 },
+  footer: { color: colors.textMuted, fontSize: 15 },
 });

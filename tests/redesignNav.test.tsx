@@ -28,7 +28,7 @@ test('menu groups: every entry sits in exactly one group, in the fixed order, an
 test('the menu has the same nine parts everywhere, and only pages the person may open', () => {
   const pages = (u: User) => companyMenu(u).flatMap((s) => s.items.map((i) => i.route));
   expect(companyMenu(manager).map((s) => s.label).filter((l) => l !== 'Settings')).toEqual(['Dashboard', 'BOQ', 'Material Request', 'Purchase', 'Store', 'Site Work', 'Bills', 'People', 'Analysis']);
-  expect(pages(manager)).toEqual(expect.arrayContaining(['Projects', 'Approvals', 'Boqs', 'Requisitions', 'Store']));
+  expect(pages(manager)).toEqual(expect.arrayContaining(['Dashboard', 'Approvals', 'Boqs', 'Requisitions', 'Store']));
   expect(pages(engineer)).toContain('Requisitions');
   expect(pages(buyer)).toEqual(expect.arrayContaining(['Requisitions', 'Procurement', 'PurchaseOrders', 'Vendors']));
   expect(pages(accounts)).toEqual(expect.arrayContaining(['Invoices', 'Payables', 'Vouchers']));
@@ -48,13 +48,13 @@ test('inside a project every page is in the menu once, and every link stays in t
 
 test('home quick actions follow what the person may do and never offer a page they cannot open', () => {
   const routes = (u: User) => quickActions(u).map((a) => a.route);
-  expect(routes(manager)).toEqual(expect.arrayContaining(['NewProject', 'Approvals', 'Boqs']));
-  expect(routes(engineer)).toEqual(['Boqs', 'Requisitions', 'Challans', 'Vouchers', 'Reminders']);
+  expect(routes(manager)).toEqual(expect.arrayContaining(['Boqs', 'Requisitions', 'Overview']));
+  expect(routes(engineer)).toEqual(['Boqs', 'Requisitions', 'Challans', 'Vouchers']);
   expect(routes(buyer)).toEqual(expect.arrayContaining(['Requisitions', 'PurchaseOrders', 'Challans', 'Store']));
   expect(routes(buyer)).not.toContain('NewProject');
-  expect(routes(accounts)).toEqual(expect.arrayContaining(['Invoices', 'Payables', 'Vouchers']));
-  expect(routes(staff)).toEqual(['Vouchers', 'Reminders']);
-  for (const u of [manager, engineer, buyer, accounts, staff]) expect(quickActions(u).length).toBeLessThanOrEqual(6);
+  expect(routes(accounts)).toEqual(expect.arrayContaining(['Invoices', 'Vouchers']));
+  expect(routes(staff)).toEqual(['Vouchers']);
+  for (const u of [manager, engineer, buyer, accounts, staff]) expect(quickActions(u).length).toBeLessThanOrEqual(8);
 });
 
 test('phone: five places in the bottom bar; More lists the modules that are not tabs, in groups', async () => {

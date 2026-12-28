@@ -1,17 +1,19 @@
 import { api } from '../../shared/api/apiClient';
 
-export type ReminderModule = 'boq' | 'requisition' | 'purchase_order' | 'delivery_challan' | 'project' | 'general';
+export type ReminderModule = 'boq' | 'requisition' | 'purchase_order' | 'delivery_challan' | 'invoice' | 'approval' | 'project' | 'general';
+export type Repeat = 'once' | 'daily' | 'till_done';
+export const REPEATS: { value: Repeat; label: string }[] = [{ value: 'once', label: 'Once' }, { value: 'daily', label: 'Every Day' }, { value: 'till_done', label: 'Till It Is Done' }];
 export type ReminderState = 'upcoming' | 'due' | 'completed';
 export type ReminderEvent = { at: string; byName: string; action: string; detail: string };
 export type Reminder = {
   id: string; title: string; note: string; module: ReminderModule; recordId: string | null; recordLabel: string; projectId: string | null; link: string | null;
-  dueAt: string; status: 'pending' | 'completed'; state: ReminderState; overdue: boolean; completedAt: string | null; notifiedAt: string | null;
+  dueAt: string; repeat?: Repeat; status: 'pending' | 'completed'; state: ReminderState; overdue: boolean; completedAt: string | null; notifiedAt: string | null;
   createdBy: string; createdByName: string; createdAt: string; updatedAt: string; canManage: boolean; history: ReminderEvent[];
 };
-export type ReminderInput = { title: string; note?: string; module: ReminderModule; recordId?: string; dueAt: string };
+export type ReminderInput = { title: string; note?: string; module: ReminderModule; recordId?: string; dueAt: string; repeat?: Repeat };
 
-export const MODULE_LABEL: Record<ReminderModule, string> = { boq: 'BOQ', requisition: 'Material request', purchase_order: 'Purchase order', delivery_challan: 'Delivery challan', project: 'Project', general: 'General' };
-export const STATE_LABEL: Record<ReminderState, string> = { upcoming: 'Upcoming', due: 'Due', completed: 'Completed' };
+export const MODULE_LABEL: Record<ReminderModule, string> = { boq: 'BOQ', requisition: 'MR', purchase_order: 'Order', delivery_challan: 'Challan', invoice: 'Bill', approval: 'Approval', project: 'Other', general: 'Other' };
+export const STATE_LABEL: Record<ReminderState, string> = { upcoming: 'Coming Up', due: 'Due Now', completed: 'Done' };
 
 const query = (q: Record<string, string | undefined>) => {
   const parts = Object.entries(q).filter(([, v]) => v).map(([k, v]) => `${k}=${encodeURIComponent(v as string)}`);
@@ -21,7 +23,7 @@ const query = (q: Record<string, string | undefined>) => {
 export const reminderApi = {
   list: (q: { state?: string; module?: string; recordId?: string; projectId?: string; q?: string } = {}) => api<{ items: Reminder[]; due: number }>(`/reminders${query(q)}`),
   create: (body: ReminderInput) => api<Reminder>('/reminders', { method: 'POST', body }),
-  update: (id: string, body: Partial<Pick<ReminderInput, 'title' | 'note' | 'dueAt'>>) => api<Reminder>(`/reminders/${id}`, { method: 'PATCH', body }),
+  update: (id: string, body: Partial<Pick<ReminderInput, 'title' | 'note' | 'dueAt' | 'repeat'>>) => api<Reminder>(`/reminders/${id}`, { method: 'PATCH', body }),
   complete: (id: string) => api<Reminder>(`/reminders/${id}/complete`, { method: 'POST' }),
   reopen: (id: string) => api<Reminder>(`/reminders/${id}/reopen`, { method: 'POST' }),
   remove: (id: string) => api<{ deleted: boolean }>(`/reminders/${id}`, { method: 'DELETE' }),

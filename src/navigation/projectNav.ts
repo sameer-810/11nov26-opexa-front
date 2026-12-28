@@ -69,7 +69,7 @@ type Params = Record<string, unknown> | undefined;
 const str = (v: unknown) => (typeof v === 'string' && v ? v : null);
 
 // Screens whose `id` is something other than a project (a request, a lot, a person...).
-const PROJECT_ID_ROUTES = new Set<string>(PROJECT_NAV.filter((i) => i.params === id).flatMap((i) => [i.route, ...(i.also ?? [])]).filter((r) => !['RequisitionDetail', 'LotDetail', 'RequestMaterials', 'NewRequisition', 'MrImport', 'ReturnDetail', 'LocalPurchaseDetail', 'ChallanDetail', 'MaterialReceived', 'ChallanImport'].includes(r)));
+const PROJECT_ID_ROUTES = new Set<string>(['StockCount', ...(PROJECT_NAV.filter((i) => i.params === id).flatMap((i) => [i.route, ...(i.also ?? [])]).filter((r) => !['RequisitionDetail', 'LotDetail', 'RequestMaterials', 'NewRequisition', 'MrImport', 'ReturnDetail', 'LocalPurchaseDetail', 'ChallanDetail', 'MaterialReceived', 'ChallanImport'].includes(r)))]);
 const TOP_LEVEL = new Set<string>([...NAV_ITEMS.map((i) => i.route), 'Notifications']);
 
 // The project a route belongs to, if it names one.

@@ -72,6 +72,8 @@ export type SupplierInvoice = {
 };
 export type NewSupplierInvoice = { purchaseOrderId: string; lotIds: string[]; number: string; invoiceDate: string; supplierGstin?: string; lines: { poLineId: string; qty: number; rate: number; discount?: number; taxPercent?: number }[]; taxable: number; cgst?: number; sgst?: number; igst?: number; other?: number; total: number; remarks?: string };
 
+export const RFQ_LABEL: Record<RfqStatus, string> = { draft: 'Not Sent', sent: 'Sent', closed: 'Closed', cancelled: 'Cancelled' };
 export const RFQ_TONE = { draft: 'warning', sent: 'info', closed: 'success', cancelled: 'neutral' } as const;
+export const BILL_LABEL: Record<InvoiceStatus, string> = { draft: 'Not Sent', submitted: 'To Check', under_verification: 'Being Checked', matched: 'Matches', mismatch: 'Does Not Match', rejected: 'Rejected', approved: 'Approved', cancelled: 'Cancelled' };
 export const INVOICE_TONE: Record<InvoiceStatus, 'neutral' | 'success' | 'danger' | 'info' | 'warning'> = { draft: 'neutral', submitted: 'info', under_verification: 'info', matched: 'success', mismatch: 'danger', rejected: 'danger', approved: 'success', cancelled: 'neutral' };
 export const label = (s: string) => s.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());

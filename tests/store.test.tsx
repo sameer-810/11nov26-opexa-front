@@ -21,16 +21,20 @@ describe('Phase 4 - Store (store in-charge)', () => {
     api.inventory.stock.push({ materialId: 'm1', code: 'MAT-00001', name: 'Copper pipe', unit: 'Rmt', location: { kind: 'warehouse', id: 'w1', name: 'Central Store' }, onHand: 40, reserved: 10, available: 30, value: 20000, avgRate: 500, minStock: 100, low: true });
     await signIn('store@airtech.in', 'Store12345', 'dashboard-screen');
     await openModule('store');
-    expect(await screen.findByTestId('stock-MAT-00001-warehouse')).toHaveTextContent(/Central Store.*Copper pipe.*MAT-00001.*Rmt.*30.*10.*40.*Below minimum 100/); // main store table: available, reserved, on hand
+    await fireEvent.press(await screen.findByTestId('store-tab-stock'));
+    expect(await screen.findByTestId('stock-MAT-00001-warehouse')).toHaveTextContent(/Copper pipe.*MAT-00001, Rmt.*Central Store.*30.*10.*40.*Below 100/); // free, kept, in store
     expect(screen.getByTestId('stock-total')).toHaveTextContent(/20,000/);
 
-    await fireEvent.press(screen.getByText('Tools'));
-    await fireEvent.changeText(await screen.findByTestId('tool-name'), 'Hilti drill');
+    await fireEvent.press(screen.getByTestId('store-home'));
+    await fireEvent.press(await screen.findByTestId('store-tab-tools'));
+    await fireEvent.press(await screen.findByTestId('tools-new'));
+    await fireEvent.changeText(screen.getByTestId('tool-name'), 'Hilti drill');
     await fireEvent.press(screen.getByTestId('tool-add'));
-    await fireEvent.press(await screen.findByTestId('tool-issue-TL-0001'));
+    await fireEvent.press(await screen.findByTestId('tool-TL-0001'));
+    await fireEvent.press(await screen.findByTestId('tool-do-issue'));
     await fireEvent.changeText(screen.getByTestId('tool-holder'), 'Cool Fitters');
     await fireEvent.press(screen.getByTestId('tool-issue-save'));
-    expect(await screen.findByText(/With Cool Fitters/)).toBeTruthy();
+    expect(await screen.findByTestId('tool-TL-0001')).toHaveTextContent(/Cool Fitters/);
     expect(api.inventory.tools[0]).toMatchObject({ status: 'issued' });
   });
 });
@@ -50,6 +54,7 @@ describe('Phase 4 - package material on a material request (engineer)', () => {
     await fireEvent.press(await screen.findByTestId('ws-menu-boq'));
     await fireEvent.press(await screen.findByTestId('project-requisitions'));
     await fireEvent.press(await screen.findByTestId('new-requisition'));
+    await fireEvent.press(await screen.findByTestId('req-extra-add'));
     await fireEvent.press(await screen.findByTestId('pkg-open'));
     await fireEvent.press(screen.getByTestId('pkg-parent-i1'));
     await fireEvent.press(await screen.findByTestId('pkg-mat-MAT-00001'));
@@ -76,6 +81,7 @@ describe('Phase 4 - package material on a material request (engineer)', () => {
     await fireEvent.press(await screen.findByTestId('ws-menu-boq'));
     await fireEvent.press(await screen.findByTestId('project-requisitions'));
     await fireEvent.press(await screen.findByTestId('new-requisition'));
+    await fireEvent.press(await screen.findByTestId('req-extra-add'));
     await fireEvent.press(await screen.findByTestId('pkg-open'));
     await fireEvent.press(screen.getByTestId('pkg-parent-i1'));
     await fireEvent.press(await screen.findByTestId('pkg-mat-MAT-00001'));

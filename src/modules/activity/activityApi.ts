@@ -26,28 +26,37 @@ export type ActivityEntry = {
 export type ActivityPage = { items: ActivityEntry[]; total: number; page: number; limit: number };
 export type ActivityFilters = { projectId?: string; entityType?: string; userId?: string; from?: string; to?: string; page?: number; limit?: number };
 
-// Record types written to the audit log, as people call them.
+// Record types written to the history, as people call them.
 export const ENTITY_LABEL: Record<string, string> = {
-  project: 'Project', boq: 'BOQ', boq_item: 'BOQ item', boq_revision: 'BOQ revision', milestone: 'Milestone', requisition: 'Material request',
-  purchase_order: 'Purchase order', rfq: 'RFQ', selection: 'Supplier selection', quote: 'Quotation', supplier_invoice: 'Supplier invoice', vendor: 'Vendor',
-  delivery_challan: 'Delivery challan', stock_transfer: 'Stock transfer', stock_adjustment: 'Stock adjustment', material_return: 'Return', over_receipt: 'Over-receipt', stock_damage: 'Damaged stock',
-  invoice: 'Invoice', expense: 'Expense', subcontract_certificate: 'Subcontract certificate', amc: 'AMC', asset: 'Equipment', user: 'Team member',
-  attendance: 'Attendance', transfer: 'Stock transfer', additional_work: 'Additional work', work_certificate: 'Subcontract certificate', work_order: 'Subcontract work order',
-  change_request: 'Change request', retention_release: 'Retention release', project_estimate: 'Project estimate',
-  material_issue: 'Material issue', goods_receipt: 'Goods receipt (GRN)', usage: 'Installation',
-  local_purchase: 'Local purchase', boq_variation: 'BOQ variation', closure_exception: 'Closure exception', site_transfer: 'Site transfer',
-  warehouse: 'Main store', physical_count: 'Physical count', stock_level: 'Stock level', tool: 'Tool', requisition_line: 'Material request line',
+  project: 'Project', boq: 'BOQ', boq_item: 'BOQ Line', boq_revision: 'BOQ Change', milestone: 'Plan Step', requisition: 'Material Request', requisition_line: 'Material Request Line',
+  purchase_order: 'Order', rfq: 'Price Asking', selection: 'Supplier Choice', quote: 'Quote', supplier_invoice: 'Supplier Bill', supplier_payment: 'Supplier Payment', supplier_price: 'Supplier Price', vendor: 'Supplier',
+  delivery_challan: 'Challan', stock_transfer: 'Material Transfer', transfer: 'Material Transfer', site_transfer: 'Material Transfer', stock_adjustment: 'Stock Change', material_return: 'Return', over_receipt: 'Extra Material', stock_damage: 'Damaged Material',
+  invoice: 'Bill', client_receipt: 'Money From Client', expense: 'Voucher', amc: 'AMC', asset: 'Machine', user: 'Person', access: 'Page',
+  attendance: 'Attendance', attendance_correction: 'Attendance Change', leave: 'Leave', additional_work: 'Extra Work', work_order: 'Contractor Order', subcontract_work_order: 'Contractor Order', work_certificate: 'Contractor Bill', subcontract_certificate: 'Contractor Bill', subcontractor: 'Contractor',
+  change_request: 'Change Request', retention_release: 'Held Money', project_estimate: 'Project Estimate', project_document: 'Document', site_verification: 'Site Check', commissioning_test: 'Test',
+  subcontract_progress: 'Contractor Work', material_issue: 'Material Issue', goods_receipt: 'Material Received', usage: 'Work Done', local_purchase: 'Local Purchase', boq_variation: 'BOQ Change', closure_exception: 'Close Project Request',
+  warehouse: 'Main Store', physical_count: 'Store Count', stock_level: 'Stock Level', tool: 'Tool', payroll_run: 'Salary', pay_profile: 'Salary Details', salary_advance: 'Salary Advance',
 };
-export const entityLabel = (t: string) => ENTITY_LABEL[t] ?? t.replace(/_/g, ' ');
-export const actionLabel = (a: string) => {
-  const t = a.replace(/^approval_/, 'approval ').replace(/_/g, ' ');
-  return t.charAt(0).toUpperCase() + t.slice(1);
+export const words = (t: string) => t.replace(/_/g, ' ').replace(/\b[a-z]/g, (c) => c.toUpperCase());
+export const entityLabel = (t: string) => ENTITY_LABEL[t] ?? words(t);
+const ACTION: Record<string, string> = {
+  created: 'Made', drafted: 'Started', updated: 'Changed', revised: 'Changed', submitted: 'Asked For Approval', approval_submitted: 'Asked For Approval', requested: 'Asked For', approval_approved: 'Approved', approval_rejected: 'Rejected', approval_sent_back: 'Sent Back',
+  approve: 'Approved', cancel: 'Cancelled', rematch: 'Checked Again', dispatched: 'Sent', confirmed: 'Received', installed: 'Fixed', issued: 'Given Out', routed: 'Sent To', recorded: 'Added', counted: 'Counted', corrected: 'Corrected', uploaded: 'Added', version_added: 'Added New Version Of', note_added: 'Added',
+  attachment_added: 'Added A File To', quotation_received: 'Quote Came For', repair_sent: 'Sent For Repair', tool_returning: 'Coming Back', access_denied: 'Was Not Allowed To Open', deleted: 'Deleted', archived: 'Moved To Old Files',
 };
+export const actionLabel = (a: string) => ACTION[a] ?? words(a.replace(/^approval_/, ''));
+// "Asked For Approval, Material Request MR-0014"
+export function whatHappened(e: Pick<ActivityEntry, 'action' | 'entityType' | 'entityNumber'>): string {
+  if (e.action === 'login') return 'Signed In';
+  if (e.entityType === 'invoice' && e.action === 'issued') return `Sent Bill ${e.entityNumber ?? ''}`.trim();
+  const what = [entityLabel(e.entityType), e.entityNumber].filter(Boolean).join(' ');
+  return `${actionLabel(e.action)} ${what}`;
+}
 
-// Stored field names (projectManagerId, plannedDate…) as people read them: "Project manager", "Planned date".
+// Stored field names (projectManagerId, plannedDate…) as people read them: "Project Manager", "Planned Date".
 export const fieldLabel = (f: string) => {
   const t = f.replace(/Id$/, '').replace(/At$/, '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase();
-  return t.charAt(0).toUpperCase() + t.slice(1);
+  return words(t);
 };
 
 // The company-wide log is for people with audit.view; project members read their project's activity.

@@ -1,12 +1,13 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { formatMoney, parseNumber } from '../../../shared/format';
 import { TextField } from '../../../shared/ui/TextField';
-import { colors, spacing } from '../../../shared/designSystem';
+import { FormGrid, Panel } from '../../../shared/ui/page';
+import { colors } from '../../../shared/designSystem';
 import { LUMP_CATS, type LumpCat, type LumpSum } from '../../projectFinance/projectFinanceApi';
 
 export type EstimateDraft = { contractValue: string } & Record<LumpCat, string>;
 export const emptyEstimate: EstimateDraft = { contractValue: '', material: '', installation: '', subcontract: '', labour: '', transport: '', other: '' };
-const LABEL: Record<LumpCat, string> = { material: 'Material', installation: 'Installation', subcontract: 'Subcontractor', labour: 'Labour', transport: 'Transport', other: 'Other' };
+const LABEL: Record<LumpCat, string> = { material: 'Material', installation: 'Installation', subcontract: 'Contractor', labour: 'Labour', transport: 'Transport', other: 'Other' };
 
 // What the create form sends: nothing when the estimate is left empty (it stays optional).
 export function estimateBody(d: EstimateDraft): { contractValue?: number; estimateLumpSum?: Partial<LumpSum> } {
@@ -21,28 +22,19 @@ export function EstimateSummaryFields({ value, onChange }: { value: EstimateDraf
   const revenue = parseNumber(value.contractValue) ?? 0;
   const profit = revenue - cost;
   return (
-    <View style={styles.box} testID="pf-estimate-summary">
-      <Text style={styles.title}>Estimate (optional)</Text>
-      <Text style={styles.muted}>A first estimate of cost. You can refine it per BOQ line once the BOQ is in.</Text>
-      <TextField label="Contract value (₹)" value={value.contractValue} onChangeText={(t) => onChange({ ...value, contractValue: t })} keyboardType="decimal-pad" testID="pf-est-contract" />
-      <View style={styles.row}>
-        {LUMP_CATS.map((c) => (
-          <View key={c} style={styles.cell}><TextField label={`${LABEL[c]} (₹)`} value={value[c]} onChangeText={(t) => onChange({ ...value, [c]: t })} keyboardType="decimal-pad" testID={`pf-est-${c}`} /></View>
-        ))}
-      </View>
-      <Text style={profit < 0 ? styles.bad : styles.text} testID="pf-est-result">
-        Total cost {formatMoney(cost)} · revenue {formatMoney(revenue)} · profit {formatMoney(profit)}{revenue ? ` · margin ${Math.round((profit / revenue) * 1000) / 10}%` : ''}
+    <Panel title="Planned Cost (Optional)" note="A first guess of the cost. You can correct it item by item after the BOQ is added." testID="pf-estimate-summary">
+      <FormGrid columns={4}>
+        <TextField label="Contract Value (₹)" value={value.contractValue} onChangeText={(t) => onChange({ ...value, contractValue: t })} keyboardType="decimal-pad" testID="pf-est-contract" />
+        {LUMP_CATS.map((c) => <TextField key={c} label={`${LABEL[c]} (₹)`} value={value[c]} onChangeText={(t) => onChange({ ...value, [c]: t })} keyboardType="decimal-pad" testID={`pf-est-${c}`} />)}
+      </FormGrid>
+      <Text style={[styles.text, profit < 0 && styles.bad]} testID="pf-est-result">
+        Total cost {formatMoney(cost)}, contract {formatMoney(revenue)}, profit {formatMoney(profit)}{revenue ? ` (${Math.round((profit / revenue) * 1000) / 10}%)` : ''}
       </Text>
-    </View>
+    </Panel>
   );
 }
 
 const styles = StyleSheet.create({
-  box: { gap: spacing.sm, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: spacing.md },
-  title: { fontSize: 16, fontWeight: '700', color: colors.text },
-  text: { fontSize: 14, color: colors.text, fontWeight: '600' },
-  bad: { fontSize: 14, color: colors.danger, fontWeight: '600' },
-  muted: { fontSize: 13, color: colors.textMuted },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  cell: { flexGrow: 1, flexBasis: 150 },
+  text: { fontSize: 15, color: colors.text, fontWeight: '600' },
+  bad: { color: colors.danger },
 });

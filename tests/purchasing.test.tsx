@@ -1,5 +1,5 @@
 import { TextInput } from 'react-native';
-import { screen, fireEvent } from '@testing-library/react-native';
+import { screen, fireEvent, waitFor } from '@testing-library/react-native';
 import { installMockApi } from './helpers/mockApi';
 import { renderApp } from './helpers/renderApp';
 import { openModule } from './helpers/phoneMenu';
@@ -41,7 +41,7 @@ describe('Phase 5 - Purchase orders and dispatch lots (buyer)', () => {
     await fireEvent.press(screen.getByTestId('po-add-vendor'));
     await fireEvent.changeText(screen.getByTestId('vf-name'), 'Cool Traders');
     await fireEvent.press(screen.getByTestId('vf-save'));
-    await screen.findByTestId('po-vendor-v1');
+    await waitFor(() => expect(screen.getByTestId('po-vendor')).toHaveTextContent('Cool Traders'));
 
     // Too much is blocked before sending.
     await fireEvent.changeText(screen.getByTestId('po-qty-1'), '12');

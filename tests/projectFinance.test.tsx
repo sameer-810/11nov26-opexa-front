@@ -23,9 +23,10 @@ test('Phase 5 - owner sees estimated vs forecast margin and saves a line estimat
   await fireEvent.press(await screen.findByTestId('project-P-001'));
   await fireEvent.press(await screen.findByTestId('ws-menu-reports'));
   await fireEvent.press(await screen.findByTestId('report-profit'));
-  expect(await screen.findByText(/Margin: estimated 12% → forecast 5%/)).toBeTruthy();
-  expect(screen.getByText(/cost is above the estimate/)).toBeTruthy();
-  await fireEvent.press(screen.getByText('Estimate'));
+  expect(await screen.findByText('Planned profit 12%')).toBeTruthy();
+  expect(screen.getByTestId('pf-forecast')).toHaveTextContent(/Expected Profit\s*5%/);
+  expect(screen.getByText(/cost is more than the planned cost/)).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('pf-tab-estimate'));
   await fireEvent.changeText(await screen.findByTestId('est-1-labour'), '2500');
   await fireEvent.press(screen.getByTestId('est-save'));
   await screen.findByTestId('pf-estimate');
@@ -45,7 +46,7 @@ test('Phase 5 - a report viewer sees the estimate read only, with no save button
   await fireEvent.press(await screen.findByTestId('project-P-001'));
   await fireEvent.press(await screen.findByTestId('ws-menu-reports'));
   await fireEvent.press(await screen.findByTestId('report-profit'));
-  await fireEvent.press(await screen.findByText('Estimate'));
+  await fireEvent.press(await screen.findByTestId('pf-tab-estimate'));
   expect(await screen.findByTestId('est-readonly')).toBeTruthy();
   expect(screen.queryByTestId('est-save')).toBeNull();
   expect(screen.getByTestId('est-1-labour').props.editable).toBe(false);

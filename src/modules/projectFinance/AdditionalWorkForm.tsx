@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { Text, View } from 'react-native';
 import { parseNumber } from '../../shared/format';
 import { Button } from '../../shared/ui/Button';
-import { ChoiceChips } from '../../shared/ui/ChoiceChips';
+import { FormGrid, Panel } from '../../shared/ui/page';
+import { SelectField } from '../../shared/ui/SelectField';
 import { ErrorBanner } from '../../shared/ui/Banner';
 import { TextField } from '../../shared/ui/TextField';
 import { UnitField } from '../../shared/ui/UnitField';
-import { s, useAction } from '../inventory/ui';
+import { useAction } from '../inventory/ui';
 import { projectFinanceApi } from './projectFinanceApi';
 
 const EMPTY = { serialNo: '', description: '', unit: '', quantity: '', rate: '', reason: '' };
@@ -23,19 +23,18 @@ export function AdditionalWorkForm({ projectId, showRate, changeRequests = [], o
     setW(EMPTY);
   });
   return (
-    <View style={s.form} testID="aw-form">
-      <Text style={s.title}>Record additional (non-tendered) work</Text>
+    <Panel title="Add Work The Client Asked For" testID="aw-form">
       {problem ? <ErrorBanner message={problem} /> : null}
-      <View style={s.row}>
-        <View style={s.cell}><TextField label="S.No" value={w.serialNo} onChangeText={set('serialNo')} testID="aw-serial" /></View>
-        <View style={s.cell}><TextField label="Description" value={w.description} onChangeText={set('description')} testID="aw-desc" /></View>
-        <View style={s.cell}><UnitField label="Unit" value={w.unit} onChangeText={set('unit')} testID="aw-unit" /></View>
-        <View style={s.cell}><TextField label="Quantity" value={w.quantity} onChangeText={set('quantity')} keyboardType="decimal-pad" testID="aw-qty" /></View>
-        {showRate ? <View style={s.cell}><TextField label="Rate ₹" value={w.rate} onChangeText={set('rate')} keyboardType="decimal-pad" testID="aw-rate" /></View> : null}
-      </View>
-      <TextField label="Why (client instruction)" value={w.reason} onChangeText={set('reason')} testID="aw-reason" />
-      {changeRequests.length ? <ChoiceChips label="Change request" options={[{ value: '', label: 'None' }, ...changeRequests.map((c) => ({ value: c.id, label: c.number }))]} value={crId} onChange={setCrId} testID="aw-cr" /> : null}
-      <Button title="Add to register" onPress={save} loading={busy === 'aw'} testID="aw-save" />
-    </View>
+      <FormGrid columns={3}>
+        <TextField label="Number" value={w.serialNo} onChangeText={set('serialNo')} testID="aw-serial" />
+        <TextField label="Work" value={w.description} onChangeText={set('description')} testID="aw-desc" />
+        <UnitField label="Unit" value={w.unit} onChangeText={set('unit')} testID="aw-unit" />
+        <TextField label="Quantity" value={w.quantity} onChangeText={set('quantity')} keyboardType="decimal-pad" testID="aw-qty" />
+        {showRate ? <TextField label="Unit Price (₹)" value={w.rate} onChangeText={set('rate')} keyboardType="decimal-pad" testID="aw-rate" /> : null}
+        <TextField label="Reason" value={w.reason} onChangeText={set('reason')} testID="aw-reason" />
+        {changeRequests.length ? <SelectField label="Client Change" options={[{ value: '', label: 'None' }, ...changeRequests.map((c) => ({ value: c.id, label: c.number }))]} value={crId} onChange={setCrId} testID="aw-cr" /> : null}
+      </FormGrid>
+      <Button title="Add Work" variant="outline" onPress={save} loading={busy === 'aw'} style={{ alignSelf: 'flex-start' }} testID="aw-save" />
+    </Panel>
   );
 }

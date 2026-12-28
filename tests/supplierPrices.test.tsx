@@ -50,12 +50,12 @@ test('comparison: lowest is preselected, a supplier is chosen per product and th
   expect(screen.getByTestId('compare-unmapped')).toHaveTextContent(/Site sundries.*not linked to a material/);
   expect(screen.getByTestId('cmp-cell-cable-alpha')).toHaveTextContent(/Lowest/);
   expect(screen.getByTestId('cmp-cell-cable-beta')).toHaveTextContent(/Highest.*Tax not recorded/);
-  expect(screen.getByTestId('cmp-cell-conduit-beta')).toHaveTextContent(/Not comparable.*no conversion/);
+  expect(screen.getByTestId('cmp-cell-conduit-beta')).toHaveTextContent(/no conversion.*Not comparable/);
   expect(screen.getByTestId('cmp-cell-conduit-beta')).toBeDisabled();
 
   await fireEvent.press(screen.getByTestId('cmp-cell-cable-beta'));
   expect(screen.getByTestId('compare-selected')).toHaveTextContent(/5,100/);
-  expect(screen.getByTestId('compare-lowest')).toHaveTextContent(/4,800.*300/);
+  expect(screen.getByTestId('compare-lowest')).toHaveTextContent(/300 more.*4,800/);
   await fireEvent.press(screen.getByTestId('cmp-product-cable'));
   expect(screen.getByTestId('cmp-history-cable')).toHaveTextContent(/Alpha Electricals.*INV-1/);
 

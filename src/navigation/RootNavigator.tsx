@@ -3,7 +3,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { PROTECTED_ROUTES, type NavMode, type RootStackParamList } from './types';
 import { useAuth } from '../shared/store/useAuthStore';
 import { can, canSeeApprovals, PERMS, canSeeCosting, canSeeReceivables } from '../shared/permissions';
-import { colors } from '../shared/designSystem';
+import { glass } from '../shared/designSystem';
 import { LandingScreen } from '../modules/landing/screens/LandingScreen';
 import { SignInScreen } from '../modules/auth/screens/SignInScreen';
 import { DashboardScreen } from '../modules/dashboard/screens/DashboardScreen';
@@ -143,7 +143,7 @@ const ClientsScreen = lazyScreen(() => import('../modules/client/screens/Clients
 const ClientFormScreen = lazyScreen(() => import('../modules/client/screens/ClientFormScreen'), 'ClientFormScreen');
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
-const screenOptions = { headerShown: false, contentStyle: { backgroundColor: colors.surface } };
+const screenOptions = { headerShown: false, contentStyle: { backgroundColor: glass.canvas } };
 const glassOptions = { headerShown: false, contentStyle: { backgroundColor: 'transparent' } };
 
 // Signed out: landing (web only) -> sign in / sign up. Any /app/... link redirects to sign in.

@@ -9,7 +9,7 @@ import { DeleteUserDialog, ResetPasswordDialog } from './UserActionDialogs';
 
 type Props = { target: ActionTarget; onEdit: () => void; onDeleted: () => void };
 
-// Edit / Reset password / Delete for one person, the same on the team list and on a project's team.
+// The pencil, the key and the bin for one person, the same on the team list and on a project's team.
 // What shows here only mirrors the rules; the server decides (delete is refused for anyone but the owner).
 export function UserActions({ target, onEdit, onDeleted }: Props) {
   const { user: me } = useAuth();
@@ -18,14 +18,14 @@ export function UserActions({ target, onEdit, onDeleted }: Props) {
   // Nobody resets or deletes the owner or their own account from a list.
   const other = target.role !== 'owner' && target.id !== me?.id;
   const action = (name: IconName, label: string, key: string, onPress: () => void, color: string = colors.text) => (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.btn, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={`${label} ${target.name}`} hitSlop={6} testID={`${key}-${target.email}`}>
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.btn, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={`${label} ${target.name}`} hitSlop={3} testID={`${key}-${target.email}`}>
       <Icon name={name} size={18} color={color} />
     </Pressable>
   );
   return (
     <View style={styles.row}>
       {action('edit', 'Edit', 'edit-user', onEdit)}
-      {other ? action('key', 'Reset password of', 'reset-user', () => setOpen('reset')) : null}
+      {other ? action('key', 'Temporary password for', 'reset-user', () => setOpen('reset')) : null}
       {other && me?.role === 'owner' ? action('trash', 'Delete', 'delete-user', () => setOpen('delete'), colors.danger) : null}
       {open === 'reset' ? <ResetPasswordDialog target={target} onClose={() => setOpen('')} /> : null}
       {open === 'delete' ? <DeleteUserDialog target={target} onClose={() => setOpen('')} onDeleted={() => { setOpen(''); onDeleted(); }} /> : null}
@@ -34,7 +34,7 @@ export function UserActions({ target, onEdit, onDeleted }: Props) {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  btn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 7 },
+  btn: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.surface },
   pressed: { opacity: 0.6 },
 });

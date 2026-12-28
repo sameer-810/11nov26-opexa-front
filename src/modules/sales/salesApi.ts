@@ -10,6 +10,7 @@ export type Lead = {
   id: string; number: string; clientName: string; contactName: string; phone: string; email: string; siteAddress: string; source: string; requirement: string;
   estValue: number; status: LeadStatus; lostReason: string; nextFollowUp: string | null; followUpDue: boolean; owner: { id: string; name: string } | null; projectId: string | null;
   notes?: { at: string; byName: string; text: string }[]; quotes?: Quote[]; quotedValue?: number | null;
+  createdAt?: string; wonAt?: string | null; quoteSentAt?: string | null;
 };
 export type Summary = { stages: Record<LeadStatus, { count: number; value: number }>; followUpsDue: number; wonThisMonth: number; openCount: number; openValue: number; winRatePct: number | null };
 export type NewLead = { clientName: string; contactName?: string; phone?: string; email?: string; siteAddress?: string; source: string; requirement?: string; estValue: number; nextFollowUp?: string; ownerId?: string };
@@ -34,8 +35,8 @@ export const salesApi = {
 };
 
 export const STAGES: { value: LeadStatus; label: string }[] = [
-  { value: 'new', label: 'New' }, { value: 'contacted', label: 'Contacted' }, { value: 'survey', label: 'Site survey' },
-  { value: 'quoted', label: 'Quoted' }, { value: 'negotiation', label: 'Negotiation' }, { value: 'won', label: 'Won' }, { value: 'lost', label: 'Lost' },
+  { value: 'new', label: 'New Enquiry' }, { value: 'contacted', label: 'Called' }, { value: 'survey', label: 'Site Visit' },
+  { value: 'quoted', label: 'Quote Sent' }, { value: 'negotiation', label: 'Talking Price' }, { value: 'won', label: 'Won' }, { value: 'lost', label: 'Lost' },
 ];
 export const STAGE_LABEL = Object.fromEntries(STAGES.map((s) => [s.value, s.label])) as Record<LeadStatus, string>;
 export const STAGE_TONE = { new: 'info', contacted: 'info', survey: 'warning', quoted: 'warning', negotiation: 'warning', won: 'success', lost: 'neutral' } as const;

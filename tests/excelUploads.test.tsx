@@ -8,7 +8,7 @@ jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn(async () =>
 jest.mock('../src/modules/inventory/api/inventoryApi', () => ({ inventoryApi: { materials: jest.fn(async () => [{ id: 'm1', name: 'PVC conduit 25mm', code: 'MAT-1', unit: 'm', isActive: true }]) } }));
 
 // The page frame needs the navigator; these tests are about the upload flow inside it.
-jest.mock('../src/shared/ui/AppScreen', () => ({ AppScreen: ({ children }: { children: unknown }) => children }));
+jest.mock('../src/shared/ui/AppScreen', () => ({ AppScreen: ({ children, right }: { children: unknown; right?: unknown }) => [right, children] }));
 
 const base = { filename: 'mr.xlsx', sheets: ['MR-1 Vashi', 'MR-2 Airoli'], sheet: 'MR-1 Vashi', headerRow: 9, fields: [], columns: [], unknownColumns: [], missingFields: [], needsMapping: false, duplicateOf: null, imported: 0 };
 // The form is replaced by the values that would be sent with the file.
@@ -39,8 +39,8 @@ test('MR upload: a row the system could not place is assigned by hand, then the 
   await render(<MrImportScreen {...props<Parameters<typeof MrImportScreen>[0]>(navigation, { projectId: 'p1' })} />);
 
   await fireEvent.press(screen.getByTestId('import-choose'));
-  expect(await screen.findByTestId('import-summary')).toHaveTextContent(/1 of 2 rows have problems/);
-  expect(screen.getByTestId('mr-import-scenario')).toHaveTextContent(/one approved BOQ.*BCH-001/);
+  expect(await screen.findByTestId('import-summary')).toHaveTextContent(/1 of 2 rows need a fix/);
+  expect(screen.getByTestId('mr-import-scenario')).toHaveTextContent(/exactly the name of a BOQ item.*BCH-001/);
   // Two sheets: the uploader can choose, and the chosen sheet is checked on its own.
   await fireEvent.press(screen.getByTestId('import-sheet-MR-2 Airoli'));
   await waitFor(() => expect(sent(run.mock.calls[run.mock.calls.length - 1]).sheet).toBe('MR-2 Airoli'));
@@ -50,7 +50,7 @@ test('MR upload: a row the system could not place is assigned by hand, then the 
   await fireEvent.press(screen.getByTestId('mr-row-11'));
   await fireEvent.press(screen.getByTestId('mr-row-11-mat:m1'));
   await fireEvent.press(screen.getByTestId('mr-import-recheck'));
-  await waitFor(() => expect(screen.getByTestId('import-summary')).toHaveTextContent(/All 2 rows are fine/));
+  await waitFor(() => expect(screen.getByTestId('import-summary')).toHaveTextContent(/All 2 rows are good/));
   expect(sent(run.mock.calls[run.mock.calls.length - 1]).resolutions).toEqual({ lines: { 11: { materialId: 'm1' } } });
 
   await fireEvent.press(screen.getByTestId('import-confirm'));

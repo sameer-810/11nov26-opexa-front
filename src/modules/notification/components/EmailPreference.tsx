@@ -19,8 +19,8 @@ export function EmailPreference() {
   };
   return (
     <View style={styles.row}>
-      <Switch value={on} onValueChange={toggle} disabled={busy} testID="email-pref" accessibilityLabel="E-mail me about approvals" />
-      <Text style={styles.text}>E-mail me about approvals{user.email ? ` (${user.email})` : ''}</Text>
+      <Switch value={on} onValueChange={toggle} disabled={busy} testID="email-pref" accessibilityLabel="Send Me A Mail For Approvals" />
+      <Text style={styles.text}>Send Me A Mail For Approvals{user.email ? ` (${user.email})` : ''}</Text>
       {error ? <Text style={styles.error}>{error}</Text> : null}
     </View>
   );
@@ -46,10 +46,10 @@ export function SoundPreference() {
   const testSound = async (name: SoundName) => setTestResult(RESULT[await playSound(name)]);
   return (
     <View style={styles.row}>
-      <Switch value={user.notificationSound !== false} onValueChange={toggle} disabled={busy} testID="sound-pref" accessibilityLabel="Play a sound for new alerts" />
-      <Text style={styles.text}>Play a sound for new alerts</Text>
-      <Text onPress={() => void testSound('notification-short')} style={styles.test} accessibilityRole="button" testID="sound-test">Test sound</Text>
-      <Text onPress={() => void testSound('reminder-alert')} style={styles.test} accessibilityRole="button" testID="sound-test-reminder">Test reminder sound</Text>
+      <Switch value={user.notificationSound !== false} onValueChange={toggle} disabled={busy} testID="sound-pref" accessibilityLabel="Play A Sound For New Messages" />
+      <Text style={styles.text}>Play A Sound For New Messages</Text>
+      <Text onPress={() => void testSound('notification-short')} style={styles.test} accessibilityRole="button" testID="sound-test">Try The Sound</Text>
+      <Text onPress={() => void testSound('reminder-alert')} style={styles.test} accessibilityRole="button" testID="sound-test-reminder">Try The Reminder Sound</Text>
       {testResult ? <Text style={styles.text} testID="sound-test-result">{testResult}</Text> : null}
     </View>
   );
@@ -57,7 +57,7 @@ export function SoundPreference() {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
-  text: { color: colors.textMuted },
+  text: { fontSize: 15, color: colors.text },
   error: { color: colors.danger },
-  test: { color: colors.primary, fontWeight: '700' },
+  test: { color: colors.primary, fontSize: 15, fontWeight: '600', paddingVertical: 12 },
 });

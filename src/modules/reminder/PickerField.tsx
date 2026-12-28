@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View, type HostInstance, type TextInputProps } f
 import { Icon } from '../../shared/ui/Icon';
 import { TextField } from '../../shared/ui/TextField';
 
-type Props = TextInputProps & { label: string; testID: string; iconName: 'calendar' | 'clock'; iconLabel: string; iconRef: RefObject<HostInstance | null>; expanded: boolean; onIconPress: () => void };
+type Props = TextInputProps & { label: string; error?: string; testID: string; iconName: 'calendar' | 'clock'; iconLabel: string; iconRef: RefObject<HostInstance | null>; expanded: boolean; onIconPress: () => void };
 
 // The normal text field with a small black-and-white icon button inside its right edge. Typing works exactly as before;
 // the button opens a floating picker next to it (iconRef is what the popup is anchored to).
@@ -20,5 +20,5 @@ export function PickerField({ iconName, iconLabel, iconRef, expanded, onIconPres
 
 const styles = StyleSheet.create({
   room: { paddingRight: 44 },
-  icon: { position: 'absolute', right: 0, bottom: 0, width: 44, height: 46, alignItems: 'center', justifyContent: 'center' },
+  icon: { position: 'absolute', right: 0, top: 24, width: 44, height: 46, alignItems: 'center', justifyContent: 'center' },
 });

@@ -36,8 +36,8 @@ describe('Phase 4 - Material request (engineer)', () => {
     const api = setup();
     await openNewRequest();
     await fireEvent.changeText(screen.getByTestId('mr-qty-1'), '5');
-    expect(screen.getByTestId('sum-boq-qty')).toHaveTextContent('5 Nos');
     await fireEvent.press(screen.getByTestId('req-review-open'));
+    expect(screen.getByTestId('sum-boq-qty')).toHaveTextContent('5 Nos');
     await fireEvent.press(screen.getByTestId('req-submit'));
     expect(await screen.findByTestId('req-created')).toBeTruthy();
     expect(screen.getByTestId('req-line-1')).toHaveTextContent(/5/);
@@ -57,15 +57,15 @@ describe('Phase 4 - Material request (engineer)', () => {
     const api = setup();
     await openNewRequest();
     await fireEvent.changeText(screen.getByTestId('mr-qty-1'), '10');
-    expect(screen.getByTestId('sum-over')).toHaveTextContent(/beyond the BOQ balance/);
     await fireEvent.press(screen.getByTestId('req-review-open'));
+    expect(screen.getByTestId('sum-over')).toHaveTextContent(/beyond the BOQ balance/);
     await fireEvent.press(screen.getByTestId('req-submit'));
     const warn = await screen.findByTestId('over-boq-warning');
     expect(warn).toHaveTextContent(/BOQ 8, already requested 0, now 10/);
     expect(api.reqs).toHaveLength(0);
 
     await fireEvent.press(screen.getByTestId('over-confirm'));
-    expect(screen.getByTestId('over-reason-error')).toHaveTextContent(/Say why/);
+    expect(screen.getByTestId('over-reason-error')).toHaveTextContent(/Write why/);
 
     await fireEvent.changeText(screen.getByTestId('over-reason'), 'Client approved 2 extra on call');
     await fireEvent.press(screen.getByTestId('over-confirm'));

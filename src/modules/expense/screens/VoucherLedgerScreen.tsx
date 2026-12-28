@@ -1,97 +1,113 @@
-import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, StyleSheet, Text } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
+import { colors } from '../../../shared/designSystem';
+import { can, PERMS } from '../../../shared/permissions';
 import { useAuth } from '../../../shared/store/useAuthStore';
+import { printGrid } from '../../../shared/tableExport';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { Button } from '../../../shared/ui/Button';
-import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
-import { ErrorBanner } from '../../../shared/ui/Banner';
-import { projectApi } from '../../project/api/projectApi';
-import { errText, s } from '../../inventory/ui';
-import { can, PERMS } from '../../../shared/permissions';
-import { canEnterVouchers, canPayExpenses, canSeeExpenseReport, expenseApi, type ExpenseCategory } from '../expenseApi';
-import { MyVouchersTable } from '../components/MyVouchersTable';
-import { AllVouchersTable } from '../components/AllVouchersTable';
-import { ALL_PROJECTS, LedgerPanel, OFFICE } from '../components/LedgerPanel';
-import { ProjectVoucherStart } from '../components/ProjectVoucherStart';
+import { ErrorState } from '../../../shared/ui/ErrorState';
+import { FormGrid, Lines, Panel, Row, Tabs, useWide } from '../../../shared/ui/page';
+import { useData } from '../../inventory/ui';
+import { dayMonth, rupees } from '../../invoice/money';
 import { LocalPurchasesTable } from '../../localPurchase/components/LocalPurchasesTable';
+import { projectApi } from '../../project/api/projectApi';
+import { AddToVoucher } from '../components/AddToVoucher';
+import { ALL_PROJECTS, CashBook, OFFICE } from '../components/CashBook';
+import { DebitCredit } from '../components/DebitCredit';
+import { EveryoneVoucher } from '../components/EveryoneVoucher';
+import { VoucherTable } from '../components/VoucherTable';
+import { canEnterVouchers, canPayExpenses, canSeeExpenseReport, expenseApi } from '../expenseApi';
+import { byPerson, fromExpense, fromLedger, inProjectCost, voucherLines } from '../voucherLines';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Vouchers'>;
-type Option = { value: string; label: string };
-type Tab = 'general' | 'project' | 'lp';
-type GeneralView = 'office' | 'all' | 'mine';
+type Tab = 'general' | 'project' | 'everyone' | 'lp';
+type Person = { id: string; name: string };
 // Who works with local purchases (approve, receive, pay, check): the same people as the old Local purchases page.
 export const canSeeLocalPurchases = (u: Parameters<typeof can>[0]) => [PERMS.PURCHASE_MANAGE, PERMS.PROJECT_MANAGE, PERMS.RECEIVING_RECORD, PERMS.INVOICE_CREATE, PERMS.INVOICE_EDIT, PERMS.SUPPLIER_INVOICE_VERIFY].some((p) => can(u, p));
 
-// Vouchers: General (office / company ledger, every voucher, my own), Project (all projects or one project,
-// with "+ Create project voucher" asking the project), and Local Purchase (the local purchases list).
+// Vouchers. In all projects: my general voucher and my lines on projects. In one project: everyone, and my own.
+// Local purchases have their own tab; the cash book of the accountant opens from More.
 export function VoucherLedgerScreen({ navigation, route }: Props) {
   const { user } = useAuth();
-  const mayEnter = canEnterVouchers(user);
-  const ledgerUser = canSeeExpenseReport(user) || mayEnter;
-  const lp = canSeeLocalPurchases(user);
+  const phone = !useWide(600);
   const p = route.params;
-  const startTab: Tab = p?.tab === 'lp' && lp ? 'lp' : p?.tab === 'project' || p?.view === 'project' || (p?.scope && p.scope !== OFFICE) ? 'project' : 'general';
-  const [tab, setTab] = useState<Tab>(startTab);
-  const [general, setGeneral] = useState<GeneralView>(!ledgerUser ? 'mine' : p?.view === 'all' || p?.view === 'mine' ? p.view : 'office');
-  const [scope, setScope] = useState(p?.scope && p.scope !== OFFICE ? p.scope : ALL_PROJECTS);
-  const [projects, setProjects] = useState<Option[]>([]);
-  const [cats, setCats] = useState<ExpenseCategory[]>([]);
-  const [adding, setAdding] = useState(false);
-  const [starting, setStarting] = useState(false);
-  const [problem, setProblem] = useState('');
-  useEffect(() => {
-    if (!ledgerUser) return;
-    void Promise.all([projectApi.list(), expenseApi.categories()]).then(([pl, c]) => { setProjects(pl.map((x) => ({ value: x.id, label: x.code }))); setCats(c); }).catch((e: unknown) => setProblem(errText(e)));
-  }, [ledgerUser]);
+  const projectId = p?.scope && p.scope !== OFFICE && p.scope !== ALL_PROJECTS ? p.scope : undefined;
+  const seesAll = canSeeExpenseReport(user) || canEnterVouchers(user);
+  const lp = canSeeLocalPurchases(user);
+  const start: Tab = p?.tab === 'lp' && lp ? 'lp' : projectId ? (seesAll && p?.view !== 'mine' ? 'everyone' : 'project') : p?.tab === 'project' || p?.view === 'project' ? 'project' : 'general';
+  const [tab, setTab] = useState<Tab>(start);
+  const [who, setWho] = useState<Person | null>(null); // the person opened from Everyone; null is me
+  const [page, setPage] = useState<'voucher' | 'add' | 'book'>('voucher');
+  useEffect(() => { setTab(start); setWho(null); setPage('voucher'); }, [start, projectId]);
 
-  const tabs = [{ value: 'general', label: 'General' }, { value: 'project', label: 'Project' }, ...(lp ? [{ value: 'lp', label: 'Local Purchase' }] : [])];
-  const pickTab = (v: string) => { setTab(v as Tab); setAdding(false); setStarting(false); };
-  const generalViews = [{ value: 'office', label: 'Office / general ledger' }, ...(canSeeExpenseReport(user) ? [{ value: 'all', label: 'All vouchers' }] : []), { value: 'mine', label: 'My submitted vouchers' }];
-  const officeLedger = tab === 'general' && ledgerUser && general === 'office';
-  const projectLedger = tab === 'project' && ledgerUser;
-  const createGeneral = () => (officeLedger && mayEnter ? setAdding(true) : navigation.navigate('NewExpense'));
-  const subtitle = { general: 'Office and company expenses not tied to a project', project: 'Expenses of individual projects; approved debits reach Project Costing', lp: 'Bought from local shops for project sites: approvals, receipts and bills' }[tab];
+  const { data, error, reload } = useData(useCallback(async () => {
+    const [mine, all, project] = await Promise.all([expenseApi.mine(), projectId && seesAll ? expenseApi.ledger({ scope: projectId }) : null, projectId ? projectApi.get(projectId).catch(() => null) : null]);
+    return { mine: mine.map(fromExpense), all: all?.rows.map(fromLedger) ?? [], projectName: project?.name };
+  }, [projectId, seesAll]));
+  const { data: choices } = useData(useCallback(async () => {
+    if (!seesAll) return { projects: [], cats: [] };
+    const [projects, cats] = await Promise.all([projectApi.list(), expenseApi.categories()]);
+    return { projects: projects.map((x) => ({ value: x.id, label: x.name })), cats };
+  }, [seesAll]));
+  useFocusEffect(useCallback(() => { void reload(); }, [reload]));
+
+  if (page === 'add') return <AddToVoucher projectId={projectId} onClose={() => setPage('voucher')} onDone={() => { setPage('voucher'); setWho(null); setTab(projectId ? 'project' : tab); void reload(); }} />;
+  if (page === 'book') return <CashBook scope={projectId ?? (tab === 'project' ? ALL_PROJECTS : OFFICE)} projects={choices?.projects ?? []} cats={choices?.cats ?? []} oneProject={Boolean(projectId)} onClose={() => { setPage('voucher'); void reload(); }} />;
+
+  const everyone = tab === 'everyone';
+  const entriesOfAll = data?.all ?? [];
+  const entries = who ? entriesOfAll.filter((e) => e.person?.id === who.id) : (data?.mine ?? []).filter((e) => (projectId ? e.projectId === projectId : tab === 'project' ? e.projectId : !e.projectId));
+  const lpTab = lp ? [{ value: 'lp', label: phone ? 'Local' : 'Local Purchase' }] : [];
+  const tabs = projectId
+    ? [...(seesAll ? [{ value: 'everyone', label: 'Everyone' }] : []), { value: 'project', label: 'My Voucher' }, ...lpTab]
+    : [{ value: 'general', label: phone ? 'General' : 'General Voucher' }, { value: 'project', label: phone ? 'Project' : 'Project Voucher' }, ...lpTab];
+  const title = tab === 'lp' ? 'Local Purchase' : everyone ? 'Project Voucher' : who ? `Voucher Of ${who.name}` : phone ? 'My Voucher' : `Voucher Of ${user?.name ?? ''}`;
+  const help = tab === 'lp' ? 'Bought from a nearby shop: approvals, what came, and the bills.' : everyone ? (phone ? 'Money each person spent here' : 'Project spending of every person together, like a ledger.')
+    : phone ? (projectId ? 'Money I paid and money I got back' : tab === 'project' ? 'Money spent on projects' : 'Money spent on no project')
+      : projectId ? 'Money this person spent on this project, and what the office paid back.' : tab === 'project' ? 'Money this person spent on projects, and what the office paid back.' : 'Money this person spent on office work, or on visits that belong to no project yet.';
+  const add = tab === 'lp' ? null : <Button title={everyone && !phone ? 'Add My Voucher' : 'Add Line'} icon="plus" onPress={() => setPage('add')} testID="vl-add-line" style={phone ? styles.flex : undefined} />;
+  // The phone has no room for the table's own buttons: PDF is beside Add Line in a project.
+  const pdf = () => printGrid(everyone
+    ? { title, head: ['Person', 'Lines', 'Debit', 'Credit', 'To Give Back'], rows: byPerson(entriesOfAll).map((x) => [x.name, x.lines, x.debit, x.credit, x.left]) }
+    : { title, head: ['Date', 'Particulars', 'Type', 'Debit', 'Credit', 'Status'], rows: voucherLines(entries).map((l) => [dayMonth(l.date), l.text, l.type, l.debit || '', l.credit || '', l.status]) });
+  const open = (id: string) => navigation.navigate('ExpenseForm', { id });
+  const cost = entries.filter(inProjectCost).reduce((n, e) => n + e.amount, 0);
 
   return (
-    <AppScreen
-      title="Vouchers"
-      subtitle={subtitle}
-      onBack={() => navigation.navigate('Dashboard')}
-      testID="voucher-ledger"
-      crumbs={[{ label: 'Dashboard', onPress: () => navigation.navigate('Dashboard') }, { label: 'Vouchers' }]}
-      right={
-        <View style={s.row}>
-          {tab === 'general' ? <Button title="+ Create voucher" onPress={createGeneral} testID={officeLedger && mayEnter ? 'vl-add' : 'exp-new'} /> : null}
-          {tab === 'project' ? <Button title="+ Create project voucher" onPress={() => setStarting(true)} testID="pv-create" /> : null}
-          {projectLedger && mayEnter && scope !== ALL_PROJECTS ? <Button title="+ Paid entry" variant="outline" onPress={() => setAdding(true)} testID="vl-add" /> : null}
-          {tab === 'general' && ledgerUser ? <Button title="Submit my expense" variant="ghost" onPress={() => navigation.navigate('NewExpense')} testID="vl-new-expense" /> : null}
-          {tab !== 'lp' && canPayExpenses(user) ? <Button title="To pay" variant="ghost" onPress={() => navigation.navigate('ExpensesToPay')} testID="open-expenses-to-pay" /> : null}
-          {tab !== 'lp' && canSeeExpenseReport(user) ? <Button title="Report" variant="ghost" onPress={() => navigation.navigate('ExpenseReport')} testID="open-expense-report" /> : null}
-          {tab !== 'lp' && can(user, PERMS.SETTINGS_MANAGE) ? <Button title="Categories" variant="ghost" onPress={() => navigation.navigate('ExpenseCategories')} testID="open-expense-categories" /> : null}
-        </View>
-      }
-    >
-      <ChoiceChips label="Vouchers" value={tab} onChange={pickTab} options={tabs} testID="vl-tab" />
-      {problem ? <ErrorBanner message={problem} /> : null}
-
-      {tab === 'general' ? (<>
-        {ledgerUser ? <ChoiceChips label="Show" value={general} onChange={(v) => { setGeneral(v as GeneralView); setAdding(false); }} options={generalViews} testID="vl-view" /> : null}
-        {general === 'mine' ? <MyVouchersTable /> : null}
-        {general === 'all' && canSeeExpenseReport(user) ? <AllVouchersTable projects={projects} /> : null}
-        {officeLedger ? <LedgerPanel key="office" scope={OFFICE} projects={projects} cats={cats} adding={adding} onAdding={setAdding} /> : null}
-      </>) : null}
-
-      {tab === 'project' ? (<>
-        {starting ? <ProjectVoucherStart onCancel={() => setStarting(false)} onContinue={(pick) => { setStarting(false); navigation.navigate('NewExpense', pick); }} /> : null}
-        {projectLedger ? (<>
-          <ChoiceChips label="Project" value={scope} onChange={(v) => { setScope(v); setAdding(false); }} options={[{ value: ALL_PROJECTS, label: 'All projects' }, ...projects]} testID="vl-scope" />
-          <LedgerPanel key={scope} scope={scope} projects={projects} cats={cats} adding={adding} onAdding={setAdding} />
-        </>) : <MyVouchersTable />}
-      </>) : null}
-
-      {tab === 'lp' ? <LocalPurchasesTable /> : null}
+    <AppScreen title={title} help={help} onBack={() => (who ? (setWho(null), setTab('everyone')) : navigation.navigate('Dashboard'))} right={phone ? undefined : add} footer={phone && add ? <>{projectId ? <Button title="PDF" icon="download" variant="outline" onPress={pdf} testID="vl-pdf" style={styles.flex} /> : null}{add}</> : undefined} testID="voucher-ledger">
+      <Tabs label="Vouchers" value={tab} onChange={(v) => { setTab(v as Tab); setWho(null); }} options={tabs} testID="vl-tab" />
+      {tab === 'lp' ? <LocalPurchasesTable /> : error ? <ErrorState message={error} onRetry={reload} /> : !data ? <ActivityIndicator /> : everyone ? (
+        <EveryoneVoucher entries={entriesOfAll} onPerson={(x) => { setWho(x); setTab('project'); }} onOpen={open} />
+      ) : (
+        <>
+          <VoucherTable key={`${tab}-${who?.id ?? ''}`} entries={entries} inProject={Boolean(projectId)} exportName={title} onOpen={open} />
+          {phone ? null : projectId ? (
+            <FormGrid>
+              <Panel title="Added To Project Cost"><Lines items={[{ label: 'Approved debit, already paid', value: rupees(cost) }, { label: 'Credit', value: 'Not counted' }]} /></Panel>
+              <Panel title="How It Works"><Text style={styles.text}>A person pays ₹4,000. It is a debit. After approval the office pays ₹4,000 back. It is a credit. Only the debit is added to the project cost.</Text></Panel>
+            </FormGrid>
+          ) : <DebitCredit />}
+        </>
+      )}
+      {tab !== 'lp' && seesAll ? (
+        <Panel title="More" testID="vl-more">
+          <Row style={styles.row}>
+            <Button title={projectId ? 'Project Cash Book' : 'Cash Book'} icon="table" variant="outline" onPress={() => setPage('book')} testID="vl-book-open" />
+            {canPayExpenses(user) ? <Button title="Pay Approved Expenses" icon="rupee" variant="outline" onPress={() => navigation.navigate('ExpensesToPay')} testID="open-expenses-to-pay" /> : null}
+            {canSeeExpenseReport(user) && !projectId ? <Button title="Everyone's Vouchers" icon="users" variant="outline" onPress={() => navigation.navigate('ExpenseReport')} testID="open-expense-report" /> : null}
+          </Row>
+        </Panel>
+      ) : null}
     </AppScreen>
   );
 }
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  text: { fontSize: 15, lineHeight: 21, color: colors.text },
+});

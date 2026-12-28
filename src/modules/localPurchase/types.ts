@@ -21,9 +21,11 @@ export type NewLocalPurchase = {
 };
 
 export const LP_STATUS: Record<LpStatus, { label: string; tone: 'warning' | 'info' | 'success' | 'danger' | 'neutral' }> = {
-  pending_approval: { label: 'Pending approval', tone: 'warning' }, sent_back: { label: 'Sent back', tone: 'warning' },
-  approved: { label: 'Approved · awaiting receipt', tone: 'info' }, received: { label: 'Received · in stock', tone: 'success' }, rejected: { label: 'Rejected', tone: 'danger' },
+  pending_approval: { label: 'Waiting', tone: 'warning' }, sent_back: { label: 'Sent Back', tone: 'warning' },
+  approved: { label: 'Approved', tone: 'success' }, received: { label: 'Approved, At Site', tone: 'success' }, rejected: { label: 'Rejected', tone: 'danger' },
 };
-export const PAYMENT_METHOD: Record<PaymentMethod, string> = { cash: 'Cash', upi: 'UPI', card: 'Card', bank_transfer: 'Bank transfer', company_account: 'Company account', credit: 'On credit' };
-export const PAYMENT_STATUS: Record<PaymentStatus, string> = { paid: 'Paid', unpaid: 'Not paid', partly_paid: 'Part paid' };
-export const DOC_KIND: Record<LpDocKind, string> = { bill: 'Purchase bill', cash_receipt: 'Cash receipt', tax_invoice: 'Tax invoice', payment_proof: 'Payment proof', other: 'Other' };
+export const PAYMENT_METHOD: Record<PaymentMethod, string> = { cash: 'Cash', upi: 'UPI', card: 'Card', bank_transfer: 'Bank', company_account: 'Company Account', credit: 'Pay Later' };
+export const PAYMENT_STATUS: Record<PaymentStatus, string> = { paid: 'Paid', unpaid: 'Not Paid', partly_paid: 'Part Paid' };
+export const DOC_KIND: Record<LpDocKind, string> = { bill: 'Bill', cash_receipt: 'Cash Receipt', tax_invoice: 'Tax Invoice', payment_proof: 'Payment Proof', other: 'Other' };
+// The one word shown for a purchase: an approved one that is paid says so.
+export const lpChip = (lp: LocalPurchase) => (['approved', 'received'].includes(lp.status) ? { label: lp.paymentStatus === 'paid' ? 'Paid' : 'Approved', tone: 'success' as const } : LP_STATUS[lp.status]);

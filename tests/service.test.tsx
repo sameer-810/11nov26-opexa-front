@@ -42,16 +42,18 @@ describe('Phase 14 - Service screens', () => {
     await openModule('service');
     const row = await screen.findByTestId('svc-row-SR-0001');
     expect(row).toHaveTextContent(/Urgent/);
-    expect(row).toHaveTextContent(/In warranty/);
-    expect(row).toHaveTextContent(/not assigned/);
+    expect(screen.getByTestId('svc-row-SR-0001-action')).toHaveTextContent('Give To Someone');
     await fireEvent.press(row);
     await screen.findByTestId('ticket-screen');
-    expect(screen.getByTestId('tk-warranty')).toHaveTextContent(/Under warranty - no charge/);
-    expect(screen.getByTestId('tk-call')).toHaveTextContent(/Call Mr Shah: 9820000000/);
+    expect(screen.getByTestId('tk-warranty')).toHaveTextContent(/In warranty, no charge/);
+    expect(screen.getByTestId('tk-call')).toHaveTextContent('Call Mr Shah');
+    expect(screen.getByTestId('tk-client')).toHaveTextContent('Mr Shah, 9820000000');
+    await fireEvent.press(screen.getByTestId('tk-change'));
+    await fireEvent.press(screen.getByTestId('tk-assignee'));
     await fireEvent.press(await screen.findByText('Raju'));
     await fireEvent.press(screen.getByTestId('tk-assign'));
-    await waitFor(() => expect(screen.getByTestId('tk-status')).toHaveTextContent('Assigned'));
-    expect(screen.getByTestId('tk-history')).toHaveTextContent(/Assigned to Raju/);
+    await waitFor(() => expect(screen.getByTestId('tk-status')).toHaveTextContent('Given'));
+    expect(screen.getByTestId('tk-history')).toHaveTextContent(/Given to Raju/);
   });
 
   test('technician sees only their job and logs a visit; no charge field under warranty', async () => {
@@ -69,13 +71,14 @@ describe('Phase 14 - Service screens', () => {
     expect(screen.queryByTestId('svc-new')).toBeNull();
     await fireEvent.press(screen.getByTestId('svc-row-SR-0001'));
     await screen.findByTestId('ticket-screen');
-    expect(screen.queryByTestId('tk-assign')).toBeNull();
+    expect(screen.queryByTestId('tk-change')).toBeNull();
+    await fireEvent.press(screen.getByTestId('tk-write'));
     expect(screen.queryByTestId('tk-charge')).toBeNull();
     await fireEvent.changeText(screen.getByTestId('tk-note'), 'Gas leak fixed');
-    await fireEvent.press(screen.getByText('Problem solved'));
+    await fireEvent.press(screen.getByTestId('tk-vstatus-resolved'));
     await fireEvent.press(screen.getByTestId('tk-save-visit'));
-    await waitFor(() => expect(screen.getByTestId('tk-status')).toHaveTextContent('Resolved'));
+    await waitFor(() => expect(screen.getByTestId('tk-status')).toHaveTextContent('Solved'));
     expect(api.service.visits[0]).toMatchObject({ note: 'Gas leak fixed', status: 'resolved' });
-    expect(screen.queryByTestId('tk-save-visit')).toBeNull();
+    expect(screen.queryByTestId('tk-write')).toBeNull();
   });
 });

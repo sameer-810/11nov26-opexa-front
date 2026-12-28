@@ -49,7 +49,11 @@ describe('Team list: edit, reset password and delete', () => {
     await openModule('team');
     await fireEvent.press(await screen.findByTestId('edit-user-ravi@airtech.in'));
     expect(await screen.findByTestId('member-detail-screen')).toBeTruthy();
+    expect(await screen.findByTestId('detail-role')).toHaveTextContent(/Project Engineer/);
+    await fireEvent.press(screen.getByTestId('change-access'));
     expect(await screen.findByTestId('permission-editor')).toBeTruthy();
+    expect(screen.getByTestId('perm-requisition.create')).toBeChecked();
+    expect(screen.getByTestId('perm-reports.view')).not.toBeChecked();
   });
 
   test('reset: a weak typed password is refused; an empty box gets a generated one, shown once', async () => {
@@ -99,7 +103,7 @@ describe('Project team: the same actions on the same accounts', () => {
     await act(async () => { ref.navigate('ProjectTeam', { id: 'p1' }); });
     await screen.findByTestId('project-team-screen');
     expect(await screen.findByTestId('tree-ravi@airtech.in')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('team-view'));
+    await fireEvent.press(screen.getByTestId('team-add'));
     expect(await screen.findByTestId('edit-user-ravi@airtech.in')).toBeTruthy();
     expect(screen.getByTestId('reset-user-ravi@airtech.in')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('delete-user-ravi@airtech.in'));
@@ -117,7 +121,7 @@ describe('Project team: the same actions on the same accounts', () => {
     const ref = await signInAs('pm@airtech.in', 'Pm12345678');
     await screen.findByTestId('dashboard-screen');
     await act(async () => { ref.navigate('ProjectTeam', { id: 'p1' }); });
-    await fireEvent.press(await screen.findByTestId('team-view'));
+    await fireEvent.press(await screen.findByTestId('team-add'));
     expect(await screen.findByTestId('assign-ravi@airtech.in')).toBeTruthy();
     expect(screen.queryByTestId('edit-user-ravi@airtech.in')).toBeNull();
     expect(screen.queryByTestId('delete-user-ravi@airtech.in')).toBeNull();
@@ -125,8 +129,8 @@ describe('Project team: the same actions on the same accounts', () => {
 });
 
 describe('Access cards', () => {
-  test('four per row on a desktop, two on a tablet, one on a phone', () => {
-    expect([1440, 1100, 1024, 640, 639, 390].map(permissionColumns)).toEqual([4, 4, 2, 2, 1, 1]);
+  test('two tables side by side on a desktop, one on a tablet and a phone', () => {
+    expect([1440, 1200, 1024, 640, 390].map(permissionColumns)).toEqual([2, 2, 1, 1, 1]);
   });
 
   test('create employee: the role loads its defaults, which can then be changed before saving', async () => {
@@ -139,12 +143,13 @@ describe('Access cards', () => {
     await fireEvent.changeText(screen.getByTestId('member-name'), 'Sara Khan');
     await fireEvent.changeText(screen.getByTestId('member-email'), 'sara@airtech.in');
     await fireEvent.changeText(screen.getByTestId('member-phone'), '9000000002');
+    await fireEvent.press(screen.getByTestId('member-role'));
     await fireEvent.press(screen.getByTestId('member-role-engineer'));
     await screen.findByTestId('permission-editor');
     const defaults = api.byEmail('ravi@airtech.in')!.permissions;
-    expect(screen.getByTestId(`perm-${defaults[0]}`).props.value).toBe(true);
-    expect(screen.getByTestId('perm-reports.view').props.value).toBe(false);
-    await fireEvent(screen.getByTestId('perm-reports.view'), 'valueChange', true);
+    expect(screen.getByTestId(`perm-${defaults[0]}`)).toBeChecked();
+    expect(screen.getByTestId('perm-reports.view')).not.toBeChecked();
+    await fireEvent.press(screen.getByTestId('perm-reports.view'));
     await fireEvent.press(screen.getByTestId('member-submit'));
     await screen.findByTestId('member-detail-screen');
     expect(api.byEmail('sara@airtech.in')?.permissions).toEqual(expect.arrayContaining([...defaults, 'reports.view']));

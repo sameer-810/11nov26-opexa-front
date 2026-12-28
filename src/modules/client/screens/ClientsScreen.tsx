@@ -1,22 +1,34 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { Button } from '../../../shared/ui/Button';
-import { TextField } from '../../../shared/ui/TextField';
-import { ErrorBanner } from '../../../shared/ui/Banner';
-import { useData, s, errText } from '../../inventory/ui';
-import { clientApi } from '../clientApi';
+import { DataTable, type Column } from '../../../shared/ui/DataTable';
+import { ErrorState } from '../../../shared/ui/ErrorState';
+import { SearchBox, Two, useWide } from '../../../shared/ui/page';
+import { useData } from '../../inventory/ui';
+import { clientApi, type Client } from '../clientApi';
 
 export function ClientsScreen({ navigation }: NativeStackScreenProps<RootStackParamList, 'Clients'>) {
   const [q, setQ] = useState('');
-  const { data, error, reload } = useData(useCallback(() => clientApi.list(q), [q]));
-  return <AppScreen title="Clients" onBack={() => navigation.goBack()} testID="clients-screen">
-    <View style={s.form}>
-      <View style={s.row}><TextField label="Search clients" value={q} onChangeText={setQ} placeholder="Name, company or GST" testID="client-search" /><Button title="Add client" onPress={() => navigation.navigate('ClientForm', {})} testID="add-client" /></View>
-      {error ? <ErrorBanner message={error} /> : null}
-      {!data ? <ActivityIndicator /> : data.length === 0 ? <Text style={s.muted}>No clients found.</Text> : data.map((c) => <View key={c.id} style={s.card}><Text style={s.title}>{c.name}</Text><Text style={s.muted}>{c.companyName}{c.gstNumber ? ` · GST ${c.gstNumber}` : ''}</Text><Text style={s.muted}>{c.address || 'No branch address recorded'}</Text><Button title="View / edit" variant="ghost" onPress={() => navigation.navigate('ClientForm', { id: c.id })} testID={`client-${c.id}`} /></View>)}
-    </View>
-  </AppScreen>;
+  const phone = !useWide(600);
+  const { data, error, reload } = useData(useCallback(() => clientApi.list(), []));
+  const open = (c: Client) => navigation.navigate('ClientForm', { id: c.id });
+  const columns: Column<Client>[] = [
+    { key: 'name', label: 'Client', width: 260, render: (c) => <Two title={c.name} sub={c.companyName} />, sort: (c) => c.name, search: (c) => `${c.name} ${c.companyName}`, csv: (c) => c.name },
+    { key: 'gst', label: 'GST Number', width: 180, render: (c) => c.gstNumber || 'Not given', search: (c) => c.gstNumber },
+    { key: 'address', label: 'Office Address', width: 320, render: (c) => c.address || 'Not given', search: (c) => c.address },
+    { key: 'open', label: '', width: 90, align: 'right', noExport: true, render: (c) => <Button title="Open" variant="outline" onPress={() => open(c)} testID={`client-${c.id}`} /> },
+  ];
+  const add = <Button title="Add Client" icon="plus" onPress={() => navigation.navigate('ClientForm', {})} style={phone ? { flex: 1 } : undefined} testID="add-client" />;
+  return (
+    <AppScreen title="Clients" onBack={() => navigation.goBack()} right={phone ? undefined : add} footer={phone ? add : undefined} testID="clients-screen">
+      {data && data.length > 8 ? <SearchBox label="Search clients" placeholder="Name, company or GST" value={q} onChange={setQ} testID="client-search" /> : null}
+      {error ? <ErrorState message={error} onRetry={reload} /> : !data ? <ActivityIndicator /> : (
+        <DataTable columns={columns} rows={data} keyOf={(c) => c.id} testID="clients" search={q} empty="No clients yet." onRowPress={open} exportName="Clients"
+          phoneRow={(c) => ({ title: c.name, sub: c.companyName, right: <Button title="Open" variant="outline" onPress={() => open(c)} testID={`client-${c.id}`} /> })} />
+      )}
+    </AppScreen>
+  );
 }

@@ -2,8 +2,8 @@ import { api, apiBlob } from '../../shared/api/apiClient';
 import type { ImportRowBase } from '../import/importApi';
 
 export type PriceKind = 'purchase' | 'quotation' | 'confirmed';
-export const KIND_LABEL: Record<string, string> = { purchase: 'Last purchase', quotation: 'Quotation', confirmed: 'Confirmed price', manual: 'Entered by purchaser' };
-export const KIND_OPTIONS = [{ value: 'purchase', label: 'Purchase (paid)' }, { value: 'quotation', label: 'Quotation' }, { value: 'confirmed', label: 'Confirmed now' }];
+export const KIND_LABEL: Record<string, string> = { purchase: 'Paid', quotation: 'Quotation', confirmed: 'Told by supplier', manual: 'Typed in' };
+export const KIND_OPTIONS = [{ value: 'purchase', label: 'Paid' }, { value: 'quotation', label: 'Quotation' }, { value: 'confirmed', label: 'Told By Supplier' }];
 
 export type SupplierPrice = {
   id: string; vendorId: string; vendorName: string | null; materialId: string; materialName: string | null; specification: string; quantity: number | null; unit: string; unitPrice: number;
@@ -27,7 +27,7 @@ export type Comparison = {
 
 export type PlanStatus = 'draft' | 'final' | 'approved' | 'cancelled';
 export const PLAN_TONE: Record<PlanStatus, 'warning' | 'info' | 'success' | 'neutral'> = { draft: 'warning', final: 'info', approved: 'success', cancelled: 'neutral' };
-export const PLAN_LABEL: Record<PlanStatus, string> = { draft: 'Draft', final: 'Finalised', approved: 'Approved', cancelled: 'Cancelled' };
+export const PLAN_LABEL: Record<PlanStatus, string> = { draft: 'Not Finished', final: 'Finished', approved: 'Approved', cancelled: 'Cancelled' };
 export type PlanLine = {
   id: string; materialId: string; description: string; specification: string; qty: number; unit: string; vendorId: string | null; vendorName: string | null; price: number | null; priceKind: string; priceDate: string | null;
   manualPrice: boolean; amount: number | null; lowestPrice: number | null; lowestVendorName: string | null; isLowest: boolean;

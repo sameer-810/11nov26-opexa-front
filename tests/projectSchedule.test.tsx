@@ -28,20 +28,21 @@ describe('1A.3 - Schedule milestones', () => {
   test('a manager adds a milestone, sees it delayed, marks it done; progress follows', async () => {
     const { eng, mock } = setup();
     await openAs('owner@airtech.in', 'Owner12345', { name: 'ProjectMilestones', params: { id: 'p1' } });
-    expect(await screen.findByText('No milestones yet')).toBeTruthy();
+    expect(await screen.findByText('No steps yet')).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId('ms-add'));
     await fireEvent.press(screen.getByTestId('ms-save'));
     expect(screen.getByTestId('ms-name-error')).toHaveTextContent('Enter a name');
-    expect(screen.getByTestId('ms-planned-error')).toHaveTextContent('Use YYYY-MM-DD');
+    expect(screen.getByTestId('ms-planned-error')).toHaveTextContent('Choose the date');
     expect(mock.milestones).toHaveLength(0);
 
     await fireEvent.changeText(screen.getByTestId('ms-name'), 'Ducting complete');
     await fireEvent.changeText(screen.getByTestId('ms-planned'), '2026-11-20');
+    await fireEvent.press(screen.getByTestId('ms-owner'));
     await fireEvent.press(await screen.findByTestId(`ms-owner-${eng.id}`));
     await fireEvent.press(screen.getByTestId('ms-save'));
-    expect(await screen.findByTestId('ms-status-m1')).toHaveTextContent('Delayed');
-    expect(screen.getByTestId('ms-progress')).toHaveTextContent('0 of 1 done · 0% · 1 delayed');
+    expect(await screen.findByTestId('ms-status-m1')).toHaveTextContent(/Late/);
+    expect(screen.getByTestId('ms-progress')).toHaveTextContent('0 of 1 done, 1 late');
     expect(mock.milestones[0]).toMatchObject({ name: 'Ducting complete', plannedDate: '2026-11-20', ownerId: eng.id, ownerName: 'Ravi Kumar' });
     expect(screen.getByTestId('ms-row-m1')).toHaveTextContent(/Ravi Kumar/);
 
@@ -50,20 +51,20 @@ describe('1A.3 - Schedule milestones', () => {
     await fireEvent.changeText(screen.getByTestId('ms-planned'), '2026-12-15');
     await fireEvent.press(screen.getByTestId('ms-started-yes'));
     await fireEvent.press(screen.getByTestId('ms-save'));
-    expect(await screen.findByTestId('ms-status-m2')).toHaveTextContent('In progress');
+    expect(await screen.findByTestId('ms-status-m2')).toHaveTextContent('Going On');
 
     await fireEvent.press(screen.getByTestId('ms-row-m1'));
     await fireEvent.changeText(screen.getByTestId('ms-actual'), '22-11-2026');
     await fireEvent.press(screen.getByTestId('ms-save'));
-    expect(screen.getByTestId('ms-actual-error')).toHaveTextContent('Use YYYY-MM-DD, or leave empty');
+    expect(screen.getByTestId('ms-actual-error')).toHaveTextContent('Choose the date, or leave empty');
     await fireEvent.changeText(screen.getByTestId('ms-actual'), '2026-11-22');
     await fireEvent.press(screen.getByTestId('ms-save'));
-    expect(await screen.findByText('1 of 2 done · 50%')).toBeTruthy();
+    expect(await screen.findByText('1 of 2 done')).toBeTruthy();
     expect(screen.getByTestId('ms-status-m1')).toHaveTextContent('Done');
 
     await fireEvent.press(screen.getByTestId('ms-row-m2'));
     await fireEvent.press(screen.getByTestId('ms-remove'));
-    expect(await screen.findByText('1 of 1 done · 100%')).toBeTruthy();
+    expect(await screen.findByText('1 of 1 done')).toBeTruthy();
     expect(screen.queryByTestId('ms-row-m2')).toBeNull();
   });
 
@@ -72,7 +73,7 @@ describe('1A.3 - Schedule milestones', () => {
     mock.milestones.push({ id: 'm9', projectId: 'p1', name: 'Supply of AHUs', plannedDate: '2026-12-01', actualDate: null, startedAt: null, status: 'planned', ownerId: null, ownerName: null, remarks: 'Awaiting vendor dispatch' });
     await openAs('ravi@airtech.in', 'Ravi12345', { name: 'ProjectMilestones', params: { id: 'p1' } });
     expect(await screen.findByTestId('ms-row-m9')).toHaveTextContent(/Awaiting vendor dispatch/);
-    expect(screen.getByTestId('ms-status-m9')).toHaveTextContent('Planned');
+    expect(screen.getByTestId('ms-status-m9')).toHaveTextContent('Not Started');
     expect(screen.queryByTestId('ms-add')).toBeNull();
     await fireEvent.press(screen.getByTestId('ms-row-m9'));
     expect(screen.queryByTestId('ms-form')).toBeNull();
@@ -87,8 +88,7 @@ describe('1A.3 - Schedule milestones', () => {
     await openAs('pm@airtech.in', 'Pm1234567', { name: 'ProjectDetail', params: { id: 'p1' } });
     expect(await screen.findByTestId('fact-pm')).toHaveTextContent('Sameer PM');
     expect(screen.queryByTestId('fact-schedule')).toBeNull();
-    await fireEvent.press(screen.getByTestId('back'));
-    await fireEvent.press(await screen.findByTestId('project-P-001'));
+    await fireEvent.press(screen.getByTestId('back')); // to the project's own home
     await fireEvent.press(await screen.findByTestId('ws-menu-reports'));
     await fireEvent.press(await screen.findByTestId('report-schedule'));
     expect(await screen.findByTestId('milestones-screen')).toBeTruthy();
@@ -100,6 +100,7 @@ describe('1A.3 - Schedule milestones', () => {
     const { api } = setup();
     const pm = api.addUser({ email: 'pm@airtech.in', password: 'Pm1234567', role: 'engineer', name: 'Sameer PM', permissions: ['project.manage'] });
     await openAs('owner@airtech.in', 'Owner12345', { name: 'EditProject', params: { id: 'p1' } });
+    await fireEvent.press(await screen.findByTestId('pf-pm'));
     expect(await screen.findByTestId(`pf-pm-${pm.id}`)).toBeTruthy();
     expect(screen.queryByText('Ravi Kumar')).toBeNull(); // engineer without project.manage
     await fireEvent.press(screen.getByTestId(`pf-pm-${pm.id}`));

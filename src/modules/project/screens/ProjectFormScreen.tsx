@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text } from 'react-native';
 import * as Location from 'expo-location';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
@@ -9,15 +8,20 @@ import { parseNumber } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { Button } from '../../../shared/ui/Button';
 import { TextField } from '../../../shared/ui/TextField';
-import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
+import { SelectField } from '../../../shared/ui/SelectField';
+import { FormGrid, Panel, Split, useWide, WideField } from '../../../shared/ui/page';
 import { ErrorBanner } from '../../../shared/ui/Banner';
-import { colors, spacing } from '../../../shared/designSystem';
+import { colors } from '../../../shared/designSystem';
 import { projectApi } from '../api/projectApi';
 import { EstimateSummaryFields, emptyEstimate, estimateBody, type EstimateDraft } from '../components/EstimateSummaryFields';
 import { STATUS_LABEL, type AssignableUser, type ProjectStatus, type WorkArea } from '../types';
 import { validateProjectForm, type ProjectForm, type ProjectFormErrors } from '../project.validation';
 import { LocationPicker } from '../../../shared/geo/LocationPicker';
 import { clientApi, type Client } from '../../client/clientApi';
+import { ClientBox } from '../../client/ClientBox';
+import { NewClientPanel } from '../../client/NewClientPanel';
+import { DateBox } from '../../procurement/components/DateBox';
+import { RemindMe } from '../../reminder/RemindMe';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'NewProject' | 'EditProject'>;
 
@@ -32,12 +36,10 @@ export function workAreasBody(text: string, current: WorkArea[]): { id?: string;
 }
 
 const empty: ProjectForm = { name: '', clientName: '', siteAddress: '', clientPoNumber: '', lat: '', lng: '', geofenceRadiusM: '200', architect: '', mepConsultancy: '', shippingAddress: '', shipLat: '', shipLng: '', startDate: '', completionDate: '' };
-const DRAFT_KEY = 'opexa:new-project-draft';
-// What the search box shows once a client is chosen.
-const clientLabel = (c: Client) => [c.name, c.companyName].filter(Boolean).join(' · ');
 
 export function ProjectFormScreen({ navigation, route }: Props) {
   const id = (route.params as { id?: string } | undefined)?.id;
+  const phone = !useWide(600);
   const [form, setForm] = useState<ProjectForm>(empty);
   const [status, setStatus] = useState<ProjectStatus>('active');
   // 1A.2: the project manager, chosen from people who can manage projects ('' = none).
@@ -52,24 +54,11 @@ export function ProjectFormScreen({ navigation, route }: Props) {
   const [loading, setLoading] = useState(Boolean(id));
   const [busy, setBusy] = useState(false);
   const [locating, setLocating] = useState(false);
-  const [clients, setClients] = useState<Client[]>([]);
-  const [clientSearch, setClientSearch] = useState('');
-  const [clientId, setClientId] = useState('');
-  const [selectedClient, setSelectedClient] = useState<Client | null>(null);
+  const [client, setClient] = useState<Client | null>(null);
 
   useEffect(() => {
     projectApi.assignableUsers().then((u) => setManagers(u.filter((x) => x.canManage))).catch(() => setManagers([]));
   }, []);
-  useEffect(() => { clientApi.list(clientSearch).then(setClients).catch(() => setClients([])); }, [clientSearch]);
-  useEffect(() => {
-    if (id) return;
-    (async () => {
-      const raw = await AsyncStorage.getItem(DRAFT_KEY);
-      if (raw) { const d = JSON.parse(raw); setForm(d.form || empty); setManagerId(d.managerId || ''); setEstimate(d.estimate || emptyEstimate); setAreas(d.areas || ''); setClientId(d.clientId || ''); }
-      const returnedId = (route.params as { clientId?: string } | undefined)?.clientId;
-      if (returnedId) { const c = await clientApi.get(returnedId); setSelectedClient(c); setClientId(c.id); setForm((f) => ({ ...f, clientName: c.name, clientPoNumber: f.clientPoNumber || c.clientPoNumber })); }
-    })().catch(() => undefined);
-  }, [id, (route.params as { clientId?: string } | undefined)?.clientId]);
 
   useEffect(() => {
     if (!id) return;
@@ -92,6 +81,7 @@ export function ProjectFormScreen({ navigation, route }: Props) {
         });
         setStatus(p.status);
         setManagerId(p.projectManagerId ?? '');
+        if (p.clientId) clientApi.get(p.clientId).then(setClient).catch(() => undefined);
       })
       .catch((e) => setFormError(e instanceof ApiError ? e.message : 'Could not load'))
       .finally(() => setLoading(false));
@@ -102,15 +92,8 @@ export function ProjectFormScreen({ navigation, route }: Props) {
     setErrors((e) => ({ ...e, [k]: undefined }));
   };
 
-  const chooseClient = (c: Client) => { setSelectedClient(c); setClientId(c.id); setForm((f) => ({ ...f, clientName: c.name, clientPoNumber: f.clientPoNumber || c.clientPoNumber })); setClientSearch(''); setErrors((e) => ({ ...e, clientName: undefined })); };
-  const clearClient = () => { setSelectedClient(null); setClientId(''); setForm((f) => ({ ...f, clientName: '' })); };
-  // The chosen client shows inside the search box; typing there again starts a new search (and drops the choice).
-  const searchClient = (text: string) => {
-    if (!selectedClient) return setClientSearch(text);
-    const label = clientLabel(selectedClient);
-    clearClient();
-    setClientSearch(text.startsWith(label) ? text.slice(label.length).trimStart() : '');
-  };
+  const chooseClient = (c: Client) => { setClient(c); setForm((f) => ({ ...f, clientName: c.name, clientPoNumber: f.clientPoNumber || c.clientPoNumber })); setErrors((e) => ({ ...e, clientName: undefined })); };
+  const typeClient = (name: string) => { setClient(null); set('clientName')(name); };
 
   const useMyLocation = async () => {
     setFormError('');
@@ -138,7 +121,7 @@ export function ProjectFormScreen({ navigation, route }: Props) {
     const body = {
       name: form.name.trim(),
       clientName: form.clientName.trim(),
-      clientId: clientId || null,
+      clientId: client?.id ?? null,
       siteAddress: form.siteAddress.trim(),
       clientPoNumber: form.clientPoNumber.trim(),
       architect: form.architect.trim(), mepConsultancy: form.mepConsultancy.trim(), shippingAddress: form.shippingAddress.trim(),
@@ -152,7 +135,7 @@ export function ProjectFormScreen({ navigation, route }: Props) {
     setBusy(true);
     try {
       const saved = id ? await projectApi.update(id, { ...body, status }) : await projectApi.create({ ...body, ...estimateBody(estimate) });
-      await AsyncStorage.removeItem(DRAFT_KEY); navigation.replace('ProjectDetail', { id: saved.id });
+      navigation.replace('ProjectDetail', { id: saved.id });
     } catch (e) {
       if (e instanceof ApiError) {
         const fe: ProjectFormErrors = {};
@@ -167,73 +150,58 @@ export function ProjectFormScreen({ navigation, route }: Props) {
     }
   };
 
-  if (loading) return <AppScreen title="Edit project" onBack={() => navigation.goBack()}><ActivityIndicator /></AppScreen>;
+  const title = id ? 'Edit Project' : 'New Project';
+  if (loading) return <AppScreen title={title} onBack={() => navigation.goBack()}><ActivityIndicator /></AppScreen>;
 
+  const cancel = <Button title="Cancel" variant="outline" onPress={() => navigation.goBack()} style={phone ? styles.flex : undefined} testID="pf-cancel" />;
+  const save = <Button title="Save Project" onPress={submit} loading={busy} style={phone ? styles.flex : undefined} testID="pf-submit" />;
   return (
-    <AppScreen title={id ? 'Edit project' : 'New project'} onBack={() => navigation.goBack()} testID="project-form-screen">
-      <View style={styles.form}>
-        {formError ? <ErrorBanner message={formError} testID="project-form-error" /> : null}
-        <TextField label="Project name" testID="pf-name" value={form.name} onChangeText={set('name')} error={errors.name} placeholder="e.g. Worli Tower HVAC" />
-        {!id ? <View style={styles.clientBox}>
-          <View style={styles.row}><View style={styles.flex}><TextField label={selectedClient ? 'Client' : 'Search client'} testID="pf-client-search" value={selectedClient ? clientLabel(selectedClient) : clientSearch} onChangeText={searchClient} placeholder="Name, company or GST" error={errors.clientName} /></View>{selectedClient ? <Button title="Change" variant="ghost" onPress={clearClient} testID="pf-client-clear" /> : null}<Button title="+ Create New Client" variant="outline" onPress={async () => { await AsyncStorage.setItem(DRAFT_KEY, JSON.stringify({ form, managerId, estimate, areas, clientId })); navigation.navigate('ClientForm', { returnToProject: true }); }} testID="pf-create-client" /></View>
-          {clientSearch ? clients.map((c) => <Button key={c.id} title={`${c.name} — ${c.companyName}${c.gstNumber ? ` · GST ${c.gstNumber}` : ''}`} variant={clientId === c.id ? 'primary' : 'ghost'} onPress={() => chooseClient(c)} testID={`pf-client-${c.id}`} />) : null}
-          {!selectedClient ? <TextField label="Client name (legacy record)" testID="pf-client" value={form.clientName} onChangeText={set('clientName')} error={errors.clientName} /> : null}
-        </View> : <TextField label="Client name" testID="pf-client" value={form.clientName} onChangeText={set('clientName')} error={errors.clientName} />}
-        <TextField label="Site address" testID="pf-address" value={form.siteAddress} onChangeText={set('siteAddress')} />
-        <TextField label="Work areas (floors, buildings, zones), separated by commas" testID="pf-areas" value={areas} onChangeText={setAreas} placeholder="e.g. Basement, Ground Floor, First Floor" error={errors.workAreas} />
-        <TextField label="Client PO number" testID="pf-po" value={form.clientPoNumber} onChangeText={set('clientPoNumber')} />
-        <ChoiceChips
-          label="Project manager"
-          testID="pf-pm"
-          value={managerId}
-          onChange={setManagerId}
-          error={errors.projectManagerId}
-          options={[{ value: '', label: 'Not set' }, ...managers.map((m) => ({ value: m.id, label: m.name }))]}
-        />
-        {id ? (
-          <ChoiceChips
-            label="Status"
-            testID="pf-status"
-            value={status}
-            onChange={(v) => setStatus(v as ProjectStatus)}
-            options={(['active', 'closing', 'closed'] as const).map((s) => ({ value: s, label: STATUS_LABEL[s] }))}
-          />
-        ) : null}
-        {!id ? <EstimateSummaryFields value={estimate} onChange={setEstimate} /> : null}
-        <Text style={styles.section}>Project details (optional)</Text>
-        <TextField label="Architect" testID="pf-architect" value={form.architect} onChangeText={set('architect')} />
-        <TextField label="MEP consultancy" testID="pf-mep" value={form.mepConsultancy} onChangeText={set('mepConsultancy')} />
-        <View style={styles.row}>
-          <View style={styles.flex}><TextField label="Start date" testID="pf-start" value={form.startDate} onChangeText={set('startDate')} error={errors.startDate} placeholder="YYYY-MM-DD" /></View>
-          <View style={styles.flex}><TextField label="Completion date" testID="pf-end" value={form.completionDate} onChangeText={set('completionDate')} error={errors.completionDate} placeholder="YYYY-MM-DD" /></View>
-        </View>
-        <TextField label="Material shipping address" testID="pf-ship" value={form.shippingAddress} onChangeText={set('shippingAddress')} />
-        <LocationPicker address={form.shippingAddress} lat={form.shipLat} lng={form.shipLng} onChange={(lat, lng) => { setForm((f) => ({ ...f, shipLat: lat, shipLng: lng })); setErrors((e) => ({ ...e, shipLat: undefined })); }} testID="pf-ship-loc" />
-        {errors.shipLat ? <Text style={styles.muted}>{errors.shipLat}</Text> : null}
-        <Text style={styles.section}>Site location</Text>
-        <Text style={styles.muted}>Used for attendance: staff can check in only within this distance of the site.</Text>
-        <View style={styles.row}>
-          <View style={styles.flex}>
-            <TextField label="Latitude" testID="pf-lat" value={form.lat} onChangeText={set('lat')} error={errors.lat} keyboardType="numbers-and-punctuation" placeholder="19.017600" />
-          </View>
-          <View style={styles.flex}>
-            <TextField label="Longitude" testID="pf-lng" value={form.lng} onChangeText={set('lng')} error={errors.lng} keyboardType="numbers-and-punctuation" placeholder="72.817200" />
-          </View>
-        </View>
-        <Button title="Use my current location" variant="outline" onPress={useMyLocation} loading={locating} testID="pf-locate" />
+    <AppScreen title={title} onBack={() => navigation.goBack()} testID="project-form-screen"
+      right={<><RemindMe about={id ? 'this project' : 'the new project'} projectId={id} />{phone ? null : <>{cancel}{save}</>}</>}
+      footer={phone ? <>{cancel}{save}</> : undefined}>
+      {formError ? <ErrorBanner message={formError} testID="project-form-error" /> : null}
+      <Split
+        main={(
+          <Panel>
+            <FormGrid>
+              <TextField label="Project Name" testID="pf-name" value={form.name} onChangeText={set('name')} error={errors.name} />
+              <ClientBox client={client} name={form.clientName} onChoose={chooseClient} onType={typeClient} error={errors.clientName} />
+              <WideField><TextField label="Site Address" testID="pf-address" value={form.siteAddress} onChangeText={set('siteAddress')} /></WideField>
+              <SelectField label="Project Manager" testID="pf-pm" value={managerId} onChange={setManagerId} placeholder="Choose" options={[{ value: '', label: 'Not Chosen' }, ...managers.map((m) => ({ value: m.id, label: m.name }))]} />
+              <TextField label="Client PO Number" testID="pf-po" value={form.clientPoNumber} onChangeText={set('clientPoNumber')} placeholder="Optional" />
+              <DateBox label="Start Date" testID="pf-start" value={form.startDate} onChange={set('startDate')} error={errors.startDate} />
+              <DateBox label="Finish Date" testID="pf-end" value={form.completionDate} onChange={set('completionDate')} error={errors.completionDate} />
+              <WideField><TextField label="Floors Or Areas" testID="pf-areas" value={areas} onChangeText={setAreas} placeholder="Ground Floor, First Floor, Terrace" error={errors.workAreas} /></WideField>
+              <TextField label="Architect" testID="pf-architect" value={form.architect} onChangeText={set('architect')} placeholder="Optional" />
+              <TextField label="MEP Consultant" testID="pf-mep" value={form.mepConsultancy} onChangeText={set('mepConsultancy')} placeholder="Optional" />
+              {id ? <SelectField label="Status" testID="pf-status" value={status} onChange={(v) => setStatus(v as ProjectStatus)} options={(['active', 'closing', 'closed'] as const).map((s) => ({ value: s, label: STATUS_LABEL[s] }))} /> : null}
+            </FormGrid>
+            {errors.projectManagerId ? <Text style={styles.bad}>{errors.projectManagerId}</Text> : null}
+          </Panel>
+        )}
+        side={<NewClientPanel onAdded={chooseClient} />}
+      />
+      <Panel title="Where The Site Is" note="People can check in only when they are near this place.">
+        <FormGrid columns={3}>
+          <TextField label="Latitude" testID="pf-lat" value={form.lat} onChangeText={set('lat')} error={errors.lat} keyboardType="numbers-and-punctuation" placeholder="19.017600" />
+          <TextField label="Longitude" testID="pf-lng" value={form.lng} onChangeText={set('lng')} error={errors.lng} keyboardType="numbers-and-punctuation" placeholder="72.817200" />
+          <TextField label="Check In Distance (Metres)" testID="pf-radius" value={form.geofenceRadiusM} onChangeText={set('geofenceRadiusM')} error={errors.geofenceRadiusM} keyboardType="number-pad" />
+        </FormGrid>
+        <Button title="Use Where I Am Now" icon="pin" variant="outline" onPress={useMyLocation} loading={locating} style={styles.start} testID="pf-locate" />
         <LocationPicker address={form.siteAddress} lat={form.lat} lng={form.lng} onChange={(lat, lng) => { setForm((f) => ({ ...f, lat, lng })); setErrors((e) => ({ ...e, lat: undefined, lng: undefined })); }} testID="pf-loc" />
-        <TextField label="Check-in distance (metres)" testID="pf-radius" value={form.geofenceRadiusM} onChangeText={set('geofenceRadiusM')} error={errors.geofenceRadiusM} keyboardType="number-pad" />
-        <Button title={id ? 'Save changes' : 'Create project'} onPress={submit} loading={busy} testID="pf-submit" />
-      </View>
+      </Panel>
+      <Panel title="Where Material Is Delivered" note="Only when it is not the site address.">
+        <TextField label="Delivery Address" testID="pf-ship" value={form.shippingAddress} onChangeText={set('shippingAddress')} placeholder="Optional" />
+        <LocationPicker address={form.shippingAddress} lat={form.shipLat} lng={form.shipLng} onChange={(lat, lng) => { setForm((f) => ({ ...f, shipLat: lat, shipLng: lng })); setErrors((e) => ({ ...e, shipLat: undefined })); }} testID="pf-ship-loc" />
+        {errors.shipLat ? <Text style={styles.bad}>{errors.shipLat}</Text> : null}
+      </Panel>
+      {!id ? <EstimateSummaryFields value={estimate} onChange={setEstimate} /> : null}
     </AppScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  form: { gap: spacing.md, maxWidth: 640 },
-  section: { fontSize: 18, fontWeight: '700', color: colors.text, marginTop: spacing.sm },
-  muted: { fontSize: 14, color: colors.textMuted },
-  clientBox: { gap: spacing.sm },
-  row: { flexDirection: 'row', gap: spacing.md, flexWrap: 'wrap' },
-  flex: { flexGrow: 1, flexBasis: 200 },
+  flex: { flex: 1 },
+  start: { alignSelf: 'flex-start' },
+  bad: { fontSize: 14, color: colors.danger },
 });

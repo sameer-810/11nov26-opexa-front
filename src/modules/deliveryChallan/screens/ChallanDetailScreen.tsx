@@ -1,28 +1,29 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Text } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { ApiError } from '../../../shared/api/apiClient';
-import { useAuth } from '../../../shared/store/useAuthStore';
-import { can, PERMS } from '../../../shared/permissions';
 import { formatDate, formatDateTime, formatNumber } from '../../../shared/format';
+import { can, PERMS } from '../../../shared/permissions';
+import { useAuth } from '../../../shared/store/useAuthStore';
 import { AppScreen } from '../../../shared/ui/AppScreen';
-import { Button } from '../../../shared/ui/Button';
-import { TextField } from '../../../shared/ui/TextField';
-import { StatusChip } from '../../../shared/ui/StatusChip';
-import { SetReminder } from '../../reminder/SetReminder';
 import { ErrorBanner } from '../../../shared/ui/Banner';
+import { Button } from '../../../shared/ui/Button';
+import { DataTable, type Column } from '../../../shared/ui/DataTable';
+import { Dialog } from '../../../shared/ui/Dialog';
 import { ErrorState } from '../../../shared/ui/ErrorState';
-import { colors, radius, spacing } from '../../../shared/designSystem';
+import { FromTo, Lines, Panel, QuickLinks, Split, Steps, Two } from '../../../shared/ui/page';
+import { StatusChip } from '../../../shared/ui/StatusChip';
+import { TextField } from '../../../shared/ui/TextField';
+import { ActionPage, b, Note, type Act } from '../../inventory/blocks';
 import { openPrint } from '../../invoice/invoiceApi';
 import { AttachmentList } from '../../requisition/components/Attachments';
 import { challanApi } from '../api/challanApi';
-import { CHALLAN_STATUS, type DeliveryChallan } from '../types';
+import { CHALLAN_STATUS, type ChallanLine, type DeliveryChallan } from '../types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ChallanDetail'>;
 
-const HEAD = ['S.No', 'Material', 'Unit', 'Requested', 'This challan', 'Delivered to date', 'Pending'];
-const W = [80, 240, 60, 90, 100, 120, 80];
+const HELP = 'What came on this challan, who received it, and what is still to come.';
 const HISTORY = { created: 'Created', confirmed: 'Confirmed', cancelled: 'Cancelled' } as const;
 
 export function ChallanDetailScreen({ navigation, route }: Props) {
@@ -47,11 +48,10 @@ export function ChallanDetailScreen({ navigation, route }: Props) {
   }, [load]);
 
   const back = () => (dc ? navigation.navigate('RequisitionDetail', { id: dc.requisitionId }) : navigation.navigate('Challans'));
-  if (loadError) return <AppScreen title="Delivery challan" onBack={() => navigation.navigate('Challans')}><ErrorState message={loadError} onRetry={load} /></AppScreen>;
-  if (!dc) return <AppScreen title="Delivery challan" onBack={() => navigation.navigate('Challans')}><ActivityIndicator /></AppScreen>;
+  if (loadError) return <AppScreen title="Challan" onBack={() => navigation.navigate('Challans')}><ErrorState message={loadError} onRetry={load} /></AppScreen>;
+  if (!dc) return <AppScreen title="Challan" onBack={() => navigation.navigate('Challans')}><ActivityIndicator /></AppScreen>;
 
   const cancelled = dc.status === 'cancelled';
-  const cols = cancelled ? 5 : HEAD.length;
   const pending = dc.status === 'pending_confirmation';
   const manager = can(user, PERMS.PROJECT_MANAGE) || can(user, PERMS.STORE_MANAGE);
   const mine = dc.preparedBy?.id === user?.id;
@@ -76,105 +76,65 @@ export function ChallanDetailScreen({ navigation, route }: Props) {
     });
   };
 
+  const actions: Act[] = [
+    { title: 'Print Challan', short: 'Print', onPress: () => void act('print', async () => openPrint((await challanApi.printLink(dc.id)).url)), loading: busy === 'print', testID: 'dc-print' },
+    ...(canConfirm ? [{ title: 'Material Received', short: 'Received', icon: 'check' as const, primary: true, onPress: () => void act('confirm', async () => setDc(await challanApi.confirm(dc.id))), loading: busy === 'confirm', testID: 'dc-confirm' }] : []),
+  ];
+  const qty = (n: number, l: ChallanLine) => `${formatNumber(n)} ${l.unit}`;
+  const columns: Column<ChallanLine>[] = [
+    { key: 'item', label: 'Item', width: 260, render: (l) => (l.specification ? <Two title={l.description} sub={l.specification} /> : l.description) },
+    { key: 'asked', label: 'Asked', width: 100, align: 'right', render: (l) => qty(l.qtyApproved, l) },
+    { key: 'now', label: 'On This Challan', width: 120, align: 'right', render: (l) => qty(l.qty, l), textStyle: () => ({ fontWeight: '600' }) },
+    { key: 'came', label: 'Came So Far', width: 110, align: 'right', hidden: cancelled, render: (l) => qty(l.cumulative, l) },
+    { key: 'left', label: 'Still To Come', width: 110, align: 'right', hidden: cancelled, render: (l) => qty(l.pending, l) },
+  ];
+  const who = (p: { name: string } | null) => p?.name ?? '-';
+
   return (
-    <AppScreen
-      title={`Delivery challan ${dc.number}`}
-      subtitle={`${dc.projectCode ?? ''} ${dc.projectName ?? ''} · ${dc.requisitionNumber ?? ''} · ${formatDate(dc.date)}`}
-      onBack={back}
-      right={<StatusChip label={CHALLAN_STATUS[dc.status].label} tone={cancelled ? 'danger' : CHALLAN_STATUS[dc.status].tone} testID="dc-status" />}
-      testID="challan-detail-screen"
-    >
-      <SetReminder module="delivery_challan" recordId={dc.id} recordLabel={dc.number} onOpenAll={() => navigation.navigate('Reminders')} testID="dc-reminder" />
-      {justCreated ? <Text style={styles.ok} testID="dc-created">Challan {dc.number} created. {pending ? 'Stock is added once the store or project manager confirms it.' : 'Stock at site is updated.'}</Text> : null}
-      {pending ? (
-        <View style={styles.waitBox} testID="dc-awaiting">
-          <Text style={styles.waitText}>Waiting for confirmation. The quantity is held for this challan; stock at site is added when the store or project manager confirms the material arrived.</Text>
-          {canConfirm ? <Button title="Confirm material received" onPress={() => act('confirm', async () => setDc(await challanApi.confirm(dc.id)))} loading={busy === 'confirm'} testID="dc-confirm" style={styles.self} /> : null}
-          {pending && mine && manager ? <Text style={styles.muted}>You recorded this challan, so someone else must confirm it.</Text> : null}
-        </View>
-      ) : null}
-      {attachFailed ? <ErrorBanner message="The challan was saved, but some attachments could not be uploaded." testID="dc-attach-failed" /> : null}
+    <ActionPage title={`Challan ${dc.number}`} help={HELP} onBack={back} testID="challan-detail-screen" actions={actions}>
+      {justCreated ? <Text style={b.good} testID="dc-created">Challan {dc.number} created. {pending ? 'Stock is added once the store or project manager confirms it.' : 'Stock at site is updated.'}</Text> : null}
+      {pending ? <Note bold="Waiting for confirmation." testID="dc-awaiting">The quantity is held for this challan. It is added to the project store when the store or project manager confirms that the material came.{mine && manager ? ' You wrote this challan, so someone else must confirm it.' : ''}</Note> : null}
+      {attachFailed ? <ErrorBanner message="The challan was saved, but some papers could not be uploaded." testID="dc-attach-failed" /> : null}
+      {error && !cancelling ? <ErrorBanner message={error} testID="dc-error" /> : null}
       {cancelled ? (
-        <View style={styles.cancelBox}>
-          <Text style={styles.cancelHead}>CANCELLED</Text>
-          <Text style={styles.cancelled} testID="dc-cancelled">Cancelled by {dc.cancelledBy?.name ?? '—'} on {formatDateTime(dc.cancelledAt)}: {dc.cancelReason}</Text>
-          <Text style={styles.text} testID="dc-cancelled-note">The quantities were taken back out of stock. Open the material request to see what is pending now.</Text>
-        </View>
+        <Panel title="This Challan Is Cancelled">
+          <Text style={b.bad} testID="dc-cancelled">Cancelled by {who(dc.cancelledBy)} on {formatDateTime(dc.cancelledAt)}: {dc.cancelReason}</Text>
+          <Text style={b.text} testID="dc-cancelled-note">The quantities were taken back out of stock. Open the material request to see what is pending now.</Text>
+        </Panel>
       ) : null}
-      <View style={styles.info} testID="dc-info">
-        <Text style={styles.text}>Deliver to: {dc.deliveryAddress || '—'}</Text>
-        <Text style={styles.text}>Supplier: {dc.supplierName || '—'}{dc.vendorChallanNo ? ` · supplier challan ${dc.vendorChallanNo}` : ''}{dc.vehicleNo ? ` · vehicle ${dc.vehicleNo}` : ''}</Text>
-        <Text style={styles.text}>Prepared by {dc.preparedBy?.name ?? '—'} · received by {dc.receivedByName || '—'}</Text>
-        {dc.confirmedBy ? <Text style={styles.text} testID="dc-confirmed-by">Confirmed by {dc.confirmedBy.name} · {formatDateTime(dc.confirmedAt)}</Text> : null}
-        {dc.challanType === 'returnable' ? <Text style={styles.text} testID="dc-returnable">Returnable challan{dc.returnBy ? ` · to be returned by ${dc.returnBy.slice(0, 10)}` : ''}</Text> : null}
-        {dc.lines.filter((l) => (l.qtyRejected ?? 0) > 0).map((l) => <Text key={l.id} style={styles.text} testID={`dc-rejected-${l.serialNo}`}>Rejected: {formatNumber(l.qtyRejected ?? 0)} {l.unit} of {l.description} ({l.rejectReason}). It stays pending on the request.</Text>)}
-        {dc.remarks ? <Text style={styles.text}>Remarks: {dc.remarks}</Text> : null}
-      </View>
-      <ScrollView horizontal>
-        <View style={styles.table}>
-          <View style={[styles.tr, styles.head]}>
-            {HEAD.slice(0, cols).map((h, i) => <Text key={h} style={[styles.th, { width: W[i] }, i > 2 && styles.right]}>{h}</Text>)}
-          </View>
-          {dc.lines.map((l) => (
-            <View key={l.id} style={styles.tr} testID={`dc-line-${l.serialNo}`}>
-              <Text style={[styles.td, { width: W[0] }]}>{l.serialNo}</Text>
-              <Text style={[styles.td, { width: W[1] }]}>{l.description}{l.specification ? `\n${l.specification}` : ''}</Text>
-              <Text style={[styles.td, { width: W[2] }]}>{l.unit}</Text>
-              <Text style={[styles.td, styles.right, { width: W[3] }]}>{formatNumber(l.qtyApproved)}</Text>
-              <Text style={[styles.td, styles.right, styles.bold, { width: W[4] }]}>{formatNumber(l.qty)}</Text>
-              {cancelled ? null : <Text style={[styles.td, styles.right, { width: W[5] }]}>{formatNumber(l.cumulative)}</Text>}
-              {cancelled ? null : <Text style={[styles.td, styles.right, { width: W[6] }]}>{formatNumber(l.pending)}</Text>}
-            </View>
-          ))}
-        </View>
-      </ScrollView>
-      <View style={styles.row}>
-        <Button title="Print / PDF" onPress={() => act('print', async () => openPrint((await challanApi.printLink(dc.id)).url))} loading={busy === 'print'} testID="dc-print" />
-        <Button title="Open material request" variant="outline" onPress={() => navigation.navigate('RequisitionDetail', { id: dc.requisitionId })} testID="dc-open-mr" />
-        {canCancel && !cancelling ? <Button title="Cancel challan" variant="ghost" onPress={() => setCancelling(true)} testID="dc-cancel" /> : null}
-      </View>
+      <FromTo from={dc.supplierName || 'Main Store'} to={`${dc.projectName ?? 'Project'} Project Store`} text={`For ${dc.requisitionNumber ?? 'a material request'}, ${formatDate(dc.date)}`} />
+      <Split
+        main={(
+          <>
+            <DataTable testID="dc-lines" columns={columns} rows={dc.lines} keyOf={(l) => l.id} rowTestID={(l) => `dc-line-${l.serialNo}`} phoneRow={(l) => ({ title: l.description, sub: cancelled ? `${qty(l.qtyApproved, l)} asked` : `${qty(l.qtyApproved, l)} asked, ${qty(l.pending, l)} still to come`, right: qty(l.qty, l) })} />
+            {dc.lines.filter((l) => (l.qtyRejected ?? 0) > 0).map((l) => <Panel key={l.id} testID={`dc-rejected-${l.serialNo}`}><Text style={b.bad}>{qty(l.qtyRejected ?? 0, l)} Not Taken</Text><Text style={b.text}>{l.description}: {l.rejectReason}. It is still to come on the request.</Text></Panel>)}
+            <AttachmentList items={dc.attachments} onError={setError} fetchFile={(a) => challanApi.downloadAttachment(dc.id, a)} />
+          </>
+        )}
+        side={(
+          <>
+            <Panel title={dc.projectName ?? 'Project'} right={<StatusChip label={CHALLAN_STATUS[dc.status].label} tone={cancelled ? 'danger' : CHALLAN_STATUS[dc.status].tone} testID="dc-status" />} testID="dc-info">
+              <Lines items={[
+                { label: 'Supplier', value: dc.supplierName || '-' }, ...(dc.vendorChallanNo ? [{ label: 'Their Challan', value: dc.vendorChallanNo }] : []), ...(dc.vehicleNo ? [{ label: 'Vehicle', value: dc.vehicleNo }] : []),
+                { label: 'Written By', value: who(dc.preparedBy) }, { label: 'Received By', value: dc.receivedByName || '-' },
+                ...(dc.confirmedBy ? [{ label: 'Confirmed By', value: dc.confirmedBy.name, sub: formatDateTime(dc.confirmedAt), testID: 'dc-confirmed-by' }] : []),
+                ...(dc.challanType === 'returnable' ? [{ label: 'Must Go Back', value: dc.returnBy ? `By ${formatDate(dc.returnBy)}` : 'Yes', testID: 'dc-returnable' }] : []),
+              ]} />
+              {dc.deliveryAddress ? <Text style={b.small}>Deliver to {dc.deliveryAddress}</Text> : null}
+              {dc.remarks ? <Text style={b.text}>{dc.remarks}</Text> : null}
+              <QuickLinks label="This challan" items={[{ label: 'Open Material Request', onPress: () => navigation.navigate('RequisitionDetail', { id: dc.requisitionId }), testID: 'dc-open-mr' }, ...(canCancel ? [{ label: 'Cancel Challan', onPress: () => { setError(''); setCancelling(true); }, testID: 'dc-cancel' }] : [])]} />
+            </Panel>
+            <Panel title="History" testID="dc-history"><Steps items={dc.history.map((h) => ({ state: 'done' as const, label: `${HISTORY[h.action]} by ${who(h.by)}`, sub: [formatDateTime(h.at), h.comment].filter(Boolean).join(', ') }))} /></Panel>
+          </>
+        )}
+      />
       {cancelling ? (
-        <View style={styles.box}>
-          <Text style={styles.text}>{pending ? 'Withdrawing releases the held quantity. No stock was added yet. The challan stays on record.' : 'Cancelling reverses the stock this challan added and makes the quantity pending again. The challan stays on record.'}</Text>
-          <TextField label="Why cancel?" value={reason} onChangeText={setReason} testID="dc-cancel-reason" />
-          <View style={styles.row}>
-            <Button title="Yes, cancel challan" onPress={doCancel} loading={busy === 'cancel'} style={styles.danger} testID="dc-cancel-confirm" />
-            <Button title="Keep it" variant="ghost" onPress={() => setCancelling(false)} />
-          </View>
-        </View>
+        <Dialog title="Cancel This Challan" help={pending ? 'The held quantity is released. No stock was added yet. The challan stays on record.' : 'The stock this challan added is taken back and the quantity is pending again. The challan stays on record.'} onClose={() => setCancelling(false)}
+          footer={<><Button title="Keep It" variant="outline" onPress={() => setCancelling(false)} /><Button title="Yes, Cancel Challan" onPress={() => void doCancel()} loading={busy === 'cancel'} testID="dc-cancel-confirm" /></>}>
+          <TextField label="Why Cancel" value={reason} onChangeText={setReason} testID="dc-cancel-reason" />
+          {error ? <ErrorBanner message={error} testID="dc-error" /> : null}
+        </Dialog>
       ) : null}
-      {error ? <ErrorBanner message={error} testID="dc-error" /> : null}
-      <AttachmentList items={dc.attachments} onError={setError} fetchFile={(a) => challanApi.downloadAttachment(dc.id, a)} />
-      <View style={styles.box} testID="dc-history">
-        <Text style={styles.title}>History</Text>
-        {dc.history.map((h, i) => (
-          <Text key={`${h.action}-${i}`} style={styles.muted}>{HISTORY[h.action]} by {h.by?.name ?? '—'} · {formatDateTime(h.at)}{h.comment ? ` · ${h.comment}` : ''}</Text>
-        ))}
-      </View>
-    </AppScreen>
+    </ActionPage>
   );
 }
-
-const styles = StyleSheet.create({
-  ok: { color: '#065F46', fontWeight: '700', backgroundColor: '#ECFDF5', borderRadius: radius.md, padding: spacing.md },
-  cancelled: { fontSize: 15, color: colors.danger, fontWeight: '600' },
-  cancelBox: { borderWidth: 2, borderColor: colors.danger, borderRadius: radius.md, padding: spacing.md, gap: 4 },
-  cancelHead: { fontSize: 20, fontWeight: '800', color: colors.danger, letterSpacing: 1 },
-  info: { gap: 2 },
-  waitBox: { gap: spacing.sm, borderWidth: 1, borderColor: '#FCD34D', backgroundColor: '#FFFBEB', borderRadius: radius.lg, padding: spacing.md },
-  waitText: { fontSize: 14, color: '#92400E' },
-  self: { alignSelf: 'flex-start' },
-  text: { fontSize: 14, color: colors.text },
-  muted: { fontSize: 13, color: colors.textMuted },
-  title: { fontSize: 15, fontWeight: '700', color: colors.text },
-  row: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap', alignItems: 'center' },
-  table: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md },
-  tr: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.border, alignItems: 'center' },
-  head: { backgroundColor: colors.surfaceAlt },
-  th: { fontSize: 13, fontWeight: '700', padding: 8, color: colors.text },
-  td: { fontSize: 14, padding: 8, color: colors.text },
-  right: { textAlign: 'right' },
-  bold: { fontWeight: '700' },
-  box: { gap: spacing.sm, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md },
-  danger: { backgroundColor: colors.danger },
-});

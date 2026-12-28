@@ -30,11 +30,11 @@ describe('4X - Supplier payables and payments', () => {
     await openModule('payables');
     const card = await screen.findByTestId('payable-Cool Traders');
     expect(card).toHaveTextContent(/₹15,000.*₹10,000.*₹1,000.*₹14,000/); // outstanding, overdue, advance not adjusted, net
-    expect(screen.getByTestId('payables-ageing')).toHaveTextContent(/0-30 days ₹5,000(\.00)? · 61-90 days ₹10,000/);
-    expect(screen.getByTestId('overdue-CT/101')).toHaveTextContent(/overdue by 53 days/);
+    expect(screen.getByTestId('payables-ageing')).toHaveTextContent(/0-30 days ₹5,000, 61-90 days ₹10,000/);
+    expect(screen.getByTestId('overdue-CT/101')).toHaveTextContent(/53 days late/);
     await fireEvent.press(screen.getByTestId('payables-basis-due'));
     await waitFor(() => expect(sp.requests).toContain('GET /supplier-payments/payables?basis=due'));
-    expect(await screen.findByText(/Not due ₹5,000(\.00)? · 31-60 days ₹10,000/)).toBeTruthy();
+    expect(await screen.findByText(/Not due ₹5,000, 31-60 days ₹10,000/)).toBeTruthy();
     expect(screen.getByTestId('new-supplier-payment')).toBeTruthy();
   });
 
@@ -59,16 +59,17 @@ describe('4X - Supplier payables and payments', () => {
     await fireEvent.changeText(screen.getByTestId('spay-amount'), '9,000');
     await fireEvent.changeText(screen.getByTestId('spay-alloc-CT/101'), '10000');
     await fireEvent.press(screen.getByTestId('spay-submit'));
-    expect(await screen.findByTestId('spay-problem')).toHaveTextContent(/Invoice CT\/101: at most ₹8,000(\.00)? can be paid now/);
+    expect(await screen.findByTestId('spay-problem')).toHaveTextContent(/Bill CT\/101: at most ₹8,000(\.00)? can be paid now/);
     expect(screen.getByTestId('spay-problem-bottom')).toHaveTextContent(/at most ₹8,000(\.00)? can be paid now/);
     expect(sp.payments).toHaveLength(0);
 
     await fireEvent.press(screen.getByTestId('spay-full-CT/101'));
     await fireEvent.changeText(screen.getByTestId('spay-tds'), '100');
     await fireEvent.press(screen.getByTestId('spay-mode-cheque'));
+    await fireEvent.press(screen.getByTestId('spay-more'));
     await fireEvent.changeText(screen.getByTestId('spay-reference'), 'CHQ-4411');
-    expect(screen.getByTestId('spay-summary')).toHaveTextContent(/Against invoices ₹8,000(\.00)? · payment \+ TDS ₹9,100/);
-    expect(screen.getByTestId('spay-advance')).toHaveTextContent(/₹1,100(\.00)? will be an advance on account/);
+    expect(screen.getByTestId('spay-summary')).toHaveTextContent(/Bills₹8,000.*with TDS₹9,100/);
+    expect(screen.getByTestId('spay-advance')).toHaveTextContent(/₹1,100 will be an advance/);
     await fireEvent.press(screen.getByTestId('spay-submit'));
 
     expect(await screen.findByTestId('supplier-payment-detail')).toBeTruthy();

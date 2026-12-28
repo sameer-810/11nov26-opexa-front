@@ -59,7 +59,7 @@ describe('Phase 3 - RFQ from a material request (buyer)', () => {
     await signInAsBuyer();
     await openModule('pos');
     await fireEvent.press(await screen.findByTestId('po-PO-0001'));
-    expect(await screen.findByTestId('po-delivery-1')).toHaveTextContent(/ordered 10 · sent 4 · in transit 4 · accepted 0/);
+    expect(await screen.findByTestId('po-delivery-1')).toHaveTextContent(/ordered 10, sent 4, on the way 4, came 0/);
     expect(screen.getByTestId('po-revise')).toBeTruthy();
     expect(screen.getByTestId('po-invoice')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('po-revise'));

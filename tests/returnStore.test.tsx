@@ -35,11 +35,10 @@ describe('1E - Return to store', () => {
     await fireEvent.press(await screen.findByTestId('return-new'));
     await screen.findByTestId('new-return-screen');
     // Central store is the default; choose Bhiwandi.
-    await waitFor(() => expect(screen.getByTestId('rt-warehouse-w1')).toHaveProp('accessibilityState', expect.objectContaining({ selected: true })));
+    await waitFor(() => expect(screen.getByTestId('rt-warehouse')).toHaveTextContent(/Central Store/));
+    await fireEvent.press(screen.getByTestId('rt-warehouse'));
     await fireEvent.press(screen.getByTestId('rt-warehouse-w2'));
     await fireEvent.press(screen.getByTestId('rt-returnable-yes'));
-    await fireEvent.changeText(screen.getByTestId('rt-search'), '1');
-    await fireEvent.press(screen.getByTestId('rt-search-pick-1'));
     await fireEvent.changeText(screen.getByTestId('rt-qty-1'), '7');
     await fireEvent.changeText(screen.getByTestId('rt-reason'), 'Floor 6 deferred');
     await fireEvent.changeText(screen.getByTestId('rt-vehicle'), 'MH04XY9876');
@@ -47,8 +46,8 @@ describe('1E - Return to store', () => {
     expect(screen.getByText('Only 6 Nos at site')).toBeTruthy();
     await fireEvent.changeText(screen.getByTestId('rt-qty-1'), '3');
     await fireEvent.press(screen.getByTestId('rt-save'));
-    expect(await screen.findByTestId('return-status')).toHaveTextContent('Waiting to confirm');
-    expect(api.returns[0]).toMatchObject({ type: 'store', warehouseId: 'w2', returnable: true, vehicleNo: 'MH04XY9876', reason: 'Floor 6 deferred', lines: [{ workOrderItemId: 'i1', qty: 3 }] });
+    expect(await screen.findByTestId('return-status')).toHaveTextContent('To Count');
+    expect(api.returns[0]).toMatchObject({ type: 'store', warehouseId: 'w2', returnable: true, vehicleNo: 'MH04XY9876', reason: 'Work done, Floor 6 deferred', lines: [{ workOrderItemId: 'i1', qty: 3 }] });
     expect(screen.queryByTestId('return-accept')).toBeNull();
   });
 
@@ -63,8 +62,8 @@ describe('1E - Return to store', () => {
     });
     await signIn('store@airtech.in', 'Store12345');
     await openModule('returns');
-    await fireEvent.press(await screen.findByTestId('return-RTN-0001'));
-    expect(await screen.findByTestId('return-store-info')).toHaveTextContent('Returnable · gate pass GP-00001 · vehicle MH04XY9876');
+    await fireEvent.press(await screen.findByTestId('return-RTN-0001-open'));
+    expect(await screen.findByTestId('return-store-info')).toHaveTextContent('Comes back to site later, gate pass GP-00001, vehicle MH04XY9876');
     await fireEvent.press(screen.getByTestId('return-print-gatepass'));
     await waitFor(() => expect(open).toHaveBeenCalledWith(expect.stringMatching(/\/print\/returns\/rt1\/gatepass\?/)));
     await fireEvent.press(screen.getByTestId('return-print-challan'));
@@ -78,7 +77,7 @@ describe('1E - Return to store', () => {
     await fireEvent.press(screen.getByTestId('return-accept'));
     expect(await screen.findByTestId('return-decided')).toHaveTextContent(/Confirmed by Store Keeper/);
     expect(extra.decisions[0]).toEqual({ decision: 'accepted', note: 'One box short', receivedLines: [{ lineId: 'l1', qtyReceived: 2 }] });
-    expect(screen.getByTestId('return-line-1')).toHaveTextContent(/received 2/);
+    expect(screen.getByTestId('return-line-1')).toHaveTextContent(/3 Nos21 Short/); // sent 3, received 2
     open.mockRestore();
   });
 });

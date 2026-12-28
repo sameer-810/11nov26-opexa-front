@@ -1,178 +1,140 @@
 import { useCallback, useState } from 'react';
-import { Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../navigation/types';
+import { colors } from '../../shared/designSystem';
 import { useAuth } from '../../shared/store/useAuthStore';
 import { can, PERMS } from '../../shared/permissions';
-import { formatDate, formatMoney, formatNumber, parseNumber, todayLocal } from '../../shared/format';
+import { formatDate, formatNumber } from '../../shared/format';
 import { AppScreen } from '../../shared/ui/AppScreen';
 import { Button } from '../../shared/ui/Button';
-import { ChoiceChips } from '../../shared/ui/ChoiceChips';
-import { ErrorBanner } from '../../shared/ui/Banner';
+import { DataTable, type Column } from '../../shared/ui/DataTable';
 import { ErrorState } from '../../shared/ui/ErrorState';
+import { Board, BoardCard, Panel, Progress as Bar, QuickLinks } from '../../shared/ui/page';
 import { StatusChip } from '../../shared/ui/StatusChip';
-import { TextField } from '../../shared/ui/TextField';
+import { ActionPage, b, noCode, rupees } from '../inventory/blocks';
+import { useData } from '../inventory/ui';
 import { projectApi } from '../project/api/projectApi';
-import { s, useAction, useData } from '../inventory/ui';
-import { openPrint } from '../invoice/invoiceApi';
-import { PAY_MODE, STAGE_LABEL, SUB_TYPE, subcontractApi, type Payment, type SubType } from './subcontractApi';
-import { WorkOrderForm } from './WorkOrderForm';
+import { ContractorsPage } from './ContractorsPage';
 import { RetentionTab } from './RetentionTab';
+import { subcontractApi, type Certificate, type WorkOrder } from './subcontractApi';
+import { WorkOrderForm } from './WorkOrderForm';
+import { billChip, billsOf, doneWords, orderChip, workWords } from './words';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Subcontract'>;
+type View_ = 'board' | 'new' | 'contractors' | 'orders' | 'bills' | 'kept';
+const FEW = 6; // finished cards shown on the board; the rest are in the lists below it
 
+// Work given to contractors: going on, to check, to pay and paid.
 export function SubcontractScreen({ navigation, route }: Props) {
   const projectId = route.params?.projectId;
   const { user } = useAuth();
   const pm = can(user, PERMS.PROJECT_MANAGE);
-  const finance = can(user, PERMS.SUPPLIER_INVOICE_VERIFY);
-  const [tab, setTab] = useState('work');
-  const fetcher = useCallback(async () => {
-    const [subs, agreements, wos, progress, certs, summary, projects] = await Promise.all([subcontractApi.subcontractors(), subcontractApi.agreements(projectId), subcontractApi.workOrders(projectId), subcontractApi.progress(`?status=submitted,verified,correction_requested${projectId ? `&projectId=${projectId}` : ''}`), subcontractApi.certificates(projectId), subcontractApi.summary(projectId), projectApi.list().catch(() => [])]);
-    return { subs, agreements, wos, progress, certs, summary, projects };
-  }, [projectId]);
-  const { data, error, reload } = useData(fetcher);
-  const { busy, problem, run } = useAction(() => void reload());
-  const [f, setF] = useState<Record<string, string>>({});
-  const set = (k: string) => (v: string) => setF((x) => ({ ...x, [k]: v }));
-  if (error) return <AppScreen title="Subcontractors" onBack={() => navigation.navigate('Dashboard')}><ErrorState message={error} onRetry={reload} /></AppScreen>;
-  const subName = (sid: string) => data?.subs.find((x) => x.id === sid)?.name ?? '—';
-  const lineOf = (woId: string, lineId: string) => data?.wos.find((w) => w.id === woId)?.lines.find((l) => l.id === lineId);
+  const finance = can(user, PERMS.SUPPLIER_INVOICE_VERIFY) || pm;
+  const [view, setView] = useState<View_>('board');
+  const { data, error, reload } = useData(useCallback(async () => {
+    const [subs, agreements, wos, progress, certs, projects] = await Promise.all([subcontractApi.subcontractors(), subcontractApi.agreements(projectId), subcontractApi.workOrders(projectId), subcontractApi.progress(`?status=submitted,verified,correction_requested${projectId ? `&projectId=${projectId}` : ''}`), subcontractApi.certificates(projectId), projectApi.list().catch(() => [])]);
+    return { subs, agreements, wos, progress, certs, projects };
+  }, [projectId]));
+
+  const home = () => navigation.navigate('Dashboard');
+  const board = () => { setView('board'); void reload(); };
+  if (error) return <AppScreen title="Contractors" onBack={home}><ErrorState message={error} onRetry={reload} /></AppScreen>;
+  if (!data) return <AppScreen title="Contractors" onBack={home} testID="subcontract-screen"><ActivityIndicator /></AppScreen>;
+
+  const sub = (id: string) => data.subs.find((x) => x.id === id)?.name ?? '';
+  const place = (id: string) => (projectId ? '' : noCode(data.projects.find((p) => p.id === id)?.name)); // inside a project its name is already on the page
+  const orderOf = (id: string) => data.wos.find((w) => w.id === id);
+  const nameOf = (w?: WorkOrder) => (w ? `${w.number}, ${sub(w.subcontractorId)}` : '');
+  const openOrder = (id: string) => navigation.navigate('SubcontractWorkOrder', { id });
+  const openBill = (id: string) => navigation.navigate('SubcontractCertificate', { id });
+  const billNo = (c: Certificate) => `Bill ${billsOf(data.certs.filter((x) => x.workOrderId === c.workOrderId)).findIndex((x) => x.id === c.id) + 1}`;
+
+  if (view === 'new') return <WorkOrderForm agreements={data.agreements} subs={data.subs} projects={data.projects} onBack={board} onContractors={() => setView('contractors')} onDone={(id) => { board(); openOrder(id); }} />;
+  if (view === 'contractors') return <ContractorsPage subs={data.subs} agreements={data.agreements} projects={data.projects} projectId={projectId} pm={pm} onBack={board} onChange={reload} onOpen={(id) => navigation.navigate('SubcontractorDetail', { id })} />;
+  if (view === 'kept') return <AppScreen title="Money Kept Back" onBack={board}><RetentionTab agreements={data.agreements} subs={data.subs} pm={pm} finance={finance} /></AppScreen>;
+  if (view === 'orders') {
+    const columns: Column<WorkOrder>[] = [
+      { key: 'number', label: 'Work Order', width: 130, render: (w) => w.number },
+      { key: 'who', label: 'Contractor', width: 180, render: (w) => sub(w.subcontractorId) },
+      { key: 'work', label: 'Work', width: 260, render: workWords },
+      ...(projectId ? [] : [{ key: 'project', label: 'Project', width: 180, render: (w: WorkOrder) => place(w.projectId) }]),
+      { key: 'done', label: 'Done', width: 130, align: 'right', render: (w) => doneWords(w) },
+      { key: 'value', label: 'Amount', width: 130, align: 'right', render: (w) => rupees(w.value) },
+      { key: 'status', label: 'Status', width: 170, render: (w) => <StatusChip {...orderChip(w)} /> },
+    ];
+    return <AppScreen title="All Work Orders" onBack={board}><DataTable exportName="Contractor work orders" columns={columns} rows={data.wos} keyOf={(w) => w.id} onRowPress={(w) => openOrder(w.id)} empty="No work orders yet." testID="wo-all" /></AppScreen>;
+  }
+  if (view === 'bills') {
+    const columns: Column<Certificate>[] = [
+      { key: 'bill', label: 'Bill', width: 200, render: (c) => `${orderOf(c.workOrderId)?.number ?? c.number}, ${billNo(c)}` },
+      { key: 'who', label: 'Contractor', width: 180, render: (c) => sub(c.subcontractorId) },
+      ...(projectId ? [] : [{ key: 'project', label: 'Project', width: 180, render: (c: Certificate) => place(c.projectId) }]),
+      { key: 'date', label: 'Date', width: 120, render: (c) => formatDate(c.createdAt) },
+      { key: 'gross', label: 'This Bill', width: 130, align: 'right', render: (c) => rupees(c.gross) },
+      { key: 'net', label: 'To Pay', width: 130, align: 'right', render: (c) => rupees(c.net) },
+      { key: 'left', label: 'Left To Pay', width: 130, align: 'right', render: (c) => rupees(c.outstanding) },
+      { key: 'status', label: 'Status', width: 170, render: (c) => <StatusChip {...billChip(c)} /> },
+    ];
+    return <AppScreen title="All Contractor Bills" onBack={board}><DataTable exportName="Contractor bills" columns={columns} rows={data.certs} keyOf={(c) => c.id} onRowPress={(c) => openBill(c.id)} empty="No bills yet." testID="cert-all" /></AppScreen>;
+  }
+
+  const going = data.wos.filter((w) => ['draft', 'pending_approval', 'sent_back'].includes(w.status) || (w.status === 'approved' && w.progressPct < 100));
+  const bills = data.certs.filter((c) => c.status === 'pending_approval' || (c.status === 'approved' && c.outstanding > 0));
+  const paid = data.certs.filter((c) => c.status === 'approved' && c.outstanding <= 0).slice(0, FEW);
+  // Work checked at site that is on no bill yet: the next bill waits to be made.
+  const unbilled = data.wos.map((w) => ({ w, amount: Math.round((w.approvedValue - data.certs.filter((c) => c.workOrderId === w.id).filter((c) => billsOf([c]).length).reduce((a, c) => a + (c.lines ?? []).reduce((x, l) => x + l.amount, 0), 0)) * 100) / 100 })).filter((x) => x.w.status === 'approved' && x.amount > 0);
+  const none = (words: string) => <Text style={b.small}>{words}</Text>;
 
   return (
-    <AppScreen title="Subcontractors" onBack={() => navigation.navigate('Dashboard')} testID="subcontract-screen">
-      {pm ? (
-        <View style={s.row} testID="sc-create">
-          <Button title="+ Create work order" onPress={() => setTab('work')} testID="sc-create-wo" />
-          <Button title="+ Create bill" variant="outline" onPress={() => setTab('pay')} testID="sc-create-bill" />
-          <Button title="+ Create subcontractor" variant="outline" onPress={() => setTab('setup')} testID="sc-create-sub" />
-        </View>
-      ) : null}
-      <ChoiceChips label="Section" options={[{ value: 'work', label: 'Work orders' }, { value: 'progress', label: `Progress${data?.progress.length ? ` (${data.progress.length})` : ''}` }, { value: 'pay', label: 'Certificates' }, { value: 'retention', label: 'Retention & register' }, { value: 'setup', label: 'Subcontractors' }]} value={tab} onChange={setTab} testID="sc-tab" />
-      {problem ? <ErrorBanner message={problem} testID="sc-problem" /> : null}
-      {data && tab === 'work' ? (
-        <View style={s.list}>
-          {pm && data.agreements.length ? <WorkOrderForm agreements={data.agreements} onSave={(fn) => void run('wo', fn)} busy={busy === 'wo'} /> : null}
-          {data.wos.map((w) => (
-            <View key={w.id} style={s.card} testID={`wo-${w.number}`}>
-              <View style={s.row}><Text style={s.number} onPress={() => navigation.navigate('SubcontractWorkOrder', { id: w.id })} testID={`wo-open-${w.number}`}>{w.number}</Text><StatusChip label={w.status === 'draft' ? STAGE_LABEL[w.stage] : w.status.replace('_', ' ')} tone={w.status === 'approved' ? 'success' : w.status === 'draft' ? 'info' : 'warning'} /><Text style={s.muted}>{subName(w.subcontractorId)} · {formatMoney(w.value)}{w.status === 'draft' ? ' · open the work order to negotiate' : ` · done ${w.progressPct}%`}</Text></View>
-              {w.lines.map((l) => (
-                <View key={l.id} style={s.row}>
-                  <Text style={[s.muted, s.cell]}>S.No {l.serialNo} {l.description}: {formatNumber(l.approvedQty)}/{formatNumber(l.qty)} {l.unit} approved @ {formatMoney(l.rate)} · pending {formatNumber(l.pendingQty)}</Text>
-                  {w.status === 'approved' && l.enteredQty < l.qty ? (
-                    <>
-                      <TextField label="Done today" value={f[`p-${l.id}`] ?? ''} onChangeText={set(`p-${l.id}`)} keyboardType="decimal-pad" testID={`wo-enter-${w.number}-${l.serialNo}`} />
-                      <TextField label="Labour on site" value={f[`lc-${l.id}`] ?? ''} onChangeText={set(`lc-${l.id}`)} keyboardType="number-pad" testID={`wo-labour-${w.number}-${l.serialNo}`} />
-                      <TextField label="Remarks" value={f[`rm-${l.id}`] ?? ''} onChangeText={set(`rm-${l.id}`)} testID={`wo-remarks-${w.number}-${l.serialNo}`} />
-                      <Button title="Record work" variant="outline" onPress={() => run(`e-${l.id}`, async () => { await subcontractApi.addProgress({ workOrderId: w.id, lineId: l.id, date: todayLocal(), qty: parseNumber(f[`p-${l.id}`] ?? '') ?? 0, labourCount: parseNumber(f[`lc-${l.id}`] ?? '') ?? undefined, remarks: f[`rm-${l.id}`]?.trim() || undefined }); setF((x) => ({ ...x, [`p-${l.id}`]: '', [`lc-${l.id}`]: '', [`rm-${l.id}`]: '' })); })} loading={busy === `e-${l.id}`} testID={`wo-save-${w.number}-${l.serialNo}`} />
-                    </>
-                  ) : null}
-                </View>
-              ))}
-            </View>
-          ))}
-          {!data.wos.length ? <Text style={s.muted}>No work orders yet. Create a subcontractor and agreement first.</Text> : null}
-        </View>
-      ) : null}
-      {data && tab === 'progress' ? (
-        <View style={s.list}>
-          {data.progress.map((p) => {
-            const l = lineOf(p.workOrderId, p.lineId);
-            return (
-              <View key={p.id} style={s.card} testID={`prog-${p.id}`}>
-                <Text style={s.title}>{formatDate(p.date)} · S.No {l?.serialNo} {l?.description}: {formatNumber(p.qty)} {l?.unit}{p.verifiedQty != null ? ` · verified ${formatNumber(p.verifiedQty)}` : ''}{p.labourCount != null ? ` · ${p.labourCount} labour` : ''}{p.remarks ? ` · ${p.remarks}` : ''}</Text>
-                <StatusChip label={p.status.replace('_', ' ')} tone={p.status === 'verified' ? 'info' : p.status === 'correction_requested' ? 'danger' : 'warning'} testID={`prog-status-${p.id}`} />
-                {p.status === 'correction_requested' ? <Text style={s.warn} testID={`prog-note-${p.id}`}>Sent back: {p.history.at(-1)?.note}</Text> : null}
-                {p.status === 'correction_requested' ? (
-                  <View style={s.row}>
-                    <TextField label="Corrected quantity" value={f[`c-${p.id}`] ?? ''} onChangeText={set(`c-${p.id}`)} keyboardType="decimal-pad" testID={`prog-correct-${p.id}`} />
-                    <Button title="Correct and resubmit" onPress={() => run(`cs-${p.id}`, () => subcontractApi.correct(p.id, { qty: parseNumber(f[`c-${p.id}`] ?? '') ?? 0 }))} testID={`prog-resubmit-${p.id}`} />
-                  </View>
-                ) : (
-                  <View style={s.row}>
-                    <TextField label="Quantity accepted" value={f[`q-${p.id}`] ?? ''} onChangeText={set(`q-${p.id}`)} keyboardType="decimal-pad" placeholder={String(p.verifiedQty ?? p.qty)} />
-                    {p.status === 'submitted' ? <Button title="Verify at site" onPress={() => run(`v-${p.id}`, () => subcontractApi.review(p.id, 'verify', parseNumber(f[`q-${p.id}`] ?? '') ?? undefined))} testID={`prog-verify-${p.id}`} /> : null}
-                    {p.status === 'verified' && pm ? <Button title="Approve" onPress={() => run(`a-${p.id}`, () => subcontractApi.review(p.id, 'approve', parseNumber(f[`q-${p.id}`] ?? '') ?? undefined))} testID={`prog-approve-${p.id}`} /> : null}
-                    <TextField label="Note for correction / rejection" value={f[`n-${p.id}`] ?? ''} onChangeText={set(`n-${p.id}`)} testID={`prog-note-in-${p.id}`} />
-                    <Button title="Request correction" variant="outline" onPress={() => run(`rc-${p.id}`, () => subcontractApi.review(p.id, 'request_correction', undefined, f[`n-${p.id}`]?.trim() || ''))} testID={`prog-sendback-${p.id}`} />
-                    <Button title="Reject" variant="ghost" onPress={() => run(`r-${p.id}`, () => subcontractApi.review(p.id, 'reject', undefined, f[`n-${p.id}`]?.trim() || 'Rejected at review'))} />
-                  </View>
-                )}
+    <ActionPage title="Contractors" onBack={home} testID="subcontract-screen" actions={pm ? [{ title: 'New Work Order', icon: 'plus', primary: true, onPress: () => setView('new'), testID: 'sc-create-wo' }] : []}>
+      <Board testID="sc-board" columns={[
+        { key: 'going', title: 'Work Going On', count: going.length, children: (
+          <>
+            {going.map((w) => (
+              <View key={w.id} style={st.card} testID={`wo-${w.number}`}>
+                <View><Text style={b.bold}>{nameOf(w)}</Text><Text style={b.text} numberOfLines={2}>{workWords(w)}</Text>{place(w.projectId) ? <Text style={b.small}>{place(w.projectId)}</Text> : null}</View>
+                <View style={st.line} />
+                {w.status === 'approved' ? <View style={b.list}><Text style={b.text}>{doneWords(w)}</Text><Bar value={w.progressPct} /></View> : <StatusChip {...orderChip(w)} />}
+                <Button title="Open" variant="outline" onPress={() => openOrder(w.id)} testID={`wo-open-${w.number}`} />
               </View>
-            );
-          })}
-          {!data.progress.length ? <Text style={s.muted}>Nothing waiting for verification or approval.</Text> : null}
-        </View>
-      ) : null}
-      {data && tab === 'pay' ? (
-        <View style={s.list}>
-          {data.summary.rows.map((r) => <Text key={r.subcontractorId} style={s.muted} testID={`sc-sum-${r.name}`}>{r.name}: ordered {formatMoney(r.orderedValue)} · done {formatMoney(r.approvedValue)} · certified {formatMoney(r.certifiedGross)} · retention held {formatMoney(r.retentionHeld)}{r.retentionReleased ? ` (released ${formatMoney(r.retentionReleased)})` : ''} · advance balance {formatMoney(r.advanceBalance)} · paid {formatMoney(r.paid)} · outstanding {formatMoney(r.outstanding)}{r.uncertifiedApprovedValue ? ` · approved, not yet certified ${formatMoney(r.uncertifiedApprovedValue)}` : ''}</Text>)}
-          {pm ? (
-            <View style={s.form} testID="certify-form">
-              <Text style={s.title}>New bill (certificate) from approved work</Text>
-              <ChoiceChips label="Work order" options={data.wos.filter((w) => w.status === 'approved').map((w) => ({ value: w.id, label: `${w.number} ${subName(w.subcontractorId)}` }))} value={f.cwo ?? ''} onChange={set('cwo')} testID="certify-wo" />
-              <View style={s.row}>
-                <View style={s.cell}><TextField label="GST %" value={f.cgst ?? ''} onChangeText={set('cgst')} keyboardType="decimal-pad" testID="certify-gst" /></View>
-                <View style={s.cell}><TextField label="TDS %" value={f.ctds ?? ''} onChangeText={set('ctds')} keyboardType="decimal-pad" testID="certify-tds" /></View>
-                <View style={s.cell}><TextField label="Subcontractor bill no." value={f.cinv ?? ''} onChangeText={set('cinv')} testID="certify-inv" /></View>
-                <View style={s.cell}><TextField label="Bill date (YYYY-MM-DD)" value={f.cinvd ?? ''} onChangeText={set('cinvd')} testID="certify-invd" /></View>
-              </View>
-              <View style={s.row}>
-                <View style={s.cell}><TextField label="Lump-sum / milestone line (optional)" value={f.cxd ?? ''} onChangeText={set('cxd')} testID="certify-extra-desc" /></View>
-                <TextField label="Amount ₹" value={f.cxa ?? ''} onChangeText={set('cxa')} keyboardType="decimal-pad" testID="certify-extra-amount" />
-              </View>
-              <Button title="Certify" onPress={() => run('certify', () => { const xa = parseNumber(f.cxa ?? ''); return subcontractApi.certify({ workOrderId: f.cwo ?? '', gstPct: parseNumber(f.cgst ?? '') ?? undefined, tdsPct: parseNumber(f.ctds ?? '') ?? undefined, invoiceNo: f.cinv?.trim() || undefined, invoiceDate: f.cinvd?.trim() || undefined, extraLines: f.cxd?.trim() && xa ? [{ description: f.cxd.trim(), amount: xa }] : undefined, allowNoWork: Boolean(f.cxd?.trim() && xa) }); })} loading={busy === 'certify'} testID="certify-save" style={s.self} />
-            </View>
-          ) : null}
-          {data.certs.map((c) => (
-            <View key={c.id} style={s.card} testID={`cert-${c.number}`}>
-              <View style={s.row}><Text style={s.number} onPress={() => navigation.navigate('SubcontractCertificate', { id: c.id })} testID={`cert-open-${c.number}`}>{c.number}</Text><StatusChip label={c.status.replace('_', ' ')} tone={c.status === 'approved' ? 'success' : 'neutral'} />{c.paymentStatus ? <StatusChip label={c.paymentStatus.replace('_', ' ')} tone={c.paymentStatus === 'paid' ? 'success' : c.paymentStatus === 'part_paid' ? 'info' : 'warning'} /> : null}{c.invoiceNo ? <Text style={s.muted}>bill {c.invoiceNo}</Text> : null}<Button title="Print / PDF" variant="ghost" onPress={() => run(`print-${c.id}`, async () => openPrint((await subcontractApi.certificatePrintLink(c.id)).url))} testID={`cert-print-${c.number}`} /></View>
-              {(c.lines ?? []).map((l, i) => <Text key={i} style={s.muted} testID={`cert-line-${c.number}-${i}`}>{l.description}: {formatNumber(l.qty)} {l.unit} certified{l.reportedQty != null ? ` (${formatNumber(l.qty)} of ${formatNumber(l.reportedQty)} reported)` : ''} @ {formatMoney(l.rate)} = {formatMoney(l.amount)}</Text>)}
-              {c.extraLines.map((x, i) => <Text key={i} style={s.muted}>{x.description} (lump sum): {formatMoney(x.amount)}</Text>)}
-              <Text style={s.muted}>Gross {formatMoney(c.gross)}{c.gstAmount ? ` + GST ${formatMoney(c.gstAmount)}` : ''} − retention {formatMoney(c.retention)} − advance {formatMoney(c.advanceRecovery)}{c.tdsAmount ? ` − TDS ${formatMoney(c.tdsAmount)}` : ''} = net {formatMoney(c.net)} · paid {formatMoney(c.paid)} · outstanding {formatMoney(c.outstanding)}</Text>
-              {finance && c.outstanding > 0 ? (
-                <View style={s.row}>
-                  <ChoiceChips label="Mode" options={(Object.keys(PAY_MODE) as Payment['mode'][]).map((m) => ({ value: m, label: PAY_MODE[m] }))} value={f[`mode-${c.id}`] ?? 'bank'} onChange={set(`mode-${c.id}`)} testID={`pay-mode-${c.number}`} />
-                  <TextField label="Pay amount" value={f[`pay-${c.id}`] ?? ''} onChangeText={set(`pay-${c.id}`)} keyboardType="decimal-pad" testID={`pay-${c.number}`} />
-                  <TextField label="Reference" value={f[`ref-${c.id}`] ?? ''} onChangeText={set(`ref-${c.id}`)} testID={`pay-ref-${c.number}`} />
-                  <Button title="Record payment" onPress={() => run(`pay-${c.id}`, () => subcontractApi.pay(c.id, parseNumber(f[`pay-${c.id}`] ?? '') ?? 0, f[`ref-${c.id}`]?.trim() || undefined, (f[`mode-${c.id}`] ?? 'bank') as Payment['mode']))} testID={`pay-save-${c.number}`} />
-                </View>
-              ) : null}
-            </View>
-          ))}
-        </View>
-      ) : null}
-      {data && tab === 'retention' ? <RetentionTab agreements={data.agreements} subs={data.subs} pm={pm} finance={finance || pm} /> : null}
-      {data && tab === 'setup' ? (
-        <View style={s.list}>
-          <View style={s.form}>
-            <Text style={s.title}>New subcontractor</Text>
-            <View style={s.row}>
-              <View style={s.cell}><TextField label="Name" value={f.sname ?? ''} onChangeText={set('sname')} testID="sc-name" /></View>
-              <View style={s.cell}><TextField label="Phone" value={f.sphone ?? ''} onChangeText={set('sphone')} /></View>
-              <View style={s.cell}><TextField label="GSTIN" value={f.sgst ?? ''} onChangeText={set('sgst')} autoCapitalize="characters" /></View>
-            </View>
-            <ChoiceChips label="Type" options={(Object.keys(SUB_TYPE) as SubType[]).map((v) => ({ value: v, label: SUB_TYPE[v] }))} value={f.stype ?? 'labour'} onChange={set('stype')} testID="sc-type" />
-            <Button title="Save" onPress={() => run('sub', () => subcontractApi.createSubcontractor({ name: f.sname ?? '', phone: f.sphone || undefined, gstin: f.sgst || undefined, type: (f.stype ?? 'labour') as SubType }))} loading={busy === 'sub'} testID="sc-save" />
-          </View>
-          {pm ? (
-            <View style={s.form}>
-              <Text style={s.title}>New agreement</Text>
-              <ChoiceChips label="Subcontractor" options={data.subs.map((x) => ({ value: x.id, label: x.name }))} value={f.asub ?? ''} onChange={set('asub')} testID="ag-sub" />
-              <ChoiceChips label="Project" options={data.projects.map((p) => ({ value: p.id, label: `${p.code} ${p.name}` }))} value={f.aproj ?? ''} onChange={set('aproj')} testID="ag-proj" />
-              <View style={s.row}>
-                <View style={s.cell}><TextField label="Title" value={f.atitle ?? ''} onChangeText={set('atitle')} testID="ag-title" /></View>
-                <View style={s.cell}><TextField label="Retention %" value={f.aret ?? ''} onChangeText={set('aret')} keyboardType="decimal-pad" /></View>
-                <View style={s.cell}><TextField label="Advance recovery %" value={f.aadv ?? ''} onChangeText={set('aadv')} keyboardType="decimal-pad" /></View>
-                <View style={s.cell}><TextField label="DLP ends on (YYYY-MM-DD)" value={f.adlp ?? ''} onChangeText={set('adlp')} testID="ag-dlp" /></View>
-              </View>
-              <Button title="Save agreement" onPress={() => run('ag', () => subcontractApi.createAgreement({ subcontractorId: f.asub ?? '', projectId: f.aproj ?? '', title: f.atitle ?? '', retentionPct: parseNumber(f.aret ?? '') ?? 0, advanceRecoveryPct: parseNumber(f.aadv ?? '') ?? 0, ...(f.adlp ? { dlpEndsOn: f.adlp } : {}) }))} loading={busy === 'ag'} testID="ag-save" />
-            </View>
-          ) : null}
-          {data.subs.map((x) => <Text key={x.id} style={s.muted} onPress={() => navigation.navigate('SubcontractorDetail', { id: x.id })} testID={`sc-open-${x.code}`}>{x.code} · {x.name} · {SUB_TYPE[x.type]}{x.gstin ? ` · ${x.gstin}` : ''}{x.isActive ? '' : ' · inactive'} ›</Text>)}
-          {data.agreements.map((a) => <Text key={a.id} style={s.muted}>{a.number} · {subName(a.subcontractorId)} · {a.title} · retention {a.retentionPct}% · advance recovery {a.advanceRecoveryPct}%</Text>)}
-        </View>
-      ) : null}
-    </AppScreen>
+            ))}
+            {going.length ? null : none('No work is going on.')}
+          </>
+        ) },
+        { key: 'check', title: 'Check Work', count: data.progress.length, children: (
+          <>
+            {data.progress.map((p) => {
+              const w = orderOf(p.workOrderId);
+              const line = w?.lines.find((l) => l.id === p.lineId);
+              const back = p.status === 'correction_requested';
+              return <BoardCard key={p.id} title={nameOf(w)} line={`${formatNumber(p.verifiedQty ?? p.qty)} ${line?.unit ?? ''}, ${line?.description ?? ''}`} sub={[w && place(w.projectId), formatDate(p.date)].filter(Boolean).join(', ')} detail={[...(p.photoIds?.length ? [`${p.photoIds.length} ${p.photoIds.length === 1 ? 'photo' : 'photos'} added`] : []), ...(p.status === 'verified' ? ['Checked at site'] : [])]} bad={back ? `Sent back: ${p.history.at(-1)?.note ?? ''}` : undefined} action={back ? 'Correct It' : 'Check'} primary={!back} onAction={() => openOrder(p.workOrderId)} testID={`prog-${p.id}`} />;
+            })}
+            {data.progress.length ? null : none('Nothing to check now.')}
+          </>
+        ) },
+        { key: 'approve', title: 'Approve Payment', count: bills.length + unbilled.length, children: (
+          <>
+            {bills.map((c) => <BoardCard key={c.id} title={nameOf(orderOf(c.workOrderId))} line={`${billNo(c)}, ${rupees(c.gross)}`} sub={place(c.projectId)} detail={[...(c.lines ?? []).slice(0, 2).map((l) => `${formatNumber(l.qty)} ${l.unit} checked`), ...(c.status === 'approved' ? [`${rupees(c.outstanding)} to pay`] : [])]} action={c.status === 'approved' ? (finance ? 'Pay' : 'Open') : 'Approve'} primary={c.status !== 'approved'} onPress={() => openBill(c.id)} onAction={() => openBill(c.id)} testID={`cert-${c.number}`} />)}
+            {unbilled.map(({ w, amount }) => <BoardCard key={w.id} title={nameOf(w)} line={`Work of ${rupees(amount)} is checked`} sub={place(w.projectId)} detail={['No bill made yet']} action={pm ? 'Make Bill' : 'Open'} onAction={() => openOrder(w.id)} testID={`unbilled-${w.number}`} />)}
+            {bills.length + unbilled.length ? null : none('Nothing to approve or pay.')}
+          </>
+        ) },
+        { key: 'paid', title: 'Paid', count: data.certs.filter((c) => c.status === 'approved' && c.outstanding <= 0).length, children: (
+          <>
+            {paid.map((c) => <BoardCard key={c.id} title={nameOf(orderOf(c.workOrderId))} line={`${billNo(c)}, ${rupees(c.gross)}`} sub={[place(c.projectId), formatDate(c.payments.at(-1)?.date ?? c.createdAt)].filter(Boolean).join('\n')} onPress={() => openBill(c.id)} testID={`cert-${c.number}`} />)}
+            {paid.length ? null : none('No bill is paid yet.')}
+          </>
+        ) },
+      ]} />
+      <Panel title="More" testID="sc-more">
+        <QuickLinks label="More about contractors" items={[{ label: 'Contractors And Terms', onPress: () => setView('contractors'), testID: 'sc-tab-setup' }, { label: 'All Work Orders', onPress: () => setView('orders'), testID: 'sc-tab-work' }, { label: 'All Bills', onPress: () => setView('bills'), testID: 'sc-tab-pay' }, { label: 'Money Kept Back', onPress: () => setView('kept'), testID: 'sc-tab-retention' }]} />
+      </Panel>
+    </ActionPage>
   );
 }
+
+const st = StyleSheet.create({
+  card: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 12, gap: 11 },
+  line: { height: 1, backgroundColor: colors.border },
+});

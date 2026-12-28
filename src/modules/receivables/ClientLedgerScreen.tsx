@@ -1,49 +1,49 @@
-import { useCallback, useState } from 'react';
-import { Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { StyleSheet, Text } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../navigation/types';
-import { saveBlob } from '../../shared/download';
-import { formatDate, formatMoney } from '../../shared/format';
-import { AppScreen } from '../../shared/ui/AppScreen';
-import { Button } from '../../shared/ui/Button';
-import { ChoiceChips } from '../../shared/ui/ChoiceChips';
-import { ErrorBanner } from '../../shared/ui/Banner';
-import { ErrorState } from '../../shared/ui/ErrorState';
-import { TextField } from '../../shared/ui/TextField';
-import { DataTable, type Column } from '../../shared/ui/DataTable';
-import { projectApi } from '../project/api/projectApi';
-import { s, useAction, useData } from '../inventory/ui';
-import { receiptsApi, type Ledger, type LedgerRow, type Reconciliation, type ReconRow } from './receivablesApi';
 import { brandFile } from '../../shared/brand';
+import { colors } from '../../shared/designSystem';
+import { saveBlob } from '../../shared/download';
+import { brandName, formatDate } from '../../shared/format';
+import { AppScreen } from '../../shared/ui/AppScreen';
+import { ErrorBanner } from '../../shared/ui/Banner';
+import { Button } from '../../shared/ui/Button';
+import { DataTable, type Column } from '../../shared/ui/DataTable';
+import { ErrorState } from '../../shared/ui/ErrorState';
+import { FormGrid, Lines, Panel, Row, Split, Tabs, Two } from '../../shared/ui/page';
+import { SelectField } from '../../shared/ui/SelectField';
+import { useAction, useData } from '../inventory/ui';
+import { Fill } from '../invoice/components/Fill';
+import { DateField } from '../invoice/components/DateField';
+import { rupees } from '../invoice/money';
+import { projectApi } from '../project/api/projectApi';
+import { receiptsApi, type Ledger, type LedgerRow, type Reconciliation, type ReconRow } from './receivablesApi';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ClientLedger'>;
 
-const money = <T,>(key: string, label: string, f: (r: T) => number, total = true): Column<T> => ({ key, label, width: 120, align: 'right', render: (r) => (f(r) ? formatMoney(f(r)) : '—'), csv: f, sort: f, ...(total ? { total: (rs: T[]) => formatMoney(rs.reduce((t, r) => t + f(r), 0)) } : {}) });
-const LEDGER_COLS: Column<LedgerRow>[] = [
+const money = <T,>(key: string, label: string, f: (r: T) => number): Column<T> => ({ key, label, width: 110, align: 'right', render: (r) => (f(r) ? rupees(f(r)) : ''), csv: f, sort: f, total: (rs: T[]) => rupees(rs.reduce((t, r) => t + f(r), 0)) });
+const TYPE: Record<string, string> = { invoice: 'Bill', advance_recovery: 'Advance cut', receipt: 'Money received', tds: 'TDS cut by client', credit_note: 'Credit note', debit_note: 'Debit note' };
+const typeOf = (r: LedgerRow) => TYPE[r.type] ?? r.type.replace(/_/g, ' ');
+const ACCOUNT: Column<LedgerRow>[] = [
   { key: 'date', label: 'Date', width: 110, render: (r) => formatDate(r.date), csv: (r) => r.date },
-  { key: 'type', label: 'Type', width: 110, render: (r) => r.type },
-  { key: 'ref', label: 'Ref.', width: 130, render: (r) => r.ref },
-  { key: 'narration', label: 'Narration', width: 280, render: (r) => r.narration },
-  money<LedgerRow>('debit', 'Debit', (r) => r.debit),
-  money<LedgerRow>('credit', 'Credit', (r) => r.credit),
-  { key: 'balance', label: 'Balance', width: 130, align: 'right', render: (r) => formatMoney(r.balance), csv: (r) => r.balance, textStyle: () => ({ fontWeight: '700' }) },
+  { key: 'narration', label: 'Particulars', width: 240, render: (r) => <Fill><Two title={typeOf(r)} sub={r.narration || r.ref} /></Fill>, csv: (r) => `${typeOf(r)} ${r.ref} ${r.narration}` },
+  money<LedgerRow>('debit', 'Billed', (r) => r.debit),
+  money<LedgerRow>('credit', 'Received', (r) => r.credit),
+  { key: 'balance', label: 'To Come', width: 120, align: 'right', render: (r) => rupees(r.balance), csv: (r) => r.balance, textStyle: () => ({ fontWeight: '600' }) },
 ];
-const RECON_COLS: Column<ReconRow>[] = [
-  { key: 'number', label: 'Invoice no.', width: 120, render: (r) => r.number, sort: (r) => r.number },
-  { key: 'project', label: 'Project', width: 170, render: (r) => r.project, sort: (r) => r.project },
-  { key: 'status', label: 'Status', width: 100, render: (r) => r.status },
-  money<ReconRow>('total', 'Total', (r) => r.total),
-  money<ReconRow>('credited', 'Credit notes', (r) => r.credited),
-  money<ReconRow>('debited', 'Debit notes', (r) => r.debited),
+const CHECK: Column<ReconRow>[] = [
+  { key: 'number', label: 'Bill', width: 190, render: (r) => <Fill><Two title={r.number} sub={r.project} /></Fill>, csv: (r) => `${r.number}, ${r.project}`, sort: (r) => r.number },
+  money<ReconRow>('total', 'Bill', (r) => r.total),
+  money<ReconRow>('notes', 'Corrections', (r) => r.debited - r.credited),
   money<ReconRow>('received', 'Received', (r) => r.receivedOnInvoice + r.allocated),
-  money<ReconRow>('retention', 'Retention', (r) => r.retention),
-  money<ReconRow>('advance', 'Advance recovered', (r) => r.advanceRecovery),
-  money<ReconRow>('outstanding', 'Outstanding', (r) => r.outstanding),
-  { key: 'flags', label: 'Needs a look', width: 260, render: (r) => r.flags.join('; ') || '—', textStyle: (r) => (r.flags.length ? { color: '#B91C1C', fontWeight: '600' } : undefined), sort: (r) => r.flags.length },
+  money<ReconRow>('retention', 'Kept Back', (r) => r.retention),
+  money<ReconRow>('advance', 'Advance Cut', (r) => r.advanceRecovery),
+  money<ReconRow>('outstanding', 'To Come', (r) => r.outstanding),
+  { key: 'flags', label: 'Look At This', width: 180, render: (r) => r.flags.join('; ') || 'Correct', textStyle: (r) => (r.flags.length ? { color: colors.danger, fontWeight: '600' } : { color: colors.success }), sort: (r) => r.flags.length },
 ];
 
-// 4G: statement per client (or one project) with a running balance and Excel; reconciliation of invoices,
-// receipts and notes, money on account and anything that disagrees.
+// The account of one client (or one project): every bill and payment with the balance, and a check that all of them agree.
 export function ClientLedgerScreen({ navigation }: Props) {
   const projects = useData(useCallback(() => projectApi.list(), []));
   const [scope, setScope] = useState('');
@@ -53,38 +53,48 @@ export function ClientLedgerScreen({ navigation }: Props) {
   const [ledger, setLedger] = useState<Ledger | null>(null);
   const [recon, setRecon] = useState<Reconciliation | null>(null);
   const { busy, problem, run } = useAction(() => undefined);
-  if (projects.error) return <AppScreen title="Client ledger" onBack={() => navigation.navigate('ClientReceipts')}><ErrorState message={projects.error} onRetry={projects.reload} /></AppScreen>;
-  const [kind, value] = scope.split(':');
-  const filter = { ...(kind === 'client' ? { client: value } : { projectId: value }), from: from || undefined, to: to || undefined };
+  const back = () => navigation.navigate('ClientReceipts');
   const clients = [...new Set((projects.data ?? []).map((p) => p.clientName))];
-  const options = [...clients.map((c) => ({ value: `client:${c}`, label: `${c} (all projects)` })), ...(projects.data ?? []).map((p) => ({ value: `project:${p.id}`, label: `${p.code} ${p.name}` }))];
-  const load = () => run('load', async () => { if (tab === 'ledger') setLedger(await receiptsApi.ledger(filter)); else setRecon(await receiptsApi.reconciliation(filter)); });
+  const chosen = scope || (clients[0] ? `client:${clients[0]}` : '');
+  const at = chosen.indexOf(':');
+  const value = chosen.slice(at + 1);
+  const filter = { ...(chosen.startsWith('client') ? { client: value } : { projectId: value }), from: from || undefined, to: to || undefined };
+  const key = chosen ? JSON.stringify(filter) : '';
+  useEffect(() => {
+    if (key) void run('load', async () => { const f = JSON.parse(key); if (tab === 'ledger') setLedger(await receiptsApi.ledger(f)); else setRecon(await receiptsApi.reconciliation(f)); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run is new on every render
+  }, [key, tab]);
+  if (projects.error) return <AppScreen title="Client Account" onBack={back}><ErrorState message={projects.error} onRetry={projects.reload} /></AppScreen>;
+  const options = [...clients.map((c) => ({ value: `client:${c}`, label: brandName(c), hint: 'All projects' })), ...(projects.data ?? []).map((p) => ({ value: `project:${p.id}`, label: p.name, hint: 'One project' }))];
+  const excel = tab === 'ledger' && chosen ? <Button title="Excel" icon="download" variant="outline" onPress={() => run('xlsx', async () => { saveBlob(await receiptsApi.ledgerXlsx(filter), brandFile('client-ledger.xlsx')); })} loading={busy === 'xlsx'} testID="cl-excel" /> : undefined;
 
   return (
-    <AppScreen title="Client ledger" onBack={() => navigation.navigate('ClientReceipts')} testID="client-ledger-screen">
+    <AppScreen title="Client Account" onBack={back} right={excel} links={<Tabs label="View" value={tab} onChange={setTab} options={[{ value: 'ledger', label: 'Account' }, { value: 'recon', label: 'Check Bills' }]} testID="cl-tab" />} testID="client-ledger-screen">
       {problem ? <ErrorBanner message={problem} testID="cl-problem" /> : null}
-      <ChoiceChips label="Client or project" value={scope} onChange={setScope} options={options} testID="cl-scope" />
-      <ChoiceChips label="View" value={tab} onChange={setTab} options={[{ value: 'ledger', label: 'Ledger' }, { value: 'recon', label: 'Reconciliation' }]} testID="cl-tab" />
-      <View style={s.row}>
-        {tab === 'ledger' ? <><View style={s.cell}><TextField label="From (YYYY-MM-DD)" value={from} onChangeText={setFrom} /></View><View style={s.cell}><TextField label="To (YYYY-MM-DD)" value={to} onChangeText={setTo} /></View></> : null}
-        <Button title="Show" onPress={load} loading={busy === 'load'} disabled={!scope} testID="cl-show" />
-        {tab === 'ledger' && scope ? <Button title="Excel" variant="outline" onPress={() => run('xlsx', async () => { saveBlob(await receiptsApi.ledgerXlsx(filter), brandFile('client-ledger.xlsx')); })} loading={busy === 'xlsx'} testID="cl-excel" /> : null}
-      </View>
-      {tab === 'ledger' && ledger ? (
-        <View style={s.list} testID="cl-ledger">
-          <Text style={s.title}>Opening {formatMoney(ledger.opening)} · closing {formatMoney(ledger.closing)} · retention held {formatMoney(ledger.retentionHeld)} · on account {formatMoney(ledger.onAccount)}</Text>
-          <DataTable columns={LEDGER_COLS} rows={ledger.rows} keyOf={(r) => `${r.date}-${r.type}-${r.ref}-${r.balance}`} serial testID="cl-ledger-table" empty="Nothing in this period." footLabel="Total" />
-        </View>
-      ) : null}
-      {tab === 'recon' && recon ? (
-        <View style={s.list} testID="cl-recon">
-          <Text style={s.title}>Invoiced {formatMoney(recon.totals.invoiced)} · credit notes {formatMoney(recon.totals.credited)} · debit notes {formatMoney(recon.totals.debited)} · received {formatMoney(recon.totals.received)} · outstanding {formatMoney(recon.totals.outstanding)}</Text>
-          <Text style={recon.mismatches ? s.danger : s.muted}>{recon.mismatches ? `${recon.mismatches} invoice(s) need a look` : 'Invoices, receipts and notes agree'}</Text>
-          <DataTable columns={RECON_COLS} rows={recon.rows} keyOf={(r) => r.invoiceId} serial testID="cl-recon-table" rowTestID={(r) => `cl-recon-${r.number}`} empty="No invoices." exportName="Client reconciliation" footLabel="Total" />
-          {recon.unallocated.length ? <Text style={s.warn}>On account, not yet allocated: {recon.unallocated.map((u) => `${u.number} ${formatMoney(u.onAccount)}`).join(', ')}</Text> : null}
-          {recon.onAccountNotes.length ? <Text style={s.muted}>Notes on account: {recon.onAccountNotes.map((n) => `${n.number} ${formatMoney(n.total)}`).join(', ')}</Text> : null}
-        </View>
-      ) : null}
+      <Split width={300} side={(
+        <Panel>
+          <SelectField label="Client or project" value={chosen} onChange={setScope} options={options} testID="cl-scope" />
+          {tab === 'ledger' ? <FormGrid columns={1}><DateField label="From" value={from} onChange={setFrom} testID="cl-from" /><DateField label="To" value={to} onChange={setTo} testID="cl-to" /></FormGrid> : null}
+          {tab === 'ledger' && ledger ? <Lines items={[{ label: 'At the start', value: rupees(ledger.opening) }, { label: 'To come now', value: rupees(ledger.closing) }, { label: 'Kept back', value: rupees(ledger.retentionHeld) }, { label: 'Advance with us', value: rupees(ledger.onAccount) }]} /> : null}
+          {tab === 'recon' && recon ? <Lines items={[{ label: 'Billed', value: rupees(recon.totals.invoiced) }, { label: 'Credit notes', value: rupees(recon.totals.credited) }, { label: 'Debit notes', value: rupees(recon.totals.debited) }, { label: 'Received', value: rupees(recon.totals.received) }, { label: 'To come', value: rupees(recon.totals.outstanding) }]} /> : null}
+        </Panel>
+      )} main={(
+        <>
+          {tab === 'ledger' && ledger ? <DataTable columns={ACCOUNT} rows={ledger.rows} keyOf={(r) => `${r.date}-${r.type}-${r.ref}-${r.balance}`} testID="cl-ledger-table" empty="Nothing in these dates." footLabel="Total"
+            phoneRow={(r) => ({ title: `${typeOf(r)} ${r.ref}`, sub: `${formatDate(r.date)}, ${r.debit ? `billed ${rupees(r.debit)}` : `received ${rupees(r.credit)}`}`, right: rupees(r.balance) })} /> : null}
+          {tab === 'recon' && recon ? (
+            <>
+              <Row><Text style={recon.mismatches ? styles.bad : styles.good}>{recon.mismatches ? `Look at ${recon.mismatches} ${recon.mismatches === 1 ? 'bill' : 'bills'} below.` : 'All bills, payments and notes agree.'}</Text></Row>
+              <DataTable columns={CHECK} rows={recon.rows} keyOf={(r) => r.invoiceId} testID="cl-recon-table" rowTestID={(r) => `cl-recon-${r.number}`} empty="No bills yet." exportName="Client bill check" footLabel="Total"
+                phoneRow={(r) => ({ title: `${r.number}, ${rupees(r.total)}`, sub: r.flags.join('; ') || r.project, right: rupees(r.outstanding) })} />
+              {recon.unallocated.length ? <Panel title="Not Matched With A Bill"><Lines items={recon.unallocated.map((u) => ({ label: u.number, value: rupees(u.onAccount) }))} /></Panel> : null}
+              {recon.onAccountNotes.length ? <Panel title="Notes Without A Bill"><Lines items={recon.onAccountNotes.map((n) => ({ label: n.number, value: rupees(n.total) }))} /></Panel> : null}
+            </>
+          ) : null}
+        </>
+      )} />
     </AppScreen>
   );
 }
+
+const styles = StyleSheet.create({ bad: { fontSize: 15, fontWeight: '600', color: colors.danger }, good: { fontSize: 15, fontWeight: '600', color: colors.success } });

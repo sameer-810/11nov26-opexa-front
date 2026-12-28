@@ -1,114 +1,153 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, Text } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../navigation/types';
-import { formatNumber, parseNumber } from '../../shared/format';
+import { formatDate, formatNumber, parseNumber } from '../../shared/format';
 import { AppScreen } from '../../shared/ui/AppScreen';
+import { ErrorBanner } from '../../shared/ui/Banner';
 import { Button } from '../../shared/ui/Button';
 import { ChoiceChips } from '../../shared/ui/ChoiceChips';
-import { ErrorBanner } from '../../shared/ui/Banner';
+import { DataTable, type Column } from '../../shared/ui/DataTable';
 import { ErrorState } from '../../shared/ui/ErrorState';
+import { Lines, Panel, Split, Two, useWide } from '../../shared/ui/page';
 import { SelectField } from '../../shared/ui/SelectField';
 import { StatusChip } from '../../shared/ui/StatusChip';
 import { TextField } from '../../shared/ui/TextField';
 import { UnitField } from '../../shared/ui/UnitField';
-import { colors } from '../../shared/designSystem';
+import { ActionPage, b, SideForm, type Act } from '../inventory/blocks';
+import { errText, useAction, useData } from '../inventory/ui';
 import { projectApi } from '../project/api/projectApi';
-import { AttachmentList, pickAttachment } from '../requisition/components/Attachments';
-import { errText, s, useData } from '../inventory/ui';
-import { OUTCOME_LABEL, siteVerificationApi, type VerificationOutcome } from './siteVerificationApi';
+import type { BoqItem } from '../project/types';
+import type { PickedFile } from '../requisition/api/requisitionApi';
+import { AttachmentList, AttachmentPicker, pickAttachment } from '../requisition/components/Attachments';
+import { OUTCOME_LABEL, siteVerificationApi, type SiteVerification, type VerificationInput } from './siteVerificationApi';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SiteVerification'>;
-const OUTCOMES = (Object.keys(OUTCOME_LABEL) as VerificationOutcome[]).map((value) => ({ value, label: OUTCOME_LABEL[value] }));
+type Kind = 'same' | 'quantity' | 'changed' | 'extra';
+const KINDS = [{ value: 'quantity', label: 'Quantity' }, { value: 'changed', label: 'Work Or Rate' }, { value: 'extra', label: 'New Material' }, { value: 'same', label: 'Nothing' }];
 
-// The site engineer inspects the site against the BOQ. Nothing here changes the approved BOQ: a difference is sent to the owner as a variation.
+const nameOf = (v: SiteVerification) => (v.extraMaterial ? v.extraMaterial.description : `${v.serialNo} ${v.description}`);
+const found = (v: SiteVerification) => v.reason || v.siteRemarks || v.specDifference || OUTCOME_LABEL[v.outcome];
+// What follows from a check: the BOQ stays, waits for its change, or was changed.
+const next = (v: SiteVerification) => (!v.variation ? { label: v.outcome === 'extra_material' ? 'New Material' : 'No Change', tone: v.outcome === 'extra_material' ? 'warning' as const : 'success' as const }
+  : v.variation.status === 'approved' ? { label: 'BOQ Changed', tone: 'success' as const } : v.variation.status === 'rejected' ? { label: 'Change Rejected', tone: 'danger' as const } : { label: `Change ${v.variation.number}`, tone: 'warning' as const });
+
+// The site compared with the BOQ. Nothing here changes the BOQ: a difference is sent as a change to approve.
 export function SiteVerificationScreen({ navigation, route }: Props) {
   const { id } = route.params;
-  const fetcher = useCallback(async () => {
-    const [project, items, rows] = await Promise.all([projectApi.get(id), projectApi.boq(id), siteVerificationApi.list(id)]);
-    return { project, items, rows };
-  }, [id]);
-  const { data, error, reload } = useData(fetcher);
-  const [itemId, setItemId] = useState('');
-  const [outcome, setOutcome] = useState<VerificationOutcome>('matches');
-  const [actual, setActual] = useState('');
-  const [changedQty, setChangedQty] = useState('');
-  const [newRate, setNewRate] = useState('');
-  const [diff, setDiff] = useState('');
-  const [reason, setReason] = useState('');
-  const [remarks, setRemarks] = useState('');
-  const [matDesc, setMatDesc] = useState('');
-  const [matUnit, setMatUnit] = useState('');
-  const [matQty, setMatQty] = useState('');
-  const [busy, setBusy] = useState('');
-  const [problem, setProblem] = useState('');
+  const wide = useWide(1000);
+  const { data, error, reload } = useData(useCallback(async () => {
+    const [items, rows] = await Promise.all([projectApi.boq(id), siteVerificationApi.list(id)]);
+    return { items, rows };
+  }, [id]));
+  const [adding, setAdding] = useState(false);
+  const [openId, setOpenId] = useState('');
   const [message, setMessage] = useState('');
   const back = () => navigation.navigate('ProjectDetail', { id });
-  if (error) return <AppScreen title="Site verification" onBack={back}><ErrorState message={error} onRetry={reload} /></AppScreen>;
-  if (!data) return <AppScreen title="Site verification" onBack={back}><ActivityIndicator /></AppScreen>;
+  if (!data) return <AppScreen title="Site Check" onBack={back}>{error ? <ErrorState message={error} onRetry={reload} /> : <ActivityIndicator />}</AppScreen>;
 
-  const extra = outcome === 'extra_material';
-  const ready = (extra ? matDesc.trim().length > 1 && matUnit.trim() && parseNumber(matQty) : Boolean(itemId) && (outcome === 'changed' ? parseNumber(changedQty) && parseNumber(newRate) !== null : outcome === 'matches' || parseNumber(actual) !== null));
-  const save = async () => {
-    setBusy('save'); setProblem(''); setMessage('');
-    try {
-      const v = await siteVerificationApi.create(id, {
-        outcome, specDifference: diff.trim(), reason: reason.trim(), siteRemarks: remarks.trim(),
-        ...(extra ? { extraMaterial: { description: matDesc.trim(), unit: matUnit.trim(), qty: parseNumber(matQty) ?? 0 } } : { workOrderItemId: itemId }),
-        ...(outcome === 'additional' || outcome === 'reduced' ? { actualQty: parseNumber(actual) ?? 0 } : {}),
-        ...(outcome === 'changed' ? { changedQty: parseNumber(changedQty) ?? 0, revisedRate: parseNumber(newRate) ?? 0 } : {}),
-      });
-      setMessage(`${v.number} recorded${v.variation ? ` - ${v.variation.number} sent to the owner for approval` : ''}.`);
-      setActual(''); setChangedQty(''); setNewRate(''); setDiff(''); setReason(''); setRemarks(''); setMatDesc(''); setMatUnit(''); setMatQty('');
-      await reload();
-    } catch (e) { setProblem(errText(e)); }
-    setBusy('');
-  };
-
+  const chosen = data.rows.find((v) => v.id === openId) ?? (wide ? data.rows[0] : undefined);
+  const done = (m: string) => { setMessage(m); setAdding(false); void reload(); };
+  const close = () => { setAdding(false); setOpenId(''); };
+  const form = adding ? <CheckForm page={!wide} projectId={id} items={data.items} rows={data.rows} onSaved={done} onCancel={close} /> : null;
+  if (form && !wide) return form;
+  const side = form ?? (chosen ? <CheckDetail projectId={id} v={chosen} onDone={done} onChange={() => navigation.navigate('ProjectVariations', { id })} /> : null);
+  const sideOnly = !wide && Boolean(side);
+  const columns: Column<SiteVerification>[] = [
+    { key: 'found', label: 'What Was Found', width: 300, render: (v) => <Two title={found(v)} sub={nameOf(v)} />, sort: found, csv: (v) => `${found(v)}, ${nameOf(v)}` },
+    { key: 'by', label: 'By', width: 130, render: (v) => v.inspectedBy?.name ?? '-', sort: (v) => v.inspectedBy?.name ?? '' },
+    { key: 'date', label: 'Date', width: 110, render: (v) => formatDate(v.inspectedAt), sort: (v) => v.inspectedAt },
+    { key: 'next', label: 'Next', width: 150, render: (v) => <StatusChip {...next(v)} />, sort: (v) => next(v).label, csv: (v) => next(v).label },
+  ];
+  const actions: Act[] = adding || sideOnly ? [] : [{ title: 'Add Check', icon: 'plus', primary: true, onPress: () => { setAdding(true); setMessage(''); }, testID: 'sv-add' }];
   return (
-    <AppScreen title="Site verification" subtitle={`${data.project.code} ${data.project.name}`} onBack={back} testID="site-verification-screen">
-      <Text style={s.muted}>Record what the site really needs against the approved BOQ. The BOQ is never changed here; a difference goes to the owner as a variation.</Text>
-      {problem ? <ErrorBanner message={problem} testID="sv-error" /> : null}
-      {message ? <Text style={{ color: colors.success, fontWeight: '600' }} testID="sv-message">{message}</Text> : null}
-      <View style={s.form} testID="sv-form">
-        <ChoiceChips label="What did you find?" options={OUTCOMES} value={outcome} onChange={(v) => setOutcome(v as VerificationOutcome)} testID="sv-outcome" />
-        {extra ? (<>
-          <TextField label="Material" value={matDesc} onChangeText={setMatDesc} testID="sv-mat-desc" />
-          <UnitField label="Unit" value={matUnit} onChangeText={setMatUnit} testID="sv-mat-unit" />
-          <TextField label="Quantity needed" value={matQty} onChangeText={setMatQty} keyboardType="decimal-pad" testID="sv-mat-qty" />
-        </>) : (
-          <SelectField label="BOQ item" value={itemId} onChange={setItemId} placeholder="Choose the item" testID="sv-item" options={data.items.map((i) => ({ value: i.id, label: `${i.serialNo} · ${i.description}`, hint: `${formatNumber(i.quantity)} ${i.unit}` }))} />
-        )}
-        {outcome === 'additional' || outcome === 'reduced' ? <TextField label="Quantity the site actually needs" value={actual} onChangeText={setActual} keyboardType="decimal-pad" testID="sv-actual" /> : null}
-        {outcome === 'changed' ? (<>
-          <TextField label="Quantity that changes" value={changedQty} onChangeText={setChangedQty} keyboardType="decimal-pad" testID="sv-changed-qty" />
-          <TextField label="Revised rate" value={newRate} onChangeText={setNewRate} keyboardType="decimal-pad" testID="sv-new-rate" />
-        </>) : null}
-        <TextField label="Specification difference" value={diff} onChangeText={setDiff} testID="sv-diff" />
-        <TextField label="Reason for the difference" value={reason} onChangeText={setReason} testID="sv-reason" />
-        <TextField label="Site remarks" value={remarks} onChangeText={setRemarks} testID="sv-remarks" />
-        <Button title="Record verification" disabled={!ready} loading={busy === 'save'} onPress={save} testID="sv-save" />
-      </View>
+    <ActionPage title="Site Check" onBack={sideOnly ? close : back} testID="site-verification-screen" actions={actions}>
+      {message ? <Text style={b.good} accessibilityLiveRegion="polite" testID="sv-message">{message}</Text> : null}
+      {sideOnly ? side : (
+        <Split side={side} main={(
+          <DataTable testID="sv-table" columns={columns} rows={data.rows} keyOf={(v) => v.id} rowTestID={(v) => `sv-${v.number}`} onRowPress={(v) => { setOpenId(v.id); setAdding(false); }} rowStyle={(v) => (wide && !adding && v.id === chosen?.id ? b.on : undefined)}
+            empty="Nothing is written yet. Add a check when the site is different from the BOQ." phoneRow={(v) => ({ title: found(v), sub: `${nameOf(v)}, ${formatDate(v.inspectedAt)}`, right: <StatusChip {...next(v)} /> })} />
+        )} />
+      )}
+    </ActionPage>
+  );
+}
 
-      <Text style={s.title}>Verifications</Text>
-      {data.rows.length === 0 ? <Text style={s.muted}>None recorded yet.</Text> : null}
-      {data.rows.map((v) => (
-        <View key={v.id} style={s.card} testID={`sv-${v.number}`}>
-          <View style={s.row}>
-            <Text style={s.number}>{v.number}</Text>
-            <StatusChip label={OUTCOME_LABEL[v.outcome]} tone={v.outcome === 'matches' ? 'success' : 'warning'} />
-            <Text style={s.title}>{v.number}{v.serialNo ? ` · S.No ${v.serialNo}` : ''}</Text>
-          </View>
-          <Text style={s.muted}>
-            {v.extraMaterial ? `${v.extraMaterial.description}: ${formatNumber(v.extraMaterial.qty)} ${v.extraMaterial.unit}` : `${v.boqNumber} · ${v.description} · BOQ ${formatNumber(v.originalQty)} · approved ${formatNumber(v.approvedQty)}${v.actualQty != null ? ` · site ${formatNumber(v.actualQty)}` : ''} ${v.unit}`}
-          </Text>
-          {v.reason || v.siteRemarks ? <Text style={s.muted}>{[v.reason, v.siteRemarks].filter(Boolean).join(' · ')}</Text> : null}
-          <Text style={s.muted}>{v.inspectedBy?.name ?? ''} · {v.inspectedAt.slice(0, 10)}{v.variation ? ` · ${v.variation.number} (${v.variation.status.replace('_', ' ')})` : ''}</Text>
-          {v.attachments.length ? <AttachmentList items={v.attachments.map((a) => ({ ...a, contentType: '', size: 0, uploadedAt: v.inspectedAt }))} onError={setProblem} fetchFile={(a) => siteVerificationApi.download(id, v.id, a.id)} /> : null}
-          {v.outcome !== 'reduced' && v.outcome !== 'extra_material' && !v.requisitionId ? <Button title="Raise material request" variant="outline" onPress={async () => { try { const mr = await siteVerificationApi.raiseRequisition(id, v.id, {}); setMessage(`${mr.number} raised from ${v.number}`); await reload(); } catch (e) { setProblem(errText(e)); } }} testID={`sv-mr-${v.number}`} /> : null}
-          <Button title="Add photo or document" variant="ghost" onPress={async () => { const f = await pickAttachment(); if (f) { await siteVerificationApi.attach(id, v.id, f); await reload(); } }} testID={`sv-attach-${v.number}`} />
-        </View>
-      ))}
-    </AppScreen>
+function CheckDetail({ projectId, v, onDone, onChange }: { projectId: string; v: SiteVerification; onDone: (message: string) => void; onChange: () => void }) {
+  const { busy, problem, run, setProblem } = useAction(() => undefined);
+  const needs = v.extraMaterial?.qty ?? v.actualQty;
+  const mayAsk = v.outcome !== 'reduced' && v.outcome !== 'extra_material' && !v.requisitionId;
+  const photo = async () => { const f = await pickAttachment(); if (f) await run('photo', async () => { await siteVerificationApi.attach(projectId, v.id, f); onDone('Photo added.'); }); };
+  return (
+    <Panel title={found(v)} testID="sv-detail">
+      <Lines items={[
+        ...(v.extraMaterial ? [{ label: 'Material', value: v.extraMaterial.description }] : [{ label: 'BOQ item', value: v.serialNo }, { label: 'In BOQ', value: `${formatNumber(v.approvedQty)} ${v.unit}` }]),
+        ...(needs == null ? [] : [{ label: 'Site needs', value: `${formatNumber(needs)} ${v.extraMaterial?.unit ?? v.unit}` }]),
+        { label: 'Photos', value: String(v.attachments.length) },
+      ]} />
+      {[v.specDifference, v.siteRemarks].filter((x) => x && x !== found(v)).map((x) => <Text key={x} style={b.text}>{x}</Text>)}
+      <AttachmentList items={v.attachments.map((a) => ({ ...a, contentType: '', size: 0, uploadedAt: v.inspectedAt }))} onError={setProblem} fetchFile={(a) => siteVerificationApi.download(projectId, v.id, a.id)} />
+      {problem ? <ErrorBanner message={problem} testID="sv-error" /> : null}
+      <Button title="Add Photo" icon="camera" variant="outline" onPress={() => void photo()} loading={busy === 'photo'} testID={`sv-attach-${v.number}`} />
+      {mayAsk ? <Button title="Ask For Material" variant="outline" loading={busy === 'mr'} onPress={() => void run('mr', async () => { const mr = await siteVerificationApi.raiseRequisition(projectId, v.id, {}); onDone(`Material request ${mr.number} is made.`); })} testID={`sv-mr-${v.number}`} /> : null}
+      {v.variation ? <Button title={`Open Change ${v.variation.number}`} variant="outline" onPress={onChange} testID={`sv-change-${v.number}`} /> : null}
+    </Panel>
+  );
+}
+
+function CheckForm({ page, projectId, items, rows, onSaved, onCancel }: { page: boolean; projectId: string; items: BoqItem[]; rows: SiteVerification[]; onSaved: (message: string) => void; onCancel: () => void }) {
+  const [itemId, setItemId] = useState('');
+  const [kind, setKind] = useState<Kind>('quantity');
+  const [f, setF] = useState({ reason: '', needs: '', qty: '', rate: '', spec: '', remarks: '', material: '', unit: '' });
+  const [picked, setPicked] = useState<PickedFile[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  const set = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
+  const item = items.find((i) => i.id === itemId);
+  // The newest check of the item knows the quantity with its approved changes.
+  const inBoq = rows.find((r) => r.workOrderItemId === itemId)?.approvedQty ?? item?.quantity ?? 0;
+  const over = Number(((parseNumber(f.needs) ?? inBoq) - inBoq).toFixed(3));
+
+  const body = (): VerificationInput | string => {
+    const text = { reason: f.reason.trim(), specDifference: f.spec.trim(), siteRemarks: f.remarks.trim() };
+    if (kind === 'extra') return f.material.trim().length > 1 && f.unit.trim() && parseNumber(f.qty) ? { ...text, outcome: 'extra_material', extraMaterial: { description: f.material.trim(), unit: f.unit.trim(), qty: parseNumber(f.qty) ?? 0 } } : 'Write the material, its unit and how much is needed';
+    if (!item) return 'Choose the BOQ item';
+    if (kind === 'changed') return parseNumber(f.qty) && parseNumber(f.rate) !== null ? { ...text, workOrderItemId: itemId, outcome: 'changed', changedQty: parseNumber(f.qty) ?? 0, revisedRate: parseNumber(f.rate) ?? 0 } : 'Write how much changes and the new rate';
+    if (kind === 'quantity' && parseNumber(f.needs) === null) return 'Write how much the site needs';
+    if (kind === 'same' || over === 0) return { ...text, workOrderItemId: itemId, outcome: 'matches' };
+    return { ...text, workOrderItemId: itemId, outcome: over > 0 ? 'additional' : 'reduced', actualQty: parseNumber(f.needs) ?? 0 };
+  };
+  const save = async () => {
+    const input = body();
+    if (typeof input === 'string') return setProblem(input);
+    setBusy(true);
+    setProblem('');
+    try {
+      const v = await siteVerificationApi.create(projectId, input);
+      let failed = 0;
+      for (const p of picked) await siteVerificationApi.attach(projectId, v.id, p).catch(() => { failed += 1; });
+      onSaved(`Check saved.${v.variation ? ` BOQ change ${v.variation.number} is sent. All levels above get the message, one of them approves.` : ''}${failed ? ' Some photos could not be uploaded.' : ''}`);
+    } catch (e) {
+      setProblem(errText(e));
+      setBusy(false);
+    }
+  };
+  const asks = kind === 'changed' || (kind === 'quantity' && over !== 0);
+  return (
+    <SideForm page={page} title={page ? 'Site Check' : 'Add Check'} onBack={onCancel} testID="site-verification-screen" formID="sv-form" actions={[
+      { title: 'Cancel', onPress: onCancel, testID: 'sv-cancel' }, { title: asks ? 'Ask For Change' : 'Save', primary: true, onPress: () => void save(), loading: busy, testID: 'sv-save' },
+    ]}>
+      {kind === 'extra' ? null : <SelectField label="BOQ Item" value={itemId} onChange={setItemId} placeholder="Choose the item" testID="sv-item" options={items.map((i) => ({ value: i.id, label: `${i.serialNo} ${i.description}`, hint: `${formatNumber(i.quantity)} ${i.unit}` }))} />}
+      <TextField label="What Did You Find" value={f.reason} onChangeText={set('reason')} multiline placeholder="Example: a beam blocks the old route" testID="sv-reason" />
+      <ChoiceChips label="What Is Different" options={KINDS} value={kind} onChange={(v) => setKind(v as Kind)} testID="sv-kind" />
+      {kind === 'quantity' && item ? <><Lines items={[{ label: 'In BOQ', value: `${formatNumber(inBoq)} ${item.unit}`, testID: 'sv-in-boq' }]} /><TextField label={`Site Needs, ${item.unit}`} value={f.needs} onChangeText={set('needs')} keyboardType="decimal-pad" testID="sv-needs" /></> : null}
+      {kind === 'extra' ? <><TextField label="Material" value={f.material} onChangeText={set('material')} testID="sv-mat-desc" /><UnitField label="Unit" value={f.unit} onChangeText={set('unit')} testID="sv-mat-unit" /><TextField label="How Much Is Needed" value={f.qty} onChangeText={set('qty')} keyboardType="decimal-pad" testID="sv-mat-qty" /></> : null}
+      {kind === 'changed' ? <><TextField label="How Much Changes" value={f.qty} onChangeText={set('qty')} keyboardType="decimal-pad" testID="sv-changed-qty" /><TextField label="New Rate" value={f.rate} onChangeText={set('rate')} keyboardType="decimal-pad" testID="sv-new-rate" /></> : null}
+      <TextField label="Difference In Make Or Size" value={f.spec} onChangeText={set('spec')} placeholder="Optional" testID="sv-diff" />
+      <TextField label="Note" value={f.remarks} onChangeText={set('remarks')} placeholder="Optional" testID="sv-remarks" />
+      <AttachmentPicker picked={picked} onPick={setPicked} />
+      {asks && item ? <Text style={b.text} testID="sv-result">{kind === 'changed' ? 'This' : `This is ${formatNumber(Math.abs(over))} ${item.unit} ${over > 0 ? 'over' : 'under'} the BOQ, so it`} needs a BOQ change.</Text> : null}
+      {problem ? <ErrorBanner message={problem} testID="sv-error" /> : null}
+    </SideForm>
   );
 }

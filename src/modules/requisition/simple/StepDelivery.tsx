@@ -1,10 +1,11 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, radius, spacing } from '../../../shared/designSystem';
-import { formatDate } from '../../../shared/format';
-import { Field, StepHeader } from '../../../shared/ui/simple';
+import { colors, radius } from '../../../shared/designSystem';
+import { Field } from '../../../shared/ui/simple';
+import { DateField } from '../../invoice/components/DateField';
 import type { PickedFile } from '../api/requisitionApi';
 import { AttachmentPicker } from '../components/Attachments';
 import { dateIn } from './simpleLines';
+import { StepTitle } from './StepTitle';
 
 type Props = {
   address: string;
@@ -18,18 +19,17 @@ type Props = {
   onPick: (v: PickedFile[]) => void;
 };
 
-const QUICK = [{ label: 'Today', days: 0 }, { label: 'Tomorrow', days: 1 }, { label: 'In 3 days', days: 3 }, { label: 'In 1 week', days: 7 }];
+const QUICK = [{ label: 'Today', days: 0 }, { label: 'Tomorrow', days: 1 }, { label: '3 Days', days: 3 }, { label: '1 Week', days: 7 }];
 
 // Step 3: where and when. The address starts as the site's address.
 export function StepDelivery({ address, onAddress, neededBy, onNeededBy, dateError, note, onNote, picked, onPick }: Props) {
   const quick = QUICK.map((q) => ({ ...q, value: dateIn(q.days) }));
-  const custom = neededBy && !quick.some((q) => q.value === neededBy);
   return (
     <View style={styles.gap} testID="simple-step-delivery">
-      <StepHeader step={3} of={4} title="Delivery details" hint="Check the address and tell us when you need the material." />
-      <Field label="Delivery address" hint="Change it only if the material must go somewhere else." value={address} onChangeText={onAddress} multiline maxLength={300} testID="simple-address" />
+      <StepTitle title="Where And When" hint="Check the address and tell us when you need the material." />
+      <Field label="Delivery Address" hint="Change it only if the material must go somewhere else." value={address} onChangeText={onAddress} multiline maxLength={300} testID="simple-address" />
       <View style={styles.gap}>
-        <Text style={styles.label}>When do you need it?</Text>
+        <Text style={styles.label}>When Do You Need It</Text>
         <View style={styles.row} accessibilityRole="radiogroup">
           {quick.map((q) => {
             const on = neededBy === q.value;
@@ -40,29 +40,22 @@ export function StepDelivery({ address, onAddress, neededBy, onNeededBy, dateErr
             );
           })}
         </View>
-        <Field
-          label="Or type a date"
-          hint={neededBy && !dateError ? `Selected: ${formatDate(neededBy)}` : 'Example: 2026-12-20 (year-month-day)'}
-          error={dateError}
-          value={custom ? neededBy : ''}
-          onChangeText={onNeededBy}
-          maxLength={10}
-          placeholder="YYYY-MM-DD"
-          testID="simple-date"
-        />
+        <DateField label="Another Date" value={neededBy} onChange={onNeededBy} testID="simple-date" />
+        {dateError ? <Text style={styles.error}>{dateError}</Text> : null}
       </View>
-      <Field label="Reason for request (optional)" hint="Example: needed for floor 3 ducting" value={note} onChangeText={onNote} multiline maxLength={500} testID="simple-note" />
+      <Field label="Remarks" hint="Example: needed for floor 3 ducting" value={note} onChangeText={onNote} multiline maxLength={500} testID="simple-note" />
       <AttachmentPicker picked={picked} onPick={onPick} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  gap: { gap: spacing.md },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  label: { fontSize: 17, fontWeight: '700', color: colors.text },
-  chip: { minHeight: 52, paddingHorizontal: spacing.md, borderRadius: radius.lg, borderWidth: 2, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
+  gap: { gap: 12 },
+  row: { flexDirection: 'row', gap: 6 },
+  label: { fontSize: 14, lineHeight: 19, color: colors.textMuted },
+  error: { fontSize: 14, lineHeight: 19, color: colors.danger },
+  chip: { flex: 1, minHeight: 46, paddingHorizontal: 4, borderRadius: radius.md, borderWidth: 1, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
   chipOn: { borderColor: colors.primary, backgroundColor: '#EDF4FE' },
-  chipText: { fontSize: 17, fontWeight: '600', color: colors.text },
+  chipText: { fontSize: 14, fontWeight: '600', color: colors.text },
   chipTextOn: { color: colors.primary },
 });

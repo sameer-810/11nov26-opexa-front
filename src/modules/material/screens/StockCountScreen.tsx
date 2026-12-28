@@ -1,82 +1,77 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { ApiError } from '../../../shared/api/apiClient';
-import { useAuth } from '../../../shared/store/useAuthStore';
 import { formatDateTime, formatMoney, formatNumber, parseNumber } from '../../../shared/format';
+import { submitOrQueue } from '../../../shared/offline/outbox';
+import { useAuth } from '../../../shared/store/useAuthStore';
 import { AppScreen } from '../../../shared/ui/AppScreen';
-import { useEnterNav } from '../../../shared/ui/enterNav';
-import { Button } from '../../../shared/ui/Button';
-import { TextField } from '../../../shared/ui/TextField';
 import { ErrorBanner } from '../../../shared/ui/Banner';
+import { DataTable, type Column } from '../../../shared/ui/DataTable';
+import { useEnterNav } from '../../../shared/ui/enterNav';
 import { ErrorState } from '../../../shared/ui/ErrorState';
-import { EmptyState } from '../../../shared/ui/EmptyState';
-import { colors, radius, spacing } from '../../../shared/designSystem';
+import { Lines, Panel, Split } from '../../../shared/ui/page';
+import { TextField } from '../../../shared/ui/TextField';
+import { ActionPage, b, QtyBox, type Act } from '../../inventory/blocks';
+import { useData } from '../../inventory/ui';
 import { projectApi } from '../../project/api/projectApi';
 import { receivingApi } from '../../receiving/api/receivingApi';
 import { canRecordAtSite } from '../../receiving/canRecord';
 import type { MaterialRow } from '../../receiving/types';
 import { materialApi } from '../api/materialApi';
-import { submitOrQueue } from '../../../shared/offline/outbox';
 import type { StockCount } from '../types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'StockCount'>;
 type Entry = { counted: string; reason: string };
+const signed = (n: number, unit: string) => `${n > 0 ? '+' : ''}${formatNumber(n)} ${unit}`;
 
-// Physical count at site vs what the books say should be there.
+// Counting what is really lying at the project, against what the app says.
 export function StockCountScreen({ navigation, route }: Props) {
   const { id } = route.params;
   const { user } = useAuth();
   // Enter moves through the quantity boxes, row after row (it only moves the cursor).
   const nav = useEnterNav();
-  const [rows, setRows] = useState<MaterialRow[] | null>(null);
-  const [counts, setCounts] = useState<StockCount[]>([]);
-  const [mayCount, setMayCount] = useState(false);
+  const fetcher = useCallback(async () => {
+    const [m, counts, p] = await Promise.all([receivingApi.material(id), materialApi.counts(id), projectApi.get(id)]);
+    // Only items that ever came to site need counting.
+    return { rows: m.items.filter((r) => r.netSupplied > 0 || r.atSite !== 0), counts, mayCount: canRecordAtSite(user, p.memberIds) };
+  }, [id, user]);
+  const { data, error: loadError, reload } = useData(fetcher);
+  useFocusEffect(useCallback(() => void reload(), [reload]));
   const [counting, setCounting] = useState(false);
   const [entries, setEntries] = useState<Record<string, Entry>>({});
   const [note, setNote] = useState('');
   const [lineErrors, setLineErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
-  const [loadError, setLoadError] = useState('');
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<string | null>(route.params.countId ?? null);
-  const book = (r: MaterialRow) => r.atSite;
 
-  const load = useCallback(async () => {
-    setLoadError('');
-    try {
-      const [m, c, p] = await Promise.all([receivingApi.material(id), materialApi.counts(id), projectApi.get(id)]);
-      // Only items that ever came to site need counting.
-      setRows(m.items.filter((r) => r.netSupplied > 0 || r.atSite !== 0));
-      setCounts(c);
-      setMayCount(canRecordAtSite(user, p.memberIds));
-    } catch (e) {
-      setLoadError(e instanceof ApiError ? e.message : 'Could not load');
-    }
-  }, [id, user]);
-  useFocusEffect(useCallback(() => void load(), [load]));
+  const back = () => (counting ? setCounting(false) : navigation.navigate('ProjectDetail', { id }));
+  if (!data) return <AppScreen title="Count Project Store" onBack={back} testID="stock-count-screen">{loadError ? <ErrorState message={loadError} onRetry={reload} /> : <ActivityIndicator />}</AppScreen>;
 
+  const { rows, counts, mayCount } = data;
   const start = () => {
-    setEntries(Object.fromEntries((rows ?? []).map((r) => [r.workOrderItemId, { counted: String(Math.max(0, book(r))), reason: '' }])));
+    setEntries(Object.fromEntries(rows.map((r) => [r.workOrderItemId, { counted: String(Math.max(0, r.atSite)), reason: '' }])));
     setCounting(true);
     setError('');
   };
-  const set = (itemId: string, k: keyof Entry) => (v: string) => setEntries((e) => ({ ...e, [itemId]: { ...e[itemId], [k]: v } }));
+  const set = (r: MaterialRow, k: keyof Entry) => (v: string) => setEntries((e) => ({ ...e, [r.workOrderItemId]: { ...e[r.workOrderItemId], [k]: v } }));
+  const diffOf = (r: MaterialRow) => { const n = parseNumber(entries[r.workOrderItemId]?.counted ?? ''); return n === null ? 0 : n - r.atSite; };
 
   const save = async () => {
     setError('');
     const errs: Record<string, string> = {};
-    const lines = (rows ?? []).map((r) => {
+    const lines = rows.map((r) => {
       const e = entries[r.workOrderItemId];
       const n = parseNumber(e?.counted ?? '');
-      if (n === null || n < 0) errs[r.workOrderItemId] = 'Enter the counted quantity';
-      else if (n !== book(r) && e.reason.trim().length < 3) errs[r.workOrderItemId] = 'Count differs from the books - say why';
+      if (n === null || n < 0) errs[r.workOrderItemId] = 'Write what you counted';
+      else if (n !== r.atSite && e.reason.trim().length < 3) errs[r.workOrderItemId] = 'The count is different, say why';
       return { workOrderItemId: r.workOrderItemId, countedQty: n ?? 0, reason: e?.reason.trim() || undefined };
     });
     setLineErrors(errs);
-    if (Object.keys(errs).length) return setError('Please fix the highlighted items');
+    if (Object.keys(errs).length) return setError('Please check the marked items');
     setBusy(true);
     try {
       const r = await submitOrQueue<StockCount>('Stock count', 'POST', `/projects/${id}/stock-counts`, { note: note.trim() || undefined, lines });
@@ -84,7 +79,7 @@ export function StockCountScreen({ navigation, route }: Props) {
       if (r.queued) setError('No network. The count is saved on this phone and will be sent when you are back online.');
       else setOpen(r.data.id);
       setNote('');
-      load();
+      void reload();
     } catch (e) {
       if (e instanceof ApiError) {
         setLineErrors(Object.fromEntries(e.details.map((d) => [d.field, d.message])));
@@ -94,73 +89,50 @@ export function StockCountScreen({ navigation, route }: Props) {
     setBusy(false);
   };
 
-  return (
-    <AppScreen title="Stock count" onBack={() => navigation.navigate('ProjectDetail', { id })} testID="stock-count-screen">
-      {loadError ? <ErrorState message={loadError} onRetry={load} /> : null}
-      {!rows && !loadError ? <ActivityIndicator /> : null}
-      {rows && rows.length === 0 ? <EmptyState title="Nothing has come to site yet" /> : null}
-      {rows && rows.length > 0 && mayCount && !counting ? <Button title="Start a count" onPress={start} testID="sc-start" style={styles.self} /> : null}
-      {counting && rows ? (
-        <View style={styles.gap}>
-          <Text style={styles.text}>The numbers start at what the books say. Change only what you counted differently.</Text>
-          {rows.map((r, i) => {
-            const e = entries[r.workOrderItemId];
-            const n = parseNumber(e?.counted ?? '');
-            const diff = n === null ? 0 : n - book(r);
-            return (
-              <View key={r.workOrderItemId} style={styles.card} testID={`sc-line-${r.serialNo}`}>
-                <Text style={styles.title}>{r.serialNo}. {r.description}</Text>
-                <Text style={styles.muted}>Books at site: {formatNumber(book(r))} {r.unit} (in {formatNumber(r.received + r.localPurchased + r.transferredIn)}, returned {formatNumber(r.returned)}, installed {formatNumber(r.installed)})</Text>
-                <View style={styles.row}>
-                  <TextInput {...nav.cell(i, 0)} value={e?.counted ?? ''} onChangeText={set(r.workOrderItemId, 'counted')} keyboardType="decimal-pad" inputMode="decimal" style={styles.input} testID={`sc-count-${r.serialNo}`} />
-                  <Text style={diff ? styles.bad : styles.muted}>{diff ? `${diff > 0 ? '+' : ''}${formatNumber(diff)} ${r.unit}` : 'matches'}</Text>
-                </View>
-                {diff ? <TextInput {...nav.cell(i, 1)} value={e?.reason ?? ''} onChangeText={set(r.workOrderItemId, 'reason')} placeholder="Why is it different? e.g. wastage, missing" style={[styles.input, styles.wide]} testID={`sc-reason-${r.serialNo}`} /> : null}
-                {lineErrors[r.workOrderItemId] ? <Text style={styles.err}>{lineErrors[r.workOrderItemId]}</Text> : null}
-              </View>
-            );
-          })}
-          <TextField label="Note (optional)" value={note} onChangeText={setNote} testID="sc-note" />
-          {error ? <ErrorBanner message={error} testID="sc-error" /> : null}
-          <View style={styles.row}>
-            <Button title="Save count" onPress={save} loading={busy} testID="sc-save" />
-            <Button title="Cancel" variant="ghost" onPress={() => setCounting(false)} testID="sc-cancel" />
-          </View>
-        </View>
-      ) : null}
+  const box = (r: MaterialRow) => <QtyBox {...nav.cell(rows.indexOf(r), 0)} label={`Counted, ${r.description}, in ${r.unit}`} value={entries[r.workOrderItemId]?.counted ?? ''} onChangeText={set(r, 'counted')} bad={diffOf(r) !== 0} testID={`sc-count-${r.serialNo}`} />;
+  const why = (r: MaterialRow) => (counting && (diffOf(r) !== 0 || lineErrors[r.workOrderItemId]) ? (
+    <View>
+      {diffOf(r) !== 0 ? <TextField {...nav.cell(rows.indexOf(r), 1)} label="Why Is It Different" value={entries[r.workOrderItemId]?.reason ?? ''} onChangeText={set(r, 'reason')} placeholder="Example: broken, missing" testID={`sc-reason-${r.serialNo}`} /> : null}
+      {lineErrors[r.workOrderItemId] ? <Text style={b.bad}>{lineErrors[r.workOrderItemId]}</Text> : null}
+    </View>
+  ) : null);
+  const columns: Column<MaterialRow>[] = [
+    { key: 'item', label: 'Item', width: 260, render: (r) => <View style={b.list}><Text style={b.text}>{r.serialNo} {r.description}</Text>{why(r)}</View> },
+    { key: 'came', label: 'Came', width: 100, align: 'right', render: (r) => formatNumber(r.received + r.localPurchased + r.transferredIn) },
+    { key: 'fixed', label: 'Given', width: 100, align: 'right', render: (r) => formatNumber(r.installed) },
+    { key: 'app', label: 'App Says', width: 110, align: 'right', render: (r) => `${formatNumber(r.atSite)} ${r.unit}` },
+    { key: 'count', label: 'Counted', width: 110, align: 'right', hidden: !counting, render: box },
+    { key: 'diff', label: 'Difference', width: 110, align: 'right', hidden: !counting, render: (r) => (diffOf(r) ? signed(diffOf(r), r.unit) : 'None') },
+  ];
+  const actions: Act[] = counting
+    ? [{ title: 'Cancel', onPress: () => setCounting(false), testID: 'sc-cancel' }, { title: 'Save Count', icon: 'check', primary: true, onPress: () => void save(), loading: busy, testID: 'sc-save' }]
+    : mayCount && rows.length ? [{ title: 'Start A Count', primary: true, onPress: start, testID: 'sc-start' }] : [];
+  const offBy = (c: StockCount) => c.lines.filter((l) => l.variance !== 0);
 
-      {counts.length ? <Text style={styles.h2}>Past counts</Text> : null}
-      {counts.map((c) => {
-        const off = c.lines.filter((l) => l.variance !== 0);
-        return (
-          <View key={c.id} style={styles.card} testID={`sc-${c.number}`}>
-            <Text style={styles.title} onPress={() => setOpen(open === c.id ? null : c.id)}>
-              {c.number} · {formatDateTime(c.countedAt)} · {off.length ? `${off.length} item(s) differ${c.varianceValue !== undefined ? `, ${formatMoney(c.varianceValue)}` : ''}${c.adjustmentId ? ' · stock adjustment sent for approval' : ''}` : 'all matched'}
-            </Text>
-            <Text style={styles.muted}>by {c.createdBy?.name ?? '—'}{c.note ? ` · ${c.note}` : ''}</Text>
-            {open === c.id ? c.lines.map((l) => (
-              <Text key={l.workOrderItemId} style={l.variance ? styles.bad : styles.text}>
-                {l.serialNo}. {l.description}: books {formatNumber(l.expectedQty)}, counted {formatNumber(l.countedQty)}{l.variance ? ` (${l.variance > 0 ? '+' : ''}${formatNumber(l.variance)}${l.varianceValue !== undefined ? `, ${formatMoney(l.varianceValue)}` : ''}) - ${l.reason}` : ''}
-              </Text>
-            )) : null}
-          </View>
-        );
-      })}
-    </AppScreen>
+  return (
+    <ActionPage title="Count Project Store" onBack={back} testID="stock-count-screen" actions={actions}>
+      {error ? <ErrorBanner message={error} testID="sc-error" /> : null}
+      <Split
+        main={<DataTable testID="sc-items" columns={columns} rows={rows} keyOf={(r) => r.workOrderItemId} rowTestID={(r) => `sc-line-${r.serialNo}`} empty="Nothing has come to this project yet."
+          phoneRow={(r) => ({ title: r.description, sub: `App says ${formatNumber(r.atSite)} ${r.unit}${counting && diffOf(r) ? `, ${signed(diffOf(r), r.unit)}` : ''}`, right: counting ? box(r) : `${formatNumber(r.atSite)} ${r.unit}`, extra: why(r) })} />}
+        side={(
+          <>
+            {counting ? <Panel title="This Count"><Text style={b.text}>The boxes start with what the app says. Change only what is different.</Text><TextField label="Note" value={note} onChangeText={setNote} placeholder="Optional" testID="sc-note" /></Panel> : null}
+            <Panel title="Counted Before">
+              {counts.length ? null : <Text style={b.small}>Not counted yet.</Text>}
+              {counts.map((c) => {
+                const off = offBy(c);
+                return (
+                  <View key={c.id} testID={`sc-${c.number}`}>
+                    <Lines items={[{ label: c.number, sub: [formatDateTime(c.countedAt), c.createdBy?.name, c.note, c.adjustmentId && 'sent for approval'].filter(Boolean).join(', '), value: off.length ? `${off.length} Different${c.varianceValue !== undefined ? `, ${formatMoney(c.varianceValue)}` : ''}` : 'All Matched', bad: off.length > 0, onPress: () => setOpen(open === c.id ? null : c.id), testID: `sc-open-${c.number}` }]} />
+                    {open === c.id ? <Lines items={c.lines.map((l) => ({ label: `${l.serialNo} ${l.description}`, sub: [`App ${formatNumber(l.expectedQty)}, counted ${formatNumber(l.countedQty)}`, l.variance ? l.reason : ''].filter(Boolean).join('. '), value: l.variance ? signed(l.variance, l.unit) : 'Same', bad: l.variance !== 0 }))} /> : null}
+                  </View>
+                );
+              })}
+            </Panel>
+          </>
+        )}
+      />
+    </ActionPage>
   );
 }
-
-const styles = StyleSheet.create({
-  self: { alignSelf: 'flex-start' },
-  gap: { gap: spacing.sm },
-  card: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: 6 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
-  title: { fontSize: 15, fontWeight: '700', color: colors.text },
-  text: { fontSize: 14, color: colors.text },
-  muted: { fontSize: 13, color: colors.textMuted },
-  bad: { fontSize: 14, color: colors.danger, fontWeight: '600' },
-  err: { fontSize: 13, color: colors.danger },
-  h2: { fontSize: 17, fontWeight: '700', color: colors.text, marginTop: spacing.md },
-  input: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.sm, paddingHorizontal: 10, paddingVertical: 8, fontSize: 15, minWidth: 110, color: colors.text },
-  wide: { alignSelf: 'stretch' },
-});

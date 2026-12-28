@@ -1,22 +1,26 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { ApiError } from '../../../shared/api/apiClient';
+import { brandName } from '../../../shared/format';
 import { Button } from '../../../shared/ui/Button';
 import { ErrorBanner } from '../../../shared/ui/Banner';
-import { colors, radius, spacing } from '../../../shared/designSystem';
+import { SelectField } from '../../../shared/ui/SelectField';
+import { colors, glass, radius } from '../../../shared/designSystem';
 import { teamApi } from '../api/teamApi';
 import type { AssignmentInput, AssignmentOptions } from '../types';
 
 type Props = { userId: string; canEdit: boolean };
 type Draft = Record<string, AssignmentInput>;
+const key = (d: Draft) => JSON.stringify(Object.values(d).map((r) => [r.projectId, [...r.siteIds].sort(), r.financeAccess]).sort());
 
-// Phase 2 access: which projects a person works on and, inside each, which sites (none ticked = every site).
-// Rates and amounts of a project show for non-finance roles only with "finance access".
+// The projects of one person: Remove, Add Project, and whether they see rates and amounts there. Nothing changes until
+// Save Projects is pressed. A project with more than one site (older records) also shows its sites.
 export function ProjectAssignments({ userId, canEdit }: Props) {
   const [options, setOptions] = useState<AssignmentOptions | null>(null);
   const [seesAll, setSeesAll] = useState(false);
   const [saved, setSaved] = useState<Draft>({});
   const [draft, setDraft] = useState<Draft>({});
+  const [adding, setAdding] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -42,19 +46,12 @@ export function ProjectAssignments({ userId, canEdit }: Props) {
 
   if (!options) return error ? <ErrorBanner message={error} testID="assign-error" /> : <ActivityIndicator />;
 
-  const toggleProject = (id: string) => setDraft((d) => {
-    const next = { ...d };
-    if (next[id]) delete next[id];
-    else next[id] = { projectId: id, siteIds: [], financeAccess: false };
-    return next;
-  });
-  const toggleSite = (projectId: string, siteId: string) => setDraft((d) => {
-    const cur = d[projectId];
-    const siteIds = cur.siteIds.includes(siteId) ? cur.siteIds.filter((s) => s !== siteId) : [...cur.siteIds, siteId];
-    return { ...d, [projectId]: { ...cur, siteIds } };
-  });
-  const setFinance = (projectId: string, on: boolean) => setDraft((d) => ({ ...d, [projectId]: { ...d[projectId], financeAccess: on } }));
-  const changed = JSON.stringify(Object.values(draft).map((r) => [r.projectId, [...r.siteIds].sort(), r.financeAccess]).sort()) !== JSON.stringify(Object.values(saved).map((r) => [r.projectId, [...r.siteIds].sort(), r.financeAccess]).sort());
+  const add = (id: string) => { setMessage(''); setAdding(false); setDraft((d) => ({ ...d, [id]: { projectId: id, siteIds: [], financeAccess: false } })); };
+  const remove = (id: string) => { setMessage(''); setDraft(({ [id]: _gone, ...rest }) => rest); };
+  const change = (id: string, patch: Partial<AssignmentInput>) => setDraft((d) => ({ ...d, [id]: { ...d[id], ...patch } }));
+  const mine = options.projects.filter((p) => draft[p.id]);
+  const others = options.projects.filter((p) => !draft[p.id]);
+  const changed = key(draft) !== key(saved);
 
   const save = async () => {
     setBusy(true);
@@ -63,7 +60,7 @@ export function ProjectAssignments({ userId, canEdit }: Props) {
     try {
       const res = await teamApi.saveAssignments(userId, Object.values(draft));
       apply(res.assignments);
-      setMessage('Projects and sites saved. The change applies at once.');
+      setMessage('Projects saved. The change applies at once.');
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Could not save');
     } finally {
@@ -73,61 +70,54 @@ export function ProjectAssignments({ userId, canEdit }: Props) {
 
   return (
     <View style={styles.wrap} testID="project-assignments">
-      <Text style={styles.title}>Projects and sites</Text>
-      {seesAll ? <Text style={styles.muted} testID="assign-sees-all">This person sees every project (owner or all-project viewer).</Text> : null}
-      <Text style={styles.muted}>Tick the projects this person works on. Inside a project, tick sites to limit them to those sites; no site ticked means every site.</Text>
+      {seesAll ? <Text style={styles.muted} testID="assign-sees-all">This person can look at every project. Add the projects they work on.</Text> : null}
       {error ? <ErrorBanner message={error} testID="assign-error" /> : null}
       {message ? <Text style={styles.ok} testID="assign-message">{message}</Text> : null}
-      {options.projects.length === 0 ? <Text style={styles.muted}>No projects yet.</Text> : null}
-      {options.projects.map((p) => {
+      {mine.length === 0 && !seesAll ? <Text style={styles.muted}>No projects yet.</Text> : null}
+      {mine.map((p, i) => {
         const a = draft[p.id];
         const sites = p.sites ?? [];
         return (
-          <View key={p.id} style={[styles.card, a && styles.cardOn]}>
+          <View key={p.id} style={[styles.item, i > 0 && styles.line]} testID={`assigned-${p.code}`}>
             <View style={styles.row}>
-              <Text style={styles.project}>{p.code} {p.name}{p.status !== 'active' ? ` (${p.status})` : ''}</Text>
-              <Switch value={Boolean(a)} onValueChange={() => toggleProject(p.id)} disabled={!canEdit} accessibilityLabel={`Assign ${p.code}`} testID={`assign-${p.code}`} />
+              <Text style={styles.project}>{brandName(p.name)}</Text>
+              {canEdit ? <Button title="Remove" variant="outline" onPress={() => remove(p.id)} testID={`unassign-${p.code}`} /> : null}
             </View>
-            {a ? (
-              <>
-                <View style={styles.chips}>
-                  {sites.map((s) => {
-                    const on = a.siteIds.includes(s.id);
-                    return (
-                      <Pressable key={s.id} onPress={() => canEdit && toggleSite(p.id, s.id)} style={[styles.chip, on && styles.chipOn]} accessibilityRole="checkbox" accessibilityState={{ checked: on }} testID={`assign-${p.code}-${s.code}`}>
-                        <Text style={[styles.chipText, on && styles.chipTextOn]}>{s.name}</Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-                <Text style={styles.muted}>{a.siteIds.length ? `${a.siteIds.length} of ${sites.length} site(s)` : 'Every site'}</Text>
-                <View style={styles.row}>
-                  <Text style={styles.label}>Finance access (rates and amounts)</Text>
-                  <Switch value={a.financeAccess} onValueChange={(on) => setFinance(p.id, on)} disabled={!canEdit} accessibilityLabel={`Finance access ${p.code}`} testID={`assign-${p.code}-finance`} />
-                </View>
-              </>
+            {sites.length > 1 ? (
+              <View style={styles.chips}>
+                {sites.map((s) => {
+                  const on = a.siteIds.includes(s.id);
+                  return (
+                    <Pressable key={s.id} disabled={!canEdit} onPress={() => change(p.id, { siteIds: on ? a.siteIds.filter((x) => x !== s.id) : [...a.siteIds, s.id] })} style={[styles.chip, on && styles.chipOn]} accessibilityRole="checkbox" accessibilityState={{ checked: on }} aria-checked={on} testID={`assign-${p.code}-${s.code}`}>
+                      <Text style={styles.project}>{s.name}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
             ) : null}
+            <View style={styles.row}>
+              <Text style={styles.muted}>Sees rates and amounts</Text>
+              <Switch value={a.financeAccess} onValueChange={(on) => change(p.id, { financeAccess: on })} disabled={!canEdit} accessibilityLabel={`Sees rates and amounts of ${p.name}`} testID={`assign-${p.code}-finance`} />
+            </View>
           </View>
         );
       })}
-      {canEdit ? <Button title="Save projects and sites" onPress={save} loading={busy} disabled={!changed} testID="save-assignments" /> : null}
+      {canEdit && adding ? <SelectField label="Add Project" value="" onChange={add} startOpen options={others.map((p) => ({ value: p.id, label: brandName(p.name), hint: p.status !== 'active' ? p.status : undefined }))} testID="assign-pick" /> : null}
+      {canEdit && !adding && others.length ? <Button title="Add Project" variant="outline" onPress={() => setAdding(true)} testID="assign-add" /> : null}
+      {canEdit && changed ? <Button title="Save Projects" variant="outline" icon="check" onPress={save} loading={busy} testID="save-assignments" /> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: spacing.sm, marginTop: spacing.md },
-  title: { fontSize: 18, fontWeight: '700', color: colors.text },
-  muted: { fontSize: 14, color: colors.textMuted },
+  wrap: { gap: 10 },
+  muted: { fontSize: 14, lineHeight: 19, color: colors.textMuted, flexShrink: 1 },
   ok: { fontSize: 14, color: colors.success, fontWeight: '600' },
-  card: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
-  cardOn: { borderColor: colors.primary },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
-  project: { fontSize: 15, fontWeight: '600', color: colors.text, flexShrink: 1 },
-  label: { fontSize: 14, color: colors.text, flexShrink: 1 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  chip: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, paddingHorizontal: spacing.sm, paddingVertical: 6 },
-  chipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
-  chipText: { fontSize: 13, color: colors.text },
-  chipTextOn: { color: '#FFFFFF', fontWeight: '600' },
+  item: { gap: 4, paddingBottom: 6 },
+  line: { borderTopWidth: 1, borderColor: glass.line, paddingTop: 10 },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  project: { fontSize: 15, lineHeight: 21, color: colors.text, flexShrink: 1 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  chip: { minHeight: 44, justifyContent: 'center', borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radius.md, paddingHorizontal: 12 },
+  chipOn: { backgroundColor: colors.primarySoft, borderColor: colors.primary, boxShadow: `inset 0 0 0 1px ${colors.primary}` },
 });

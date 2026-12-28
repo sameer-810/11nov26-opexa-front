@@ -3,54 +3,85 @@ import { ActivityIndicator } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
-import { ApiError } from '../../../shared/api/apiClient';
+import { formatDate } from '../../../shared/format';
 import { useDebouncedValue } from '../../../shared/hooks/useDebouncedValue';
-import { AppScreen } from '../../../shared/ui/AppScreen';
-import { useAuth } from '../../../shared/store/useAuthStore';
 import { can, PERMS } from '../../../shared/permissions';
-import { CreateNew } from '../../project/components/CreateNew';
-import { TextField } from '../../../shared/ui/TextField';
+import { useAuth } from '../../../shared/store/useAuthStore';
+import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { ErrorState } from '../../../shared/ui/ErrorState';
-import { EmptyState } from '../../../shared/ui/EmptyState';
+import { Bar, SearchBox, Tabs, Two, useWide } from '../../../shared/ui/page';
+import { StatusChip } from '../../../shared/ui/StatusChip';
+import { inventoryApi } from '../../inventory/api/inventoryApi';
+import { ActionPage, type Act } from '../../inventory/blocks';
+import { useData } from '../../inventory/ui';
+import { materialApi } from '../../material/api/materialApi';
+import { projectApi } from '../../project/api/projectApi';
+import { receivingApi } from '../../receiving/api/receivingApi';
 import { challanApi } from '../api/challanApi';
-import { ChallanList } from '../components/ChallanList';
-import type { DeliveryChallan } from '../types';
+import { challanRows, type ChallanRow } from '../challanRows';
+import { PickRequest } from '../components/PickRequest';
+import { ReceiveTransfer } from '../components/ReceiveTransfer';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Challans'>;
+const items = (r: ChallanRow) => `${r.items} ${r.items === 1 ? 'Item' : 'Items'}`;
+const COLUMNS: Column<ChallanRow>[] = [
+  { key: 'number', label: 'Challan', width: 180, render: (r) => <Two title={r.number} sub={r.sub} />, sort: (r) => r.number, search: (r) => `${r.number} ${r.sub}`, csv: (r) => r.number },
+  { key: 'from', label: 'From', width: 160, render: (r) => r.from, sort: (r) => r.from, search: (r) => r.from },
+  { key: 'to', label: 'To', width: 160, render: (r) => r.to, sort: (r) => r.to, search: (r) => r.to },
+  { key: 'items', label: 'Items', width: 80, render: items, sort: (r) => r.items },
+  { key: 'date', label: 'Date', width: 110, render: (r) => formatDate(r.date), sort: (r) => r.date },
+  { key: 'why', label: 'Why Made', width: 170, render: (r) => r.why, sort: (r) => r.why },
+  { key: 'status', label: 'Status', width: 120, render: (r) => <StatusChip label={r.status} tone={r.tone} testID={`${r.testID}-status`} />, sort: (r) => r.status, csv: (r) => r.status },
+];
 
-// Delivery challans of one project, or of every project the user can see; search by DC or supplier challan no.
+// Every challan of one project, or of all projects the person can see: material received, and material sent back.
 export function ChallansScreen({ navigation, route }: Props) {
   const { user } = useAuth();
   const projectId = route.params?.projectId;
+  const wide = useWide(700);
+  const [tab, setTab] = useState('all');
   const [q, setQ] = useState('');
   const search = useDebouncedValue(q.trim(), 300);
-  const [rows, setRows] = useState<DeliveryChallan[] | null>(null);
-  const [error, setError] = useState('');
+  const [picking, setPicking] = useState<'add' | 'excel' | null>(null);
+  const [receiving, setReceiving] = useState('');
+  const fetcher = useCallback(async () => {
+    const none = () => [];
+    const [lots, challans, transfers, returns, projects] = await Promise.all([
+      projectId ? receivingApi.lots(projectId).then((ls) => ls.map((l) => ({ ...l, projectId, projectName: null, projectCode: null }))).catch(none) : challanApi.lots().catch(none),
+      challanApi.list({ projectId }), inventoryApi.transfers({ projectId }).catch(none), materialApi.returns(projectId).catch(none), projectApi.list().catch(none),
+    ]);
+    return challanRows({ lots, challans, transfers, returns, projects });
+  }, [projectId]);
+  const { data, error, reload } = useData(fetcher);
+  useFocusEffect(useCallback(() => void reload(), [reload]));
 
-  const load = useCallback(async () => {
-    setError('');
-    try {
-      setRows(await challanApi.list({ projectId, q: search || undefined }));
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Could not load challans');
-    }
-  }, [projectId, search]);
-  // Also re-runs when the search changes while the screen is open.
-  useFocusEffect(useCallback(() => void load(), [load]));
+  if (receiving) return <ReceiveTransfer id={receiving} onBack={() => { setReceiving(''); void reload(); }} />;
+  const open = (r: ChallanRow) => {
+    if (r.kind === 'lot') navigation.navigate('LotDetail', { projectId: r.projectId, lotId: r.id });
+    else if (r.kind === 'site') navigation.navigate('ChallanDetail', { id: r.id });
+    else if (r.kind === 'return') navigation.navigate('ReturnDetail', { id: r.id });
+    else setReceiving(r.id);
+  };
+  const go = (requisitionId: string) => { setPicking(null); navigation.navigate(picking === 'excel' ? 'ChallanImport' : 'MaterialReceived', { requisitionId }); };
+  const rows = (data ?? []).filter((r) => tab === 'all' || (tab === 'back') === (r.kind === 'return'));
+  const actions: Act[] = [PERMS.RECEIVING_RECORD, PERMS.STORE_MANAGE, PERMS.PROJECT_MANAGE].some((x) => can(user, x)) ? [
+    { title: 'Upload Excel', icon: 'upload', onPress: () => setPicking('excel'), testID: 'challan-excel' },
+    { title: 'Add Challan', short: 'New Challan', icon: 'plus', primary: !wide, onPress: () => setPicking('add'), testID: 'create-challan' },
+  ] : [];
 
   return (
-    <AppScreen
-      title="Delivery challans"
-      subtitle={projectId ? (rows?.[0] ? `${rows[0].projectCode} · ${rows[0].projectName}` : 'This project') : 'All projects you can see'}
-      onBack={() => (projectId ? navigation.navigate('ProjectDetail', { id: projectId }) : navigation.navigate('Dashboard'))}
-      testID="challans-screen"
-    >
-      {[PERMS.RECEIVING_RECORD, PERMS.STORE_MANAGE, PERMS.PROJECT_MANAGE].some((x) => can(user, x)) ? <CreateNew title="+ Create challan" testID="create-challan" projectId={projectId} pickRequest onGo={({ requisitionId }) => requisitionId && navigation.navigate('MaterialReceived', { requisitionId })} /> : null}
-      <TextField label="Search DC no. or supplier challan no." value={q} onChangeText={setQ} autoCapitalize="characters" testID="dc-search" />
-      {error ? <ErrorState message={error} onRetry={load} /> : null}
-      {!rows && !error ? <ActivityIndicator /> : null}
-      {rows && rows.length === 0 ? <EmptyState title={search ? 'No challan matches' : 'No delivery challans yet'} body="Challans are created from “Material received” on an approved material request." /> : null}
-      {rows?.length ? <ChallanList items={rows} showRequest onOpen={(dc) => navigation.navigate('ChallanDetail', { id: dc.id })} /> : null}
-    </AppScreen>
+    <ActionPage title="Challans" onBack={() => (projectId ? navigation.navigate('ProjectDetail', { id: projectId }) : navigation.navigate('Dashboard'))} testID="challans-screen" actions={actions}>
+      <Bar>
+        <Tabs label="Which challans" options={[{ value: 'all', label: 'All' }, { value: 'in', label: wide ? 'Received After Order' : 'Received' }, { value: 'back', label: wide ? 'Project To Main Store' : 'To Main Store' }]} value={tab} onChange={setTab} testID="challans-tab" />
+        {(data?.length ?? 0) > 8 ? <SearchBox label="Search a challan" value={q} onChange={setQ} placeholder="Number, supplier or project" testID="dc-search" /> : null}
+      </Bar>
+      {error ? <ErrorState message={error} onRetry={reload} /> : null}
+      {!data && !error ? <ActivityIndicator /> : null}
+      {data ? (
+        <DataTable testID="challans-table" columns={COLUMNS} rows={rows} keyOf={(r) => r.key} search={search} onRowPress={open} rowTestID={(r) => r.testID} empty="No challans here yet."
+          phoneRow={(r) => ({ title: `Challan ${r.number}`, sub: `${r.why}, ${r.kind === 'return' ? r.from : r.to}`, right: <StatusChip label={r.status} tone={r.tone} testID={`${r.testID}-status`} /> })} />
+      ) : null}
+      {picking ? <PickRequest title={picking === 'excel' ? 'Upload Supplier Challan' : 'Add A Challan'} projectId={projectId} onClose={() => setPicking(null)} onPick={go} /> : null}
+    </ActionPage>
   );
 }

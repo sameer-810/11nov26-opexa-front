@@ -81,31 +81,28 @@ describe('project overview dashboard', () => {
 
   test('shows the project figures and no money when the server sent none', async () => {
     const navigation = await open(PM, workspace);
-    expect(await screen.findByTestId('ws-mr-total')).toHaveTextContent('3');
+    await fireEvent.press(await screen.findByTestId('ws-figures'));
+    expect(screen.getByTestId('ws-mr-total')).toHaveTextContent('3');
     expect(screen.getByTestId('ws-po-total')).toHaveTextContent('2');
     expect(screen.getByTestId('ws-progress')).toHaveTextContent('25%');
     expect(screen.getByTestId('ws-store-available')).toHaveTextContent('3');
-    expect(screen.queryByTestId('ws-finance')).toBeNull();
+    expect(screen.queryByTestId('ws-money')).toBeNull();
+    expect(screen.queryByTestId('ws-contract')).toBeNull();
     expect(screen.queryByTestId('ws-po-value')).toBeNull();
     // An alert opens the module where it is handled, for this project.
     await fireEvent.press(screen.getByTestId('ws-alert-approvals'));
     expect(navigation.navigate).toHaveBeenCalledWith('Approvals', { projectId: 'p1' });
-    // The project's pages are on the page itself, under its sections.
-    await fireEvent.press(screen.getByTestId('ws-tab-materials'));
+    // The project's pages are on the page itself.
     await fireEvent.press(screen.getByTestId('ws-menu-requests'));
     expect(navigation.navigate).toHaveBeenCalledWith('Requisitions', { projectId: 'p1' });
-    await fireEvent.press(screen.getByTestId('ws-tab-procurement'));
-    expect(screen.queryByTestId('ws-po-value')).toBeNull();
-    await fireEvent.press(screen.getByTestId('ws-tab-finance'));
-    expect(screen.queryByTestId('ws-finance')).toBeNull();
     expect(screen.queryByTestId('ws-menu-costing')).toBeNull();
   });
 
   test('shows purchase value and the financial summary to the owner', async () => {
     await open(OWNER, { ...workspace, sees: { purchaseMoney: true, profit: true }, purchase: { ...workspace.purchase, value: { purchaseOrders: 312000, localPurchases: 0, total: 312000 } }, finance: { tenderValue: 600000, approvedVariationValue: 0, revisedContractValue: 600000, billed: 100000, received: 40000, outstanding: 60000, estimatedCost: 400000, actualCost: 150000, committedCost: 312000, estimatedProfit: 200000, estimatedProfitPct: 33.3 } });
-    await fireEvent.press(await screen.findByTestId('ws-tab-procurement'));
+    expect(await screen.findByTestId('ws-money')).toHaveTextContent(/1.0 L/);
+    await fireEvent.press(screen.getByTestId('ws-figures'));
     expect(screen.getByTestId('ws-po-value')).toHaveTextContent(/3,12,000/);
-    await fireEvent.press(screen.getByTestId('ws-tab-finance'));
     expect(screen.getByTestId('ws-contract')).toHaveTextContent(/6,00,000/);
     expect(screen.getByTestId('ws-menu-costing')).toBeTruthy();
   });
@@ -126,7 +123,7 @@ describe('project overview dashboard', () => {
     expect(await screen.findByTestId('ws-error')).toHaveTextContent(/taking too long/);
     expect(screen.queryByTestId('ws-loading')).toBeNull();
     await fireEvent.press(screen.getByText('Try again'));
-    expect(await screen.findByTestId('ws-mr-total')).toHaveTextContent('3');
+    expect(await screen.findByTestId('ws-summary')).toHaveTextContent(/Requests open3/);
     expect(screen.queryByTestId('ws-error')).toBeNull();
   });
 

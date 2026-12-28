@@ -14,11 +14,11 @@ export type Variation = {
 };
 export type VariationRevision = { extraQty?: number; reason?: string; engineerRemarks?: string };
 export type VariationType = 'additional' | 'reduced' | 'changed';
-export type VariationInput = { workOrderItemId: string; extraQty?: number; reason: string; type?: VariationType; name?: string; engineerRemarks?: string; changedQty?: number; revisedRate?: number; changeKind?: string; changeNote?: string };
+export type VariationInput = { workOrderItemId: string; extraQty?: number; reason: string; type?: VariationType; name?: string; engineerRemarks?: string; changedQty?: number; revisedRate?: number; changeKind?: string; changeNote?: string; draft?: boolean };
 
 export const VARIATION_STATUS: Record<VariationStatus, { label: string; tone: 'warning' | 'success' | 'danger' | 'neutral' }> = {
   draft: { label: 'Draft', tone: 'neutral' },
-  pending_approval: { label: 'Waiting for approval', tone: 'warning' }, sent_back: { label: 'Sent back', tone: 'warning' },
+  pending_approval: { label: 'Waiting', tone: 'warning' }, sent_back: { label: 'Sent Back', tone: 'warning' },
   approved: { label: 'Approved', tone: 'success' }, rejected: { label: 'Rejected', tone: 'danger' }, cancelled: { label: 'Cancelled', tone: 'neutral' },
 };
 
@@ -26,3 +26,6 @@ export const VARIATION_STATUS: Record<VariationStatus, { label: string; tone: 'w
 export const variationChip = (v: Pick<Variation, 'status' | 'reapprovalRequired'>): { label: string; tone: 'warning' | 'success' | 'danger' | 'neutral' } =>
   v.reapprovalRequired ? { label: 'Updated – Reapproval Required', tone: 'warning' }
     : v.status === 'pending_approval' ? { label: 'Approving', tone: 'warning' } : VARIATION_STATUS[v.status];
+
+// VAR-0004 is shown as 04.
+export const changeNo = (number: string) => String(Number(number.replace(/\D/g, '')) || number).padStart(2, '0');

@@ -1,12 +1,15 @@
 import { useMemo, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
-import { formatMoney, parseNumber, todayLocal } from '../../../shared/format';
+import { Text, View } from 'react-native';
+import { formatMoney, formatNumber, parseNumber, todayLocal } from '../../../shared/format';
 import { Button } from '../../../shared/ui/Button';
 import { TextField } from '../../../shared/ui/TextField';
+import { FormGrid, Lines, List } from '../../../shared/ui/page';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { procurementApi } from '../api/procurementApi';
 import type { ProcurementPo, SupplierInvoice } from '../types';
-import { Section, errorText, styles } from '../ui';
+import { errorText, styles } from '../ui';
+import { DateBox, isDate } from './DateBox';
+import { PickBox } from './PickBox';
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -31,8 +34,9 @@ export function SupplierInvoiceForm({ po, onSaved, onCancel }: { po: Procurement
   const computedTotal = r2(taxable + gst + (parseNumber(other) ?? 0));
 
   const save = async () => {
-    if (!number.trim()) return setProblem('Enter the supplier invoice number');
-    if (!priced.length) return setProblem('Enter the invoiced quantity for at least one item');
+    if (!number.trim()) return setProblem('Enter the number on the bill');
+    if (!isDate(date)) return setProblem('Choose the date on the bill');
+    if (!priced.length) return setProblem('Enter the quantity billed for at least one item');
     setBusy(true); setProblem('');
     try {
       const half = r2(gst / 2);
@@ -45,35 +49,37 @@ export function SupplierInvoiceForm({ po, onSaved, onCancel }: { po: Procurement
   };
 
   return (
-    <Section title="Book supplier invoice" testID="sinv-form">
+    <View style={styles.list} testID="sinv-form">
       {problem ? <ErrorBanner message={problem} testID="sinv-form-problem" /> : null}
+      <FormGrid columns={3}>
+        <TextField label="Bill Number" value={number} onChangeText={setNumber} testID="sinv-number" />
+        <DateBox label="Bill Date" value={date} onChange={setDate} testID="sinv-date" />
+        <TextField label="GST Number On The Bill" value={gstin} onChangeText={setGstin} autoCapitalize="characters" />
+      </FormGrid>
+      <Text style={styles.title}>This bill is for</Text>
+      {received.length === 0 ? <Text style={styles.warn}>Nothing from this order is counted at site yet, so the bill will not match.</Text> : null}
       <View style={styles.row}>
-        <View style={styles.cell}><TextField label="Invoice number" value={number} onChangeText={setNumber} testID="sinv-number" /></View>
-        <View style={styles.cell}><TextField label="Invoice date (YYYY-MM-DD)" value={date} onChangeText={setDate} /></View>
-        <View style={styles.cell}><TextField label="Supplier GSTIN on invoice" value={gstin} onChangeText={setGstin} autoCapitalize="characters" /></View>
-      </View>
-      <Text style={styles.title}>Goods receipts covered</Text>
-      <View style={styles.row}>
-        {received.length === 0 ? <Text style={styles.warn}>No lot on this PO has been checked in yet — the invoice will be flagged.</Text> : null}
         {received.map((l) => {
           const on = lotIds.includes(l.id);
-          return <Pressable key={l.id} accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={() => setLotIds((s) => (on ? s.filter((x) => x !== l.id) : [...s, l.id]))} style={styles.card}><Text style={styles.title}>{on ? '✓ ' : ''}Lot {l.lotNo} · {l.challanNo}</Text></Pressable>;
+          return <PickBox key={l.id} title={`Lot ${l.lotNo}, Challan ${l.challanNo}`} on={on} onPress={() => setLotIds((s) => (on ? s.filter((x) => x !== l.id) : [...s, l.id]))} />;
         })}
       </View>
-      {po.lines.map((l) => (
-        <View key={l.id} style={styles.row}>
-          <Text style={[styles.title, styles.cell]}>S.No {l.serialNo} {l.description} (accepted {l.delivery.accepted} {l.unit})</Text>
-          <TextField label="Qty billed" value={lines[l.id].qty} onChangeText={set(l.id, 'qty')} keyboardType="decimal-pad" testID={`sinv-qty-${l.serialNo}`} />
-          <TextField label="Rate ₹" value={lines[l.id].rate} onChangeText={set(l.id, 'rate')} keyboardType="decimal-pad" testID={`sinv-rate-${l.serialNo}`} />
-          <TextField label="GST %" value={lines[l.id].tax} onChangeText={set(l.id, 'tax')} keyboardType="decimal-pad" />
-        </View>
-      ))}
-      <Text style={styles.muted}>Taxable {formatMoney(taxable)} · {igstMode ? `IGST ${formatMoney(gst)}` : `CGST + SGST ${formatMoney(gst)}`} · computed total {formatMoney(computedTotal)}</Text>
-      <View style={styles.row}>
-        <View style={styles.cell}><TextField label="Other charges ₹" value={other} onChangeText={setOther} keyboardType="decimal-pad" /></View>
-        <View style={styles.cell}><TextField label="Invoice total as printed ₹" value={total} onChangeText={setTotal} placeholder={String(computedTotal)} keyboardType="decimal-pad" testID="sinv-total" /></View>
-      </View>
-      <View style={styles.row}><Button title="Submit invoice" onPress={save} loading={busy} testID="sinv-save" /><Button title="Cancel" variant="ghost" onPress={onCancel} /></View>
-    </Section>
+      <List items={po.lines.map((l) => ({
+        key: l.id, title: l.description, sub: `${formatNumber(l.delivery.accepted)} ${l.unit} came`,
+        extra: (
+          <FormGrid columns={3}>
+            <TextField label={`Quantity Billed (${l.unit})`} value={lines[l.id].qty} onChangeText={set(l.id, 'qty')} keyboardType="decimal-pad" testID={`sinv-qty-${l.serialNo}`} />
+            <TextField label="Rate ₹" value={lines[l.id].rate} onChangeText={set(l.id, 'rate')} keyboardType="decimal-pad" testID={`sinv-rate-${l.serialNo}`} />
+            <TextField label="GST %" value={lines[l.id].tax} onChangeText={set(l.id, 'tax')} keyboardType="decimal-pad" />
+          </FormGrid>
+        ),
+      }))} />
+      <FormGrid>
+        <TextField label="Other Charges ₹" value={other} onChangeText={setOther} keyboardType="decimal-pad" />
+        <TextField label="Total On The Bill ₹" value={total} onChangeText={setTotal} placeholder={String(computedTotal)} keyboardType="decimal-pad" testID="sinv-total" />
+      </FormGrid>
+      <Lines items={[{ label: 'Before GST', value: formatMoney(taxable) }, { label: igstMode ? 'IGST' : 'CGST and SGST', value: formatMoney(gst) }, { label: 'Total from these figures', value: formatMoney(computedTotal) }]} />
+      <View style={styles.end}><Button title="Cancel" variant="outline" onPress={onCancel} /><Button title="Save Bill" onPress={save} loading={busy} testID="sinv-save" /></View>
+    </View>
   );
 }

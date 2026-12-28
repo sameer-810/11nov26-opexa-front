@@ -1,12 +1,15 @@
 import { useCallback, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { ApiError } from '../../shared/api/apiClient';
 import { ErrorState } from '../../shared/ui/ErrorState';
+import { Lines, Panel } from '../../shared/ui/page';
 import { colors, radius, spacing } from '../../shared/designSystem';
 import { openPrint } from '../invoice/invoiceApi';
 import { procurementApi } from './api/procurementApi';
-import type { HistoryEntry } from './types';
+import { requisitionApi } from '../requisition/api/requisitionApi';
+import type { Requisition } from '../requisition/types';
+import { label, type HistoryEntry, type Rfq } from './types';
 import { formatDateTime } from '../../shared/format';
 
 export const errorText = (e: unknown, fallback = 'Something went wrong') => {
@@ -31,31 +34,24 @@ export function Loading({ error, onRetry, loaded }: { error: string; onRetry: ()
   return loaded ? null : <ActivityIndicator accessibilityLabel="Loading" />;
 }
 
-export function Section({ title, children, right, testID }: { title: string; children: ReactNode; right?: ReactNode; testID?: string }) {
-  return (
-    <View style={styles.section} testID={testID}>
-      <View style={styles.sectionHead}><Text style={styles.sectionTitle} accessibilityRole="header">{title}</Text>{right}</View>
-      {children}
-    </View>
-  );
-}
+// A green line that says what was just done.
+export const Done = ({ message, testID }: { message: string; testID?: string }) => <View style={styles.done} accessibilityRole="alert" testID={testID}><Text style={styles.doneText}>{message}</Text></View>;
 
-export function Stat({ label, value, onPress, tone, testID }: { label: string; value: string | number; onPress?: () => void; tone?: 'danger' | 'warning'; testID?: string }) {
-  return (
-    <Pressable accessibilityRole={onPress ? 'button' : 'text'} accessibilityLabel={`${label}: ${value}`} onPress={onPress} disabled={!onPress} style={({ pressed }) => [styles.stat, pressed && styles.pressed]} testID={testID}>
-      <Text style={[styles.statValue, tone === 'danger' && { color: colors.danger }, tone === 'warning' && { color: '#B45309' }]}>{value}</Text>
-      <Text style={styles.statLabel}>{label}</Text>
-    </Pressable>
-  );
-}
+// A titled white card of the approved design.
+export const Section = ({ title, children, right, testID }: { title: string; children: ReactNode; right?: ReactNode; testID?: string }) => <Panel title={title} right={right} testID={testID}>{children}</Panel>;
 
 export function History({ rows }: { rows?: HistoryEntry[] }) {
   if (!rows?.length) return null;
-  return (
-    <Section title="History">
-      {rows.map((h, i) => <Text key={`${h.at}-${i}`} style={styles.muted}>{formatDateTime(h.at)} · {h.action.replace(/_/g, ' ')}{h.by ? ` · ${h.by}` : ''}{h.detail ? ` — ${h.detail}` : ''}</Text>)}
-    </Section>
-  );
+  return <Panel title="History"><Lines items={rows.map((h) => ({ label: label(h.action), sub: [h.detail, h.by].filter(Boolean).join(', '), value: formatDateTime(h.at) }))} /></Panel>;
+}
+
+// Quote requests with the number of the material request and the project they are for.
+export async function rfqsWithNames(q: { status?: string } = {}, requests: Promise<Requisition[]> = requisitionApi.list()): Promise<Rfq[]> {
+  const [rows, reqs] = await Promise.all([procurementApi.rfqs(q), requests.catch(() => [])]);
+  return rows.map((r) => {
+    const from = reqs.find((x) => x.id === r.requisitionId);
+    return { ...r, requisitionNumber: r.requisitionNumber ?? from?.number, projectName: r.projectName ?? from?.projectName };
+  });
 }
 
 export async function printDoc(kind: 'rfq' | 'comparison' | 'po', id: string) {
@@ -63,22 +59,31 @@ export async function printDoc(kind: 'rfq' | 'comparison' | 'po', id: string) {
   await openPrint(url);
 }
 
+// Opens the phone's own dialler.
+export const callSupplier = (phone: string) => { void Linking.openURL(`tel:${phone.replace(/[^+\d]/g, '')}`); };
+
+// Two lines in a cell of a table, for figures (right) and for something that needs care (bad).
+export const TwoLines = ({ title, sub, right, bad }: { title: string; sub?: string; right?: boolean; bad?: boolean }) => (
+  <View><Text style={[styles.text, right && styles.toRight]}>{title}</Text>{sub ? <Text style={[bad ? styles.danger : styles.muted, right && styles.toRight]}>{sub}</Text> : null}</View>
+);
+
 export const styles = StyleSheet.create({
-  section: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
-  sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
-  sectionTitle: { fontSize: 16, fontWeight: '700', color: colors.text },
-  stat: { flexGrow: 1, flexBasis: 150, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.md, gap: 2 },
-  statValue: { fontSize: 22, fontWeight: '800', color: colors.primary },
-  statLabel: { fontSize: 13, color: colors.textMuted },
+  toRight: { textAlign: 'right' },
+  sectionTitle: { fontSize: 17, lineHeight: 23, fontWeight: '600', color: colors.text },
+  half: { flexGrow: 1, flexBasis: 320 },
   pressed: { backgroundColor: colors.surfaceAlt },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' },
+  end: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'flex-end' },
   card: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: 4 },
-  title: { fontSize: 15, fontWeight: '700', color: colors.text },
+  title: { fontSize: 15, lineHeight: 21, fontWeight: '600', color: colors.text },
+  text: { fontSize: 15, lineHeight: 21, color: colors.text },
   number: { fontSize: 15, fontWeight: '800', color: colors.primary },
-  muted: { fontSize: 13, color: colors.textMuted },
+  muted: { fontSize: 14, lineHeight: 19, color: colors.textMuted },
   cell: { flexGrow: 1, flexBasis: 140 },
   list: { gap: spacing.sm },
-  warn: { fontSize: 13, color: '#B45309' },
-  danger: { fontSize: 13, color: colors.danger },
+  done: { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0', borderWidth: 1, borderRadius: radius.md, padding: spacing.md },
+  doneText: { fontSize: 15, fontWeight: '600', color: '#065F46' },
+  warn: { fontSize: 14, color: '#B45309' },
+  danger: { fontSize: 14, color: colors.danger },
 });

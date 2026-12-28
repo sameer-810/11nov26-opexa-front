@@ -1,92 +1,93 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, Text } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
+import { brandFile } from '../../../shared/brand';
+import { colors } from '../../../shared/designSystem';
 import { saveBlob } from '../../../shared/download';
-import { formatDate, formatMoney, todayLocal } from '../../../shared/format';
+import { formatDate, todayLocal } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
-import { Button } from '../../../shared/ui/Button';
-import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { ErrorBanner } from '../../../shared/ui/Banner';
+import { Button } from '../../../shared/ui/Button';
+import { DataTable, type Column } from '../../../shared/ui/DataTable';
+import { Bar, FormGrid, Lines, Panel, SearchBox, Split, Two } from '../../../shared/ui/page';
+import { SelectField } from '../../../shared/ui/SelectField';
 import { StatusChip } from '../../../shared/ui/StatusChip';
-import { TextField } from '../../../shared/ui/TextField';
-import { projectApi } from '../../project/api/projectApi';
 import { approvalApi } from '../../approval/api/approvalApi';
-import { errText, s } from '../../inventory/ui';
-import { expenseApi, STATUS_LABEL, statusTone, type ExpenseReport, type ExpenseStatus, type ReportFilters } from '../expenseApi';
-import { BRAND } from '../../../shared/brand';
+import { useAction, useData } from '../../inventory/ui';
+import { DateField } from '../../invoice/components/DateField';
+import { Fill } from '../../invoice/components/Fill';
+import { rupees } from '../../invoice/money';
+import { projectApi } from '../../project/api/projectApi';
+import { ENTRY_LABEL, expenseApi, MODE_LABEL, STATUS_LABEL, statusTone, typeName, type Expense, type ExpenseStatus, type ReportFilters } from '../expenseApi';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ExpenseReport'>;
 type Option = { value: string; label: string };
-const ALL = '';
 const STATUSES: ExpenseStatus[] = ['submitted', 'sent_back', 'rejected', 'approved', 'paid', 'void'];
+const by = (e: Expense) => e.employee?.name ?? e.payee;
+const paid = (e: Expense) => (e.payment ? `${MODE_LABEL[e.payment.mode]}, ${formatDate(e.payment.paidDate)}` : '');
+const lines = (n: number) => `${n} ${n === 1 ? 'line' : 'lines'}`;
+const byType = (rows: { category: string; amount: number; count: number }[]) => {
+  const m = new Map<string, { category: string; amount: number; count: number }>();
+  for (const r of rows) { const category = typeName(r.category); const x = m.get(category); m.set(category, { category, amount: r.amount + (x?.amount ?? 0), count: r.count + (x?.count ?? 0) }); }
+  return [...m.values()];
+};
+const small = { fontSize: 14, lineHeight: 19, color: colors.textMuted };
+const COLS: Column<Expense>[] = [
+  { key: 'expense', label: 'Expense', width: 200, render: (e) => <Fill><Two title={e.note || e.category} sub={[e.entryType === 'expense' ? typeName(e.category) : ENTRY_LABEL[e.entryType], e.billNo && `bill ${e.billNo}`].filter(Boolean).join(', ')} /></Fill>, search: (e) => `${e.number} ${e.note} ${e.category} ${e.billNo}`, sort: (e) => e.category },
+  { key: 'date', label: 'Date', width: 100, render: (e) => formatDate(e.date), sort: (e) => e.date },
+  { key: 'for', label: 'For', width: 130, render: (e) => e.projectName ?? 'Office', search: (e) => e.projectName ?? 'Office', sort: (e) => e.projectName ?? 'Office' },
+  { key: 'by', label: 'By', width: 110, render: by, search: by, sort: by },
+  { key: 'amount', label: 'Amount', width: 90, align: 'right', render: (e) => rupees(e.amount), sort: (e) => e.amount, total: (rs) => rupees(rs.reduce((n, e) => n + (e.status === 'void' ? 0 : e.amount), 0)) },
+  { key: 'status', label: 'Status', width: 130, render: (e) => <Fill><StatusChip label={STATUS_LABEL[e.status]} tone={statusTone(e.status)} />{e.payment ? <Text style={small}>{paid(e)}</Text> : null}</Fill>, search: (e) => STATUS_LABEL[e.status], sort: (e) => e.status },
+];
 
-// Expense report: filters, totals by category and by project, Excel download.
+// Every expense and voucher by date, status, project, type and person, with totals.
 export function ExpenseReportScreen({ navigation }: Props) {
-  const [f, setF] = useState({ from: `${todayLocal().slice(0, 8)}01`, to: todayLocal(), status: ALL, projectId: ALL, category: ALL, employeeId: ALL });
-  // The filters last shown; changing a field does not reload until "Show".
-  const [applied, setApplied] = useState(f);
-  const [options, setOptions] = useState<{ projects: Option[]; categories: Option[]; people: Option[] }>({ projects: [], categories: [], people: [] });
-  const [data, setData] = useState<ExpenseReport | null>(null);
-  const [problem, setProblem] = useState('');
-  const [busy, setBusy] = useState('');
-
+  const [f, setF] = useState({ from: `${todayLocal().slice(0, 8)}01`, to: todayLocal(), status: '', projectId: '', category: '', employeeId: '' });
+  const [options, setOptions] = useState<{ projects: Option[]; types: Option[]; people: Option[] }>({ projects: [], types: [], people: [] });
+  const [q, setQ] = useState('');
   useEffect(() => {
     void Promise.all([projectApi.list(), expenseApi.categories(true), approvalApi.people()])
-      .then(([p, c, u]) => setOptions({ projects: p.map((x) => ({ value: x.id, label: x.code })), categories: c.map((x) => ({ value: x.name, label: x.name })), people: u.map((x) => ({ value: x.id, label: x.name })) }))
-      .catch((e: unknown) => setProblem(errText(e)));
+      .then(([p, c, u]) => setOptions({ projects: p.map((x) => ({ value: x.id, label: x.name })), types: c.map((x) => ({ value: x.name, label: x.name })), people: u.map((x) => ({ value: x.id, label: x.name })) }))
+      .catch(() => undefined); // the report still opens; only these choices are missing
   }, []);
-  const filters = useCallback((): ReportFilters => ({ from: applied.from || undefined, to: applied.to || undefined, status: (applied.status || undefined) as ExpenseStatus | undefined, projectId: applied.projectId || undefined, category: applied.category || undefined, employeeId: applied.employeeId || undefined }), [applied]);
-  const load = useCallback(async () => {
-    setProblem(''); setBusy('load');
-    try { setData(await expenseApi.report(filters())); } catch (e) { setProblem(errText(e)); } finally { setBusy(''); }
-  }, [filters]);
-  useEffect(() => { void load(); }, [load]);
-  const download = async () => {
-    setBusy('xlsx');
-    try { if (!saveBlob(await expenseApi.reportExcel(filters()), `${BRAND.filePrefix}-expenses-${applied.from || 'all'}-to-${applied.to || 'today'}.xlsx`)) setProblem('Open this on the web to download the Excel file.'); } catch (e) { setProblem(errText(e)); } finally { setBusy(''); }
-  };
+  const ready = [f.from, f.to].every((d) => !d || /^\d{4}-\d{2}-\d{2}$/.test(d)); // not while a date is half typed
+  const key = ready ? JSON.stringify(f) : '';
+  const [asked, setAsked] = useState(key);
+  useEffect(() => { if (key) setAsked(key); }, [key]);
+  const filters = useCallback(() => Object.fromEntries(Object.entries(JSON.parse(asked) as typeof f).filter(([, v]) => v)) as ReportFilters, [asked]);
+  const { data, error } = useData(useCallback(() => expenseApi.report(filters()), [filters]));
+  const { busy, problem, run } = useAction(() => undefined);
+  const excel = () => run('xlsx', async () => { if (!saveBlob(await expenseApi.reportExcel(filters()), brandFile(`expenses-${f.from || 'all'}-to-${f.to || 'today'}.xlsx`))) throw new Error('Open this on the web to download the Excel file.'); });
   const set = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
-  const all = (label: string, rest: Option[]) => [{ value: ALL, label }, ...rest];
+  const pick = (k: keyof typeof f, label: string, all: string, rest: Option[]) => <SelectField label={label} value={f[k]} onChange={set(k)} options={[{ value: '', label: all }, ...rest]} testID={`exp-report-${k}`} />;
 
   return (
-    <AppScreen title="Expense report" onBack={() => navigation.navigate('Vouchers')} right={<Button title="Excel" variant="outline" onPress={() => void download()} loading={busy === 'xlsx'} testID="exp-report-excel" />} testID="expense-report-screen">
-      <View style={s.form}>
-        <View style={s.row}>
-          <View style={s.cell}><TextField label="From (YYYY-MM-DD)" value={f.from} onChangeText={set('from')} testID="exp-report-from" /></View>
-          <View style={s.cell}><TextField label="To (YYYY-MM-DD)" value={f.to} onChangeText={set('to')} testID="exp-report-to" /></View>
-        </View>
-        <ChoiceChips label="Status" value={f.status} onChange={set('status')} options={all('All', STATUSES.map((x) => ({ value: x, label: STATUS_LABEL[x] })))} testID="exp-report-status" />
-        <ChoiceChips label="Project" value={f.projectId} onChange={set('projectId')} options={all('All', [{ value: 'office', label: 'Office' }, ...options.projects])} testID="exp-report-project" />
-        <ChoiceChips label="Category" value={f.category} onChange={set('category')} options={all('All', options.categories)} testID="exp-report-category" />
-        <ChoiceChips label="Employee" value={f.employeeId} onChange={set('employeeId')} options={all('Everyone', options.people)} testID="exp-report-employee" />
-        <Button title="Show" onPress={() => setApplied(f)} loading={busy === 'load'} testID="exp-report-show" />
-      </View>
-      {problem ? <ErrorBanner message={problem} testID="exp-report-problem" /> : null}
-      {!data && busy === 'load' ? <ActivityIndicator /> : null}
+    <AppScreen title="Expense Report" onBack={() => navigation.navigate('MyExpenses')} right={<Button title="Download Excel" icon="download" variant="outline" onPress={excel} loading={busy === 'xlsx'} testID="exp-report-excel" />} testID="expense-report-screen">
+      {problem || error ? <ErrorBanner message={problem || error} testID="exp-report-problem" /> : null}
+      <Panel>
+        <FormGrid columns={3}>
+          <DateField label="From" value={f.from} onChange={set('from')} testID="exp-report-from" />
+          <DateField label="To" value={f.to} onChange={set('to')} testID="exp-report-to" />
+          {pick('status', 'Status', 'All', STATUSES.map((x) => ({ value: x, label: STATUS_LABEL[x] })))}
+          {pick('projectId', 'For', 'All', [{ value: 'office', label: 'Office' }, ...options.projects])}
+          {pick('category', 'Type', 'All', options.types)}
+          {pick('employeeId', 'Person', 'Everyone', options.people)}
+        </FormGrid>
+      </Panel>
       {data ? (
-        <>
-          <Text style={s.title} testID="exp-report-total">{data.total.count} voucher(s) · {formatMoney(data.total.amount)} (void excluded)</Text>
-          <View style={s.row}>
-            <View style={[s.card, s.cell]} testID="exp-report-by-category">
-              <Text style={s.title}>By category</Text>
-              {data.byCategory.map((c) => <Text key={c.category} style={s.muted}>{c.category}: {formatMoney(c.amount)} ({c.count})</Text>)}
-            </View>
-            <View style={[s.card, s.cell]} testID="exp-report-by-project">
-              <Text style={s.title}>By project</Text>
-              {data.byProject.map((p) => <Text key={p.projectId ?? 'office'} style={s.muted}>{p.project}: {formatMoney(p.amount)} ({p.count})</Text>)}
-            </View>
-          </View>
-          <View style={s.list}>
-            {data.rows.map((e) => (
-              <View key={e.id} style={s.card} testID={`exp-row-${e.number ?? e.id}`}>
-                <View style={s.row}><Text style={s.number}>{e.number ?? 'Direct entry'}</Text><StatusChip label={STATUS_LABEL[e.status]} tone={statusTone(e.status)} /></View>
-                <Text style={s.muted}>{formatDate(e.date)} · {e.employee?.name} · {e.projectCode ?? 'Office'} · {e.category} · {formatMoney(e.amount)}</Text>
-              </View>
-            ))}
-          </View>
-        </>
-      ) : null}
+        <Split width={300} side={(
+          <>
+            <Panel title="By Type" testID="exp-report-by-category"><Lines items={byType(data.byCategory).map((c) => ({ label: c.category, value: rupees(c.amount), sub: lines(c.count) }))} /></Panel>
+            <Panel title="By Project" testID="exp-report-by-project"><Lines items={data.byProject.map((p) => ({ label: options.projects.find((x) => x.value === p.projectId)?.label ?? p.project, value: rupees(p.amount), sub: lines(p.count) }))} /></Panel>
+          </>
+        )} main={(
+          <DataTable columns={COLS} rows={data.rows} keyOf={(e) => e.id} testID="exp-report-rows" rowTestID={(e) => `exp-row-${e.number ?? e.id}`} onRowPress={(e) => navigation.navigate('ExpenseForm', { id: e.id })} footLabel="Total" empty="Nothing in these dates."
+            search={q} toolbar={data.rows.length > 8 ? <Bar><SearchBox value={q} onChange={setQ} placeholder="Expense, project or person" testID="exp-report-search" /></Bar> : undefined}
+            phoneRow={(e) => ({ title: `${e.note || e.category}, ${rupees(e.amount)}`, sub: [formatDate(e.date), e.projectName ?? 'Office', by(e), paid(e)].filter(Boolean).join(', '), right: <StatusChip label={STATUS_LABEL[e.status]} tone={statusTone(e.status)} /> })} />
+        )} />
+      ) : error ? null : <ActivityIndicator />}
     </AppScreen>
   );
 }

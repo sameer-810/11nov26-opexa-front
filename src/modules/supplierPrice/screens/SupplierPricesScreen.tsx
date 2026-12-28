@@ -1,59 +1,72 @@
 import { useCallback, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
-import { formatDate, formatMoney } from '../../../shared/format';
+import { formatDate } from '../../../shared/format';
 import { PERMS, can } from '../../../shared/permissions';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { AppScreen } from '../../../shared/ui/AppScreen';
-import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
-import { EmptyState } from '../../../shared/ui/EmptyState';
+import { Button } from '../../../shared/ui/Button';
+import { List, QuickLinks, useWide } from '../../../shared/ui/page';
 import { StatusChip } from '../../../shared/ui/StatusChip';
-import { Loading, styles, useLoad } from '../../procurement/ui';
+import { Done, Loading, useLoad } from '../../procurement/ui';
+import { plural, rupees } from '../../purchaseOrder/where';
 import { CompareTab } from '../components/CompareTab';
 import { ImportHistoryTab, ImportTab } from '../components/ImportTab';
+import { PriceTable } from '../components/PriceTable';
 import { PricesTab } from '../components/PricesTab';
 import { PLAN_LABEL, PLAN_TONE, supplierPriceApi } from '../supplierPriceApi';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SupplierPrices'>;
+type View = { title: string; help?: string; manage?: boolean };
+const VIEWS: Record<string, View> = {
+  list: { title: 'Prices' },
+  import: { title: 'Upload Price List', help: 'Choose the Excel file of the supplier. Check the rows, then save them.', manage: true },
+  prices: { title: 'All Old Prices', help: 'Every price written till today. Add a new one or cancel a wrong one.' },
+  compare: { title: 'Choose Suppliers', help: 'Choose the supplier of each item and save the choice.', manage: true },
+  plans: { title: 'Saved Choices', help: 'Which supplier was chosen for each item, and what it costs.' },
+  history: { title: 'Uploaded Files', help: 'The price lists uploaded till today.', manage: true },
+};
 
 function PlansTab({ onOpen }: { onOpen: (id: string) => void }) {
   const fetcher = useCallback(() => supplierPriceApi.plans(), []);
   const { data, error, reload } = useLoad(fetcher);
   return (
-    <View style={styles.list} testID="plans-tab">
+    <>
       <Loading error={error} onRetry={reload} loaded={Boolean(data)} />
-      {data?.length === 0 ? <EmptyState title="No purchase plans" body="Compare suppliers, choose one for each product and save the choices as a plan." /> : null}
-      {data?.map((p) => (
-        <Pressable key={p.id} accessibilityRole="button" onPress={() => onOpen(p.id)} style={({ pressed }) => [styles.card, pressed && styles.pressed]} testID={`plan-${p.number}`}>
-          <View style={styles.row}><Text style={styles.number}>{p.number}</Text><StatusChip label={PLAN_LABEL[p.status]} tone={PLAN_TONE[p.status]} /></View>
-          <Text style={styles.title}>{p.title || `${p.lineCount} product(s)`}{p.projectName ? ` · ${p.projectName}` : ''}</Text>
-          <Text style={styles.muted}>{formatDate(p.createdAt)} · {p.lineCount} product(s) · {formatMoney(p.selectedAmount)}{p.difference > 0 ? ` · ${formatMoney(p.difference)} above the lowest prices` : ''}</Text>
-        </Pressable>
-      ))}
-    </View>
+      {data ? (
+        <List testID="plans-tab" empty="Nothing saved yet. Choose the suppliers of some items and save the choice." items={data.map((p) => ({
+          key: p.id, title: p.title || plural(p.lineCount, 'item'), testID: `plan-${p.number}`, onPress: () => onOpen(p.id), right: <StatusChip label={PLAN_LABEL[p.status]} tone={PLAN_TONE[p.status]} />,
+          sub: [p.number, p.projectName, formatDate(p.createdAt), plural(p.lineCount, 'item'), rupees(p.selectedAmount), p.difference > 0 ? `${rupees(p.difference)} above the lowest` : ''].filter(Boolean).join(', '),
+        }))} />
+      ) : null}
+    </>
   );
 }
 
-// Supplier price comparison: history from Excel or typed in, suppliers side by side, one supplier chosen per product.
+// Prices of the same item side by side. The other price pages open from here: upload, old prices, choosing suppliers.
 export function SupplierPricesScreen({ navigation, route }: Props) {
   const { user } = useAuth();
+  const wide = useWide(900);
   const manage = can(user, PERMS.PURCHASE_MANAGE);
   const requisitionId = route.params?.requisitionId;
-  const [tab, setTab] = useState(route.params?.tab ?? 'compare');
+  const [asked, setView] = useState(route.params?.tab ?? (requisitionId ? 'compare' : 'list'));
   const [note, setNote] = useState('');
-  const tabs = [{ value: 'compare', label: 'Compare' }, { value: 'prices', label: 'Price history' }, ...(manage ? [{ value: 'import', label: 'Import from Excel' }] : []), { value: 'plans', label: 'Purchase plans' }, ...(manage ? [{ value: 'history', label: 'Import history' }] : [])];
+  const view = VIEWS[asked] && (manage || !VIEWS[asked].manage) ? asked : 'list';
+  const go = (v: string) => { setNote(''); setView(v); };
   const openPlan = (id: string) => navigation.navigate('PurchasePlan', { id });
+  const grow = wide ? undefined : { flex: 1 };
+  const button = view !== 'list' ? <Button title="Back To Prices" variant="outline" onPress={() => go('list')} style={grow} testID="sp-back" /> : manage ? <Button title="Upload Price List" icon="upload" variant="outline" onPress={() => go('import')} style={grow} testID="sp-tab-import" /> : null;
+  const more = Object.entries(VIEWS).filter(([k, v]) => !['list', 'import'].includes(k) && (manage || !v.manage)).map(([k, v]) => ({ label: v.title, onPress: () => go(k), testID: `sp-tab-${k}` }));
 
   return (
-    <AppScreen title="Supplier price comparison" onBack={() => navigation.navigate(manage ? 'Procurement' : 'Dashboard')} testID="supplier-prices-screen">
-      <ChoiceChips label="View" options={tabs} value={tab} onChange={(t) => { setNote(''); setTab(t); }} testID="sp-tab" />
-      {note ? <Text style={styles.title} testID="sp-note">{note}</Text> : null}
-      {tab === 'compare' ? (manage ? <CompareTab requisitionId={requisitionId} onSaved={openPlan} /> : <Text style={styles.muted}>Only the purchase team prepares a comparison. Open "Purchase plans" to see saved decisions.</Text>) : null}
-      {tab === 'prices' ? <PricesTab /> : null}
-      {tab === 'import' && manage ? <ImportTab onDone={(m) => { setNote(m); setTab('prices'); }} /> : null}
-      {tab === 'plans' ? <PlansTab onOpen={openPlan} /> : null}
-      {tab === 'history' && manage ? <ImportHistoryTab /> : null}
+    <AppScreen title={VIEWS[view].title} help={VIEWS[view].help} onBack={() => (view !== 'list' ? go('list') : navigation.navigate(manage ? 'Procurement' : 'Dashboard'))} right={wide ? button : null} footer={wide ? null : button} testID="supplier-prices-screen">
+      {note ? <Done message={note} testID="sp-note" /> : null}
+      {view === 'list' ? <><PriceTable /><QuickLinks label="More" items={more} /></> : null}
+      {view === 'compare' ? <CompareTab requisitionId={requisitionId} onSaved={openPlan} /> : null}
+      {view === 'prices' ? <PricesTab canManage={manage} /> : null}
+      {view === 'import' ? <ImportTab onDone={(m) => { setNote(m); setView('list'); }} /> : null}
+      {view === 'plans' ? <PlansTab onOpen={openPlan} /> : null}
+      {view === 'history' ? <ImportHistoryTab /> : null}
     </AppScreen>
   );
 }

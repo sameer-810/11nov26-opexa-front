@@ -13,6 +13,7 @@ export type ImportHistory = {
 // What every document type returns for a checked file; R is the type's own row, X its own extras.
 export type ImportPreview<R extends ImportRowBase = ImportRowBase, X = unknown> = {
   docType: ImportDocType; filename: string; sheets: string[]; sheet: string; headerRow: number; fields: ImportField[]; columns: ImportColumn[]; unknownColumns: string[]; missingFields: string[];
+  firstRows?: { row: number; cells: string[] }[]; // the sheet as it stands, a value per column
   needsMapping: boolean; message?: string; rows: R[]; validCount: number; errorCount: number; duplicateOf: { number: string; uploadedAt: string; uploadedBy: string | null } | null;
   imported: number; skipped?: number; import?: ImportHistory;
 } & X;

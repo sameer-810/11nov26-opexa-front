@@ -1,62 +1,47 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import { Text } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
-import { ApiError } from '../../../shared/api/apiClient';
-import { formatDate, formatMoney } from '../../../shared/format';
+import { colors } from '../../../shared/designSystem';
 import { AppScreen } from '../../../shared/ui/AppScreen';
+import { Button } from '../../../shared/ui/Button';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { can, PERMS } from '../../../shared/permissions';
-import { CreateNew } from '../../project/components/CreateNew';
-import { StatusChip } from '../../../shared/ui/StatusChip';
-import { ErrorState } from '../../../shared/ui/ErrorState';
-import { EmptyState } from '../../../shared/ui/EmptyState';
-import { TextField } from '../../../shared/ui/TextField';
+import { SearchBox, useWide } from '../../../shared/ui/page';
 import { DataTable, type Column } from '../../../shared/ui/DataTable';
+import { PickFirst, requestsToBuy } from '../../procurement/components/PickFirst';
+import { Loading, useLoad } from '../../procurement/ui';
 import { purchaseOrderApi } from '../api/purchaseOrderApi';
-import { DELIVERY_LABEL, type PurchaseOrder } from '../types';
+import type { PurchaseOrder } from '../types';
+import { rupees, whereIsIt } from '../where';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PurchaseOrders'>;
-
-const tone = (po: PurchaseOrder) => (po.deliveryStatus === 'dispatched' ? 'success' : po.deliveryStatus === 'partly-dispatched' ? 'warning' : po.deliveryStatus === 'cancelled' ? 'neutral' : 'info');
-const COLS: Column<PurchaseOrder>[] = [
-  { key: 'number', label: 'PO', width: 110, render: (po) => po.number, sort: (po) => po.number, search: (po) => po.number },
-  { key: 'date', label: 'Date', width: 110, render: (po) => formatDate(po.createdAt), sort: (po) => po.createdAt },
-  { key: 'vendor', label: 'Vendor', width: 180, render: (po) => po.vendor?.name ?? '—', sort: (po) => po.vendor?.name ?? '', search: (po) => po.vendor?.name ?? '' },
-  { key: 'project', label: 'Project', width: 200, render: (po) => `${po.projectCode} ${po.projectName}`, sort: (po) => po.projectCode, search: (po) => `${po.projectCode} ${po.projectName}` },
-  { key: 'items', label: 'Items', width: 70, align: 'right', render: (po) => String(po.lines.length), sort: (po) => po.lines.length },
-  { key: 'total', label: 'Value', width: 120, align: 'right', render: (po) => (po.total === undefined ? '—' : formatMoney(po.total)), sort: (po) => po.total ?? 0, total: (rows) => (rows.some((po) => po.total === undefined) ? '' : formatMoney(rows.reduce((s, po) => s + po.total, 0))) },
-  { key: 'lots', label: 'Lots', width: 60, align: 'right', render: (po) => String(po.lots.length), sort: (po) => po.lots.length },
-  { key: 'delivery', label: 'Delivery', width: 150, render: (po) => <StatusChip label={DELIVERY_LABEL[po.deliveryStatus]} tone={tone(po)} />, sort: (po) => po.deliveryStatus },
-  { key: 'pending', label: 'Pending', width: 110, render: (po) => (po.lines.reduce((s, l) => s + l.pending, 0) > 0 && po.status === 'issued' ? 'Items pending' : '') },
-];
+const badText = (po: PurchaseOrder) => (whereIsIt(po).bad ? { color: colors.danger, fontWeight: '600' as const } : undefined);
 
 export function PurchaseOrdersScreen({ navigation, route }: Props) {
   const { user } = useAuth();
+  const wide = useWide(600);
   const projectId = route.params?.projectId; // project workspace: this project's orders only
-  const [rows, setRows] = useState<PurchaseOrder[] | null>(null);
   const [q, setQ] = useState('');
-  const [error, setError] = useState('');
-  const load = useCallback(async () => {
-    setError('');
-    try {
-      setRows(await purchaseOrderApi.list(projectId ? { projectId } : undefined));
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Could not load');
-    }
-  }, [projectId]);
-  useFocusEffect(useCallback(() => void load(), [load]));
+  const fetcher = useCallback(() => purchaseOrderApi.list(projectId ? { projectId } : undefined), [projectId]);
+  const { data: rows, error, reload } = useLoad(fetcher);
+  const open = (po: PurchaseOrder) => navigation.navigate('PurchaseOrderDetail', { id: po.id });
+  const cols: Column<PurchaseOrder>[] = [
+    { key: 'number', label: 'Order', width: 110, render: (po) => po.number, sort: (po) => po.number, search: (po) => po.number, textStyle: () => ({ fontWeight: '600' }) },
+    { key: 'vendor', label: 'Supplier', width: 200, render: (po) => po.vendor?.name ?? '', sort: (po) => po.vendor?.name ?? '', search: (po) => po.vendor?.name },
+    { key: 'project', label: 'Project', width: 220, hidden: Boolean(projectId), render: (po) => po.projectName ?? '', sort: (po) => po.projectName ?? '', search: (po) => po.projectName },
+    { key: 'total', label: 'Amount', width: 130, align: 'right', render: (po) => (po.total === undefined ? '' : rupees(po.total)), sort: (po) => po.total ?? 0 },
+    { key: 'where', label: 'Where It Is', width: 220, render: (po) => whereIsIt(po).text, search: (po) => whereIsIt(po).text, textStyle: badText },
+    { key: 'open', label: '', width: 110, align: 'right', noExport: true, render: (po) => <Button title="Open" variant="outline" onPress={() => open(po)} /> },
+  ];
+  const add = can(user, PERMS.PURCHASE_MANAGE) ? <PickFirst title="New Order" icon="plus" style={wide ? undefined : { flex: 1 }} ask="New Order For Which Request?" empty="No approved request has anything left to buy." load={requestsToBuy(projectId)} onPick={(requisitionId) => navigation.navigate('NewPurchaseOrder', { requisitionId })} testID="create-po" /> : null;
 
   return (
-    <AppScreen title="Purchase orders" onBack={() => navigation.navigate('Dashboard')} testID="pos-screen">
-      {can(user, PERMS.PURCHASE_MANAGE) ? <CreateNew title="+ Create purchase order" testID="create-po" pickRequest onGo={({ requisitionId }) => requisitionId && navigation.navigate('NewPurchaseOrder', { requisitionId })} /> : null}
-      {error ? <ErrorState message={error} onRetry={load} /> : null}
-      {!rows && !error ? <ActivityIndicator /> : null}
-      {rows && rows.length === 0 ? <EmptyState title="No purchase orders yet" body="Open a material request and choose 'Create purchase order'." /> : null}
-      {rows?.length ? <DataTable exportName="Purchase orders" columns={COLS} rows={rows} keyOf={(po) => po.id} testID="pos" serial search={q} rowTestID={(po) => `po-${po.number}`} onRowPress={(po) => navigation.navigate('PurchaseOrderDetail', { id: po.id })}
-        toolbar={<TextField label="Search" value={q} onChangeText={setQ} placeholder="PO number, vendor, project" testID="pos-search" />} /> : null}
+    <AppScreen title="Orders" onBack={() => navigation.navigate('Dashboard')} right={wide ? add : null} footer={wide ? null : add} testID="pos-screen">
+      <Loading error={error} onRetry={reload} loaded={Boolean(rows)} />
+      {rows && rows.length > 8 ? <SearchBox label="Search orders" value={q} onChange={setQ} placeholder="Order, supplier or project" testID="pos-search" /> : null}
+      {rows ? <DataTable exportName="Orders" columns={cols} rows={rows} keyOf={(po) => po.id} testID="pos" search={q} empty="No orders yet. Choose New Order to buy for an approved request." rowTestID={(po) => `po-${po.number}`} onRowPress={open}
+        phoneRow={(po) => ({ title: po.number, sub: [po.vendor?.name, projectId ? null : po.projectName].filter(Boolean).join(', '), right: <Text style={badText(po)}>{whereIsIt(po).text}</Text> })} /> : null}
     </AppScreen>
   );
 }
-

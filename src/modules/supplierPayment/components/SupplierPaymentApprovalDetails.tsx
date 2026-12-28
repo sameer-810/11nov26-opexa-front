@@ -10,8 +10,8 @@ export function SupplierPaymentApprovalDetails({ d }: { d: Details }) {
   return (
     <View style={styles.gap} testID="approval-supplier-payment">
       <Text style={styles.text}>{d.vendor?.name} · {formatMoney(d.amount ?? 0)}{d.tds ? ` + TDS ${formatMoney(d.tds)}` : ''} · {(d.mode ?? '').toUpperCase()}{d.reference ? ` ${d.reference}` : ''}</Text>
-      {d.invoices?.map((a) => <Text key={a.supplierInvoiceId} style={styles.text}>Invoice {a.invoiceNumber} ({formatDate(a.invoiceDate)}): {formatMoney(a.amount)}</Text>)}
-      {d.isAdvance ? <Text style={styles.warn}>Advance on account: {formatMoney(d.onAccount ?? 0)} (not against an invoice yet)</Text> : null}
+      {d.invoices?.map((a) => <Text key={a.supplierInvoiceId} style={styles.text}>Bill {a.invoiceNumber} ({formatDate(a.invoiceDate)}): {formatMoney(a.amount)}</Text>)}
+      {d.isAdvance ? <Text style={styles.warn}>Advance {formatMoney(d.onAccount ?? 0)}, not against a bill yet</Text> : null}
       {d.remarks ? <Text style={styles.text}>{d.remarks}</Text> : null}
     </View>
   );

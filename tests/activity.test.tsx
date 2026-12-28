@@ -43,12 +43,12 @@ describe('1A.6 / X2 - Activity', () => {
     await openAs('ravi@airtech.in', 'Ravi12345', { name: 'ProjectActivity', params: { id: 'p1' } });
 
     expect(await screen.findByTestId('activity-count')).toHaveTextContent('Showing 30 of 35');
-    expect(screen.getByTestId('activity-a0')).toHaveTextContent(/Invoice GAT\/26-27\/0001/);
-    expect(screen.getByTestId('activity-a0')).toHaveTextContent(/Meena \(HR \/ Accounts\)/);
+    expect(screen.getByTestId('activity-a0')).toHaveTextContent(/Changed Bill GAT\/26-27\/0001/);
+    expect(screen.getByTestId('activity-a0')).toHaveTextContent(/Meena.*HR \/ Accounts/);
     expect(screen.getByTestId('activity-a0-change-0')).toHaveTextContent('Lines: S.No 2: 2 × 51000 → S.No 2: 3 × 51000');
     // Field names and times are shown as people read them.
-    expect(screen.getByTestId('activity-a0-change-1')).toHaveTextContent('Project manager: — → Vikram Singh');
-    expect(screen.getByTestId('activity-a0-change-2')).toHaveTextContent(/^Started: — → 23 Nov/);
+    expect(screen.getByTestId('activity-a0-change-1')).toHaveTextContent('Project Manager: Empty → Vikram Singh');
+    expect(screen.getByTestId('activity-a0-change-2')).toHaveTextContent(/^Started: Empty → 23 Nov/);
     expect(screen.getByTestId('activity-a0')).toHaveTextContent(/Client certified 3 units/);
     expect(mock.activityQueries[0]).toContain('projectId=p1');
 
@@ -56,6 +56,8 @@ describe('1A.6 / X2 - Activity', () => {
     expect(await screen.findByText('Showing 35 of 35')).toBeTruthy();
     expect(screen.queryByTestId('activity-more')).toBeNull();
 
+    await fireEvent.press(screen.getByTestId('pa-filter'));
+    await fireEvent.press(screen.getByTestId('pa-type'));
     await fireEvent.press(screen.getByTestId('pa-type-invoice'));
     expect(await screen.findByText('Showing 1 of 1')).toBeTruthy();
     expect(mock.activityQueries.at(-1)).toContain('entityType=invoice');
@@ -67,7 +69,7 @@ describe('1A.6 / X2 - Activity', () => {
     await openAs('ravi@airtech.in', 'Ravi12345', { name: 'ProjectWorkspace', params: { id: 'p1' } });
     await fireEvent.press(await screen.findByTestId('ws-menu-activity'));
     expect(await screen.findByTestId('project-activity-screen')).toBeTruthy();
-    expect(await screen.findByText('No activity found')).toBeTruthy();
+    expect(await screen.findByText('Nothing Here Yet')).toBeTruthy();
   });
 
   test('the company activity log: only with audit.view; filters by record, project and person', async () => {
@@ -79,12 +81,13 @@ describe('1A.6 / X2 - Activity', () => {
 
     await openAs('audit@airtech.in', 'Audit12345', { name: 'ActivityLog', params: undefined });
     expect(await screen.findByTestId('activity-log-screen')).toBeTruthy();
-    expect(await screen.findByTestId('activity-a2-change-0')).toHaveTextContent('Role: engineer → supervisor');
-    expect(screen.getByTestId('activity-a1')).toHaveTextContent(/P-001/);
+    expect(await screen.findByTestId('activity-a2-change-0')).toHaveTextContent('Role: Engineer → Supervisor');
+    expect(screen.getByTestId('activity-a1')).toHaveTextContent(/Worli Tower/);
     expect(mock.activityQueries[0]).toMatch(/from=\d{4}-\d{2}-01/);
 
+    await fireEvent.press(screen.getByTestId('al-filter'));
+    await fireEvent.press(screen.getByTestId('al-type'));
     await fireEvent.press(screen.getByTestId('al-type-user'));
-    await fireEvent.press(screen.getByTestId('al-show'));
     expect(await screen.findByText('Showing 1 of 1')).toBeTruthy();
     expect(screen.queryByTestId('activity-a1')).toBeNull();
     expect(mock.activityQueries.at(-1)).toContain('entityType=user');
@@ -102,9 +105,9 @@ describe('1H - Attendance report', () => {
     });
     await openAs('meena@airtech.in', 'Meena12345', { name: 'TeamAttendance', params: undefined });
     await fireEvent.press(await screen.findByTestId('open-attendance-report'));
-    expect(await screen.findByTestId('ar-totals')).toHaveTextContent('1 people · 2 days present · 1 late · 16 h · 1 refused outside the area · 1 corrected');
+    expect(await screen.findByTestId('ar-totals')).toHaveTextContent(/People1.*Days Worked2.*16 hours.*Came Late1.*To Look At1not at the site, 1 corrected/);
     expect(screen.getByTestId('ar-row-u2')).toHaveTextContent(/Installation/);
-    expect(screen.getByTestId('ar-row-u2')).toHaveTextContent(/Ravi Kumar.*Installation.*2.*0.*1.*1.*16h 00m.*1/);
+    expect(screen.getByTestId('ar-row-u2')).toHaveTextContent(/Ravi Kumar.*Installation.*2.*0.*1.*1.*16:00.*1/);
     expect(screen.getByTestId('ar-muster-u2')).toHaveTextContent('Ravi KumarPLA');
 
     await fireEvent.changeText(screen.getByTestId('ar-from'), '2026-11-01');

@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, radius, spacing } from '../../../shared/designSystem';
+import { colors, radius } from '../../../shared/designSystem';
 import { formatDate, formatNumber } from '../../../shared/format';
-import { Field, Notice, StepHeader } from '../../../shared/ui/simple';
+import { Field, Notice } from '../../../shared/ui/simple';
 import type { PickedFile } from '../api/requisitionApi';
 import { qtyOf, type SimpleLine } from './simpleLines';
+import { StepTitle } from './StepTitle';
 
 type Props = {
   project: string;
@@ -37,7 +38,7 @@ function Section({ title, onEdit, children, testID }: { title: string; onEdit: (
 export function StepReview({ project, location, address, lines, neededBy, note, picked, needsApproval, reason, onReason, reasonError, onEdit }: Props) {
   return (
     <View style={styles.gap} testID="simple-step-review">
-      <StepHeader step={4} of={4} title="Check and submit" hint="Make sure everything is right, then tap Submit request." />
+      <StepTitle title="Check And Send" hint="Make sure everything is right, then press Send For Approval." />
       <Section title="Project" onEdit={() => onEdit(1)} testID="simple-review-project">
         <Text style={styles.value}>{project}</Text>
         {location ? <Text style={styles.muted}>Delivery location: {location}</Text> : null}
@@ -51,10 +52,10 @@ export function StepReview({ project, location, address, lines, neededBy, note, 
         ))}
       </Section>
       <Section title="Delivery" onEdit={() => onEdit(3)} testID="simple-review-delivery">
-        <Text style={styles.value}>{address || 'No address given'}</Text>
-        <Text style={styles.muted}>Needed by: {neededBy ? formatDate(neededBy) : 'Not given'}</Text>
-        {note ? <Text style={styles.muted}>Reason: {note}</Text> : null}
-        <Text style={styles.muted}>Attachments: {picked.length ? picked.map((p) => p.name).join(', ') : 'None'}</Text>
+        <Text style={styles.value}>{address || 'No address written'}</Text>
+        <Text style={styles.muted}>Needed by {neededBy ? formatDate(neededBy) : 'any date'}</Text>
+        {note ? <Text style={styles.muted}>{note}</Text> : null}
+        <Text style={styles.muted}>Files: {picked.length ? picked.map((p) => p.name).join(', ') : 'None'}</Text>
       </Section>
       {needsApproval ? (
         <View style={styles.gap}>
@@ -67,15 +68,15 @@ export function StepReview({ project, location, address, lines, neededBy, note, 
 }
 
 const styles = StyleSheet.create({
-  gap: { gap: spacing.md },
+  gap: { gap: 12 },
   flex: { flex: 1 },
-  section: { gap: spacing.xs, padding: spacing.md, borderRadius: radius.lg, borderWidth: 2, borderColor: colors.border, backgroundColor: colors.surface },
+  section: { gap: 4, padding: 14, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  sectionTitle: { fontSize: 15, fontWeight: '800', color: colors.textMuted, textTransform: 'uppercase', letterSpacing: 0.5 },
+  sectionTitle: { fontSize: 17, lineHeight: 23, fontWeight: '600', color: colors.text },
   edit: { minHeight: 44, minWidth: 64, alignItems: 'flex-end', justifyContent: 'center' },
-  editText: { fontSize: 17, fontWeight: '700', color: colors.primary },
-  value: { fontSize: 18, fontWeight: '600', color: colors.text },
-  muted: { fontSize: 16, color: colors.textMuted },
-  item: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.xs },
-  qty: { fontSize: 18, fontWeight: '800', color: colors.text },
+  editText: { fontSize: 15, fontWeight: '600', color: colors.primary },
+  value: { fontSize: 15, lineHeight: 21, color: colors.text },
+  muted: { fontSize: 15, lineHeight: 21, color: colors.textMuted },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, borderTopWidth: 1, borderColor: colors.border },
+  qty: { fontSize: 15, lineHeight: 21, fontWeight: '600', color: colors.text },
 });

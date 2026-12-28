@@ -60,7 +60,7 @@ test('sidebar: staff outside the service team get "My service jobs", the service
   expect(sidebar('contractor')).not.toEqual(expect.arrayContaining(['My service jobs', 'Service & AMC']));
 });
 
-test('staff move between My payslips and Attendance by the HR & Payroll tabs, without a Payroll tab', async () => {
+test('staff move between My payslips and Attendance from the menu, without a Payroll page', async () => {
   const api = installMockApi();
   api.addUser({ email: 'owner@airtech.in', password: 'Owner12345' });
   api.addUser({ email: 'raju@airtech.in', password: 'Raju123456', role: 'staff', name: 'Raju' });
@@ -70,10 +70,8 @@ test('staff move between My payslips and Attendance by the HR & Payroll tabs, wi
   await fireEvent.press(screen.getByTestId('signin-submit'));
   await openModule('payslips');
   await screen.findByTestId('payslips-screen');
-  expect(screen.getByTestId('hub-hr-Payslips')).toBeTruthy();
-  expect(screen.queryByTestId('hub-hr-Payroll')).toBeNull();
-  expect(screen.queryByTestId('hub-hr-TeamAttendance')).toBeNull();
-  await fireEvent.press(screen.getByTestId('hub-hr-Attendance'));
-  expect(await screen.findByTestId('hub-hr-Payslips')).toBeTruthy();
+  expect(screen.queryByTestId('hub-hr-Payslips')).toBeNull(); // the phone menu lists these pages, so no tab row repeats them
+  await openModule('attendance');
+  expect(await screen.findByTestId('attendance-screen')).toBeTruthy();
   expect(screen.queryByTestId('payslips-screen')).toBeNull();
 });

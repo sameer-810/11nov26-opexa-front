@@ -17,7 +17,9 @@ test('D2: the store manager picks the engineer from the company people list', as
   jest.spyOn(projectApi, 'list').mockResolvedValue([]);
   const people = jest.spyOn(approvalApi, 'people').mockResolvedValue([{ id: 'u3', name: 'Salman', role: 'engineer', canApprove: false }]);
   await render(<IssuesTab />);
-  await fireEvent.press(await screen.findByText('Employee'));
+  await fireEvent.press(await screen.findByTestId('issue-new'));
+  await fireEvent.press(screen.getByText('Our Person'));
+  await fireEvent.press(screen.getByTestId('issue-person'));
   await waitFor(() => expect(screen.getByTestId('issue-person-u3')).toHaveTextContent('Salman'));
   expect(people).toHaveBeenCalled();
 });

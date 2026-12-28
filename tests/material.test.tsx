@@ -39,8 +39,8 @@ describe('Phase 7 - Site side', () => {
     await openProject();
     await fireEvent.press(await screen.findByTestId('ws-menu-execution'));
     await fireEvent.press(await screen.findByTestId('usage-add'));
-    await fireEvent.changeText(screen.getByTestId('usage-search'), 'split');
-    await fireEvent.press(screen.getByTestId('usage-search-pick-1'));
+    await fireEvent.press(screen.getByTestId('usage-item-1'));
+    await fireEvent.press(screen.getByTestId('usage-item-1-i1'));
     await fireEvent.changeText(screen.getByTestId('usage-qty-1'), '7');
     await fireEvent.press(screen.getByTestId('usage-save'));
     expect(screen.getByText('Only 6 Nos at site')).toBeTruthy();
@@ -48,7 +48,7 @@ describe('Phase 7 - Site side', () => {
     await fireEvent.changeText(screen.getByTestId('usage-qty-1'), '4');
     await fireEvent.changeText(screen.getByTestId('usage-area'), 'Floor 3');
     await fireEvent.press(screen.getByTestId('usage-save'));
-    expect(await screen.findByTestId('usage-message')).toHaveTextContent('Installation saved.');
+    expect(await screen.findByTestId('usage-message')).toHaveTextContent('Work saved.');
     expect(api.usage[0]).toMatchObject({ area: 'Floor 3', lines: [{ workOrderItemId: 'i1', qty: 4 }] });
   });
 
@@ -68,10 +68,10 @@ describe('Phase 7 - Site side', () => {
     expect(screen.getByTestId('sc-count-1')).toHaveProp('value', '2');
     await fireEvent.changeText(screen.getByTestId('sc-count-1'), '1');
     await fireEvent.press(screen.getByTestId('sc-save'));
-    expect(screen.getByText('Count differs from the books - say why')).toBeTruthy();
+    expect(screen.getByText('The count is different, say why')).toBeTruthy();
     await fireEvent.changeText(screen.getByTestId('sc-reason-1'), 'One unit missing');
     await fireEvent.press(screen.getByTestId('sc-save'));
-    expect(await screen.findByTestId('sc-SC-0001')).toHaveTextContent(/1 item\(s\) differ/);
+    expect(await screen.findByTestId('sc-SC-0001')).toHaveTextContent(/1 Different/);
     expect(api.counts[0].lines[0]).toMatchObject({ countedQty: 1, reason: 'One unit missing', variance: -1 });
   });
 
@@ -83,18 +83,19 @@ describe('Phase 7 - Site side', () => {
     await fireEvent.press(await screen.findByTestId('ws-menu-returns'));
     await fireEvent.press(await screen.findByTestId('return-new'));
     await screen.findByTestId('new-return-screen');
-    await fireEvent.press(await screen.findByText('Back to vendor'));
-    await fireEvent.changeText(screen.getByTestId('rt-search'), '1');
-    await fireEvent.press(screen.getByTestId('rt-search-pick-1'));
+    await fireEvent.press(await screen.findByTestId('rt-type-vendor'));
+    await fireEvent.press(screen.getByTestId('rt-why-Wrong'));
     await fireEvent.changeText(screen.getByTestId('rt-qty-1'), '1');
     await fireEvent.changeText(screen.getByTestId('rt-reason'), 'Wrong model sent');
     await fireEvent.press(screen.getByTestId('rt-save'));
-    expect(screen.getByText('Choose the vendor')).toBeTruthy();
-    await fireEvent.press(screen.getByText('Cool Traders'));
+    expect(screen.getAllByText('Choose the supplier').length).toBeGreaterThan(0);
+    expect(api.returns).toHaveLength(0);
+    await fireEvent.press(screen.getByTestId('rt-vendor'));
+    await fireEvent.press(screen.getByTestId('rt-vendor-v1'));
     await fireEvent.press(screen.getByTestId('rt-save'));
-    expect(await screen.findByTestId('return-status')).toHaveTextContent('Waiting to confirm');
+    expect(await screen.findByTestId('return-status')).toHaveTextContent('To Count');
     expect(screen.queryByTestId('return-accept')).toBeNull(); // site cannot confirm its own return
-    expect(api.returns[0]).toMatchObject({ type: 'vendor', vendorId: 'v1', reason: 'Wrong model sent' });
+    expect(api.returns[0]).toMatchObject({ type: 'vendor', vendorId: 'v1', reason: 'Wrong, Wrong model sent' });
   });
 });
 
@@ -107,9 +108,9 @@ describe('Phase 7 - Manager side', () => {
       lines: [{ id: 'l1', workOrderItemId: 'i1', serialNo: '1', description: 'Split AC', unit: 'Nos', qty: 1, toWorkOrderItemId: null, toSerialNo: null }],
     });
     await signIn('owner@airtech.in', 'Owner12345');
-    await waitFor(() => expect(screen.getByTestId('hero-card')).toHaveTextContent(/Returns\s*1/)); // the count stays on the dashboard
+    await waitFor(() => expect(screen.getByTestId('hero-card')).toHaveTextContent(/Coming Back To Store\s*1/)); // the count stays on the dashboard
     await openModule('returns');
-    await fireEvent.press(await screen.findByTestId('return-RTN-0001'));
+    await fireEvent.press(await screen.findByTestId('return-RTN-0001-open'));
     await fireEvent.press(await screen.findByTestId('return-reject'));
     expect(screen.getByTestId('return-error')).toHaveTextContent(/Write why/);
     await fireEvent.press(screen.getByTestId('return-accept'));

@@ -19,9 +19,11 @@ export type VoucherKind = 'project' | 'general';
 export type EntryType = 'expense' | 'advance' | 'recovery' | 'allocation';
 export type EntryInput = { entryType: Exclude<EntryType, 'allocation'>; date: string; amount: number; categoryId?: string; payee: string; note?: string; billNo?: string; projectId?: string | null; mode: PaymentMode; reference?: string };
 export type LedgerFilters = { scope: string; from?: string; to?: string; q?: string; entryType?: EntryType };
-export type LedgerLine = { sr: number; id: string; number: string | null; date: string; entryType: EntryType; status: ExpenseStatus; paymentStatus: 'paid' | 'unpaid' | null; particular: string; projectCode: string | null; payee?: string; dr: number | null; cr: number | null; balance: number | null; mode: string; reference: string };
+export type LedgerLine = { sr: number; id: string; number: string | null; date: string; entryType: EntryType; status: ExpenseStatus; paymentStatus: 'paid' | 'unpaid' | null; particular: string; projectCode: string | null; payee?: string; dr: number | null; cr: number | null; balance: number | null; mode: string; reference: string;
+  // Whose own voucher it is; null when the office paid it straight away.
+  person?: { id: string | null; name: string | null } | null; note?: string; category?: string; projectId?: string | null; projectName?: string | null; paidDate?: string | null };
 export type VoucherLedger = { scope: { id: string; code?: string; label: string }; rows: LedgerLine[]; totals: { dr: number; cr: number; balance: number; advances: number; recoveries: number; advancesOutstanding: number; unpaid: number } };
-export const ENTRY_LABEL: Record<EntryType, string> = { expense: 'Expense', advance: 'Advance', recovery: 'Advance recovery', allocation: 'Allocated to project' };
+export const ENTRY_LABEL: Record<EntryType, string> = { expense: 'Expense', advance: 'Advance given', recovery: 'Advance taken back', allocation: 'Moved to a project' };
 export const canEnterVouchers = (u: User | null | undefined) => canPayExpenses(u) || can(u, PERMS.PROJECT_MANAGE);
 export type ExpenseCategory = { id: string; name: string; receiptRequired: boolean; tallyLedger: string; isActive: boolean };
 export type ExpenseInput = { categoryId: string; amount: number; date: string; projectId: string | null; note: string; billNo?: string };
@@ -32,8 +34,9 @@ export type ExpenseReport = {
   byProject: { projectId: string | null; project: string; count: number; amount: number }[];
 };
 
-export const STATUS_LABEL: Record<ExpenseStatus, string> = { draft: 'Draft', submitted: 'Waiting for approval', sent_back: 'Sent back', rejected: 'Rejected', approved: 'Approved, to pay', paid: 'Paid', void: 'Void' };
-export const statusTone = (s: ExpenseStatus): 'success' | 'info' | 'warning' | 'danger' | 'neutral' => (s === 'paid' ? 'success' : s === 'approved' || s === 'submitted' ? 'info' : s === 'sent_back' ? 'warning' : s === 'rejected' ? 'danger' : 'neutral');
+export const STATUS_LABEL: Record<ExpenseStatus, string> = { draft: 'Not sent', submitted: 'Waiting', sent_back: 'Sent back', rejected: 'Rejected', approved: 'Approved', paid: 'Paid', void: 'Cancelled' };
+export const MODE_LABEL: Record<PaymentMode, string> = { cash: 'cash', bank: 'bank', upi: 'UPI' };
+export const statusTone = (s: ExpenseStatus): 'success' | 'info' | 'warning' | 'danger' | 'neutral' => (s === 'paid' || s === 'approved' ? 'success' : s === 'submitted' || s === 'sent_back' ? 'warning' : s === 'rejected' ? 'danger' : 'neutral');
 
 // Accounts: whoever exports to Tally pays expense vouchers (same rule as the API).
 export const canPayExpenses = (u: User | null | undefined) => can(u, PERMS.INVOICE_EDIT) || can(u, PERMS.SUPPLIER_INVOICE_VERIFY);
@@ -67,3 +70,6 @@ export const expenseApi = {
   addEntry: (body: EntryInput) => api<Expense>('/expenses/entries', { method: 'POST', body }),
   allocate: (id: string, body: { projectId: string; amount: number; date?: string; note?: string }) => api<Expense>(`/expenses/${id}/allocate`, { method: 'POST', body }),
 };
+
+// The accountant's entries keep types like "labour-contract"; they read and add up like the others.
+export const typeName = (type: string) => { const t = type.replace(/-/g, ' ').trim(); return t.charAt(0).toUpperCase() + t.slice(1); };

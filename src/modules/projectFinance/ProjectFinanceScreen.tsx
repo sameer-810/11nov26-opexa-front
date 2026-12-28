@@ -6,7 +6,8 @@ import { formatMoney, formatNumber, parseNumber } from '../../shared/format';
 import { AppScreen } from '../../shared/ui/AppScreen';
 import { AskedAbove } from '../../shared/ui/AskedAbove';
 import { Button } from '../../shared/ui/Button';
-import { ChoiceChips } from '../../shared/ui/ChoiceChips';
+import { FormGrid, Lines, List, Panel, Split, Tabs, useWide } from '../../shared/ui/page';
+import { SelectField } from '../../shared/ui/SelectField';
 import { ErrorBanner } from '../../shared/ui/Banner';
 import { ErrorState } from '../../shared/ui/ErrorState';
 import { StatusChip } from '../../shared/ui/StatusChip';
@@ -18,34 +19,12 @@ import { AdditionalWorkForm } from './AdditionalWorkForm';
 import { BoqProfitTab } from './BoqProfitTab';
 import { ChangeRequestsTab } from './ChangeRequestsTab';
 import { ExtraMaterialsTab } from './ExtraMaterialsTab';
-import { LINE_CATS, LUMP_CATS, projectFinanceApi } from './projectFinanceApi';
+import { ProfitTab } from './ProfitTab';
+import { LINE_CATS, LUMP_CATS, pct, projectFinanceApi } from './projectFinanceApi';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ProjectFinance'>;
-const pct = (v: number | null) => (v == null ? '—' : `${v}%`);
 
-function Profit({ id }: { id: string }) {
-  const fetcher = useCallback(() => projectFinanceApi.financials(id), [id]);
-  const { data: f, error, reload } = useData(fetcher);
-  if (error) return <ErrorState message={error} onRetry={reload} />;
-  if (!f) return null;
-  return (
-    <View style={s.list} testID="pf-profit">
-      {f.overrun ? <ErrorBanner message="Actual + committed cost is above the estimate (alert threshold passed)." /> : null}
-      <View style={s.card}>
-        <Text style={s.title}>Margin: estimated {f.estimate.cost ? pct(f.estimate.marginPct) : 'not set (no estimate yet)'} → forecast {pct(f.forecast.marginPct)}</Text>
-        {f.actualMargin ? <Text style={f.actualMargin.value < 0 ? s.danger : s.muted} testID="pf-actual-margin">At today's actual cost: margin {formatMoney(f.actualMargin.value)} ({pct(f.actualMargin.pct)}) on contract {formatMoney(f.revenue.contract)}</Text> : null}
-        <Text style={s.muted} testID="pf-summary">Revised contract {formatMoney(f.revenue.contract)} (tender {formatMoney(f.revenue.tender ?? f.revenue.contract)} + approved variations {formatMoney(f.revenue.approvedVariation ?? 0)}) · estimated cost {formatMoney(f.estimate.cost)} · actual {formatMoney(f.actual.cost)} · committed {formatMoney(f.committed.cost)} · forecast {formatMoney(f.forecast.cost)}</Text>
-        <Text style={s.muted}>Billed {formatMoney(f.revenue.billed)} · margin on billed {formatMoney(f.marginOnBilled.value)} ({pct(f.marginOnBilled.pct)}) · material consumed {formatMoney(f.consumedMaterial)} · lying at site {formatMoney(f.materialAtSite)} · supplier bills {formatMoney(f.supplierInvoiced)}</Text>
-      </View>
-      {f.categories.map((c) => (
-        <Text key={c.key} style={c.variance > 0 ? s.danger : s.muted}>{c.key}: estimate {formatMoney(c.estimate)} · actual {formatMoney(c.actual)} · committed {formatMoney(c.committed)} · forecast {formatMoney(c.forecast)}</Text>
-      ))}
-      <Text style={s.title}>Material by BOQ line</Text>
-      {f.lines.map((l) => <Text key={l.workOrderItemId} style={l.materialVariance > 0 ? s.danger : s.muted}>S.No {l.serialNo} {l.description}: estimate {formatMoney(l.estimatedMaterial)} · actual {formatMoney(l.actualMaterial)}{l.packageMaterial ? ` (incl. package ${formatMoney(l.packageMaterial)})` : ''}{!l.tendered ? ' · additional work' : ''}</Text>)}
-      {f.notes.map((n) => <Text key={n} style={s.muted}>• {n}</Text>)}
-    </View>
-  );
-}
+const name = (c: string) => (c === 'subcontract' ? 'Contractor' : c.charAt(0).toUpperCase() + c.slice(1));
 
 function EstimateTab({ id, editable }: { id: string; editable: boolean }) {
   const fetcher = useCallback(() => projectFinanceApi.estimate(id), [id]);
@@ -65,24 +44,29 @@ function EstimateTab({ id, editable }: { id: string; editable: boolean }) {
   return (
     <View style={s.list} testID="pf-estimate">
       {problem ? <ErrorBanner message={problem} /> : null}
-      <Text style={s.title} testID="pf-est-summary">Estimated cost {formatMoney(e.cost)} on revenue {formatMoney(e.revenue)} · margin {formatMoney(e.margin)} ({pct(e.marginPct)})</Text>
-      <TextField label="Project overheads (₹)" value={overhead || (e.overheadEstimate ? String(e.overheadEstimate) : '')} onChangeText={setOverhead} keyboardType="decimal-pad" editable={editable} />
-      <Text style={s.muted}>Project-level amounts (not per BOQ line, e.g. transport), added to the line estimates:</Text>
-      <View style={s.row}>{LUMP_CATS.map((c) => <View key={c} style={s.cell}><TextField label={`${c} (₹)`} value={lump[c] ?? (e.lumpSum?.[c] ? String(e.lumpSum[c]) : '')} onChangeText={(t) => setLump((x) => ({ ...x, [c]: t }))} keyboardType="decimal-pad" editable={editable} testID={`est-lump-${c}`} /></View>)}</View>
+      <View style={s.row}>
+        <Text style={[s.title, s.cell]} testID="pf-est-summary">Planned cost {formatMoney(e.cost)}, contract {formatMoney(e.revenue)}, profit {formatMoney(e.margin)} ({pct(e.marginPct)})</Text>
+        {editable ? <Button title="Save Planned Cost" onPress={save} loading={busy === 'save'} testID="est-save" /> : null}
+      </View>
+      {editable ? null : <Text style={s.muted} testID="est-readonly">You can read this page. The project manager or a person who changes the BOQ writes the planned cost.</Text>}
+      <Panel title="For The Whole Project" note="Cost that does not belong to one BOQ item, like transport.">
+        <FormGrid columns={4}>
+          <TextField label="Overheads (₹)" value={overhead || (e.overheadEstimate ? String(e.overheadEstimate) : '')} onChangeText={setOverhead} keyboardType="decimal-pad" editable={editable} />
+          {LUMP_CATS.map((c) => <TextField key={c} label={`${name(c)} (₹)`} value={lump[c] ?? (e.lumpSum?.[c] ? String(e.lumpSum[c]) : '')} onChangeText={(t) => setLump((x) => ({ ...x, [c]: t }))} keyboardType="decimal-pad" editable={editable} testID={`est-lump-${c}`} />)}
+        </FormGrid>
+      </Panel>
       {e.lines.map((l) => (
-        <View key={l.workOrderItemId} style={s.card}>
-          <Text style={s.title}>S.No {l.serialNo} {l.description} · {formatNumber(l.quantity)} {l.unit} @ {formatMoney(l.rate)}</Text>
-          <Text style={s.muted}>Cost per {l.unit}:</Text>
-          <View style={s.row}>{LINE_CATS.map((c) => <View key={c} style={s.cell}><TextField label={c} value={v(l.workOrderItemId, c, l.perUnit[c] ?? 0)} onChangeText={(t) => setVals((x) => ({ ...x, [`${l.workOrderItemId}:${c}`]: t }))} keyboardType="decimal-pad" editable={editable} testID={`est-${l.serialNo}-${c}`} /></View>)}</View>
-          <Text style={l.margin < 0 ? s.danger : s.muted}>Line cost {formatMoney(l.totalCost)} · margin {formatMoney(l.margin)} ({pct(l.marginPct)})</Text>
-        </View>
+        <Panel key={l.workOrderItemId} title={`${l.serialNo} ${l.description}`} note={`${formatNumber(l.quantity)} ${l.unit}, price ${formatMoney(l.rate)}. Write the cost of one ${l.unit}.`}
+          right={<Text style={l.margin < 0 ? s.danger : s.muted}>Cost {formatMoney(l.totalCost)}, profit {formatMoney(l.margin)} ({pct(l.marginPct)})</Text>}>
+          <FormGrid columns={7}>{LINE_CATS.map((c) => <TextField key={c} label={name(c)} value={v(l.workOrderItemId, c, l.perUnit[c] ?? 0)} onChangeText={(t) => setVals((x) => ({ ...x, [`${l.workOrderItemId}:${c}`]: t }))} keyboardType="decimal-pad" editable={editable} testID={`est-${l.serialNo}-${c}`} />)}</FormGrid>
+        </Panel>
       ))}
-      {editable ? <Button title="Save estimate" onPress={save} loading={busy === 'save'} testID="est-save" /> : <Text style={s.muted} testID="est-readonly">Read only: the PM or a BOQ editor sets the estimate.</Text>}
     </View>
   );
 }
 
 function BoqChanges({ id }: { id: string }) {
+  const owner = useAuth().user?.role === 'owner';
   const fetcher = useCallback(async () => {
     const [reg, revs, est, crs] = await Promise.all([projectFinanceApi.regularisation(id), projectFinanceApi.revisions(id), projectFinanceApi.estimate(id), projectFinanceApi.changeRequests(id)]);
     return { reg, revs, est, crs };
@@ -96,39 +80,52 @@ function BoqChanges({ id }: { id: string }) {
     <View style={s.list} testID="pf-boq">
       {problem ? <ErrorBanner message={problem} /> : null}
       <View style={s.row}>
-        <StatusChip label={data.est.boqLocked ? `BOQ approved & locked · revision ${data.est.boqRevision}` : 'BOQ not approved yet'} tone={data.est.boqLocked ? 'success' : 'warning'} />
-        {!data.est.boqLocked ? <Button title="Submit BOQ for approval" variant="outline" onPress={() => run('lock', () => projectFinanceApi.lock(id))} testID="boq-lock" /> : null}
+        <StatusChip label={data.est.boqLocked ? `BOQ Approved, Change ${data.est.boqRevision}` : 'BOQ Not Approved Yet'} tone={data.est.boqLocked ? 'success' : 'warning'} />
+        {!data.est.boqLocked ? <Button title={owner ? 'Approve BOQ' : 'Send BOQ For Approval'} onPress={() => run('lock', () => projectFinanceApi.lock(id))} testID="boq-lock" /> : null}
       </View>
-      {!data.est.boqLocked ? <AskedAbove testID="pf-boq-asked" /> : null}
-      <Text style={s.title} testID="reg-summary">Excess {data.reg.summary.excessLines} line(s) {formatMoney(data.reg.summary.excessValue)} · additional work {data.reg.summary.additionalLines} line(s) {formatMoney(data.reg.summary.additionalValue)} · awaiting client confirmation {data.reg.summary.unconfirmedAdditional}</Text>
-      {data.reg.rows.filter((r) => !r.tendered || r.excess > 0).map((r) => (
-        <View key={r.workOrderItemId} style={s.card}>
-          <Text style={s.title}>S.No {r.serialNo} {r.description}</Text>
-          <Text style={s.muted}>BOQ {formatNumber(r.boqQty)} · executed {formatNumber(r.executed)} · billed {formatNumber(r.billed)} {r.unit} · {r.status}{r.clientApprovalRef ? ` · ${r.clientApprovalRef}` : ''}</Text>
-          {r.status.endsWith('awaiting client confirmation') ? (
-            <View style={s.row}>
-              <TextField label="Client approval reference" value={refs[r.workOrderItemId] ?? ''} onChangeText={(t) => setRefs((x) => ({ ...x, [r.workOrderItemId]: t }))} />
-              <Button title="Regularise" onPress={() => run(`r-${r.workOrderItemId}`, () => projectFinanceApi.regularise(id, r.workOrderItemId, refs[r.workOrderItemId] ?? ''))} />
-            </View>
-          ) : null}
-        </View>
-      ))}
-      <AdditionalWorkForm projectId={id} showRate changeRequests={data.crs.filter((c) => c.status === 'raised' || c.status === 'client_approved')} onDone={() => void reload()} />
-      <Text style={s.title}>BOQ revisions</Text>
-      {data.revs.map((r) => <Text key={r.id} style={s.muted}>Rev {r.revisionNo} · {r.status.replace('_', ' ')} · {r.reason} · {r.changes.length} change(s)</Text>)}
+      {!owner && !data.est.boqLocked ? <AskedAbove testID="pf-boq-asked" /> : null}
+      <Split
+        main={(
+          <>
+            <List title="Work More Than The BOQ" empty="No work is more than the BOQ." items={data.reg.rows.filter((r) => !r.tendered || r.excess > 0).map((r) => ({
+              key: r.workOrderItemId, title: `${r.serialNo} ${r.description}`, sub: [`BOQ ${formatNumber(r.boqQty)}, done ${formatNumber(r.executed)}, billed ${formatNumber(r.billed)} ${r.unit}`, r.status, r.clientApprovalRef].filter(Boolean).join(', '),
+              extra: r.status.endsWith('awaiting client confirmation') ? (
+                <View style={s.row}>
+                  <View style={s.cell}><TextField label="Client Approval Number" value={refs[r.workOrderItemId] ?? ''} onChangeText={(t) => setRefs((x) => ({ ...x, [r.workOrderItemId]: t }))} /></View>
+                  <Button title="Client Agreed" variant="outline" onPress={() => run(`r-${r.workOrderItemId}`, () => projectFinanceApi.regularise(id, r.workOrderItemId, refs[r.workOrderItemId] ?? ''))} />
+                </View>
+              ) : undefined,
+            }))} />
+            <AdditionalWorkForm projectId={id} showRate changeRequests={data.crs.filter((c) => c.status === 'raised' || c.status === 'client_approved')} onDone={() => void reload()} />
+          </>
+        )}
+        side={(
+          <>
+            <Panel title="Total" testID="reg-summary"><Lines items={[
+              { label: 'More than the BOQ', sub: `${data.reg.summary.excessLines} items`, value: formatMoney(data.reg.summary.excessValue) },
+              { label: 'Additional work', sub: `${data.reg.summary.additionalLines} items`, value: formatMoney(data.reg.summary.additionalValue) },
+              { label: 'Waiting for the client', value: `${data.reg.summary.unconfirmedAdditional} items` },
+            ]} /></Panel>
+            <List title="Changes To The BOQ" empty="No changes yet." items={data.revs.map((r) => ({ key: r.id, title: `Change ${r.revisionNo}`, sub: `${r.reason}, ${r.changes.length} item${r.changes.length === 1 ? '' : 's'}`, right: name(r.status.replace(/_/g, ' ')) }))} />
+          </>
+        )}
+      />
     </View>
   );
 }
 
+const TABS = [{ value: 'profit', label: 'Profit' }, { value: 'lines', label: 'Item Profit' }, { value: 'estimate', label: 'Planned Cost' }, { value: 'extras', label: 'Extra Material' }, { value: 'changes', label: 'Client Changes' }, { value: 'boq', label: 'BOQ Changes' }];
+
 export function ProjectFinanceScreen({ navigation, route }: Props) {
   const { id } = route.params;
   const [tab, setTab] = useState('profit');
+  const wide = useWide(700);
   const { user } = useAuth();
   const pm = can(user, PERMS.PROJECT_MANAGE);
   return (
-    <AppScreen title="Estimate & profit" onBack={() => navigation.navigate('ProjectDetail', { id })} testID="project-finance-screen">
-      <ChoiceChips label="Section" options={[{ value: 'profit', label: 'Profit' }, { value: 'lines', label: 'BOQ-wise profit' }, { value: 'estimate', label: 'Estimate' }, { value: 'extras', label: 'Extra materials' }, { value: 'changes', label: 'Change requests' }, { value: 'boq', label: 'BOQ changes' }]} value={tab} onChange={setTab} />
-      {tab === 'profit' ? <Profit id={id} /> : null}
+    <AppScreen title="Planned Cost And Profit" onBack={() => navigation.navigate('ProjectDetail', { id })} testID="project-finance-screen">
+      {wide ? <Tabs label="Page" options={TABS} value={tab} onChange={setTab} testID="pf-tab" /> : <SelectField label="Page" options={TABS} value={tab} onChange={setTab} testID="pf-tab" />}
+      {tab === 'profit' ? <ProfitTab id={id} /> : null}
       {tab === 'estimate' ? <EstimateTab id={id} editable={canEditBoq(user)} /> : null}
       {tab === 'boq' ? <BoqChanges id={id} /> : null}
       {tab === 'lines' ? <BoqProfitTab id={id} /> : null}

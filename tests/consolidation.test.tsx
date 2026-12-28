@@ -1,11 +1,16 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { NavigationContainer } from '@react-navigation/native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { NAV_ITEMS } from '../src/navigation/navItems';
 import type { User } from '../src/modules/auth/types';
-import { ProjectVoucherStart } from '../src/modules/expense/components/ProjectVoucherStart';
+import { AddToVoucher } from '../src/modules/expense/components/AddToVoucher';
+import { expenseApi } from '../src/modules/expense/expenseApi';
 import { ProjectCostingTab } from '../src/modules/costing/ProjectCostingTab';
 
 jest.mock('../src/modules/project/api/projectApi', () => ({ projectApi: {
   list: async () => [{ id: 'p7', code: 'P-007', name: 'ABC Mall', clientName: 'ABC', status: 'active', siteAddress: 'Andheri', clientPoNumber: 'PO-9', projectManager: { id: 'm', name: 'Ravi' } }, { id: 'p8', code: 'P-008', name: 'Closed', clientName: 'X', status: 'closed' }],
+} }));
+jest.mock('../src/modules/expense/expenseApi', () => ({ ...jest.requireActual('../src/modules/expense/expenseApi'), expenseApi: {
+  categories: async () => [{ id: 'c2', name: 'Travel', receiptRequired: false, tallyLedger: '', isActive: true }], create: jest.fn(async () => ({ id: 'e1' })), update: jest.fn(async () => ({ id: 'e1' })), submit: jest.fn(async () => ({ id: 'e1' })),
 } }));
 const mockRow = (id: string, source: string, category: string, amount: number, extra = {}) => ({ id, source, sourceId: null, date: null, serialNo: '', description: id, category, qty: null, unit: '', rate: null, amount, reference: '', status: 'approved', counted: true, ...extra });
 jest.mock('../src/modules/costing/costingApi', () => ({
@@ -35,15 +40,33 @@ test('one Finance and one HR & Payroll entry; Local purchases only inside Vouche
   expect(NAV_ITEMS.find((i) => i.route === 'Vouchers')?.also).toEqual(expect.arrayContaining(['AllLocalPurchases', 'LocalPurchaseDetail']));
 });
 
-test('create project voucher: project first, then its details (one project = one site)', async () => {
-  const onContinue = jest.fn();
-  await render(<ProjectVoucherStart onContinue={onContinue} onCancel={jest.fn()} />);
-  await screen.findByTestId('pv-project-p7');
-  expect(screen.queryByTestId('pv-project-p8')).toBeNull(); // closed projects are not offered
-  await fireEvent.press(screen.getByTestId('pv-project-p7'));
-  expect(screen.getByTestId('pv-details')).toHaveTextContent(/P-007 · ABC Mall.*Client: ABC.*Site address: Andheri.*PO-9.*Ravi/);
-  await fireEvent.press(screen.getByTestId('pv-continue'));
-  expect(onContinue).toHaveBeenCalledWith({ projectId: 'p7' });
+test('add to a project voucher: closed projects are not offered; the project shows its client and site', async () => {
+  await render(<NavigationContainer><AddToVoucher onClose={jest.fn()} onDone={jest.fn()} /></NavigationContainer>);
+  await fireEvent.press(await screen.findByTestId('av-kind-project'));
+  await fireEvent.press(screen.getByTestId('av-project'));
+  expect(await screen.findByTestId('av-project-p7')).toHaveTextContent(/ABC Mall.*ABC, Andheri/);
+  expect(screen.queryByTestId('av-project-p8')).toBeNull();
+});
+
+test('add to a project voucher: each line is written, gets its photo and goes for approval; a failed line stays', async () => {
+  const onDone = jest.fn();
+  await render(<NavigationContainer><AddToVoucher projectId="p7" onClose={jest.fn()} onDone={onDone} /></NavigationContainer>);
+  await fireEvent.changeText(await screen.findByTestId('av-text-0'), 'Taxi to site');
+  await fireEvent.press(screen.getByTestId('av-send'));
+  expect(screen.getByTestId('av-problem')).toHaveTextContent('Line 1: choose the type');
+  await fireEvent.press(screen.getByTestId('av-type'));
+  await fireEvent.press(await screen.findByTestId('av-type-c2'));
+  await fireEvent.changeText(screen.getByTestId('av-amount-0'), '180');
+  jest.mocked(expenseApi.submit).mockRejectedValueOnce(new Error('No connection'));
+  await fireEvent.press(screen.getByTestId('av-send'));
+  expect(await screen.findByTestId('av-problem')).toBeTruthy();
+  expect(onDone).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByTestId('av-send'));
+  await waitFor(() => expect(onDone).toHaveBeenCalled());
+  // The second try changes the line that is already saved; it is never added twice.
+  expect(expenseApi.create).toHaveBeenCalledTimes(1);
+  expect(expenseApi.create).toHaveBeenCalledWith(expect.objectContaining({ projectId: 'p7', categoryId: 'c2', amount: 180, note: 'Taxi to site' }));
+  expect(expenseApi.update).toHaveBeenCalledTimes(1);
 });
 
 test('project costing: estimated, committed and actual apart; each row in its costing column', async () => {

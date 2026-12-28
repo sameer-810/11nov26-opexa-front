@@ -1,30 +1,31 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { saveBlob } from '../../../shared/download';
-import { formatDate, formatMoney } from '../../../shared/format';
+import { formatDate } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { Button } from '../../../shared/ui/Button';
 import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { ErrorState } from '../../../shared/ui/ErrorState';
-import { TextField } from '../../../shared/ui/TextField';
-import { errText, s, useData } from '../../inventory/ui';
+import { Row, SearchBox, Stat } from '../../../shared/ui/page';
+import { errText, useData } from '../../inventory/ui';
+import { DateBox, isDate } from '../../procurement/components/DateBox';
+import { rupees } from '../../purchaseOrder/where';
 import { supplierPaymentApi, type LedgerRow } from '../supplierPaymentApi';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SupplierLedger'>;
-const ymd = /^\d{4}-\d{2}-\d{2}$/;
-const TYPE: Record<LedgerRow['type'], string> = { invoice: 'Invoice', payment: 'Payment', tds: 'TDS' };
-const amt = (key: 'credit' | 'debit', label: string): Column<LedgerRow> => ({ key, label, width: 130, align: 'right', render: (r) => (r[key] ? formatMoney(r[key]) : '—'), csv: (r) => r[key], total: (rs) => formatMoney(rs.reduce((t, r) => t + r[key], 0)) });
+const TYPE: Record<LedgerRow['type'], string> = { invoice: 'Bill', payment: 'Payment', tds: 'TDS' };
+const amt = (key: 'credit' | 'debit', label: string): Column<LedgerRow> => ({ key, label, width: 130, align: 'right', render: (r) => (r[key] ? rupees(r[key]) : ''), csv: (r) => r[key], total: (rs) => rupees(rs.reduce((t, r) => t + r[key], 0)) });
 const COLS: Column<LedgerRow>[] = [
-  { key: 'date', label: 'Date', width: 110, render: (r) => formatDate(r.date), csv: (r) => r.date },
-  { key: 'type', label: 'Type', width: 100, render: (r) => TYPE[r.type], search: (r) => TYPE[r.type] },
-  { key: 'ref', label: 'Ref.', width: 140, render: (r) => r.ref },
-  { key: 'narration', label: 'Narration', width: 300, render: (r) => r.narration },
-  amt('credit', 'Credit (invoiced)'),
-  amt('debit', 'Debit (paid / TDS)'),
-  { key: 'balance', label: 'Balance payable', width: 140, align: 'right', render: (r) => formatMoney(r.balance), csv: (r) => r.balance, textStyle: () => ({ fontWeight: '700' }) },
+  { key: 'date', label: 'Date', width: 120, render: (r) => formatDate(r.date), csv: (r) => r.date },
+  { key: 'type', label: 'What', width: 110, render: (r) => TYPE[r.type], search: (r) => TYPE[r.type] },
+  { key: 'ref', label: 'Number', width: 140, render: (r) => r.ref },
+  { key: 'narration', label: 'Details', width: 280, render: (r) => r.narration },
+  amt('credit', 'Billed'),
+  amt('debit', 'Paid'),
+  { key: 'balance', label: 'Left To Pay', width: 140, align: 'right', render: (r) => rupees(r.balance), csv: (r) => r.balance, textStyle: () => ({ fontWeight: '600' }) },
 ];
 
 // Supplier statement: invoices, payments and TDS with a running balance payable; Excel download.
@@ -40,7 +41,7 @@ export function SupplierLedgerScreen({ navigation, route }: Props) {
   const { data, error, reload } = useData(fetcher);
 
   const apply = () => {
-    if ((from && !ymd.test(from)) || (to && !ymd.test(to))) return setProblem('Enter dates as YYYY-MM-DD');
+    if ((from && !isDate(from)) || (to && !isDate(to))) return setProblem('Choose the dates from the calendar');
     setProblem('');
     return setApplied({ from: from || undefined, to: to || undefined });
   };
@@ -49,24 +50,32 @@ export function SupplierLedgerScreen({ navigation, route }: Props) {
     try { if (!saveBlob(await supplierPaymentApi.ledgerExcel(vendorId, applied), `supplier-ledger-${applied.from || 'all'}-to-${applied.to || 'today'}.xlsx`)) setProblem('Open this on the web to download the Excel file.'); } catch (e) { setProblem(errText(e)); } finally { setBusy(false); }
   };
 
-  if (error) return <AppScreen title="Supplier ledger" onBack={() => navigation.navigate('Payables')}><ErrorState message={error} onRetry={reload} /></AppScreen>;
+  const back = () => navigation.navigate('Payables');
+  if (error) return <AppScreen title="Account" onBack={back}><ErrorState message={error} onRetry={reload} /></AppScreen>;
   return (
-    <AppScreen title="Supplier ledger" subtitle={data?.vendor.name} onBack={() => navigation.navigate('Payables')} right={<Button title="Excel" variant="outline" onPress={() => void download()} loading={busy} testID="ledger-excel" />} testID="supplier-ledger-screen">
+    <AppScreen title={data ? `Account Of ${data.vendor.name}` : 'Account'} onBack={back} right={<Button title="Excel" icon="download" variant="outline" onPress={() => void download()} loading={busy} testID="ledger-excel" />} testID="supplier-ledger-screen">
       {problem ? <ErrorBanner message={problem} testID="ledger-problem" /> : null}
-      <View style={s.row}>
-        <View style={s.cell}><TextField label="From (YYYY-MM-DD)" value={from} onChangeText={setFrom} testID="ledger-from" /></View>
-        <View style={s.cell}><TextField label="To (YYYY-MM-DD)" value={to} onChangeText={setTo} testID="ledger-to" /></View>
-        <Button title="Apply" variant="ghost" onPress={apply} testID="ledger-apply" />
+      {data ? (
+        <Row>
+          <Stat label="Before These Dates" value={rupees(data.opening)} />
+          <Stat label="Billed" value={rupees(data.totals.credit)} />
+          <Stat label="Paid" value={rupees(data.totals.debit)} />
+          <Stat label="Left To Pay" value={rupees(data.closing)} sub={data.advanceUnadjusted > 0 ? `Advance ${rupees(data.advanceUnadjusted)} not set against bills` : undefined} testID="ledger-closing" />
+        </Row>
+      ) : null}
+      <View style={st.bar}>
+        <View style={st.box}><DateBox label="From" value={from} onChange={setFrom} testID="ledger-from" /></View>
+        <View style={st.box}><DateBox label="To" value={to} onChange={setTo} testID="ledger-to" /></View>
+        <Button title="Show" variant="outline" onPress={apply} testID="ledger-apply" />
+        {data && (data.rows.length > 8 || q) ? <SearchBox label="Search the account" value={q} onChange={setQ} placeholder="Number or details" testID="ledger-search" /> : null}
       </View>
       {!data ? <ActivityIndicator /> : null}
-      {data ? <Text style={s.muted}>Opening balance {formatMoney(data.opening)}</Text> : null}
       {data ? (
-        <DataTable columns={COLS} rows={data.rows} keyOf={(r) => `${r.type}-${r.id}`} serial testID="ledger-table" rowTestID={(r) => `ledger-${r.type}-${r.ref}`}
-          search={q} toolbar={<TextField label="Search" value={q} onChangeText={setQ} placeholder="Ref., narration, type" testID="ledger-search" />}
-          empty="No entries in this period." footLabel="Total" />
+        <DataTable columns={COLS} rows={data.rows} keyOf={(r) => `${r.type}-${r.id}`} testID="ledger-table" rowTestID={(r) => `ledger-${r.type}-${r.ref}`} search={q} empty="Nothing in these dates." footLabel="Total"
+          phoneRow={(r) => ({ title: `${TYPE[r.type]} ${r.ref}`, sub: `${formatDate(r.date)}, left to pay ${rupees(r.balance)}`, right: r.credit ? rupees(r.credit) : `\u2212${rupees(r.debit)}` })} />
       ) : null}
-      {data ? <Text style={s.number} testID="ledger-closing">Closing balance payable {formatMoney(data.closing)}</Text> : null}
-      {data && data.advanceUnadjusted > 0 ? <Text style={s.warn}>Advance not adjusted {formatMoney(data.advanceUnadjusted)}</Text> : null}
     </AppScreen>
   );
 }
+
+const st = StyleSheet.create({ bar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: 12 }, box: { flexGrow: 1, flexBasis: 150, maxWidth: 240 } });

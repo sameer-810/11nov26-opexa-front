@@ -2,6 +2,9 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { NavigationContainer } from '@react-navigation/native';
 import { ProjectDocumentsScreen } from '../src/modules/documents/ProjectDocumentsScreen';
 import type { Drive } from '../src/modules/documents/driveApi';
+import { setTokenHandlers } from '../src/shared/api/apiClient';
+
+beforeAll(() => setTokenHandlers({ getAccessToken: () => 't', refreshAccessToken: async () => 't' }));
 
 const user = { id: 'u1', name: 'Ravi', role: 'owner', permissions: [] as string[] };
 jest.mock('../src/shared/store/useAuthStore', () => ({ useAuth: () => ({ user }) }));
@@ -31,9 +34,14 @@ test('5D - drive lists folder files and transaction attachments; opening the sou
   mock(drive());
   const navigation = nav();
   await render(<NavigationContainer><ProjectDocumentsScreen navigation={navigation as never} route={{ key: 'k', name: 'ProjectDocuments', params: { id: P } } as never} /></NavigationContainer>);
-  expect(await screen.findByTestId('doc-HVAC layout L3')).toHaveTextContent(/v1 · layout\.pdf/);
-  expect(screen.getByTestId('doc-folder-Material requests')).toHaveTextContent('Material requests (1)');
+  expect(await screen.findByTestId('doc-HVAC layout L3')).toHaveTextContent(/PDF.*R1/);
+  await fireEvent.press(screen.getByTestId('doc-HVAC layout L3'));
+  expect(screen.getByTestId('doc-details')).toHaveTextContent(/R1, layout\.pdf/);
+  await fireEvent.press(screen.getByTestId('doc-close'));
+  expect(screen.getByTestId('doc-folder-Material requests')).toHaveTextContent('Material Requests1');
+  await fireEvent.press(screen.getByTestId('doc-folder-Material requests'));
   expect(screen.getByTestId('att-site-photo.pdf')).toHaveTextContent(/Material request MR-0001/);
+  await fireEvent.press(screen.getByTestId('att-site-photo.pdf'));
   await fireEvent.press(screen.getByTestId('att-open-site-photo.pdf'));
   expect(navigation.navigate).toHaveBeenCalledWith('RequisitionDetail', { id: REQ });
 });
@@ -41,15 +49,16 @@ test('5D - drive lists folder files and transaction attachments; opening the sou
 test('5D - archive needs a reason and posts it; archived view and meeting note form', async () => {
   const calls = mock(drive());
   await render(<NavigationContainer><ProjectDocumentsScreen navigation={nav() as never} route={{ key: 'k', name: 'ProjectDocuments', params: { id: P } } as never} /></NavigationContainer>);
-  await fireEvent.press(await screen.findByTestId('doc-archive-HVAC layout L3'));
+  await fireEvent.press(await screen.findByTestId('doc-HVAC layout L3'));
+  await fireEvent.press(screen.getByTestId('doc-archive-HVAC layout L3'));
   await fireEvent.changeText(screen.getByTestId('doc-archive-reason-HVAC layout L3'), 'Superseded by R2');
   await fireEvent.press(screen.getByTestId('doc-archive-save-HVAC layout L3'));
   await waitFor(() => expect(calls.find((c) => c.method === 'POST')).toMatchObject({ path: `/projects/${P}/documents/d1/archive`, body: { reason: 'Superseded by R2' } }));
 
   await fireEvent.press(screen.getByTestId('doc-show-archived'));
   await waitFor(() => expect(calls.some((c) => c.path.endsWith('/drive') && c.query.includes('archived=true'))).toBe(true));
-  await fireEvent.press(screen.getByTestId('doc-show-live'));
-  await fireEvent.press(screen.getByTestId('doc-folder-Meeting notes'));
+  await fireEvent.press(await screen.findByTestId('doc-show-live'));
+  await fireEvent.press(await screen.findByTestId('note-new'));
   await fireEvent.changeText(await screen.findByTestId('note-title'), 'Kick-off');
   await fireEvent.changeText(screen.getByTestId('note-attendees'), 'Ravi, Mr. Shah');
   await fireEvent.changeText(screen.getByTestId('note-text'), 'Shaft sizes agreed.');
@@ -60,7 +69,8 @@ test('5D - archive needs a reason and posts it; archived view and meeting note f
 test('5D - read-only viewer sees files but no upload, comment or archive', async () => {
   mock(drive({ canWrite: false, canManage: false }));
   await render(<NavigationContainer><ProjectDocumentsScreen navigation={nav() as never} route={{ key: 'k', name: 'ProjectDocuments', params: { id: P } } as never} /></NavigationContainer>);
-  await screen.findByTestId('doc-HVAC layout L3');
+  await fireEvent.press(await screen.findByTestId('doc-HVAC layout L3'));
+  expect(screen.getByTestId('doc-details')).toBeTruthy();
   expect(screen.queryByTestId('doc-upload')).toBeNull();
   expect(screen.queryByTestId('doc-archive-HVAC layout L3')).toBeNull();
   expect(screen.queryByTestId('doc-comment-HVAC layout L3')).toBeNull();

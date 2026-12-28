@@ -3,7 +3,7 @@ import { DataTable, type Column } from '../src/shared/ui/DataTable';
 import { SelectField } from '../src/shared/ui/SelectField';
 
 type R = { n: number };
-const cols: Column<R>[] = ['a', 'b', 'c', 'd', 'e'].map((k) => ({ key: k, label: k.toUpperCase(), render: (r: R) => `${k}${r.n}` }));
+const cols: Column<R>[] = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((k) => ({ key: k, label: k.toUpperCase(), render: (r: R) => `${k}${r.n}` }));
 const rows = Array.from({ length: 120 }, (_, i) => ({ n: i + 1 }));
 
 test('long tables page 50 rows at a time; columns can be hidden', async () => {

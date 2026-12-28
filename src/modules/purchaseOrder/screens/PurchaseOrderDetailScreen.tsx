@@ -1,45 +1,70 @@
-import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import { ActivityIndicator, StyleSheet, Text, View, type ScrollView } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { ApiError } from '../../../shared/api/apiClient';
-import { formatDate, formatMoney, formatNumber, parseNumber, todayLocal } from '../../../shared/format';
+import { formatNumber, todayLocal } from '../../../shared/format';
+import { downloadCsv } from '../../../shared/tableExport';
 import { AppScreen } from '../../../shared/ui/AppScreen';
-import { useEnterNav } from '../../../shared/ui/enterNav';
 import { Button } from '../../../shared/ui/Button';
+import { DataTable, type Column } from '../../../shared/ui/DataTable';
+import { Dialog } from '../../../shared/ui/Dialog';
 import { TextField } from '../../../shared/ui/TextField';
-import { StatusChip } from '../../../shared/ui/StatusChip';
 import { SetReminder } from '../../reminder/SetReminder';
+import { reminderApi } from '../../reminder/reminderApi';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { ErrorState } from '../../../shared/ui/ErrorState';
-import { colors, radius, spacing } from '../../../shared/designSystem';
-import { purchaseOrderApi } from '../api/purchaseOrderApi';
-import { DELIVERY_LABEL, type PurchaseOrder } from '../types';
+import { Lines, List, Panel, Split, Steps, Two, useWide, type Step } from '../../../shared/ui/page';
+import { colors } from '../../../shared/designSystem';
+import { procurementApi } from '../../procurement/api/procurementApi';
 import { PoProcurementPanel } from '../../procurement/components/PoProcurementPanel';
+import type { FollowUp, ProcurementPo } from '../../procurement/types';
+import { callSupplier, Done, errorText, printDoc, styles } from '../../procurement/ui';
+import { supplierPaymentApi } from '../../supplierPayment/supplierPaymentApi';
+import { purchaseOrderApi } from '../api/purchaseOrderApi';
+import { AddCall } from '../components/AddCall';
+import { DispatchForm } from '../components/DispatchForm';
+import { DELIVERY_LABEL, type PoLine, type PurchaseOrder } from '../types';
+import { allCame, came, dayMonth, daysLate, isLate, lastCame, plural, rupees, toCome } from '../where';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PurchaseOrderDetail'>;
-const today = () => todayLocal();
+const HOW: Record<string, string> = { call: 'Phone call', email: 'E-mail', whatsapp: 'WhatsApp', visit: 'Visit', other: 'Message' };
+const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+const cameText = (l: PoLine) => (came(l) ? `${formatNumber(came(l))} ${l.unit}` : 'None');
+const howText = (f: FollowUp) => [HOW[f.method] ?? f.method, f.promisedDate ? `new date ${dayMonth(f.promisedDate)}` : ''].filter(Boolean).join(', ');
+
+// Every approved bill of this order is settled. null: no bill yet, or this person may not see payments.
+async function billsPaid(po: PurchaseOrder) {
+  if (!po.vendor) return null;
+  try {
+    const bills = (await procurementApi.invoices({ purchaseOrderId: po.id })).filter((b) => b.status !== 'cancelled' && b.status !== 'rejected');
+    if (!bills.length) return null;
+    const open = await supplierPaymentApi.openInvoices(po.vendor.id);
+    return bills.every((b) => b.status === 'approved') && !open.some((b) => b.purchaseOrderId === po.id);
+  } catch { return null; }
+}
 
 export function PurchaseOrderDetailScreen({ navigation, route }: Props) {
   const { id } = route.params;
-  // Enter moves through the quantity boxes, row after row (it only moves the cursor).
-  const nav = useEnterNav();
+  const wide = useWide();
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const noteTop = useRef(0);
   const [po, setPo] = useState<PurchaseOrder | null>(null);
+  const [more, setMore] = useState<ProcurementPo | null>(null);
+  const [paid, setPaid] = useState<boolean | null>(null);
   const [loadError, setLoadError] = useState('');
   const [mode, setMode] = useState<'' | 'dispatch' | 'cancel'>('');
-  const [challan, setChallan] = useState('');
-  const [date, setDate] = useState(today());
-  const [vehicle, setVehicle] = useState('');
-  const [qtys, setQtys] = useState<Record<string, string>>({});
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
-  const [lineErrors, setLineErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      setPo(await purchaseOrderApi.get(id));
+      const [order, rest] = await Promise.all([purchaseOrderApi.get(id), procurementApi.po(id).catch(() => null)]);
+      setPo({ ...order, lines: order.lines.map((l) => ({ ...l, delivery: l.delivery ?? rest?.lines.find((x) => x.id === l.id)?.delivery })) });
+      setMore(rest);
+      void billsPaid(order).then(setPaid);
     } catch (e) {
       setLoadError(e instanceof ApiError ? e.message : 'Could not load');
     }
@@ -48,177 +73,151 @@ export function PurchaseOrderDetailScreen({ navigation, route }: Props) {
     load();
   }, [load]);
 
-  if (loadError) return <AppScreen title="Purchase order" onBack={() => navigation.navigate('PurchaseOrders')}><ErrorState message={loadError} onRetry={load} /></AppScreen>;
-  if (!po) return <AppScreen title="Purchase order" onBack={() => navigation.navigate('PurchaseOrders')}><ActivityIndicator /></AppScreen>;
+  const back = () => navigation.navigate('PurchaseOrders');
+  if (loadError) return <AppScreen title="Order" onBack={back}><ErrorState message={loadError} onRetry={load} /></AppScreen>;
+  if (!po) return <AppScreen title="Order" onBack={back}><ActivityIndicator /></AppScreen>;
 
-  const pendingLines = po.lines.filter((l) => l.pending > 0);
-  const startDispatch = () => {
-    setMode('dispatch');
-    setError('');
-    setMessage('');
-    setQtys(Object.fromEntries(pendingLines.map((l) => [l.id, String(l.pending)])));
-  };
-
-  const saveDispatch = async () => {
-    setError('');
-    setLineErrors({});
-    if (!challan.trim()) return setError('Enter the delivery challan number');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return setError('Enter the date as YYYY-MM-DD');
-    const lines = pendingLines.map((l) => ({ poLineId: l.id, qty: parseNumber(qtys[l.id] ?? '') ?? 0 })).filter((x) => x.qty > 0);
-    if (!lines.length) return setError('Enter the quantity sent for at least one item');
-    setBusy(true);
-    try {
-      const res = await purchaseOrderApi.dispatch(id, { challanNo: challan.trim(), dispatchDate: date, vehicleNo: vehicle.trim() || undefined, lines });
-      setPo(res.purchaseOrder);
-      setMode('');
-      setChallan('');
-      setVehicle('');
-      setMessage(`Lot ${res.lotNo} recorded. The site team has been notified.`);
-    } catch (e) {
-      if (e instanceof ApiError) {
-        setLineErrors(Object.fromEntries(e.details.map((d) => [d.field, d.message])));
-        setError(e.message);
-      } else setError('Something went wrong');
-    } finally {
-      setBusy(false);
-    }
-  };
+  const phone = po.vendor?.phone;
+  const live = po.status === 'issued';
+  const calls = more?.followUps ?? [];
+  const agreed = calls.find((f) => f.promisedDate);
+  const terms = more?.paymentTerms || po.paymentTerms || '';
 
   const doCancel = async () => {
-    if (reason.trim().length < 3) return setError('Give a reason');
-    setBusy(true);
+    if (reason.trim().length < 3) return setError('Write the reason');
+    setBusy(true); setError('');
     try {
       setPo(await purchaseOrderApi.cancel(id, reason.trim()));
       setMode('');
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Something went wrong');
+      setError(errorText(e));
     } finally {
       setBusy(false);
     }
   };
+  const remindTomorrow = async () => {
+    const at = new Date();
+    at.setDate(at.getDate() + 1);
+    at.setHours(10, 0, 0, 0);
+    setError('');
+    try {
+      await reminderApi.create({ title: `Call ${po.vendor?.name ?? 'the supplier'} about ${po.number}`, module: 'purchase_order', recordId: po.id, dueAt: at.toISOString() });
+      setMessage('You will be reminded tomorrow at 10 in the morning.');
+    } catch (e) { setError(errorText(e)); }
+  };
+  const excel = () => {
+    downloadCsv(`${po.number}-${todayLocal()}`, {
+      title: `${po.number}, ${po.vendor?.name ?? ''}`, head: ['Item', 'Unit', 'Ordered', 'Rate', 'Amount', 'Came', 'To Come'],
+      rows: po.lines.map((l) => [l.description, l.unit, l.qty, l.rate, l.amount, came(l), toCome(l)]),
+    });
+  };
 
-  const tone = po.deliveryStatus === 'dispatched' ? 'success' : po.deliveryStatus === 'cancelled' ? 'neutral' : po.deliveryStatus === 'partly-dispatched' ? 'warning' : 'info';
+  const received = allCame(po);
+  const steps: Step[] = [
+    { state: 'done', label: 'Ordered', sub: rupees(po.total), right: shortDate(po.createdAt) },
+    ...(agreed ? [{ state: 'done' as const, label: 'Supplier Agreed', sub: `New date ${dayMonth(agreed.promisedDate)}`, right: shortDate(agreed.followUpDate) }] : []),
+    { state: received ? 'done' : 'now', label: 'On The Way', right: isLate(po) ? 'Late' : undefined, sub: !received && po.expectedDate ? `${isLate(po) ? 'Was due' : 'Due'} ${dayMonth(po.expectedDate)}` : po.lots.length ? undefined : 'Not sent yet' },
+    { state: received ? 'done' : 'later', label: 'At Site', sub: received ? dayMonth(lastCame(po)) || undefined : po.projectName ?? undefined },
+    { state: paid ? 'done' : received ? 'now' : 'later', label: 'Bill Paid', sub: terms || undefined },
+  ];
+  const cols: Column<PoLine>[] = [
+    { key: 'item', label: 'Item', width: 300, render: (l) => l.description },
+    { key: 'ordered', label: 'Ordered', width: 110, align: 'right', render: (l) => `${formatNumber(l.qty)} ${l.unit}` },
+    { key: 'came', label: 'Came', width: 110, align: 'right', render: cameText },
+    { key: 'come', label: 'To Come', width: 110, align: 'right', render: (l) => (toCome(l) > 0 ? `${formatNumber(toCome(l))} ${l.unit}` : 'None'), textStyle: (l) => (toCome(l) > 0 ? { color: colors.danger, fontWeight: '600' } : undefined) },
+  ];
+  const callCols: Column<FollowUp>[] = [
+    { key: 'said', label: 'Calls And Messages', width: 380, render: (f) => <Two title={f.remarks} sub={[howText(f), f.supplierResponse].filter(Boolean).join('. ')} /> },
+    { key: 'by', label: 'By', width: 150, render: (f) => f.responsible.name },
+    { key: 'date', label: 'Date', width: 130, render: (f) => dayMonth(f.followUpDate) },
+  ];
+
+  const call = <Button title={wide ? 'Call Supplier' : 'Call'} icon="phone" onPress={() => phone && callSupplier(phone)} style={wide ? undefined : st.grow} testID="po-call" />;
+  const buttons = wide ? (
+    <>
+      <Button title="Excel" icon="download" variant="outline" onPress={excel} testID="po-excel" />
+      <Button title="PDF" icon="download" variant="outline" onPress={() => void printDoc('po', id).catch((e) => setError(errorText(e)))} testID="po-print" />
+      {live && po.lots.length === 0 ? <Button title="Cancel Order" variant="outline" onPress={() => { setMode('cancel'); setError(''); }} testID="cancel-po" /> : null}
+      {phone ? call : null}
+    </>
+  ) : null;
+  const stepsPanel = (
+    <Panel title={po.vendor?.name ?? 'Supplier'} footer={live && !received ? <Button title="Remind Me Tomorrow" variant="outline" onPress={() => void remindTomorrow()} testID="po-remind-tomorrow" /> : null}>
+      <Steps items={steps} testID="po-steps" />
+    </Panel>
+  );
+  const addCall = live ? <AddCall purchaseOrderId={id} onSaved={load} /> : null;
+  const last = calls[0];
 
   return (
-    <AppScreen
-      title={`${po.number} · ${po.vendor?.name ?? ''}`}
-      subtitle={`${po.projectCode} ${po.projectName} · ${formatDate(po.createdAt)} · ${formatMoney(po.total)}`}
-      onBack={() => navigation.navigate('PurchaseOrders')}
-      right={<StatusChip label={DELIVERY_LABEL[po.deliveryStatus]} tone={tone} testID="po-status" />}
-      testID="po-detail-screen"
-    >
-      <SetReminder module="purchase_order" recordId={po.id} recordLabel={po.number} onOpenAll={() => navigation.navigate('Reminders')} testID="po-reminder" />
-      {message ? <View style={styles.ok} testID="po-message"><Text style={styles.okText}>{message}</Text></View> : null}
-      {po.status === 'cancelled' ? <Text style={styles.cancelled}>Cancelled: {po.cancelReason}</Text> : null}
-      {po.custodyWarehouseName ? <Text style={styles.muted} testID="po-custody">Custody store for site deliveries: {po.custodyWarehouseName}</Text> : null}
-      <ScrollView horizontal>
-        <View style={styles.table}>
-          <View style={[styles.tr, styles.head]}>
-            {['S.No', 'Item', 'Unit', 'Ordered', 'Rate', 'Sent', 'Received', 'Pending'].map((h, i) => (
-              <Text key={h} style={[styles.th, { width: W[i] }, i > 2 && styles.right]}>{h}</Text>
-            ))}
+    <AppScreen title={po.number} help={wide ? undefined : 'What came and what is late'} onBack={back} right={buttons} scrollRef={scroll} testID="po-detail-screen"
+      footer={wide || !live ? null : <><Button title="Add Note" variant="outline" onPress={() => scroll.current?.scrollTo({ y: noteTop.current, animated: true })} style={st.grow} testID="po-add-note" />{phone ? call : null}</>}>
+      {message ? <Done message={message} testID="po-message" /> : null}
+      {error && !mode ? <ErrorBanner message={error} /> : null}
+      {po.status === 'cancelled' ? <Text style={st.bad}>This order was cancelled. {po.cancelReason}</Text> : null}
+      {wide ? (
+        <Split
+          main={(
+            <>
+              <DataTable columns={cols} rows={po.lines} keyOf={(l) => l.id} testID="po-lines" />
+              {calls.length ? <DataTable columns={callCols} rows={calls} keyOf={(f) => f.id} testID="po-calls" /> : null}
+              {addCall}
+            </>
+          )}
+          side={stepsPanel}
+        />
+      ) : (
+        <>
+          {stepsPanel}
+          <List items={po.lines.map((l) => ({ key: l.id, title: l.description, sub: toCome(l) <= 0 ? 'All came' : came(l) ? `${formatNumber(came(l))} came, ${formatNumber(toCome(l))} to come` : 'None came yet', right: `${formatNumber(l.qty)} ${l.unit}` }))} testID="po-lines" />
+          {last ? <Panel title="Last Call"><Text style={styles.text}>{last.remarks}</Text><Text style={styles.muted}>{[last.responsible.name, dayMonth(last.followUpDate), howText(last)].filter(Boolean).join(', ')}</Text></Panel> : null}
+          <View onLayout={(e) => { noteTop.current = e.nativeEvent.layout.y; }}>{addCall}</View>
+        </>
+      )}
+
+      <Text style={styles.sectionTitle} accessibilityRole="header">More</Text>
+      <Panel title="Deliveries" right={live && po.lines.some((l) => l.pending > 0) ? <Button title="Supplier Sent Material" variant="outline" onPress={() => { setMode('dispatch'); setMessage(''); }} testID="record-dispatch" /> : null}>
+        <Text style={styles.text} testID="po-status">{DELIVERY_LABEL[po.deliveryStatus]}{isLate(po) ? `, ${plural(daysLate(po.expectedDate), 'day')} late` : ''}</Text>
+        {po.custodyWarehouseName ? <Text style={styles.muted} testID="po-custody">{po.custodyWarehouseName} keeps the record of what comes to site.</Text> : null}
+        <Lines items={po.lots.map((lot) => ({
+          label: `Lot ${lot.lotNo}, Challan ${lot.challanNo}`, sub: [lot.vehicleNo, lot.lines.map((x) => `${x.description}, ${formatNumber(x.qty)} ${x.unit}`).join('; ')].filter(Boolean).join('. '),
+          value: lot.receivedAt ? `Came ${dayMonth(lot.receivedAt)}` : `Sent ${dayMonth(lot.dispatchDate)}`, testID: `lot-${lot.lotNo}`,
+        }))} />
+        {po.lines.map((l) => (
+          <View key={l.id} testID={`po-line-${l.serialNo}`}>
+            <Text style={styles.title}>{l.description}</Text>
+            {/* Sent by the supplier and counted at site differ after a short delivery or an approved extra one. */}
+            <Text style={styles.muted} testID={`po-delivery-${l.serialNo}`}>
+              Rate {rupees(l.rate)}, ordered {formatNumber(l.qty)}, sent <Text testID={`po-sent-${l.serialNo}`}>{formatNumber(l.delivery?.sent ?? l.dispatched)}</Text>
+              {l.delivery ? <>, on the way {formatNumber(l.delivery.inTransit ?? 0)}, came <Text testID={`po-received-${l.serialNo}`}>{formatNumber(l.delivery.accepted)}</Text>, damaged {formatNumber(l.delivery.damaged ?? 0)}, short {formatNumber(l.delivery.short ?? 0)}</> : null}
+            </Text>
           </View>
-          {po.lines.map((l) => (
-            <View key={l.id} style={styles.tr} testID={`po-line-${l.serialNo}`}>
-              <Text style={[styles.td, { width: W[0] }]}>{l.serialNo}</Text>
-              <Text style={[styles.td, { width: W[1] }]}>{l.description}</Text>
-              <Text style={[styles.td, { width: W[2] }]}>{l.unit}</Text>
-              <Text style={[styles.td, styles.right, { width: W[3] }]}>{formatNumber(l.qty)}</Text>
-              <Text style={[styles.td, styles.right, { width: W[4] }]}>{formatMoney(l.rate)}</Text>
-              {/* Sent by the supplier vs received at site: they differ after a short or an approved over-receipt. */}
-              <Text style={[styles.td, styles.right, { width: W[5] }]} testID={`po-sent-${l.serialNo}`}>{formatNumber(l.delivery?.sent ?? l.dispatched)}</Text>
-              <Text style={[styles.td, styles.right, { width: W[6] }]} testID={`po-received-${l.serialNo}`}>{l.delivery ? formatNumber(l.delivery.accepted) : '-'}</Text>
-              <Text style={[styles.td, styles.right, { width: W[7] }, l.pending > 0 && styles.pending]}>{formatNumber(l.pending)}</Text>
-            </View>
-          ))}
-        </View>
-      </ScrollView>
-
-      <Text style={styles.section}>Deliveries</Text>
-      {po.lots.length === 0 ? <Text style={styles.muted}>Nothing dispatched yet.</Text> : null}
-      {po.lots.map((lot) => (
-        <View key={lot.id} style={styles.lot} testID={`lot-${lot.lotNo}`}>
-          <Text style={styles.lotTitle}>Lot {lot.lotNo} · Challan {lot.challanNo} · {formatDate(lot.dispatchDate)}{lot.vehicleNo ? ` · ${lot.vehicleNo}` : ''}</Text>
-          <Text style={styles.muted}>{lot.lines.map((x) => `${x.serialNo} × ${formatNumber(x.qty)} ${x.unit}`).join(', ')}</Text>
-        </View>
-      ))}
-
-      {error && mode === '' ? <ErrorBanner message={error} /> : null}
-      {po.status === 'issued' && mode === '' ? (
+        ))}
+      </Panel>
+      {more ? <PoProcurementPanel po={more} onChanged={load} /> : null}
+      <Panel title="My Reminders"><SetReminder module="purchase_order" recordId={po.id} recordLabel={po.number} onOpenAll={() => navigation.navigate('Reminders')} testID="po-reminder" /></Panel>
+      {wide ? null : (
         <View style={styles.row}>
-          {pendingLines.length ? <Button title="Record dispatch (new lot)" onPress={startDispatch} testID="record-dispatch" /> : null}
-          {po.lots.length === 0 ? <Button title="Cancel PO" variant="ghost" onPress={() => { setMode('cancel'); setError(''); }} testID="cancel-po" /> : null}
+          <Button title="Excel" icon="download" variant="outline" onPress={excel} testID="po-excel" />
+          <Button title="PDF" icon="download" variant="outline" onPress={() => void printDoc('po', id).catch((e) => setError(errorText(e)))} testID="po-print" />
+          {live && po.lots.length === 0 ? <Button title="Cancel Order" variant="outline" onPress={() => { setMode('cancel'); setError(''); }} testID="cancel-po" /> : null}
         </View>
-      ) : null}
+      )}
 
-      {mode === 'dispatch' ? (
-        <View style={styles.box} testID="dispatch-form">
-          <Text style={styles.boxTitle}>Record what the vendor sent</Text>
-          <Text style={styles.muted}>Enter what is on the vendor's delivery challan. The site will confirm what actually arrives.</Text>
-          <View style={styles.row}>
-            <View style={styles.cell}><TextField label="Challan number" value={challan} onChangeText={setChallan} testID="d-challan" /></View>
-            <View style={styles.cell}><TextField label="Date (YYYY-MM-DD)" value={date} onChangeText={setDate} testID="d-date" /></View>
-            <View style={styles.cell}><TextField label="Vehicle no. (optional)" value={vehicle} onChangeText={setVehicle} autoCapitalize="characters" /></View>
-          </View>
-          {pendingLines.map((l, i) => (
-            <View key={l.id} style={styles.dline}>
-              <View style={styles.flex}>
-                <Text style={styles.itemTitle}>{l.serialNo}. {l.description}</Text>
-                <Text style={styles.muted}>Pending {formatNumber(l.pending)} {l.unit}</Text>
-                {lineErrors[l.id] ? <Text style={styles.err}>{lineErrors[l.id]}</Text> : null}
-              </View>
-              <TextInput {...nav.cell(i, 0)} value={qtys[l.id] ?? ''} onChangeText={(v) => setQtys((q) => ({ ...q, [l.id]: v }))} keyboardType="decimal-pad" inputMode="decimal" style={styles.input} testID={`d-qty-${l.serialNo}`} />
-            </View>
-          ))}
-          {error ? <ErrorBanner message={error} testID="dispatch-error" /> : null}
-          <View style={styles.row}>
-            <Button title="Save lot" onPress={saveDispatch} loading={busy} testID="d-save" />
-            <Button title="Cancel" variant="ghost" onPress={() => setMode('')} />
-          </View>
-        </View>
-      ) : null}
-
-      <PoProcurementPanel id={id} onChanged={load} />
-
+      {mode === 'dispatch' ? <DispatchForm po={po} onClose={() => setMode('')} onSaved={(next, lotNo) => { setPo(next); setMode(''); setMessage(`Lot ${lotNo} is saved. The site team got a message.`); void load(); }} /> : null}
       {mode === 'cancel' ? (
-        <View style={styles.box}>
-          <TextField label="Why cancel this PO?" value={reason} onChangeText={setReason} testID="po-cancel-reason" />
+        <Dialog title={`Cancel ${po.number}?`} help="The items go back to the list of things to buy." onClose={() => setMode('')}
+          footer={<><Button title="Keep Order" variant="outline" onPress={() => setMode('')} /><Button title="Cancel Order" onPress={doCancel} loading={busy} style={st.danger} testID="po-cancel-confirm" /></>}>
           {error ? <ErrorBanner message={error} /> : null}
-          <View style={styles.row}>
-            <Button title="Yes, cancel PO" onPress={doCancel} loading={busy} style={styles.danger} testID="po-cancel-confirm" />
-            <Button title="Keep it" variant="ghost" onPress={() => setMode('')} />
-          </View>
-        </View>
+          <TextField label="Why?" value={reason} onChangeText={setReason} testID="po-cancel-reason" />
+        </Dialog>
       ) : null}
     </AppScreen>
   );
 }
 
-const W = [50, 240, 60, 80, 100, 80, 80, 80];
-
-const styles = StyleSheet.create({
-  ok: { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0', borderWidth: 1, borderRadius: radius.md, padding: spacing.md },
-  okText: { color: '#065F46', fontWeight: '700' },
-  cancelled: { fontSize: 15, color: colors.danger, fontWeight: '600' },
-  table: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md },
-  tr: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.border },
-  head: { backgroundColor: colors.surfaceAlt },
-  th: { fontSize: 13, fontWeight: '700', padding: 8, color: colors.text },
-  td: { fontSize: 14, padding: 8, color: colors.text },
-  right: { textAlign: 'right' },
-  pending: { color: colors.danger, fontWeight: '700' },
-  section: { fontSize: 18, fontWeight: '700', color: colors.text, marginTop: spacing.sm },
-  muted: { fontSize: 13, color: colors.textMuted },
-  lot: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.md, gap: 2 },
-  lotTitle: { fontSize: 15, fontWeight: '700', color: colors.text },
-  row: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
-  box: { borderWidth: 1, borderColor: colors.primary, borderRadius: radius.lg, padding: spacing.md, gap: spacing.md, backgroundColor: '#F8FAFC' },
-  boxTitle: { fontSize: 17, fontWeight: '700', color: colors.text },
-  cell: { flexGrow: 1, flexBasis: 180 },
-  dline: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  flex: { flex: 1, gap: 2 },
-  itemTitle: { fontSize: 15, fontWeight: '700', color: colors.text },
-  input: { width: 100, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: 10, fontSize: 15, textAlign: 'right', color: colors.text, backgroundColor: colors.surface },
-  err: { color: colors.danger, fontSize: 13, fontWeight: '600' },
+const st = StyleSheet.create({
+  bad: { fontSize: 15, color: colors.danger, fontWeight: '600' },
   danger: { backgroundColor: colors.danger },
+  grow: { flex: 1 },
 });

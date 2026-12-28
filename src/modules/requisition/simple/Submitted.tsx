@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, radius, spacing } from '../../../shared/designSystem';
-import { formatDate, formatNumber } from '../../../shared/format';
-import { BigButton, Notice } from '../../../shared/ui/simple';
+import { colors } from '../../../shared/designSystem';
+import { formatNumber } from '../../../shared/format';
+import { Lines, List, Panel } from '../../../shared/ui/page';
+import { Notice } from '../../../shared/ui/simple';
 import { stockPlanApi, type StockPlanLine } from '../../stockPlan/stockPlanApi';
-import { REQ_STATUS_LABEL, type Requisition } from '../types';
+import { RequestSteps, useTimeline } from '../components/RequisitionTimeline';
+import { STATUS_WORD } from '../stage';
+import type { Requisition } from '../types';
 
 // "5 available. 3 need to be purchased." Reading availability reserves nothing: the store and the purchaser
 // still reserve, transfer and issue under their own rules.
@@ -15,9 +18,9 @@ export function stockSentence(l: Pick<StockPlanLine, 'need' | 'available' | 'toP
   return 'Not in stock. It will be purchased.';
 }
 
-type Props = { req: Requisition; attachFailed: number; onView: () => void; onAnother: () => void; onHome: () => void };
-
-export function Submitted({ req, attachFailed, onView, onAnother, onHome }: Props) {
+// After sending: where the request is now, what was asked, and what the stores have of it.
+export function Submitted({ req, attachFailed }: { req: Requisition; attachFailed: number }) {
+  const time = useTimeline(req.id, req.status);
   const [stock, setStock] = useState<StockPlanLine[] | null>(null);
   useEffect(() => {
     let live = true;
@@ -28,58 +31,19 @@ export function Submitted({ req, attachFailed, onView, onAnother, onHome }: Prop
 
   return (
     <View style={styles.gap} testID="simple-submitted">
-      <View style={styles.success}>
-        <Text style={styles.tick}>✓</Text>
-        <Text style={styles.title} accessibilityRole="header" testID="simple-success">Your material request has been submitted successfully.</Text>
-      </View>
-      <View style={styles.facts}>
-        <Fact label="Request number" value={req.number} testID="simple-done-number" />
-        <Fact label="Project" value={req.projectName ?? req.projectCode ?? ''} />
-        <Fact label="Submitted on" value={formatDate(req.createdAt)} />
-        <Fact label="Status" value={REQ_STATUS_LABEL[req.status]} testID="simple-done-status" />
-      </View>
-      {req.overBoq ? <Notice tone="wait" testID="simple-done-over">Some quantities need manager approval. You will get a notification when it is decided.</Notice> : null}
+      <Text style={styles.good} accessibilityLiveRegion="polite" testID="simple-success">Your material request has been submitted successfully.</Text>
+      <RequestSteps events={time.events} status={req.status} items={`${req.lines.length} item${req.lines.length === 1 ? '' : 's'}`} neededBy={req.neededBy} />
+      <Panel><Lines items={[{ label: 'Request', value: req.number, testID: 'simple-done-number' }, { label: 'Status', value: STATUS_WORD[req.status], testID: 'simple-done-status' }]} /></Panel>
+      {req.overBoq ? <Notice tone="wait" testID="simple-done-over">Some quantities need manager approval. You will get a message when it is decided.</Notice> : null}
       {newOnes ? <Notice tone="info" testID="simple-done-new">{newOnes === 1 ? 'One new material' : `${newOnes} new materials`} will be checked by the purchaser first.</Notice> : null}
-      {attachFailed ? <Notice tone="problem" testID="simple-done-attach">{attachFailed === 1 ? 'One attachment' : `${attachFailed} attachments`} could not be uploaded. Open the request and add it again.</Notice> : null}
-      {stock && stock.length ? (
-        <View style={styles.stock} testID="simple-stock">
-          <Text style={styles.stockTitle}>Stock check</Text>
-          {stock.map((l) => (
-            <View key={l.requisitionLineId} style={styles.stockLine} testID={`simple-stock-${l.serialNo}`}>
-              <Text style={styles.stockName}>{l.description}</Text>
-              <Text style={styles.stockText}>{stockSentence(l)}</Text>
-            </View>
-          ))}
-        </View>
-      ) : null}
-      <BigButton title="View request" icon="clipboard" onPress={onView} testID="simple-view-request" />
-      <BigButton title="Request more materials" variant="secondary" onPress={onAnother} testID="simple-another" />
-      <BigButton title="Go to home" variant="quiet" onPress={onHome} testID="simple-home" />
-    </View>
-  );
-}
-
-function Fact({ label, value, testID }: { label: string; value: string; testID?: string }) {
-  return (
-    <View style={styles.fact}>
-      <Text style={styles.factLabel}>{label}</Text>
-      <Text style={styles.factValue} testID={testID}>{value}</Text>
+      {attachFailed ? <Notice tone="problem" testID="simple-done-attach">{attachFailed === 1 ? 'One file' : `${attachFailed} files`} could not be uploaded. Open the request and add it again.</Notice> : null}
+      <List items={req.lines.map((l) => ({ key: l.id, title: l.description, right: `${formatNumber(l.qtyRequested)} ${l.unit}` }))} />
+      {stock?.length ? <List title="In Our Stores" testID="simple-stock" items={stock.map((l) => ({ key: l.requisitionLineId, title: l.description, sub: stockSentence(l), testID: `simple-stock-${l.serialNo}` }))} /> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  gap: { gap: spacing.md },
-  success: { alignItems: 'center', gap: spacing.sm, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: '#F0FDF4', borderWidth: 1, borderColor: '#86EFAC' },
-  tick: { fontSize: 44, color: colors.success, fontWeight: '800' },
-  title: { fontSize: 22, fontWeight: '800', color: '#14532D', textAlign: 'center' },
-  facts: { borderRadius: radius.lg, borderWidth: 2, borderColor: colors.border, backgroundColor: colors.surface },
-  fact: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md, padding: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.border },
-  factLabel: { fontSize: 16, color: colors.textMuted },
-  factValue: { fontSize: 17, fontWeight: '700', color: colors.text, flexShrink: 1, textAlign: 'right' },
-  stock: { gap: spacing.sm, padding: spacing.md, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceAlt },
-  stockTitle: { fontSize: 18, fontWeight: '800', color: colors.text },
-  stockLine: { gap: 2 },
-  stockName: { fontSize: 16, fontWeight: '700', color: colors.text },
-  stockText: { fontSize: 16, color: colors.text },
+  gap: { gap: 12 },
+  good: { fontSize: 15, lineHeight: 21, fontWeight: '600', color: colors.success },
 });

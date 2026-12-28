@@ -42,7 +42,7 @@ describe('Phase 16 - Sales screens', () => {
     expect(await screen.findByTestId('sl-due')).toHaveTextContent(/1/);
     const row = await screen.findByTestId('sl-row-EN-0001');
     expect(row).toHaveTextContent(/Follow up \(due/);
-    await fireEvent.press(row);
+    await fireEvent.press(screen.getByTestId('sl-row-EN-0001-open'));
     await screen.findByTestId('lead-screen');
     expect(screen.getByTestId('ld-due')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('ld-new-quote'));

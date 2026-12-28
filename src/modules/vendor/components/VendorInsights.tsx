@@ -1,47 +1,46 @@
-import { Text, View } from 'react-native';
-import { formatDate, formatMoney, formatNumber } from '../../../shared/format';
-import { StatusChip } from '../../../shared/ui/StatusChip';
-import { s } from '../../inventory/ui';
+import { useState } from 'react';
+import { formatDate, formatNumber } from '../../../shared/format';
+import { Lines, Panel, Tabs, type Fact } from '../../../shared/ui/page';
+import { label } from '../../procurement/types';
+import { rupees } from '../../purchaseOrder/where';
 import type { VendorHistory, VendorPerformanceDetail } from '../types';
 
 const SHOW = 10;
-const pct = (n: number | null) => (n === null ? '—' : `${n}%`);
+const pct = (n: number | null) => (n === null ? 'Not known' : `${n}%`);
 
-// 2A.2: what we have done with this supplier: RFQs, POs (value), deliveries (on time or late), invoices, payments.
+// Everything we have done with this supplier: deliveries, bills, payments and quotes.
 export function VendorHistorySection({ h }: { h: VendorHistory }) {
+  const [tab, setTab] = useState('deliveries');
+  const rows: Record<string, Fact[]> = {
+    deliveries: h.deliveries.slice(0, SHOW).map((d) => ({
+      label: `Challan ${d.challanNo}`, sub: [d.purchaseOrderNumber, `lot ${d.lotNo}`, d.receivedAt ? `came ${formatDate(d.receivedAt)}` : 'on the way'].filter(Boolean).join(', '),
+      value: d.onTime === null ? '' : d.onTime ? 'On time' : 'Late', bad: d.onTime === false, testID: `hist-lot-${d.lotNo}`,
+    })),
+    bills: h.invoices.slice(0, SHOW).map((i) => ({ label: i.number, sub: `${formatDate(i.invoiceDate)}, ${label(i.status).toLowerCase()}`, value: rupees(i.total), testID: `hist-inv-${i.number}` })),
+    payments: h.payments.slice(0, SHOW).map((p) => ({ label: p.number, sub: `${formatDate(p.date)}, ${label(p.status).toLowerCase()}${p.tds ? `, TDS ${rupees(p.tds)}` : ''}`, value: rupees(p.amount), testID: `hist-pay-${p.number}` })),
+    quotes: h.rfqs.slice(0, SHOW).map((r) => ({ label: r.number, sub: `${formatDate(r.date)}, ${label(r.supplierStatus ?? r.status).toLowerCase()}`, value: r.quoteTotal !== null ? rupees(r.quoteTotal) : '' })),
+  };
   return (
-    <View style={s.list} testID="vendor-history">
-      <Text style={s.title}>Transactions</Text>
-      <Text style={s.muted}>PO value {formatMoney(h.totals.purchaseOrderValue)} · invoiced {formatMoney(h.totals.invoiced)} · paid {formatMoney(h.totals.paid)}</Text>
-      <Text style={s.title}>Purchase orders ({h.purchaseOrders.length})</Text>
-      {h.purchaseOrders.slice(0, SHOW).map((p) => <Text key={p.id} style={s.muted} testID={`hist-po-${p.number}`}>{p.number} · {formatDate(p.date)} · {p.status.replace('_', ' ')} · {formatMoney(p.value)}</Text>)}
-      <Text style={s.title}>Deliveries ({h.deliveries.length})</Text>
-      {h.deliveries.slice(0, SHOW).map((d) => (
-        <View key={d.id} style={s.row} testID={`hist-lot-${d.lotNo}`}>
-          <Text style={s.muted}>Lot {d.lotNo} · challan {d.challanNo} · {d.purchaseOrderNumber} · {d.receivedAt ? `received ${formatDate(d.receivedAt)}` : 'in transit'}</Text>
-          {d.onTime === null ? null : <StatusChip label={d.onTime ? 'On time' : 'Late'} tone={d.onTime ? 'success' : 'danger'} />}
-        </View>
-      ))}
-      <Text style={s.title}>Invoices ({h.invoices.length})</Text>
-      {h.invoices.slice(0, SHOW).map((i) => <Text key={i.id} style={s.muted} testID={`hist-inv-${i.number}`}>{i.number} · {formatDate(i.invoiceDate)} · {i.status.replace('_', ' ')} · {formatMoney(i.total)}</Text>)}
-      <Text style={s.title}>Payments ({h.payments.length})</Text>
-      {h.payments.slice(0, SHOW).map((p) => <Text key={p.id} style={s.muted} testID={`hist-pay-${p.number}`}>{p.number} · {formatDate(p.date)} · {p.status.replace('_', ' ')} · {formatMoney(p.amount)}{p.tds ? ` + TDS ${formatMoney(p.tds)}` : ''}</Text>)}
-      <Text style={s.title}>RFQs ({h.rfqs.length})</Text>
-      {h.rfqs.slice(0, SHOW).map((r) => <Text key={r.id} style={s.muted}>{r.number} · {formatDate(r.date)} · {r.supplierStatus ?? r.status}{r.quoteTotal !== null ? ` · quoted ${formatMoney(r.quoteTotal)}` : ''}</Text>)}
-    </View>
+    <Panel title="Past Work" note={`Ordered ${rupees(h.totals.purchaseOrderValue)}, billed ${rupees(h.totals.invoiced)}, paid ${rupees(h.totals.paid)}`} testID="vendor-history">
+      <Tabs label="Show" options={[{ value: 'deliveries', label: `Deliveries ${h.deliveries.length}` }, { value: 'bills', label: `Bills ${h.invoices.length}` }, { value: 'payments', label: `Payments ${h.payments.length}` }, { value: 'quotes', label: `Quotes ${h.rfqs.length}` }]} value={tab} onChange={setTab} testID="hist-tab" />
+      <Lines items={rows[tab].length ? rows[tab] : [{ label: 'Nothing yet', value: '' }]} />
+    </Panel>
   );
 }
 
-// 2A.3: delivery and invoice performance over the last year, with the price trend of the main materials.
+// Deliveries and bills of the last year, and how the price of the main items moved.
 export function VendorPerformanceSection({ p }: { p: VendorPerformanceDetail }) {
   return (
-    <View style={s.list} testID="vendor-performance">
-      <Text style={s.title}>Performance {formatDate(p.from)} to {formatDate(p.to)}{p.score !== null ? ` · score ${p.score}/100` : ''}</Text>
-      <Text style={s.muted} testID="perf-summary">On time {pct(p.onTimePct)} of {p.onTimeChecked} deliveries · average lead time {p.avgLeadDays === null ? '—' : `${p.avgLeadDays} days`}</Text>
-      <Text style={s.muted}>Short {pct(p.shortPct)} ({formatNumber(p.shortQty)}) · damaged {pct(p.damagedPct)} ({formatNumber(p.damagedQty)}) of {formatNumber(p.orderedQty)} dispatched · invoice mismatches {p.invoiceMismatches} of {p.invoices}</Text>
-      {p.priceTrend.map((t) => (
-        <Text key={t.material} style={s.muted}>{t.material}: {formatMoney(t.firstRate)} → {formatMoney(t.lastRate)} per {t.unit}{t.changePct ? ` (${t.changePct > 0 ? '+' : ''}${t.changePct}%)` : ''} over {t.points.length} POs</Text>
-      ))}
-    </View>
+    <Panel title="How Good Is This Supplier" note={`${formatDate(p.from)} to ${formatDate(p.to)}`} testID="vendor-performance">
+      <Lines items={[
+        ...(p.score !== null ? [{ label: 'Marks', value: `${p.score} of 100` }] : []),
+        { label: 'On time', value: pct(p.onTimePct), sub: `${p.onTimeChecked} deliveries checked`, testID: 'perf-summary' },
+        { label: 'Days from order to delivery', value: p.avgLeadDays === null ? 'Not known' : p.avgLeadDays },
+        { label: 'Came short', value: pct(p.shortPct), sub: `${formatNumber(p.shortQty)} of ${formatNumber(p.orderedQty)}` },
+        { label: 'Came damaged', value: pct(p.damagedPct), sub: `${formatNumber(p.damagedQty)} of ${formatNumber(p.orderedQty)}` },
+        { label: 'Bills that did not match', value: `${p.invoiceMismatches} of ${p.invoices}` },
+        ...p.priceTrend.map((t) => ({ label: t.material, sub: `${rupees(t.firstRate)} before, ${rupees(t.lastRate)} now, for 1 ${t.unit}`, value: t.changePct ? `${t.changePct > 0 ? '+' : ''}${t.changePct}%` : 'Same', bad: (t.changePct ?? 0) > 0 })),
+      ]} />
+    </Panel>
   );
 }

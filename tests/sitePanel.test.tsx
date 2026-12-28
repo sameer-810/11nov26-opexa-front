@@ -18,8 +18,9 @@ test('the PM reassigns the project\'s site engineer with a note; history is show
   const changed = jest.fn();
   await render(<SitePanel projectId="p1" manage closed={false} onChanged={changed} />);
   expect(await screen.findByTestId('site-engineer')).toHaveTextContent('Salman');
-  expect(screen.getByTestId('site-history-0')).toHaveTextContent(/Salman .* now · by Pooja/);
+  expect(screen.getByTestId('site-history-0')).toHaveTextContent(/Salman, .* to now, chosen by Pooja/);
   expect(screen.queryByTestId('site-engineer-save')).toBeNull(); // nothing changed yet
+  await fireEvent.press(screen.getByTestId('site-engineer-pick'));
   await fireEvent.press(screen.getByTestId('site-engineer-pick-u2'));
   await fireEvent.changeText(screen.getByTestId('site-engineer-note'), 'Salman moved to Pune');
   await fireEvent.press(screen.getByTestId('site-engineer-save'));
@@ -32,6 +33,6 @@ test('an engineer sees the site engineer but cannot change it', async () => {
   const list = jest.spyOn(projectApi, 'siteEngineers');
   await render(<SitePanel projectId="p1" manage={false} closed={false} onChanged={jest.fn()} />);
   expect(await screen.findByTestId('site-engineer')).toHaveTextContent('Salman');
-  expect(screen.queryByTestId('site-engineer-pick-u1')).toBeNull();
+  expect(screen.queryByTestId('site-engineer-pick')).toBeNull();
   expect(list).not.toHaveBeenCalled();
 });

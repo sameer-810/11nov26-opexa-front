@@ -15,17 +15,17 @@ test('Phase 8 - retention due for release is flagged and claimed; expiring BG is
   await fireEvent.changeText(screen.getByTestId('signin-password'), 'Owner12345');
   await fireEvent.press(screen.getByTestId('signin-submit'));
   await openModule('commitments');
-  expect(await screen.findByTestId('ret-P-001')).toHaveTextContent(/Release due — claim now/);
+  expect(await screen.findByTestId('ret-P-001')).toHaveTextContent(/Ask Now/);
+  await fireEvent.press(screen.getByTestId('ret-open-P-001'));
   await fireEvent.changeText(screen.getByTestId('ret-claim-P-001'), '10400');
   await fireEvent.changeText(screen.getByTestId('ret-ref-P-001'), 'GAT/RET/1');
   await fireEvent.press(screen.getByTestId('ret-claim-save-P-001'));
-  await waitFor(() => expect(api.commitments.posts[0]).toMatchObject({ path: '/commitments/retention/p1/claims', body: { amount: 10400, reference: 'GAT/RET/1' } }));
+  await waitFor(() => expect(api.commitments.posts.find((x) => x.path.endsWith('/claims'))).toMatchObject({ path: '/commitments/retention/p1/claims', body: { amount: 10400, reference: 'GAT/RET/1' } }));
   // Changing only the % keeps the project's DLP (24 months), handover date and base.
   await fireEvent.changeText(screen.getByTestId('ret-pct-P-001'), '3');
   await fireEvent.press(screen.getByTestId('ret-terms-P-001'));
   const terms = () => api.commitments.posts.find((x) => x.path === '/commitments/retention/p1/terms');
   await waitFor(() => expect(terms()).toMatchObject({ body: { dlpMonths: 24, retentionPct: 3, retentionBase: 'taxable' } }));
   expect(terms().body.handoverDate).toBeUndefined();
-  await fireEvent.press(screen.getByText('Bank guarantees'));
-  expect(await screen.findByTestId('bg-BG/0042')).toHaveTextContent(/Expires in 20 days/);
+  expect(await screen.findByTestId('bg-BG/0042')).toHaveTextContent(/Ends In 20 Days/);
 });

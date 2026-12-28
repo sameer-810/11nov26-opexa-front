@@ -37,20 +37,20 @@ const stock = any(PERMS.PURCHASE_MANAGE, PERMS.PROJECT_MANAGE, PERMS.STORE_MANAG
 
 // All Projects: company pages. Each rule matches the page's registration in RootNavigator.
 const COMPANY: Record<SectionKey, [label: string, route: Route, show: Rule, params?: Record<string, string>][]> = {
-  dashboard: [['Dashboard', 'Dashboard', always], ['All Projects', 'Projects', always], ['Approvals', 'Approvals', nav('Approvals')], ['Reminders', 'Reminders', nav('Reminders')], ['History', 'ActivityLog', nav('ActivityLog')]],
+  dashboard: [['All Projects', 'Dashboard', always], ['Approvals', 'Approvals', nav('Approvals')], ['Reminders', 'Reminders', nav('Reminders')], ['History', 'ActivityLog', nav('ActivityLog')]],
   boq: [['BOQ', 'Boqs', nav('Boqs')]],
   request: [['All Requests', 'Requisitions', nav('Requisitions')]],
   purchase: [['To Buy', 'Procurement', buyer], ['Quotes', 'Rfqs', buyer], ['Orders', 'PurchaseOrders', any(PERMS.PURCHASE_MANAGE, PERMS.PROJECT_MANAGE)], ['Late Deliveries', 'FollowUps', buyer], ['Suppliers', 'Vendors', buyer], ['Prices', 'SupplierPrices', any(PERMS.PURCHASE_MANAGE, PERMS.SUPPLIER_INVOICE_VERIFY)], ['Local Purchase', 'AllLocalPurchases', nav('Vouchers')]],
   store: [['Main Store', 'Store', stock], ['Challans', 'Challans', nav('Challans')], ['Returns', 'Returns', stock], ['Tools', 'Store', stock, { tab: 'tools' }]],
-  site: [['Contractors', 'Subcontract', nav('Subcontract')], ['Service Calls', 'Service', nav('Service')], ['Machines We Serve', 'ServiceAssets', any(PERMS.SERVICE_MANAGE)], ['Customers', 'Customers', any(PERMS.SERVICE_MANAGE, PERMS.SERVICE_VIEW, PERMS.PROJECT_MANAGE, PERMS.PROJECT_VIEW, PERMS.SALES_MANAGE)]],
-  bills: [['Client Bills', 'Invoices', tab('finance', 'Invoices')], ['Money Received', 'ClientReceipts', tab('finance', 'ClientReceipts')], ['Retention', 'Commitments', tab('finance', 'Commitments')], ['Supplier Bills', 'SupplierInvoices', any(PERMS.PURCHASE_MANAGE, PERMS.SUPPLIER_INVOICE_VERIFY)], ['Pay Suppliers', 'Payables', tab('finance', 'Payables')], ['Vouchers', 'Vouchers', nav('Vouchers')], ['My Expenses', 'MyExpenses', always], ['Sales', 'Sales', tab('finance', 'Sales')], ['Tally', 'Tally', tab('finance', 'Tally')]],
+  site: [['Contractors', 'Subcontract', nav('Subcontract')], ['Service Calls', 'Service', nav('Service')], ['Machines We Serve', 'ServiceAssets', any(PERMS.SERVICE_MANAGE)], ['Clients', 'Customers', any(PERMS.SERVICE_MANAGE, PERMS.SERVICE_VIEW, PERMS.PROJECT_MANAGE, PERMS.PROJECT_VIEW, PERMS.SALES_MANAGE)]],
+  bills: [['Client Bills', 'Invoices', tab('finance', 'Invoices')], ['Money Received', 'ClientReceipts', tab('finance', 'ClientReceipts')], ['Retention', 'Commitments', tab('finance', 'Commitments')], ['Supplier Bills', 'SupplierInvoices', any(PERMS.PURCHASE_MANAGE, PERMS.SUPPLIER_INVOICE_VERIFY)], ['Pay Suppliers', 'Payables', tab('finance', 'Payables')], ['Vouchers', 'Vouchers', nav('Vouchers')], ['Expenses', 'MyExpenses', always], ['Sales', 'Sales', tab('finance', 'Sales')], ['Tally', 'Tally', tab('finance', 'Tally')]],
   people: [['Team', 'Team', nav('Team')], ['My Attendance', 'Attendance', tab('hr', 'Attendance')], ['Team Attendance', 'TeamAttendance', tab('hr', 'TeamAttendance')], ['Payroll', 'Payroll', tab('hr', 'Payroll')], ['My Payslips', 'Payslips', tab('hr', 'Payslips')]],
   analysis: [['Overview', 'Overview', any(PERMS.PROJECT_MANAGE)], ['Project Cost', 'Costing', nav('Costing')]],
-  settings: [['Settings', 'Settings', nav('Settings')], ['Who Is Responsible', 'Responsible', always], ['Units', 'Units', always], ['Password', 'ChangePassword', always]],
+  settings: [['Settings', 'Settings', nav('Settings')], ['Clients', 'Clients', any(PERMS.PROJECT_MANAGE)], ['Who Is Responsible', 'Responsible', always], ['Units', 'Units', always], ['Password', 'ChangePassword', always]],
 };
 
 export const companyMenu = (u: User | null, org?: Organization | null): MenuSection[] => SECTIONS
-  .map((s) => ({ ...s, items: COMPANY[s.key].filter(([, , show]) => show(u, org)).map(([label, route, , params]) => ({ id: params ? `${route}-${label}` : route, label, route, params, also: params ? [] : alsoOf(route) })) }))
+  .map((s) => ({ ...s, items: COMPANY[s.key].filter(([, , show]) => show(u, org)).map(([label, route, , params]) => ({ id: params ? `${route}-${label}` : route, label, route, params, also: params ? [] : route === 'Dashboard' ? (['Projects', ...alsoOf('Projects').filter((r) => r !== 'Clients')] as Route[]) : alsoOf(route) })) }))
   .filter((s) => s.items.length);
 
 // Inside a project: only that project's pages. Keys are PROJECT_NAV entries, which carry the rule for who sees them.
@@ -76,9 +76,17 @@ export const projectMenu = (u: User | null, projectId: string): MenuSection[] =>
   }))
   .filter((s) => s.items.length);
 
+// Pages that open from a list stay on that list in the menu (one order on Orders, one supplier on Suppliers).
+const OPENS_FROM: Partial<Record<Route, Route>> = {
+  NewRfq: 'Rfqs', RfqDetail: 'Rfqs', RfqComparison: 'Rfqs', SelectionDetail: 'Rfqs',
+  PurchaseOrderDetail: 'PurchaseOrders', NewPurchaseOrder: 'PurchaseOrders',
+  VendorDetail: 'Vendors', VendorRanking: 'Vendors', LocalPurchaseDetail: 'AllLocalPurchases',
+  NewExpense: 'MyExpenses', ExpenseForm: 'MyExpenses', ExpenseCategories: 'MyExpenses', ExpenseReport: 'MyExpenses',
+};
+
 // Which section and entry a page belongs to: the entry itself first, then the entry the page opens from.
-export function activeEntry(menu: MenuSection[], route: string | undefined): { section: SectionKey; id: string } | null {
-  for (const match of [(i: MenuEntry) => i.route === route, (i: MenuEntry) => Boolean(i.also?.includes(route as Route))]) {
+export function activeEntry(menu: MenuSection[], route: string | undefined, tab?: unknown): { section: SectionKey; id: string } | null {
+  for (const match of [(i: MenuEntry) => Boolean(tab) && i.route === route && (i.params as { tab?: string } | undefined)?.tab === tab, (i: MenuEntry) => i.route === route, (i: MenuEntry) => i.route === OPENS_FROM[route as Route], (i: MenuEntry) => Boolean(i.also?.includes(route as Route))]) {
     for (const s of menu) { const i = s.items.find(match); if (i) return { section: s.key, id: i.id }; }
   }
   return null;

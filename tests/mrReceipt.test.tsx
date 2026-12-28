@@ -10,20 +10,22 @@ import type { Requisition } from '../src/modules/requisition/types';
 import type { Comparison } from '../src/modules/procurement/types';
 
 jest.mock('../src/modules/requisition/api/requisitionApi', () => ({ requisitionApi: { close: jest.fn() } }));
-jest.mock('../src/modules/procurement/api/procurementApi', () => ({ procurementApi: { comparison: jest.fn() } }));
+jest.mock('../src/modules/procurement/api/procurementApi', () => ({ procurementApi: { comparison: jest.fn(), rfq: jest.fn().mockResolvedValue({ requisitionNumber: 'MR-0001', projectName: 'Worli' }) } }));
 
 const line = { id: 'l1', workOrderItemId: 'i1', serialNo: '1', description: 'Split AC 2 TR', unit: 'Nos', boqQty: 10, previouslyRequested: 0, qtyRequested: 10, qtyApproved: 10, overBy: 0, overrideReason: null, status: 'approved' as const, received: 6, pending: 4 };
 const req: Requisition = { id: 'r1', number: 'MR-0001', projectId: 'p1', projectName: 'Worli', projectCode: 'P-001', raisedBy: { id: 'u1', name: 'Ravi' }, note: '', neededBy: null, status: 'open', cancelReason: null, createdAt: '2026-12-03T10:00:00Z', overBoq: false, lines: [line] };
+
+const page = (p: { right?: React.ReactNode; footer?: React.ReactNode; children: React.ReactNode }) => <>{p.right}{p.children}{p.footer}</>;
+const close = (r: Requisition, onClosed: jest.Mock) => render(<CloseRequest req={r} page={page} onKeep={jest.fn()} onClosed={onClosed} />);
 
 test('Close MR short: lists what did not arrive, needs a reason, then sends it', async () => {
   const closed = { ...req, closedAt: '2026-12-03T12:00:00Z', closeReason: 'Client changed scope' };
   (requisitionApi.close as jest.Mock).mockResolvedValue(closed);
   const onClosed = jest.fn();
-  await render(<CloseRequest req={req} onClosed={onClosed} />);
-  await fireEvent.press(screen.getByTestId('req-close'));
-  expect(screen.getByTestId('req-close-box')).toHaveTextContent(/S.No 1 Split AC 2 TR: 4 Nos not received/);
+  await close(req, onClosed);
+  expect(screen.getByTestId('close-line-1')).toHaveTextContent(/Split AC 2 TR.*10 Nos.*6.*4.*Closed Short/);
   await fireEvent.press(screen.getByTestId('req-close-confirm'));
-  expect(screen.getByTestId('req-close-error')).toHaveTextContent(/Say why/);
+  expect(screen.getByTestId('req-close-error')).toHaveTextContent(/Write why/);
   expect(requisitionApi.close).not.toHaveBeenCalled();
   await fireEvent.changeText(screen.getByTestId('req-close-reason'), 'Client changed scope');
   await fireEvent.press(screen.getByTestId('req-close-confirm'));
@@ -33,8 +35,7 @@ test('Close MR short: lists what did not arrive, needs a reason, then sends it',
 
 test('Close MR when everything arrived needs no reason', async () => {
   (requisitionApi.close as jest.Mock).mockClear().mockResolvedValue(req);
-  await render(<CloseRequest req={{ ...req, lines: [{ ...line, received: 10, pending: 0 }] }} onClosed={jest.fn()} />);
-  await fireEvent.press(screen.getByTestId('req-close'));
+  await close({ ...req, lines: [{ ...line, received: 10, pending: 0 }] }, jest.fn());
   expect(screen.queryByTestId('req-close-reason')).toBeNull();
   await fireEvent.press(screen.getByTestId('req-close-confirm'));
   await waitFor(() => expect(requisitionApi.close).toHaveBeenCalledWith('r1', undefined));

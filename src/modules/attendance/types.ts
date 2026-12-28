@@ -1,3 +1,5 @@
+import { brandName } from '../../shared/format';
+
 export type Punch = { at: string; time: string; distanceM: number | null; insideSite: boolean | null; accuracyM: number | null; manual: boolean; photoUrl: string | null };
 export type AttendanceRecord = {
   id: string; user: { id: string; name?: string; role?: string }; place: 'project' | 'office';
@@ -5,7 +7,7 @@ export type AttendanceRecord = {
   status: 'open' | 'closed' | 'auto-closed'; workedMinutes: number; flags: string[]; correctionReason: string | null;
   history?: { checkIn: string; checkOut: string | null; workedMinutes: number; at: string; reason: string }[];
 };
-export type Place = { place: 'project' | 'office'; projectId: string | null; name: string; hasLocation: boolean; radiusM: number };
+export type Place = { place: 'project' | 'office'; projectId: string | null; name: string; hasLocation: boolean; radiusM: number; location?: { lat: number; lng: number } | null };
 export type Today = { date: string; shiftHours: number; open: AttendanceRecord | null; todayMinutes: number; places: Place[] };
 export type Mine = { month: string; daysPresent: number; totalMinutes: number; records: AttendanceRecord[] };
 export type TeamDay = { date: string; projects: { id: string; code: string; name: string }[]; records: AttendanceRecord[]; absent: { id: string; name: string; role: string }[] };
@@ -13,11 +15,18 @@ export type TeamMonth = { month: string; people: { user: { id: string; name: str
 export type Office = { office: { name: string; lat: number; lng: number; radiusM: number } | null; shiftHours: number };
 
 export const hm = (mins: number) => `${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, '0')}m`;
+export const clock = (mins: number) => `${Math.floor(mins / 60)}:${String(mins % 60).padStart(2, '0')}`;
+// 18:30 -> 6:30 PM
+export const time12 = (t: string) => { const [h, m] = t.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
+export const dayName = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'long' });
+export const monthName = (month: string) => new Date(`${month}-15T12:00:00`).toLocaleDateString('en-IN', { month: 'long' });
+// The server writes a site as "P-001 Worli"; pages show the name alone.
+export const placeName = (name: string) => brandName(name.replace(/^[A-Z]+-\d+\s+/, ''));
 export const FLAG_LABEL: Record<string, string> = {
-  'checkout-outside': 'Left site before check-out',
+  'checkout-outside': 'Checked out away from the site',
   'no-checkout': 'Forgot to check out',
-  corrected: 'Corrected by manager',
-  manual: 'Added by manager',
+  corrected: 'Times corrected',
+  manual: 'Day added by hand',
 };
 
 // 1H: attendance report for a date range (rows per employee) and the daily muster (P / L / A per date).
@@ -39,9 +48,11 @@ export type CorrectionInput = { attendanceId?: string; userId?: string; date?: s
 export type Correction = {
   id: string; number: string; status: 'pending' | 'approved' | 'rejected'; date: string; reason: string; reviewComment: string;
   user: { id: string; name?: string }; requestedBy: { id: string; name?: string }; attendanceId: string | null;
-  original: { checkIn: string; checkOut: string | null } | null; proposed: { checkIn: string; checkOut: string; place: string | null; projectId: string | null };
+  original: { checkIn: string; checkOut: string | null } | null; proposed: { checkIn: string; checkOut: string; place: string | null; projectId: string | null }; approvalRequestId?: string | null;
   decidedAt: string | null; createdAt: string;
 };
+// Corrections the person asked for themselves; one typed by the office is not a question.
+export const askedByPerson = (c: Correction) => c.requestedBy.id === c.user.id;
 export type LeaveType = 'casual' | 'sick' | 'earned' | 'unpaid';
 export type Leave = { id: string; user: { id: string; name?: string }; from: string; to: string; type: LeaveType; reason: string; cancelled: boolean };
 export type CalendarCell = { date: string; code: MusterCode; minutes: number; flags: string[]; holiday: string | null; leave: LeaveType | null; paid: boolean };

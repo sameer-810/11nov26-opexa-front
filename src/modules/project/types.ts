@@ -69,7 +69,6 @@ export type Milestone = {
 };
 export type MilestoneInput = { name: string; plannedDate: string; actualDate?: string | null; started?: boolean; ownerId?: string | null; remarks?: string };
 export type MilestoneList = { milestones: Milestone[]; progress: MilestoneProgress };
-export const MILESTONE_LABEL: Record<MilestoneStatus, string> = { planned: 'Planned', in_progress: 'In progress', done: 'Done', delayed: 'Delayed' };
 
 export type ProjectInput = {
   name: string;
@@ -145,7 +144,7 @@ export type ProjectWorkspace = {
   requests: { count: number; pendingApproval: number; approved: number; rejected: number; sentBack: number; partiallyApproved: number; linesPendingFulfilment: number };
   purchase: { count: number; pendingApproval: number; issued: number; closed: number; cancelled: number; orderedQty: number; receivedQty: number; inTransitQty: number; pendingDeliveryQty: number; value?: { purchaseOrders: number; localPurchases: number; total: number } };
   challans: { active: number; toConfirm: number; returnableIssues: number; returnsOpen: number };
-  store: { received: number; localPurchased: number; fromStore: number; installed: number; returned: number; damaged: number; atSite: number };
+  store: { received: number; localPurchased: number; fromStore: number; installed: number; returned: number; damaged: number; atSite: number; itemsAtSite?: number };
   products: { lines: number; requested: number; received: number; installed: number };
   execution: { progressPct: number; linesInstalled: number; lines: number; peopleOnSiteNow: number; subcontractOrders: number; measurementSheets: number; measurementApproved: number };
   testing?: { count: number; passed: number; failed: number; pending: number };

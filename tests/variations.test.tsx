@@ -3,7 +3,8 @@ import { NavigationContainer } from '@react-navigation/native';
 import { VariationsScreen } from '../src/modules/variation/screens/VariationsScreen';
 import { variationApi } from '../src/modules/variation/variationApi';
 import { projectApi } from '../src/modules/project/api/projectApi';
-import { requisitionApi } from '../src/modules/requisition/api/requisitionApi';
+import { approvalApi } from '../src/modules/approval/api/approvalApi';
+import { projectFinanceApi, type Revision } from '../src/modules/projectFinance/projectFinanceApi';
 import type { Variation } from '../src/modules/variation/types';
 import type { BoqView, Project } from '../src/modules/project/types';
 
@@ -18,34 +19,55 @@ const variation = (over: Partial<Variation> = {}): Variation => ({
   history: [{ action: 'requested', by: { id: 'eng', name: 'Salman' }, at: '2026-11-30T10:00:00Z', from: '', to: 'pending_approval', note: 'Server room needs one more unit' }], ...over,
 });
 
-const show = async (list: Variation[], boqLine: Record<string, unknown> = line) => {
-  jest.spyOn(projectApi, 'get').mockResolvedValue({ id: 'p1', code: 'P-001', name: 'ABC Mall', status: 'active' } as unknown as Project);
+const show = async (list: Variation[], boqLine: Record<string, unknown> = line, { waiting = [] as string[], revisions = [] as Revision[] } = {}) => {
+  jest.spyOn(projectApi, 'get').mockResolvedValue({ id: 'p1', code: 'P-001', name: 'ABC Mall', status: 'active', boqLocked: true } as unknown as Project);
   jest.spyOn(projectApi, 'boqView').mockResolvedValue({ projectId: 'p1', lines: [boqLine], totals: {} } as unknown as BoqView);
   jest.spyOn(variationApi, 'list').mockResolvedValue(list);
-  jest.spyOn(requisitionApi, 'approvers').mockResolvedValue([{ id: 'md', name: 'Owner', role: 'owner', label: 'MD' }]);
+  jest.spyOn(projectFinanceApi, 'revisions').mockResolvedValue(revisions);
+  jest.spyOn(approvalApi, 'pending').mockResolvedValue(waiting.map((id) => ({ id })) as never);
   const navigation = { navigate: jest.fn() };
   await render(<NavigationContainer><VariationsScreen navigation={navigation as never} route={{ key: 'k', name: 'ProjectVariations', params: { id: 'p1' } } as never} /></NavigationContainer>);
   await screen.findByTestId('variations-screen');
   return navigation;
 };
 
-test('BOQ variations: four separate quantities; an engineer asks for one more machine, which waits for approval', async () => {
+const newChange = async () => {
+  await fireEvent.press(screen.getByTestId('variation-new'));
+  await fireEvent.press(screen.getByTestId('variation-line'));
+  await fireEvent.press(screen.getByTestId('variation-line-w2'));
+};
+
+test('BOQ change: the item shows its four separate quantities; an engineer asks for one more machine and keeps it as a draft', async () => {
   await show([]);
-  expect(screen.getByTestId('vq-2')).toHaveTextContent(/Original 10 · approved 10 · variation 0 · execution 9 Nos/);
-  expect(screen.getByTestId('vq-2')).not.toHaveTextContent(/amount/);
-  const create = jest.spyOn(variationApi, 'create').mockResolvedValue(variation());
-  await fireEvent.press(screen.getByTestId('vq-request-2'));
+  await newChange();
+  const facts = screen.getByTestId('vq-2');
+  for (const text of [/In BOQ At First10 Nos/, /Approved10 Nos/, /Approved Changes0 Nos/, /Work Done9 Nos/]) expect(facts).toHaveTextContent(text);
+  expect(facts).not.toHaveTextContent(/Amount/);
+  const create = jest.spyOn(variationApi, 'create').mockResolvedValue(variation({ status: 'draft' }));
   await fireEvent.changeText(screen.getByTestId('variation-qty'), '1');
   await fireEvent.changeText(screen.getByTestId('variation-reason'), 'Server room needs one more unit');
   await fireEvent.press(screen.getByTestId('variation-save'));
-  await waitFor(() => expect(create).toHaveBeenCalledWith('p1', { workOrderItemId: 'w2', extraQty: 1, reason: 'Server room needs one more unit' }));
-  expect(await screen.findByTestId('variation-message')).toHaveTextContent(/VAR-0001 saved as a draft/);
+  await waitFor(() => expect(create).toHaveBeenCalledWith('p1', { workOrderItemId: 'w2', type: 'additional', extraQty: 1, reason: 'Server room needs one more unit' }));
+  expect(await screen.findByTestId('variation-message')).toHaveTextContent(/saved as a draft/);
 });
 
-test('BOQ variations: commercial users see the amount; the requester cancels a waiting variation and resubmits one sent back', async () => {
-  await show([variation(), variation({ id: 'v2', number: 'VAR-0002', status: 'sent_back', decisionNote: 'Attach the client mail' })], { ...line, variationQty: 1, allowedQty: 11, executedAmount: 468000 });
-  expect(screen.getByTestId('vq-2')).toHaveTextContent(/variation 1 .*limit 11 · amount ₹4,68,000/);
-  expect(screen.getByTestId('variation-VAR-0002')).toHaveTextContent(/Sent back.*"Attach the client mail"/);
+test('BOQ change: less work is sent for approval as a minus quantity and warns what the item becomes', async () => {
+  await show([]);
+  await newChange();
+  await fireEvent.press(screen.getByTestId('variation-type-reduced'));
+  await fireEvent.changeText(screen.getByTestId('variation-qty'), '1');
+  expect(screen.getByTestId('variation-minus-note')).toHaveTextContent(/becomes 9 Nos/);
+  await fireEvent.changeText(screen.getByTestId('variation-reason'), 'Client removed one cabin');
+  const create = jest.spyOn(variationApi, 'create').mockResolvedValue(variation({ extraQty: -1 }));
+  await fireEvent.press(screen.getByTestId('variation-send'));
+  await waitFor(() => expect(create).toHaveBeenCalledWith('p1', { workOrderItemId: 'w2', type: 'reduced', extraQty: -1, reason: 'Client removed one cabin', draft: false }));
+});
+
+test('BOQ changes: amounts for commercial users; the requester cancels a waiting change and sends one again', async () => {
+  await show([variation({ amount: 52000 }), variation({ id: 'v2', number: 'VAR-0002', status: 'sent_back', decisionNote: 'Attach the client mail' }), variation({ id: 'v3', number: 'VAR-0003', status: 'approved', extraQty: -1, revisedQty: 9, amount: -52000 })], { ...line, variationQty: 1, allowedQty: 11, executedAmount: 468000 });
+  expect(screen.getByTestId('variation-VAR-0001')).toHaveTextContent(/01, Split AC 2 TR.*10 Nos11 Nos₹52,000.*Waiting/);
+  expect(screen.getByTestId('variation-VAR-0003')).toHaveTextContent(/10 Nos9 Nos/); // less work
+  expect(screen.getByTestId('variation-list-total-amount')).toHaveTextContent('-₹52,000.00'); // only the approved ones
   const cancel = jest.spyOn(variationApi, 'cancel').mockResolvedValue(variation({ status: 'cancelled' }));
   await fireEvent.press(screen.getByTestId('variation-cancel-VAR-0001'));
   await fireEvent.changeText(screen.getByTestId('variation-cancel-reason-VAR-0001'), 'Client dropped it');
@@ -53,8 +75,35 @@ test('BOQ variations: commercial users see the amount; the requester cancels a w
   await waitFor(() => expect(cancel).toHaveBeenCalledWith('p1', 'v1', 'Client dropped it'));
   const again = jest.spyOn(variationApi, 'resubmit').mockResolvedValue(variation({ id: 'v2', number: 'VAR-0002' }));
   expect(screen.getByTestId('variation-asked')).toBeTruthy(); // nobody is picked by name
-  await fireEvent.press(await screen.findByTestId('variation-resubmit-VAR-0002'));
+  await fireEvent.press(screen.getByTestId('variation-VAR-0002'));
+  expect(screen.getByTestId('variation-note-VAR-0002')).toHaveTextContent(/Attach the client mail/);
+  await fireEvent.press(screen.getByTestId('variation-resubmit-VAR-0002'));
   await fireEvent.changeText(screen.getByTestId('variation-resubmit-qty-VAR-0002'), '2');
   await fireEvent.press(screen.getByTestId('variation-resubmit-save-VAR-0002'));
   await waitFor(() => expect(again).toHaveBeenCalledWith('p1', 'v2', { extraQty: 2, reason: 'Server room needs one more unit' }));
+});
+
+test('only a person whose approval is waited for can approve or send back, with a reason', async () => {
+  await show([variation({ requestedBy: { id: 'other', name: 'Sunil' }, approvalRequestId: 'a1', revision: 2 })], line, { waiting: ['a1'] });
+  const act = jest.spyOn(approvalApi, 'act').mockResolvedValue({} as never);
+  await fireEvent.press(screen.getByTestId('variation-back-VAR-0001'));
+  await fireEvent.changeText(screen.getByTestId('variation-back-reason-VAR-0001'), 'Send the drawing');
+  await fireEvent.press(screen.getByTestId('variation-back-save-VAR-0001'));
+  await waitFor(() => expect(act).toHaveBeenCalledWith('a1', 'send_back', 'Send the drawing', undefined, 2));
+  await screen.findByTestId('variation-message');
+  await fireEvent.press(screen.getByTestId('variation-approve-VAR-0001'));
+  await waitFor(() => expect(act).toHaveBeenLastCalledWith('a1', 'approve', undefined, undefined, 2));
+  await screen.unmount();
+  await show([variation({ requestedBy: { id: 'other', name: 'Sunil' }, approvalRequestId: 'a1' })]);
+  expect(screen.queryByTestId('variation-approve-VAR-0001')).toBeNull();
+});
+
+test('the answer to a change typed in the BOQ sheet: each line with what was asked, the answer and the reason', async () => {
+  const revision = { id: 'r1', revisionNo: 5, reason: 'Two rooms added', status: 'rejected', createdAt: '2026-12-24', requestedBy: 'Sunil', decision: { action: 'rejected', by: 'Asha', at: '2026-12-25', comment: 'Client agreed to 10 only' },
+    changes: [{ action: 'update', before: { serialNo: '2', description: 'Split AC 2 TR', unit: 'Nos', quantity: 10, rate: 50000 }, after: { quantity: 11 } }] } as Revision;
+  await show([], line, { revisions: [revision] });
+  await fireEvent.press(screen.getByTestId('boq-change-5'));
+  expect(await screen.findByTestId('boq-change-screen')).toHaveTextContent(/BOQ Change 05/);
+  expect(screen.getByTestId('boq-change-lines-row-0')).toHaveTextContent(/2 Split AC 2 TR10 Nos11 Nos₹50,000.*RejectedClient agreed to 10 only/);
+  expect(screen.getByTestId('boq-change-facts')).toHaveTextContent(/Lines Sent1Approved0Rejected1/);
 });

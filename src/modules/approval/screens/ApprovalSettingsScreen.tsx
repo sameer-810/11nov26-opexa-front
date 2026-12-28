@@ -7,16 +7,17 @@ import { ApiError } from '../../../shared/api/apiClient';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { Button } from '../../../shared/ui/Button';
 import { StatusChip } from '../../../shared/ui/StatusChip';
+import { DataTable, type Column } from '../../../shared/ui/DataTable';
+import { EmptyState } from '../../../shared/ui/EmptyState';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { ErrorBanner } from '../../../shared/ui/Banner';
-import { colors, radius, spacing } from '../../../shared/designSystem';
-import { formatMoney } from '../../../shared/format';
-import { useAuth } from '../../../shared/store/useAuthStore';
-import { can, PERMS } from '../../../shared/permissions';
+import { Two, useWide } from '../../../shared/ui/page';
+import { colors } from '../../../shared/designSystem';
+import { brandName } from '../../../shared/format';
 import { projectApi } from '../../project/api/projectApi';
-import { DepartmentsCard } from '../../department/DepartmentsCard';
 import { approvalApi, TRANSACTION_TYPES, type Person, type Workflow, type WorkflowInput } from '../api/approvalApi';
-import { typeLabel, WorkflowForm } from '../components/WorkflowForm';
+import { WorkflowForm } from '../components/WorkflowForm';
+import { rupees, typeName } from '../words';
 import { roleName } from '../components/ApprovalHistory';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ApprovalSettings'>;
@@ -25,17 +26,19 @@ type Data = { workflows: Workflow[]; people: Person[]; projects: { id: string; c
 // The low default row covers everything below the high row's threshold.
 const band = (w: Workflow, all: Workflow[]) => {
   const high = w.defaultKey === 'low' ? all.find((x) => x.defaultKey === 'high' && x.transactionType === w.transactionType) : undefined;
-  return high ? `Below ${formatMoney(high.minAmount)}` : plainBand(w);
+  return high ? `Below ${rupees(high.minAmount)}` : plainBand(w);
 };
-const plainBand = (w: Workflow) => (w.maxAmount != null ? `${formatMoney(w.minAmount)} to ${formatMoney(w.maxAmount)}` : w.minAmount > 0 ? `${formatMoney(w.minAmount)} and above` : 'Any amount');
+const plainBand = (w: Workflow) => (w.maxAmount != null ? `${rupees(w.minAmount)} to ${rupees(w.maxAmount)}` : w.minAmount > 0 ? `${rupees(w.minAmount)} or more` : 'Any amount');
+// The names of the first settings only repeat their amount or type ("Default chain: below ₹1,00,000").
+const nameOf = (w: Workflow) => (w.isDefault ? w.name.replace(/^Default chain:? ?/, '').replace(/.*₹.*/, '').replace(/^./, (c) => c.toUpperCase()) : w.name);
 const asInput = (w: Workflow, isActive: boolean): WorkflowInput => ({
   name: w.name, transactionType: w.transactionType, projectId: w.projectId, departmentId: w.departmentId, minAmount: w.minAmount, maxAmount: w.maxAmount, isActive,
   levels: w.levels.map((l) => (l.approverUserId ? { sequence: l.sequence, approverUserId: l.approverUserId } : { sequence: l.sequence, approverRole: l.approverRole ?? '' })),
 });
 
-// Approval rules per transaction type: list, create, edit, switch off; restore the default material request chain (Q10).
+// What needs approval, from which amount and by which levels: add, change, switch off, or go back to the first settings.
 export function ApprovalSettingsScreen({ navigation }: Props) {
-  const { user } = useAuth();
+  const phone = !useWide(600);
   const [data, setData] = useState<Data | null>(null);
   const [loadError, setLoadError] = useState('');
   const [error, setError] = useState('');
@@ -63,55 +66,50 @@ export function ApprovalSettingsScreen({ navigation }: Props) {
   const who = (w: Workflow) => w.levels.map((l) => (l.approverUserId ? data?.people.find((p) => p.id === l.approverUserId)?.name ?? 'Person' : roleName(l.approverRole))).join(' → ');
 
   const back = () => navigation.navigate('Approvals');
-  if (loadError) return <AppScreen title="Approval settings" onBack={back}><ErrorState message={loadError} onRetry={load} /></AppScreen>;
-  if (!data) return <AppScreen title="Approval settings" onBack={back}><ActivityIndicator /></AppScreen>;
+  if (loadError) return <AppScreen title="Approval Settings" onBack={back}><ErrorState message={loadError} onRetry={load} /></AppScreen>;
+  if (!data) return <AppScreen title="Approval Settings" onBack={back}><ActivityIndicator /></AppScreen>;
+
+  const where = (w: Workflow) => [w.projectId ? brandName(data.projects.find((p) => p.id === w.projectId)?.name ?? '') : 'All projects', w.department].filter(Boolean).join(', ');
+  const onOff = (w: Workflow) => <StatusChip label={w.isActive ? 'On' : 'Off'} tone={w.isActive ? 'success' : 'neutral'} />;
+  const actions = (w: Workflow) => (
+    <View style={styles.row}>
+      <Button title="Edit" variant="outline" onPress={() => setEditing(w)} testID={`edit-workflow-${w.id}`} />
+      {w.isDefault ? null : <Button title={w.isActive ? 'Switch Off' : 'Switch On'} variant="outline" onPress={() => run(w.id, () => approvalApi.saveWorkflow(asInput(w, !w.isActive), w.id))} loading={busy === w.id} testID={`toggle-workflow-${w.id}`} />}
+    </View>
+  );
+  const levels = (w: Workflow) => <Text style={styles.text} testID={`workflow-levels-${w.id}`}>{who(w)}</Text>;
+  const columns: Column<Workflow>[] = [
+    { key: 'type', label: 'For', width: 190, render: (w) => <Two title={typeName(w.transactionType)} sub={nameOf(w)} /> },
+    { key: 'amount', label: 'Amount', width: 170, render: (w) => band(w, data.workflows) },
+    { key: 'where', label: 'Project', width: 140, render: where },
+    { key: 'levels', label: 'Levels', width: 280, render: levels },
+    { key: 'on', label: '', width: 60, render: onOff },
+    { key: 'do', label: '', width: 200, render: actions },
+  ];
+  const rows = TRANSACTION_TYPES.flatMap((t) => data.workflows.filter((w) => w.transactionType === t));
+  const buttons = (
+    <>
+      <Button title="Use First Settings" variant="outline" onPress={() => run('restore', approvalApi.restoreDefault)} loading={busy === 'restore'} style={phone ? styles.fill : undefined} testID="restore-default" />
+      <Button title="New Rule" icon="plus" onPress={() => setEditing('new')} style={phone ? styles.fill : undefined} testID="new-workflow" />
+    </>
+  );
 
   return (
-    <AppScreen
-      title="Approval settings"
-      subtitle="Who approves what, by type, project, department and amount"
-      onBack={back}
-      right={<Button title="Restore default chain" variant="outline" onPress={() => run('restore', approvalApi.restoreDefault)} loading={busy === 'restore'} testID="restore-default" />}
-      testID="approval-settings-screen"
-    >
+    <AppScreen title="Approval Settings" onBack={back} right={phone || editing ? undefined : buttons} footer={phone && !editing ? buttons : undefined} testID="approval-settings-screen">
       {error ? <ErrorBanner message={error} testID="settings-error" /> : null}
       {editing ? (
         <WorkflowForm key={editing === 'new' ? 'new' : editing.id} workflow={editing === 'new' ? null : editing} people={data.people} projects={data.projects} onSave={save} onCancel={() => setEditing(null)} />
-      ) : <Button title="New workflow" onPress={() => setEditing('new')} testID="new-workflow" />}
-      {TRANSACTION_TYPES.filter((t) => data.workflows.some((w) => w.transactionType === t)).map((t) => (
-        <View key={t} style={styles.group}>
-          <Text style={styles.groupTitle}>{typeLabel(t)}</Text>
-          {data.workflows.filter((w) => w.transactionType === t).map((w) => (
-            <View key={w.id} style={styles.card} testID={`workflow-${w.id}`}>
-              <View style={styles.row}>
-                <Text style={styles.name}>{w.name}</Text>
-                {w.isDefault ? <StatusChip label="Default" tone="info" /> : null}
-                <StatusChip label={w.isActive ? 'On' : 'Off'} tone={w.isActive ? 'success' : 'neutral'} />
-              </View>
-              <Text style={styles.muted}>
-                {[band(w, data.workflows), w.projectId ? `Project ${data.projects.find((p) => p.id === w.projectId)?.code ?? ''}` : null, w.department ? `Dept ${w.department}` : null].filter(Boolean).join(' · ')}
-              </Text>
-              <Text style={styles.text} testID={`workflow-levels-${w.id}`}>{who(w)}</Text>
-              <View style={styles.row}>
-                <Button title="Edit" variant="outline" onPress={() => setEditing(w)} testID={`edit-workflow-${w.id}`} />
-                {w.isDefault ? null : <Button title={w.isActive ? 'Switch off' : 'Switch on'} variant="ghost" onPress={() => run(w.id, () => approvalApi.saveWorkflow(asInput(w, !w.isActive), w.id))} loading={busy === w.id} testID={`toggle-workflow-${w.id}`} />}
-              </View>
-            </View>
-          ))}
-        </View>
-      ))}
-      {data.workflows.length === 0 ? <Text style={styles.muted} testID="no-workflows">No workflows yet. Material requests use the default chain: Purchaser → Project Manager, plus Director from ₹1,00,000.</Text> : null}
-      {can(user, PERMS.SETTINGS_MANAGE) ? <DepartmentsCard /> : null}
+      ) : null}
+      {rows.length ? (
+        <DataTable columns={columns} rows={rows} keyOf={(w) => w.id} testID="workflows" rowTestID={(w) => `workflow-${w.id}`} compactBelow={600}
+          phoneRow={(w) => ({ title: typeName(w.transactionType), sub: [nameOf(w), band(w, data.workflows), where(w)].filter(Boolean).join(', '), right: onOff(w), extra: <>{levels(w)}{actions(w)}</> })} />
+      ) : <EmptyState title="No Rules Yet" body="Material requests use the first settings until you make a rule." testID="no-workflows" />}
     </AppScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  group: { gap: spacing.sm },
-  groupTitle: { fontSize: 16, fontWeight: '800', color: colors.text, marginTop: spacing.sm },
-  card: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: spacing.xs },
-  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
-  name: { fontSize: 16, fontWeight: '700', color: colors.text },
-  text: { color: colors.text },
-  muted: { color: colors.textMuted },
+  fill: { flex: 1 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  text: { fontSize: 15, lineHeight: 21, color: colors.text },
 });

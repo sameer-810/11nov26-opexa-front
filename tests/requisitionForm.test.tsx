@@ -39,12 +39,13 @@ describe('1B - Material request form', () => {
     await fireEvent.press(await screen.findByTestId('new-requisition'));
     await waitFor(() => expect(screen.getByTestId('req-address').props.value).toBe('Worli Sea Face, Mumbai'));
     // One project only: the project is still shown first (1B.1 field order).
-    expect(await screen.findByTestId('req-project-fixed')).toHaveTextContent(/1\. Project: P-001 · Worli/);
+    expect(await screen.findByTestId('req-project-fixed')).toHaveTextContent(/Worli/);
 
     await selectMrItem();
     await selectMrApprover();
     await fireEvent.changeText(screen.getByTestId('mr-qty-1'), '2');
     await fireEvent.changeText(screen.getByTestId('mr-spec-1'), 'Inverter, 5 star');
+    await fireEvent.press(screen.getByTestId('req-extra-add'));
     await fireEvent.press(screen.getByTestId('extra-open'));
     await fireEvent.press(await screen.findByTestId('extra-mat-MAT-00001'));
     await fireEvent.changeText(screen.getByTestId('extra-qty-0'), '30');
@@ -58,7 +59,7 @@ describe('1B - Material request form', () => {
 
     await fireEvent.changeText(screen.getByTestId('req-needed-by'), '15-12-2026');
     await fireEvent.press(screen.getByTestId('req-review-open'));
-    expect(screen.getByTestId('req-error')).toHaveTextContent(/YYYY-MM-DD/);
+    expect(screen.getByTestId('req-error')).toHaveTextContent(/must be a date/);
     await fireEvent.changeText(screen.getByTestId('req-needed-by'), '2026-12-15');
     await fireEvent.changeText(screen.getByTestId('req-note'), 'For floor 3');
     await fireEvent.press(screen.getByTestId('req-review-open'));
@@ -72,7 +73,7 @@ describe('1B - Material request form', () => {
     expect(api.reqs[0].lines[1]).toMatchObject({ workOrderItemId: null, materialId: 'm1', qtyRequested: 30 });
     expect(screen.getByTestId('req-new-MAT-00002')).toBeTruthy();
     expect(screen.getByTestId('req-info')).toHaveTextContent(/Deliver to: Worli Sea Face, Mumbai/);
-    expect(await screen.findByTestId('req-timeline')).toHaveTextContent(/Request raised/);
+    expect(await screen.findByTestId('req-timeline')).toHaveTextContent(/Asked/);
   });
 
   test('a sent-back request shows why, can be changed and is resubmitted', async () => {
@@ -102,7 +103,7 @@ describe('1B - Material request form', () => {
     expect(await screen.findByTestId('req-created')).toBeTruthy();
     expect(api.reqs[0]).toMatchObject({ status: 'pending_approval', deliveryAddress: 'Gate 2' });
     expect(api.reqs[0].lines[0]).toMatchObject({ qtyRequested: 4 });
-    expect(await screen.findByTestId('req-timeline')).toHaveTextContent(/Changed and resubmitted/);
+    expect(await screen.findByTestId('req-timeline')).toHaveTextContent(/Changed and sent again/);
   });
 
   test('approver rejects an item only with a reason, and reduces another', async () => {
@@ -122,14 +123,15 @@ describe('1B - Material request form', () => {
     await openModule('approvals');
     await fireEvent.press(await screen.findByTestId('review-a1'));
     expect(await screen.findByTestId('approve-new-MAT-00002')).toBeTruthy();
-    expect(screen.getByTestId('approve-line-MAT-00002')).toHaveTextContent(/Spec: SS 304/);
+    expect(screen.getByTestId('approve-line-MAT-00002')).toHaveTextContent(/Details: SS 304/);
 
     await fireEvent.press(screen.getByTestId('reject-line-1'));
     await fireEvent.press(screen.getByTestId('approve-a1'));
-    expect(screen.getByTestId('approval-problem')).toHaveTextContent(/reason for rejecting S\.No 1/);
+    expect(screen.getByTestId('approval-problem')).toHaveTextContent(/reason for rejecting Split AC/);
     expect(api.approvals[0].acted).toBeUndefined();
 
     await fireEvent.changeText(screen.getByTestId('reject-reason-1'), 'Client deferred the ACs');
+    await fireEvent.press(screen.getByTestId('approve-change-MAT-00002'));
     await fireEvent.changeText(screen.getByTestId('approve-qty-MAT-00002'), '60');
     await fireEvent.press(screen.getByTestId('approve-a1'));
     await waitFor(() => expect(api.approvals[0].acted).toBeTruthy());

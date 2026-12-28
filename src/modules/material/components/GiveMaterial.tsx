@@ -28,7 +28,9 @@ const Change = ({ label, from, to, unit }: { label: string; from: number; to: nu
 // request it came on, and the BOQ execution quantity goes up by the same amount.
 export function GiveMaterial({ projectId, itemId, requisitionId, onClose, onGiven }: Props) {
   const { user } = useAuth();
-  const phone = useWindowDimensions().width < 600;
+  const width = useWindowDimensions().width;
+  const phone = width < 600;
+  const thumb = width < 800; // less and more buttons beside the quantity
   const [store, setStore] = useState<ProjectStore | null>(null);
   const [item, setItem] = useState(itemId ?? '');
   const [request, setRequest] = useState(requisitionId ?? '');
@@ -65,7 +67,7 @@ export function GiveMaterial({ projectId, itemId, requisitionId, onClose, onGive
     setErrors(e);
     if (Object.keys(e).length) return undefined;
     const at = toInstant(date, parseTimeInput(time) ?? '');
-    if (!at) return setProblem('Write the date as YYYY-MM-DD and the time like 04:30 PM.');
+    if (!at) return setProblem('Choose the date, and write the time like 04:30 PM.');
     if (new Date(at).getTime() > Date.now() + 60000) return setProblem('The date and time cannot be in the future.');
     setBusy(true);
     setProblem('');
@@ -83,8 +85,8 @@ export function GiveMaterial({ projectId, itemId, requisitionId, onClose, onGive
   const people = [...(store?.contractors ?? ['Own Team']).map((c) => ({ value: c, label: c })), { value: OTHER, label: 'Other Contractor' }];
   const cell = phone ? styles.full : styles.half;
   return (
-    <Dialog title={it ? `Give ${it.serialNo} ${it.description}` : 'Give Material'} help={it ? `${formatNumber(it.inStore)} ${it.unit} in the project store. Write the contractor and the person who takes it.` : 'Choose the material, then write who takes it.'} onClose={onClose} testID="give-window"
-      footer={<><Button title="Cancel" variant="outline" onPress={onClose} style={phone ? styles.grow : undefined} testID="give-cancel" /><Button title="Give Material" icon={phone ? undefined : 'check'} onPress={() => void save()} loading={busy} disabled={!store || !store.canGive || !choices.length} style={phone ? styles.grow : undefined} testID="give-save" /></>}>
+    <Dialog title={it ? `Give ${it.serialNo} ${it.description}` : 'Give Material'} help={it ? `${formatNumber(it.inStore)} ${it.unit} are in the project store. Fill the contractor and the person who takes it.` : 'Choose the material, then write who takes it.'} onClose={onClose} width={760} testID="give-window"
+      footer={<><Button title="Cancel" variant="outline" onPress={onClose} style={phone ? styles.grow : undefined} testID="give-cancel" /><Button title={phone ? 'Give' : 'Give Material'} icon={phone ? undefined : 'check'} onPress={() => void save()} loading={busy} disabled={!store || !store.canGive || !choices.length} style={phone ? styles.grow : undefined} testID="give-save" /></>}>
       {problem ? <ErrorBanner message={problem} testID="give-problem" /> : null}
       {!store && !problem ? <ActivityIndicator color={colors.primary} /> : null}
       {store && !store.canGive ? <Text style={styles.text} testID="give-not-allowed">You can see this store, but giving material needs the store or project manager right.</Text> : null}
@@ -100,15 +102,18 @@ export function GiveMaterial({ projectId, itemId, requisitionId, onClose, onGive
             </View>
             <View style={cell}><TextField label="Given To, Person’s Name" value={person} onChangeText={setPerson} error={errors.person} maxLength={80} testID="give-person" /></View>
           </View>
-          <View>
-            <View style={styles.stepper}>
-              <Pressable onPress={() => step(-1)} accessibilityRole="button" accessibilityLabel="One less" style={styles.stepBtn} testID="give-less"><Text style={styles.stepText}>−</Text></Pressable>
+          <View style={styles.grid}>
+            <View style={[cell, styles.stepper]}>
+              {thumb ? <Pressable onPress={() => step(-1)} accessibilityRole="button" accessibilityLabel="One less" style={styles.stepBtn} testID="give-less"><Text style={styles.stepText}>−</Text></Pressable> : null}
               <View style={styles.grow}><TextField label={`Quantity To Give${it ? ` (${it.unit})` : ''}`} value={qty} onChangeText={setQty} error={errors.qty} keyboardType="decimal-pad" placeholder={it ? `Up to ${formatNumber(most)}` : ''} testID="give-qty" /></View>
-              <Pressable onPress={() => step(1)} accessibilityRole="button" accessibilityLabel="One more" style={styles.stepBtn} testID="give-more"><Text style={styles.stepText}>+</Text></Pressable>
+              {thumb ? <Pressable onPress={() => step(1)} accessibilityRole="button" accessibilityLabel="One more" style={styles.stepBtn} testID="give-more"><Text style={styles.stepText}>+</Text></Pressable> : null}
             </View>
+            <View style={cell}><DateTimeFields date={date} time={time} onDate={setDate} onTime={setTime} minDate={`${Number(todayLocal().slice(0, 4)) - 2}-01-01`} testID="give" /></View>
           </View>
-          <DateTimeFields date={date} time={time} onDate={setDate} onTime={setTime} minDate={`${Number(todayLocal().slice(0, 4)) - 2}-01-01`} testID="give" />
-          {it && !requisitionId && it.requests.length ? <SelectField label="Material Request" options={[...it.requests.map((r) => ({ value: r.id, label: r.number, hint: `${formatNumber(r.left)} ${it.unit} left to give` })), { value: NO_REQUEST, label: 'No Request' }]} value={mr?.id ?? NO_REQUEST} onChange={setRequest} testID="give-request" /> : null}
+          <View style={styles.grid}>
+            {it && !requisitionId && it.requests.length ? <View style={cell}><SelectField label="Material Request" options={[...it.requests.map((r) => ({ value: r.id, label: `${r.number}, ${formatNumber(r.left)} ${it.unit} left to give` })), { value: NO_REQUEST, label: 'No Request' }]} value={mr?.id ?? NO_REQUEST} onChange={setRequest} testID="give-request" /></View> : null}
+            <View style={cell}><TextField label="Given By" value={user?.name ?? ''} editable={false} testID="give-by" /></View>
+          </View>
           {it ? (
             <View style={styles.note} testID="give-note">
               <Text style={styles.text}>{mr ? <><Text style={styles.bold}>This is saved as Issue {mr.nextIssue} in {mr.number}.</Text> The person, quantity, date and time show there by themselves.</> : 'This material did not come on an open request, so it is saved in the project store and the BOQ only.'}</Text>
@@ -121,7 +126,6 @@ export function GiveMaterial({ projectId, itemId, requisitionId, onClose, onGive
               <Change label="Left In BOQ" from={it.leftInBoq} to={it.leftInBoq - n} unit={it.unit} />
             </View>
           ) : null}
-          <Text style={styles.small}>Given by {user?.name}</Text>
         </>
       ) : null}
     </Dialog>
@@ -139,7 +143,6 @@ const styles = StyleSheet.create({
   note: { padding: 12, borderRadius: radius.md, borderWidth: 1, borderColor: '#8EB0E2', backgroundColor: colors.primarySoft },
   text: { fontSize: 15, lineHeight: 21, color: colors.text },
   bold: { fontWeight: '700' },
-  small: { fontSize: 14, color: colors.textMuted },
   bad: { color: colors.danger },
   changes: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   change: { flex: 1, minWidth: 130, padding: 10, borderRadius: radius.md, backgroundColor: colors.surfaceAlt },

@@ -9,7 +9,7 @@ test('Phase 9 - service head ticks every serial before accepting the handover', 
   const api = installMockApi();
   api.addUser({ email: 'owner@airtech.in', password: 'Owner12345' });
   api.projects.push({ id: 'p1', code: 'P-001', name: 'Worli', clientName: 'Lodha', status: 'active', siteAddress: null, clientPoNumber: null, poDate: null, location: null, geofenceRadiusM: 200, memberIds: [] });
-  api.handover.current = { status: 'submitted', handoverDate: '2026-11-19', returnReason: null, equipment: [{ id: 'e1', name: 'Split AC', serialNo: 'SN1', verified: false, assetId: null }, { id: 'e2', name: 'Split AC', serialNo: 'SN2', verified: false, assetId: null }] };
+  api.handover.current = { status: 'submitted', handoverDate: '2026-11-19', returnReason: null, equipment: [{ id: 'e1', name: 'Split AC', serialNo: 'SN1', warrantyMonths: 12, verified: false, assetId: null }, { id: 'e2', name: 'Split AC', serialNo: 'SN2', warrantyMonths: 12, verified: false, assetId: null }] };
   await renderApp({ showLanding: false });
   await fireEvent.changeText(await screen.findByTestId('signin-email'), 'owner@airtech.in');
   await fireEvent.changeText(screen.getByTestId('signin-password'), 'Owner12345');
@@ -17,10 +17,10 @@ test('Phase 9 - service head ticks every serial before accepting the handover', 
   await openModule('projects');
   await fireEvent.press(await screen.findByTestId('project-P-001'));
   await fireEvent.press(await screen.findByTestId('ws-menu-handover'));
-  expect(await screen.findByTestId('ho-accept')).toHaveTextContent('Accept (0/2 verified)');
+  expect(await screen.findByTestId('ho-accept')).toHaveTextContent('Accept, 0 Of 2 Checked');
   await fireEvent.press(screen.getByTestId('ho-unit-SN1'));
   await fireEvent.press(screen.getByTestId('ho-unit-SN2'));
-  expect(screen.getByTestId('ho-accept')).toHaveTextContent('Accept (2/2 verified)');
+  expect(screen.getByTestId('ho-accept')).toHaveTextContent('Accept, 2 Of 2 Checked');
   await fireEvent.press(screen.getByTestId('ho-accept'));
   await waitFor(() => expect(api.handover.decisions[0]).toEqual({ action: 'accept', verifiedSerials: ['SN1', 'SN2'] }));
 });
@@ -38,9 +38,10 @@ test('5B - an expired AMC is renewed from the project with a new end date and va
   await openModule('projects');
   await fireEvent.press(await screen.findByTestId('project-P-001'));
   await fireEvent.press(await screen.findByTestId('ws-menu-handover'));
-  await fireEvent.changeText(await screen.findByTestId('amc-renew-end-AMC-0001'), '2027-11-19');
-  await fireEvent.changeText(screen.getByTestId('amc-renew-value-AMC-0001'), '1,32,000');
-  await fireEvent.press(screen.getByTestId('amc-renew-AMC-0001'));
+  await fireEvent.press(await screen.findByTestId('amc-renew-open-AMC-0001'));
+  await fireEvent.changeText(screen.getByTestId('amc-renew-end'), '2027-11-19');
+  await fireEvent.changeText(screen.getByTestId('amc-renew-value'), '1,32,000');
+  await fireEvent.press(screen.getByTestId('amc-save'));
   await waitFor(() => expect(api.handover.renewals).toEqual([{ id: 'a1', body: { endDate: '2027-11-19', contractValue: 132000 } }]));
 });
 
@@ -58,6 +59,6 @@ test('5B - Accounts opens Handover & AMC read only and can invoice an instalment
   await fireEvent.press(await screen.findByTestId('project-P-001'));
   await fireEvent.press(await screen.findByTestId('ws-menu-handover'));
   expect(await screen.findByTestId('amc-bill-AMC-0001-2026-11-20')).toBeTruthy();
-  expect(screen.queryByTestId('amc-renew-AMC-0001')).toBeNull();
+  expect(screen.queryByTestId('amc-renew-open-AMC-0001')).toBeNull();
   expect(screen.queryByTestId('ho-accept')).toBeNull();
 });

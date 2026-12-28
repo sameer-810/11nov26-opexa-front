@@ -1,62 +1,44 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { colors, radius, spacing } from '../../../shared/designSystem';
-import { formatNumber } from '../../../shared/format';
+import { StyleSheet, Text, View } from 'react-native';
+import { colors } from '../../../shared/designSystem';
+import { formatNumber as n } from '../../../shared/format';
 import { Button } from '../../../shared/ui/Button';
+import { DataTable, type Column } from '../../../shared/ui/DataTable';
+import { Two } from '../../../shared/ui/page';
 import type { ClosureSiteRow } from '../types';
 
 type Props = { rows: ClosureSiteRow[]; canAct: boolean; onReturn: (r: ClosureSiteRow) => void; onTransfer: (r: ClosureSiteRow) => void };
-// What matters first: what, where, how much is left and with whom; then the actions; then its history.
-const LEAD: [keyof ClosureSiteRow | 'product', string, number][] = [['product', 'Product', 220], ['location', 'Location', 160], ['remaining', 'Remaining', 95], ['custodian', 'Custodian', 120]];
-const REST: [keyof ClosureSiteRow | 'product', string, number][] = [
-  ['received', 'Received', 85], ['purchased', 'Purchased', 90], ['movedIn', 'Moved in', 85], ['used', 'Used', 70], ['movedOut', 'Moved out', 90], ['returned', 'Returned', 85],
-  ['damaged', 'Damaged', 85], ['pendingTransfers', 'On the way', 95], ['boqItem', 'BOQ item', 200], ['location', 'Store / location', 220],
-];
-const NUM = new Set(['received', 'purchased', 'movedIn', 'used', 'movedOut', 'returned', 'damaged', 'remaining', 'pendingTransfers']);
 
-// Closing check: what each site still holds, with where it came from and went, and what to do with it.
+// Movements only some materials have, said in one small line.
+const other = (r: ClosureSiteRow) => ([['Bought nearby', r.purchased], ['Moved in', r.movedIn], ['Moved out', r.movedOut], ['On the way', r.pendingTransfers]] as [string, number][])
+  .filter(([, v]) => v).map(([label, v]) => `${label} ${n(v)}`).join(', ');
+
+// What is still in the project store before closing, how it came and went, and what to do with it.
 export function ClosureStockTable({ rows, canAct, onReturn, onTransfer }: Props) {
-  if (!rows.length) return <Text style={styles.ok} testID="closing-no-stock">No material left at any site.</Text>;
+  if (!rows.length) return <Text style={styles.ok} testID="closing-no-stock">No material is left at site.</Text>;
+  const actions = (r: ClosureSiteRow) => (
+    <View style={styles.actions}>
+      <Button title="Return" variant="outline" onPress={() => onReturn(r)} testID={`closing-return-${r.code}`} />
+      <Button title="Move" variant="outline" onPress={() => onTransfer(r)} testID={`closing-transfer-${r.code}`} />
+    </View>
+  );
+  const left = (r: ClosureSiteRow) => `${n(r.remaining)} ${r.unit}`;
+  const columns: Column<ClosureSiteRow>[] = [
+    { key: 'name', label: 'Material', width: 200, render: (r) => <Two title={r.name} sub={other(r)} />, csv: (r) => r.name },
+    { key: 'left', label: 'Left', width: 120, render: (r) => <Two title={left(r)} sub={r.custodian ? `with ${r.custodian}` : undefined} />, csv: left },
+    { key: 'received', label: 'Received', width: 90, align: 'right', render: (r) => n(r.received) },
+    { key: 'used', label: 'Used', width: 80, align: 'right', render: (r) => n(r.used) },
+    { key: 'returned', label: 'Sent Back', width: 105, align: 'right', render: (r) => n(r.returned) },
+    { key: 'damaged', label: 'Damaged', width: 105, align: 'right', render: (r) => n(r.damaged) },
+    { key: 'boq', label: 'BOQ Item', width: 150, render: (r) => r.boqItem ?? 'Not in the BOQ' },
+    ...(canAct ? [{ key: 'do', label: '', width: 200, noExport: true, render: actions } as Column<ClosureSiteRow>] : []),
+  ];
   return (
-    <ScrollView horizontal>
-      <View style={styles.table} testID="closing-stock">
-        <View style={[styles.row, styles.head]}>
-          {LEAD.map(([k, label, w]) => <Text key={k} style={[styles.cell, styles.bold, { width: w }, NUM.has(k) && styles.num]}>{label}</Text>)}
-          {canAct ? <Text style={[styles.cell, styles.bold, { width: 330 }]}>Action</Text> : null}
-          {REST.map(([k, label, w]) => <Text key={k} style={[styles.cell, styles.bold, { width: w }, NUM.has(k) && styles.num]}>{label}</Text>)}
-        </View>
-        {rows.map((r) => (
-          <View key={r.key} style={styles.row} testID={`closing-row-${r.code}`}>
-            {LEAD.map(([k, , w]) => (
-              <Text key={k} style={[styles.cell, { width: w }, NUM.has(k) && styles.num, k === 'remaining' && styles.left]} numberOfLines={2}>
-                {k === 'product' ? `${r.name} (${r.unit}) · ${r.code}` : NUM.has(k) ? formatNumber(r[k] as number) : (r[k] as string) || '—'}
-              </Text>
-            ))}
-            {canAct ? (
-              <View style={[styles.cell, styles.actions, { width: 330 }]}>
-                <Button title="Return to store" variant="outline" onPress={() => onReturn(r)} testID={`closing-return-${r.code}`} />
-                <Button title="Transfer" variant="ghost" onPress={() => onTransfer(r)} testID={`closing-transfer-${r.code}`} />
-              </View>
-            ) : null}
-            {REST.map(([k, , w]) => (
-              <Text key={k} style={[styles.cell, { width: w }, NUM.has(k) && styles.num, k === 'remaining' && styles.left]} numberOfLines={2}>
-                {k === 'product' ? `${r.name} (${r.unit}) · ${r.code}` : NUM.has(k) ? formatNumber(r[k] as number) : (r[k] as string) || '—'}
-              </Text>
-            ))}
-          </View>
-        ))}
-      </View>
-    </ScrollView>
+    <DataTable columns={columns} rows={rows} keyOf={(r) => r.key} testID="closing-stock" rowTestID={(r) => `closing-row-${r.code}`} compactBelow={600}
+      phoneRow={(r) => ({ title: r.name, sub: [`Received ${n(r.received)}, used ${n(r.used)}, sent back ${n(r.returned)}`, other(r)].filter(Boolean).join(', '), right: left(r), extra: canAct ? actions(r) : undefined })} />
   );
 }
 
 const styles = StyleSheet.create({
-  table: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface, overflow: 'hidden' },
-  row: { flexDirection: 'row', borderBottomWidth: 1, borderColor: colors.border, alignItems: 'center' },
-  head: { backgroundColor: colors.surfaceAlt },
-  cell: { padding: 8, fontSize: 14, color: colors.text },
-  bold: { fontWeight: '700' },
-  num: { textAlign: 'right' },
-  left: { fontWeight: '800', color: colors.warning },
-  actions: { flexDirection: 'row', gap: spacing.xs, flexWrap: 'wrap' },
-  ok: { fontSize: 14, color: colors.success, fontWeight: '700' },
+  actions: { flexDirection: 'row', gap: 8 },
+  ok: { fontSize: 15, color: colors.success, fontWeight: '600' },
 });

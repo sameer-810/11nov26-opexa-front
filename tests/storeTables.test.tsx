@@ -18,19 +18,18 @@ jest.mock('../src/modules/subcontract/subcontractApi', () => ({ subcontractApi: 
 
 test('transfers are a table; a row opens its details with the receive action', async () => {
   await render(<TransfersTab />);
-  expect(await screen.findByTestId('transfer-TR-0001')).toHaveTextContent(/TR-0001.*Central Store.*Worli.*50.*50.*20.*30.*GP-7.*MH01.*dispatched/);
+  expect(await screen.findByTestId('transfer-TR-0001')).toHaveTextContent(/TR-0001.*Worli.*From Central Store.*50.*50.*20.*30.*On The Way/);
   expect(screen.queryByTestId('transfer-detail')).toBeNull();
   await fireEvent.press(screen.getByTestId('transfer-TR-0001'));
   expect(screen.getByTestId('tr-receive-TR-0001')).toBeTruthy();
+  expect(screen.getByTestId('transfer-detail')).toHaveTextContent(/GP-7.*MH01/);
   await fireEvent.press(screen.getByTestId('transfer-detail-close'));
   expect(screen.queryByTestId('transfer-detail')).toBeNull();
 });
 
 test('issues are a table; a row opens its return / consume actions', async () => {
   await render(<IssuesTab />);
-  expect(await screen.findByTestId('issue-IS-0001')).toHaveTextContent(/IS-0001.*Central Store.*Cool Fitters.*subcontractor.*10.*2.*3.*5.*With holder/);
+  expect(await screen.findByTestId('issue-IS-0001')).toHaveTextContent(/IS-0001.*Central Store.*Cool Fitters.*Contractor.*10.*2.*3.*5.*With Them/);
   await fireEvent.press(screen.getByTestId('issue-IS-0001'));
-  expect(screen.getByTestId('issue-detail')).toHaveTextContent(/with holder 5/);
-  await fireEvent.changeText(screen.getByTestId('issues-search'), 'nobody');
-  expect(screen.queryByTestId('issue-IS-0001')).toBeNull();
+  expect(screen.getByTestId('issue-detail')).toHaveTextContent(/with them 5/);
 });

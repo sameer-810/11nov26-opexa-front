@@ -22,4 +22,4 @@ export const siteVerificationApi = {
   raiseRequisition: (id: string, vid: string, body: { qty?: number; materialId?: string }) => api<{ id: string; number: string }>(`${base(id)}/${vid}/requisition`, { method: 'POST', body }),
   attach: (id: string, vid: string, picked: PickedFile) => api<SiteVerification>(`${base(id)}/${vid}/attachments`, { method: 'POST', body: attachmentForm(picked) }),
 };
-export const OUTCOME_LABEL: Record<VerificationOutcome, string> = { matches: 'Matches BOQ', additional: 'Additional work', reduced: 'Reduced work', changed: 'Changed work', extra_material: 'Extra material' };
+export const OUTCOME_LABEL: Record<VerificationOutcome, string> = { matches: 'Same As BOQ', additional: 'More Is Needed', reduced: 'Less Is Needed', changed: 'Work Or Rate Is Different', extra_material: 'New Material Is Needed' };

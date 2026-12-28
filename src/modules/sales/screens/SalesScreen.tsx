@@ -1,86 +1,100 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
-import { ApiError } from '../../../shared/api/apiClient';
-import { formatDate, formatMoney, todayLocal } from '../../../shared/format';
+import { brandFile } from '../../../shared/brand';
+import { formatDate, todayLocal } from '../../../shared/format';
+import { downloadCsv } from '../../../shared/tableExport';
 import { AppScreen } from '../../../shared/ui/AppScreen';
-import { HubTabs } from '../../../shared/ui/HubTabs';
+import { ErrorBanner } from '../../../shared/ui/Banner';
 import { Button } from '../../../shared/ui/Button';
-import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
-import { TextField } from '../../../shared/ui/TextField';
-import { StatusChip } from '../../../shared/ui/StatusChip';
-import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { ErrorState } from '../../../shared/ui/ErrorState';
-import { colors, radius, spacing } from '../../../shared/designSystem';
-import { salesApi, STAGE_LABEL, STAGE_TONE, type Lead, type Summary } from '../salesApi';
+import { HubTabs } from '../../../shared/ui/HubTabs';
+import { Bar, Board, BoardCard, FormGrid, Lines, List, Panel, SearchBox, Tabs, useWide } from '../../../shared/ui/page';
+import { useAction, useData } from '../../inventory/ui';
+import { dayMonth, rupees, shortRupees } from '../../invoice/money';
+import { salesApi, STAGE_LABEL, type Lead, type LeadStatus } from '../salesApi';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Sales'>;
-const due = (l: Lead) => (l.followUpDue ? `Follow up ${l.nextFollowUp && l.nextFollowUp < todayLocal() ? `(due ${formatDate(l.nextFollowUp)})` : 'today'}` : '');
-const value = (l: Lead) => l.quotedValue || l.estValue || 0;
-const COLS: Column<Lead>[] = [
-  { key: 'number', label: 'EN no.', width: 100, render: (l) => l.number, sort: (l) => l.number },
-  { key: 'client', label: 'Client', width: 200, render: (l) => l.clientName, sort: (l) => l.clientName },
-  { key: 'contact', label: 'Contact', width: 170, render: (l) => [l.contactName, l.phone].filter(Boolean).join(' · ') },
-  { key: 'req', label: 'Requirement', width: 220, render: (l) => l.requirement ?? '' },
-  { key: 'status', label: 'Stage', width: 130, render: (l) => <StatusChip label={STAGE_LABEL[l.status]} tone={STAGE_TONE[l.status]} />, csv: (l) => STAGE_LABEL[l.status], search: (l) => STAGE_LABEL[l.status], sort: (l) => l.status },
-  { key: 'follow', label: 'Follow-up', width: 170, render: (l) => (l.followUpDue ? <StatusChip label={due(l)} tone="danger" /> : l.nextFollowUp ? formatDate(l.nextFollowUp) : '—'), csv: (l) => due(l) || l.nextFollowUp || '', sort: (l) => l.nextFollowUp ?? '' },
-  { key: 'value', label: 'Value', width: 140, align: 'right', render: (l) => (l.quotedValue ? `Quoted ${formatMoney(l.quotedValue)}` : l.estValue ? `Est. ${formatMoney(l.estValue)}` : '—'), csv: value, sort: value, total: (rs) => formatMoney(rs.reduce((s, l) => s + value(l), 0)) },
-  { key: 'owner', label: 'Owner', width: 140, render: (l) => l.owner?.name ?? '' },
+type ColumnKey = 'new' | 'sent' | 'price' | 'won';
+const COLUMNS: { key: ColumnKey; title: string; none: string; statuses: LeadStatus[] }[] = [
+  { key: 'new', title: 'New Enquiry', none: 'No new enquiry', statuses: ['new', 'contacted', 'survey'] },
+  { key: 'sent', title: 'Quote Sent', none: 'No quotation waiting', statuses: ['quoted'] },
+  { key: 'price', title: 'Talking Price', none: 'Nobody is talking price', statuses: ['negotiation'] },
+  { key: 'won', title: 'Won', none: 'None won yet', statuses: ['won'] },
 ];
-const FILTERS = [{ value: 'open', label: 'Open' }, { value: 'due', label: 'Follow-up due' }, { value: 'won', label: 'Won' }, { value: 'lost', label: 'Lost' }, { value: '', label: 'All' }];
+const WON_SHOWN = 6;
+const value = (l: Lead) => l.quotedValue || l.estValue || 0;
+const follow = (l: Lead) => (!l.followUpDue || !l.nextFollowUp ? '' : l.nextFollowUp < todayLocal() ? `Follow up (due ${dayMonth(l.nextFollowUp)})` : 'Call today');
+const inColumn = (l: Lead, c: (typeof COLUMNS)[number]) => c.statuses.includes(l.status);
+const sub = (l: Lead) => (l.status === 'won' ? (l.wonAt ? `Won in ${new Date(l.wonAt).toLocaleDateString('en-IN', { month: 'long' })}` : undefined)
+  : l.status === 'quoted' && l.quoteSentAt ? `Quote sent ${dayMonth(l.quoteSentAt)}`
+    : l.status === 'negotiation' && l.nextFollowUp && !l.followUpDue ? `Meeting ${dayMonth(l.nextFollowUp)}` : l.contactName || undefined);
 
+// Enquiries as a board: new, quotation sent, talking price, won. Lost ones are listed below.
 export function SalesScreen({ navigation }: Props) {
-  const [filter, setFilter] = useState('open');
+  const phone = !useWide(600);
   const [q, setQ] = useState('');
-  const [rows, setRows] = useState<Lead[] | null>(null);
-  const [sum, setSum] = useState<Summary | null>(null);
-  const [error, setError] = useState('');
-  const load = useCallback(async () => {
-    setError('');
-    try {
-      const [l, s] = await Promise.all([salesApi.leads(filter === 'due' ? { due: true, q } : { status: filter, q }), salesApi.summary()]);
-      setRows(l);
-      setSum(s);
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Could not load');
-    }
-  }, [filter, q]);
-  useFocusEffect(useCallback(() => void load(), [load]));
+  const [column, setColumn] = useState<ColumnKey>('new');
+  const [allWon, setAllWon] = useState(false);
+  const { data, error, reload } = useData(useCallback(async () => { const [leads, sum] = await Promise.all([salesApi.leads(), salesApi.summary()]); return { leads, sum }; }, []));
+  useFocusEffect(useCallback(() => { void reload(); }, [reload]));
+  const { problem, run } = useAction(() => undefined);
+  const back = () => navigation.navigate('Dashboard');
+  if (error) return <AppScreen title="Sales" onBack={back}><ErrorState message={error} onRetry={reload} /></AppScreen>;
 
-  const Stat = ({ label, value, testID, warn }: { label: string; value: string; testID: string; warn?: boolean }) => (
-    <View style={styles.stat} testID={testID}><Text style={styles.statLabel}>{label}</Text><Text style={[styles.statValue, warn && styles.warn]}>{value}</Text></View>
-  );
+  const text = q.trim().toLowerCase();
+  const leads = (data?.leads ?? []).filter((l) => !text || [l.number, l.clientName, l.contactName, l.phone, l.requirement].join(' ').toLowerCase().includes(text));
+  const lost = leads.filter((l) => l.status === 'lost');
+  const open = (l: Lead) => navigation.navigate('LeadDetail', { id: l.id });
+  const action = (l: Lead) => {
+    if (l.status === 'won') return {};
+    if (l.status === 'negotiation') return { action: 'New Quote', primary: true, onAction: () => navigation.navigate('QuoteForm', { leadId: l.id }) };
+    if (l.status === 'quoted') return { action: 'Follow Up', onAction: () => open(l) };
+    return l.phone ? { action: 'Call', onAction: () => void Linking.openURL(`tel:${l.phone.replace(/\s/g, '')}`) } : { action: 'Open', onAction: () => open(l) };
+  };
+  const cards = (c: (typeof COLUMNS)[number]) => {
+    const rows = leads.filter((l) => inColumn(l, c));
+    const shown = c.key === 'won' && !allWon ? rows.slice(0, WON_SHOWN) : rows;
+    return (
+      <>
+        {shown.map((l) => (
+          <BoardCard key={l.id} testID={`sl-row-${l.number}`} title={l.number} line={[l.clientName, value(l) ? shortRupees(value(l)) : ''].filter(Boolean).join(', ')} sub={sub(l)}
+            detail={l.status !== 'won' && l.requirement ? [l.requirement] : undefined} bad={follow(l) || undefined} onPress={() => open(l)} {...action(l)} />
+        ))}
+        {rows.length > shown.length ? <Button title={`Show All ${rows.length}`} variant="ghost" onPress={() => setAllWon(true)} /> : null}
+      </>
+    );
+  };
+  const excel = () => run('excel', async () => {
+    const ok = downloadCsv(brandFile('sales.csv'), { title: 'Sales', head: ['Enquiry', 'Client', 'Contact', 'Phone', 'What they need', 'Stage', 'Next follow up', 'Value', 'Handled by'], rows: leads.map((l) => [l.number, l.clientName, l.contactName, l.phone, l.requirement, STAGE_LABEL[l.status], l.nextFollowUp ? formatDate(l.nextFollowUp) : '', value(l) || '', l.owner?.name ?? '']) });
+    if (!ok) throw new Error('Open this on the web to download the Excel file.');
+  });
+  const add = <Button title="New Enquiry" icon="plus" onPress={() => navigation.navigate('NewLead')} testID="sl-new" style={phone ? { flex: 1 } : undefined} />;
+  const chosen = COLUMNS.find((c) => c.key === column) ?? COLUMNS[0];
+  const count = (c: (typeof COLUMNS)[number]) => leads.filter((l) => inColumn(l, c)).length;
 
   return (
-    <AppScreen title="Sales" onBack={() => navigation.navigate('Dashboard')} testID="sales-screen">
+    <AppScreen title="Sales" onBack={back} right={phone ? undefined : add} footer={phone ? add : undefined} testID="sales-screen">
       <HubTabs hub="finance" />
-      {sum ? (
-        <View style={styles.stats}>
-          <Stat label="Open enquiries" value={`${sum.openCount} · ${formatMoney(sum.openValue)}`} testID="sl-open" />
-          <Stat label="Follow-ups due" value={String(sum.followUpsDue)} testID="sl-due" warn={sum.followUpsDue > 0} />
-          <Stat label="Won this month" value={formatMoney(sum.wonThisMonth)} testID="sl-won" />
-          <Stat label="Win rate" value={sum.winRatePct === null ? '—' : `${sum.winRatePct}%`} testID="sl-rate" />
-        </View>
+      {problem ? <ErrorBanner message={problem} /> : null}
+      {(data?.leads.length ?? 0) > 8 ? <Bar><SearchBox value={q} onChange={setQ} placeholder="Client, contact or phone" testID="sl-search" /></Bar> : null}
+      {!data ? <ActivityIndicator /> : phone ? (
+        <>
+          <Tabs label="Stage" value={column} onChange={(v) => setColumn(v as ColumnKey)} options={COLUMNS.map((c) => ({ value: c.key, label: `${c.key === 'new' ? 'New' : c.key === 'sent' ? 'Sent' : c.key === 'price' ? 'Price' : 'Won'} ${count(c)}` }))} testID="sl-stage" />
+          {count(chosen) ? cards(chosen) : <List items={[]} empty={chosen.none} />}
+        </>
+      ) : <Board testID="sl-board" columns={COLUMNS.map((c) => ({ key: c.key, title: c.title, count: count(c), children: cards(c) }))} />}
+      {lost.length ? <List title="Lost" testID="sl-lost" items={lost.map((l) => ({ key: l.id, title: l.clientName, sub: [l.number, l.lostReason].filter(Boolean).join(', '), onPress: () => open(l), testID: `sl-row-${l.number}` }))} /> : null}
+      {data ? (
+        <Panel title="In Numbers" right={phone ? undefined : <Button title="Download Excel" icon="download" variant="outline" onPress={excel} testID="sl-excel" />}>
+          <FormGrid>
+            <Lines items={[{ label: 'Open enquiries', value: `${data.sum.openCount}, ${rupees(data.sum.openValue)}`, testID: 'sl-open' }, { label: 'To follow up today', value: String(data.sum.followUpsDue), bad: data.sum.followUpsDue > 0, testID: 'sl-due' }]} />
+            <Lines items={[{ label: 'Won this month', value: rupees(data.sum.wonThisMonth), testID: 'sl-won' }, { label: 'Won out of all decided', value: data.sum.winRatePct === null ? 'None yet' : `${data.sum.winRatePct}%`, testID: 'sl-rate' }]} />
+          </FormGrid>
+        </Panel>
       ) : null}
-      <View style={styles.row}>
-        <Button title="New enquiry" onPress={() => navigation.navigate('NewLead')} testID="sl-new" />
-      </View>
-      <ChoiceChips label="Show" options={FILTERS} value={filter} onChange={(v) => { setRows(null); setFilter(v); }} testID="sl-filter" />
-      <TextField label="Search" value={q} onChangeText={setQ} placeholder="Client, contact, phone, EN number" testID="sl-search" />
-      {error ? <ErrorState message={error} onRetry={load} /> : null}
-      {!rows && !error ? <ActivityIndicator /> : null}
-      {rows ? <DataTable columns={COLS} rows={rows} keyOf={(l) => l.id} serial testID="sl-table" rowTestID={(l) => `sl-row-${l.number}`} onRowPress={(l) => navigation.navigate('LeadDetail', { id: l.id })} empty="No enquiries here" exportName="Sales enquiries" footLabel="Total" /> : null}
     </AppScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
-  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  stat: { flexGrow: 1, minWidth: 150, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: 2 },
-  statLabel: { fontSize: 12, color: colors.textMuted, fontWeight: '600' },
-  statValue: { fontSize: 18, fontWeight: '800', color: colors.text },
-  warn: { color: colors.danger },
-});

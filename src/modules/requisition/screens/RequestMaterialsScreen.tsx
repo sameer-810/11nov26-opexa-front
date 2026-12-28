@@ -8,7 +8,9 @@ import { newKey, submitOrQueue } from '../../../shared/offline/outbox';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { AskedAbove } from '../../../shared/ui/AskedAbove';
 import { AppScreen } from '../../../shared/ui/AppScreen';
-import { BigButton, Notice } from '../../../shared/ui/simple';
+import { Button } from '../../../shared/ui/Button';
+import { useWide } from '../../../shared/ui/page';
+import { Notice } from '../../../shared/ui/simple';
 import { projectApi } from '../../project/api/projectApi';
 import type { Project } from '../../project/types';
 import { requisitionApi, type PickedFile } from '../api/requisitionApi';
@@ -96,7 +98,7 @@ export function RequestMaterialsScreen({ navigation, route }: Props) {
 
   const project = projects?.find((p) => p.id === projectId);
   const needsApproval = serverOver || overBalance(lines, rows).length > 0;
-  const dateError = neededBy && !DATE.test(neededBy) ? 'Write the date as year-month-day, e.g. 2026-12-20' : '';
+  const dateError = neededBy && !DATE.test(neededBy) ? 'Choose a date, or write it like 2026-12-20' : '';
 
   const chooseProject = (id: string) => {
     if (id === projectId) return;
@@ -171,36 +173,45 @@ export function RequestMaterialsScreen({ navigation, route }: Props) {
     setStep(2);
   };
 
-  if (!projects) return <AppScreen title="Request Materials" onBack={back}><ActivityIndicator /></AppScreen>;
+  const pc = useWide(1024);
+  const grow = pc ? undefined : { flex: 1 };
+
+  if (!projects) return <AppScreen title="New Material Request" onBack={back}><ActivityIndicator /></AppScreen>;
 
   if (queued) {
     return (
-      <AppScreen title="Request Materials" onBack={() => navigation.navigate('Dashboard')} testID="request-materials-screen">
+      <AppScreen title="New Material Request" onBack={() => navigation.navigate('Dashboard')} testID="request-materials-screen">
         <Notice tone="wait" testID="simple-queued">
           No internet right now. Your request is saved on this phone and will be sent by itself when the internet is back.
           {picked.length ? ' Photos and files are not saved offline: add them to the request after it is sent.' : ''}
         </Notice>
-        <BigButton title="Go to home" onPress={() => navigation.navigate('Dashboard')} testID="simple-queued-home" />
+        <Button title="Go To Dashboard" onPress={() => navigation.navigate('Dashboard')} testID="simple-queued-home" />
       </AppScreen>
     );
   }
 
   if (done) {
+    const buttons = (
+      <>
+        <Button title="See The Request" variant="outline" onPress={() => navigation.navigate('RequisitionDetail', { id: done.req.id })} style={grow} testID="simple-view-request" />
+        <Button title="Ask For More" onPress={startAgain} style={grow} testID="simple-another" />
+      </>
+    );
     return (
-      <AppScreen title="Request Materials" onBack={() => navigation.navigate('Dashboard')} testID="request-materials-screen">
-        <Submitted
-          req={done.req}
-          attachFailed={done.attachFailed}
-          onView={() => navigation.navigate('RequisitionDetail', { id: done.req.id })}
-          onAnother={startAgain}
-          onHome={() => navigation.navigate('Dashboard')}
-        />
+      <AppScreen title={`${done.req.number} Is Sent`} help="See where your request has reached." onBack={() => navigation.navigate('Dashboard')} right={pc ? buttons : undefined} footer={pc ? undefined : buttons} testID="request-materials-screen">
+        <Submitted req={done.req} attachFailed={done.attachFailed} />
       </AppScreen>
     );
   }
 
+  const buttons = (
+    <>
+      {step > 1 ? <Button title="Back" variant="outline" onPress={back} disabled={busy} style={grow} testID="simple-back" /> : null}
+      {step < 4 ? <Button title="Next" onPress={next} style={grow} testID="simple-next" /> : <Button title="Send For Approval" onPress={submit} loading={busy} style={grow} testID="simple-submit" />}
+    </>
+  );
   return (
-    <AppScreen title="Request Materials" onBack={back} testID="request-materials-screen">
+    <AppScreen title="New Material Request" onBack={back} right={pc ? buttons : undefined} footer={pc ? undefined : buttons} testID="request-materials-screen">
       <View style={styles.gap}>
         {/* Where the person is in the request; a step already done can be reopened. */}
         <View style={styles.steps} accessibilityRole="tablist" testID="simple-steps">
@@ -232,7 +243,7 @@ export function RequestMaterialsScreen({ navigation, route }: Props) {
         {step === 4 ? (
           <>
           <StepReview
-            project={project ? `${project.name} (${project.code})` : ''}
+            project={project ? project.name : ''}
             location=""
             address={address}
             lines={lines.filter((l) => qtyOf(l) > 0)}
@@ -250,14 +261,7 @@ export function RequestMaterialsScreen({ navigation, route }: Props) {
         ) : null}
 
         {problem ? <Notice tone="problem" testID="simple-problem">{problem}</Notice> : null}
-        {step < 4 ? <BigButton title="Next" onPress={next} testID="simple-next" /> : (
-          <>
-            <BigButton title="Submit request" icon="check" onPress={submit} loading={busy} testID="simple-submit" />
-            <BigButton title="Edit request" variant="secondary" onPress={() => edit(2)} disabled={busy} testID="simple-edit" />
-          </>
-        )}
-        {step > 1 ? <BigButton title="Back" variant="quiet" onPress={back} disabled={busy} testID="simple-back" /> : null}
-        {projectId && step <= 2 && !lines.length ? <Pressable onPress={() => navigation.navigate('NewRequisition', { projectId })} accessibilityRole="link" style={styles.full} testID="simple-full-form"><Text style={styles.fullText}>Use the full form instead</Text></Pressable> : null}
+        {projectId && step <= 2 && !lines.length ? <Pressable onPress={() => navigation.navigate('NewRequisition', { projectId })} accessibilityRole="link" style={styles.full} testID="simple-full-form"><Text style={styles.fullText}>Use The Full Sheet</Text></Pressable> : null}
       </View>
     </AppScreen>
   );

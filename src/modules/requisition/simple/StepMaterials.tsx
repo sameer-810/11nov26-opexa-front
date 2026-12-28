@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, spacing, touch } from '../../../shared/designSystem';
 import { formatNumber } from '../../../shared/format';
-import { BigButton, Field, Notice, QtyStepper, StepHeader } from '../../../shared/ui/simple';
+import { BigButton, Field, Notice, QtyStepper } from '../../../shared/ui/simple';
 import type { Material } from '../../inventory/types';
 import type { BalanceRow } from '../types';
 import { AddExtraMaterial, AddNewMaterial, useMaterialSearch } from './AddMaterialForms';
 import { keyOf, overBalance, type SimpleLine } from './simpleLines';
+import { StepTitle } from './StepTitle';
 
 type Props = {
   rows: BalanceRow[];
@@ -54,7 +55,7 @@ export function StepMaterials({ rows, recent, lines, onChange }: Props) {
 
   return (
     <View style={styles.gap} testID="simple-step-materials">
-      <StepHeader step={2} of={4} title="What materials do you need?" hint="Search, tap a material to add it, then set the quantity." />
+      <StepTitle title="What Material Do You Need" hint="Search, tap a material to add it, then set the quantity." />
 
       {lines.length ? (
         <View style={styles.gap}>
@@ -112,8 +113,8 @@ export function StepMaterials({ rows, recent, lines, onChange }: Props) {
           })}
           {!text && !options.length ? <Notice tone="info" testID="simple-no-list">This project has no approved BOQ materials to pick from yet. Search the material list above, or add a new material below.</Notice> : null}
           {text && !options.length ? <Notice tone="info" testID="simple-not-found">No material found for “{q.trim()}”. Check the spelling, or add it as a new material below.</Notice> : null}
-          {rows.length ? <BigButton title="Add an extra material for this work" variant="secondary" onPress={() => setPanel('extra')} testID="simple-open-extra" /> : null}
-          <BigButton title="Add a new material" variant="secondary" onPress={() => setPanel('new')} testID="simple-open-new" />
+          {rows.length ? <BigButton title="Extra Material For This Work" variant="secondary" onPress={() => setPanel('extra')} testID="simple-open-extra" /> : null}
+          <BigButton title="Material Not In The List" variant="secondary" onPress={() => setPanel('new')} testID="simple-open-new" />
         </View>
       ) : null}
     </View>

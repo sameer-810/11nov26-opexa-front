@@ -1,6 +1,5 @@
 // The pricing format belongs to each BOQ: chosen when the BOQ is created, used for its first entry of items (several
 // rows saved together) and for its Excel import. The project form no longer has it; the chosen client shows in the box.
-import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as importModule from '../src/modules/import/importApi';
 import { importApi, type ImportPreview } from '../src/modules/import/importApi';
@@ -16,12 +15,12 @@ import type { BoqItemInput, Project } from '../src/modules/project/types';
 
 jest.mock('../src/shared/store/useAuthStore', () => ({ useAuth: () => ({ user: { id: 'md', role: 'owner', permissions: ['project.manage', 'boq.edit'] } }) }));
 jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn(async () => ({ canceled: false, assets: [{ uri: 'file:///boq.xlsx', name: 'client boq.xlsx', mimeType: 'x' }] })) }));
-jest.mock('../src/shared/ui/AppScreen', () => ({ AppScreen: ({ children }: { children: unknown }) => children }));
+jest.mock('../src/shared/ui/AppScreen', () => ({ AppScreen: ({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) => <>{right}{children}</> }));
 // The tender BOQ's own table is not part of this change: only what it is given is checked here.
 jest.mock('../src/modules/project/components/ProjectBoqPanel', () => ({
-  ProjectBoqPanel: (p: { format: string; boqId: string }) => {
+  ProjectBoqPanel: (p: { format: string; boqId: string; frame: (x: { children: unknown }) => unknown }) => {
     const { Text: T } = jest.requireActual('react-native');
-    return <T testID="tender-panel">{`${p.boqId}:${p.format}`}</T>;
+    return p.frame({ children: <T testID="tender-panel">{`${p.boqId}:${p.format}`}</T> });
   },
 }));
 afterEach(() => jest.restoreAllMocks());
@@ -188,7 +187,7 @@ describe("Import BOQ from Excel: columns mapped to the fields of the BOQ's forma
     sitc: [...common, field('rate', 'SITC Rate', true), ...optional],
     supply_installation: [...common, field('supplyRate', 'Supply Rate', true), field('installationRate', 'Installation Rate', true), ...optional],
   };
-  const base = { docType: 'boq' as const, filename: 'client boq.xlsx', sheets: ['Cover', 'HVAC'], sheet: 'HVAC', headerRow: 4, unknownColumns: [], duplicateOf: null, imported: 0 };
+  const base = { docType: 'boq' as const, filename: 'client boq.xlsx', sheets: ['Cover', 'HVAC'], sheet: 'HVAC', headerRow: 4, unknownColumns: [], duplicateOf: null, imported: 0, firstRows: [{ row: 5, cells: ['DUCTING', '', '', '', '', ''] }, { row: 6, cells: ['GI duct 24G', 'Sqm', '100', '650', '700', 'Zeco'] }] };
 
   test('SITC: suggested mapping is shown for review, can be corrected, errors name the row, nothing is saved before the confirmation', async () => {
     jest.spyOn(importModule, 'toForm').mockImplementation((_file, extra) => extra as never);
@@ -214,43 +213,37 @@ describe("Import BOQ from Excel: columns mapped to the fields of the BOQ's forma
     expect(screen.getByTestId('boq-import-format')).toHaveTextContent(/SITC/);
     await fireEvent.press(screen.getByTestId('import-choose'));
 
-    // The mapping screen: this BOQ's fields only, required ones marked, optional ones marked optional, samples shown.
+    // The uploader's own sheet with a choice above each column; the choices are the fields of this BOQ's format only.
     expect(await screen.findByTestId('import-mapping')).toBeTruthy();
     expect(sent(run.mock.calls[0])).toMatchObject({ projectId: 'p1', boqId: 'b1' });
-    expect(screen.getByText('SITC Rate *')).toBeTruthy();
-    expect(screen.getByTestId('map-rate')).toHaveTextContent(/Old price/);
-    expect(screen.getByText('Remarks (optional)')).toBeTruthy();
-    expect(screen.queryByTestId('map-supplyRate')).toBeNull();
-    expect(screen.getByTestId('map-sample-description')).toHaveTextContent(/DUCTING.*GI duct 24G/);
-    // The fields stand side by side: four in a row on a desktop, two on a tablet, one on a narrow phone; required ones first.
-    const widthOf = (key: string) => (StyleSheet.flatten(screen.getByTestId(`map-cell-${key}`).props.style) as { width?: string }).width;
-    const order = () => screen.getAllByTestId(/^map-cell-/).map((c) => (c.props.testID as string).replace('map-cell-', ''));
-    const layout = (width: number) => fireEvent(screen.getByTestId('import-map-fields'), 'layout', { nativeEvent: { layout: { width, height: 0, x: 0, y: 0 } } });
-    expect(order().slice(0, 4)).toEqual(['description', 'unit', 'quantity', 'rate']);
-    expect(order()).toHaveLength(FIELDS.sitc.length);
-    expect(widthOf('rate')).toBe('100%'); // before the box is measured: one in a row, which fits any screen
-    await layout(1100);
-    expect(order().map(widthOf)).toEqual(order().map(() => '25%')); // four in a row, every field the same width
-    await layout(700);
-    expect(widthOf('rate')).toBe('50%'); // two in a row
-    await layout(360);
-    expect(widthOf('rate')).toBe('100%'); // one in a row, never wider than the screen
-    await layout(1100);
+    expect(screen.getByTestId('import-raw-6')).toHaveTextContent('GI duct 24GSqm100650700Zeco');
+    expect(screen.getByTestId('map-col-3')).toHaveTextContent('Unit Price');
+    expect(screen.getByTestId('map-col-4')).toHaveTextContent('Not used');
+    await fireEvent.press(screen.getByTestId('map-col-3'));
+    expect(screen.getAllByTestId(/^map-col-3-/).map((n) => (n.props.testID as string).replace('map-col-3-', ''))).toEqual([...FIELDS.sitc.map((f) => f.key), '']);
+    await fireEvent.press(screen.getByTestId('map-col-3-rate'));
+    expect(screen.getByTestId('import-sheet-Cover')).toBeTruthy(); // another sheet of the workbook can be chosen
+    expect(screen.queryByTestId('import-confirm')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('import-recheck'));
     // A bad row is explained and blocks the import; a heading row is reported, not dropped silently.
-    expect(screen.getByTestId('import-row-7')).toHaveTextContent(/column "UOM", value "bundle".*not in the unit list/);
+    expect(await screen.findByTestId('import-row-7')).toHaveTextContent(/column "UOM", value "bundle".*not in the unit list/);
     expect(screen.getByTestId('import-row-5')).toHaveTextContent(/Heading or note row/);
     expect(screen.queryByTestId('import-confirm')).toBeNull();
-    expect(screen.getByTestId('import-sheet-Cover')).toBeTruthy(); // another sheet of the workbook can be chosen
 
     // The uploader corrects the suggested rate column: what is shown is stale until the file is checked again.
     bad = false;
-    await fireEvent.press(screen.getByTestId('map-rate'));
-    expect(screen.queryByTestId('map-rate-')).toBeNull(); // a required field has no "Don't import"
-    await fireEvent.press(screen.getByTestId('map-rate-4'));
+    await fireEvent.press(screen.getByTestId('import-back'));
+    await fireEvent.press(screen.getByTestId('map-col-3'));
+    await fireEvent.press(screen.getByTestId('map-col-3-'));
+    expect(screen.getByTestId('import-missing')).toHaveTextContent(/Unit Price/); // a needed column cannot stay without a choice
+    expect(screen.getByTestId('import-recheck').props.accessibilityState).toMatchObject({ disabled: true });
+    await fireEvent.press(screen.getByTestId('map-col-4'));
+    await fireEvent.press(screen.getByTestId('map-col-4-rate'));
     expect(screen.getByTestId('import-dirty')).toBeTruthy();
     expect(screen.queryByTestId('import-confirm')).toBeNull();
-    await fireEvent.press(screen.getByTestId('map-specification'));
-    await fireEvent.press(screen.getByTestId('map-specification-')); // optional: Don't import
+    await fireEvent.press(screen.getByTestId('map-col-5'));
+    await fireEvent.press(screen.getByTestId('map-col-5-')); // optional: not used
     await fireEvent.press(screen.getByTestId('import-recheck'));
     await waitFor(() => expect(screen.getByTestId('boq-import-totals')).toHaveTextContent(/70,000/));
     expect(sent(run.mock.calls[run.mock.calls.length - 1]).mapping).toMatchObject({ columns: { 4: 'rate', 5: '' } });
@@ -273,13 +266,13 @@ describe("Import BOQ from Excel: columns mapped to the fields of the BOQ's forma
     await render(<BoqExcelImport projectId="p1" boqId="b2" format="supply_installation" onDone={jest.fn()} />);
     expect(screen.getByTestId('boq-import-format')).toHaveTextContent(/Supply \+ Installation/);
     await fireEvent.press(screen.getByTestId('import-choose'));
-    expect(await screen.findByTestId('map-supplyRate')).toHaveTextContent('Choose the column'); // nothing is guessed
-    expect(screen.getByText('Supply Rate *')).toBeTruthy();
-    expect(screen.getByText('Installation Rate *')).toBeTruthy();
-    // First row: description, unit, quantity, supply rate; the installation rate starts the second row, then the optional fields.
-    expect(screen.getAllByTestId(/^map-cell-/).map((c) => (c.props.testID as string).replace('map-cell-', '')).slice(0, 5)).toEqual(['description', 'unit', 'quantity', 'supplyRate', 'installationRate']);
-    expect(screen.getByTestId('import-mapping')).toHaveTextContent(/Could not find these columns/);
-    expect(screen.queryByTestId('map-rate')).toBeNull();
+    expect(await screen.findByTestId('import-missing')).toHaveTextContent('Still to choose: Supply Price, Fixing Price.'); // nothing is guessed
+    expect(screen.getByTestId('map-col-3')).toHaveTextContent('Not used');
+    await fireEvent.press(screen.getByTestId('map-col-3'));
+    expect(screen.getByTestId('map-col-3-supplyRate')).toBeTruthy();
+    expect(screen.getByTestId('map-col-3-installationRate')).toBeTruthy();
+    expect(screen.queryByTestId('map-col-3-rate')).toBeNull();
+    expect(screen.getByTestId('import-recheck').props.accessibilityState).toMatchObject({ disabled: true });
     expect(screen.queryByTestId('import-confirm')).toBeNull();
   });
 });

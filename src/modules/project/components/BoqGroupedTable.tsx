@@ -1,35 +1,53 @@
-import { useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { colors, radius, spacing, touch } from '../../../shared/designSystem';
+import { colors, radius, spacing } from '../../../shared/designSystem';
 import { formatMoney, formatNumber } from '../../../shared/format';
+import { Tabs } from '../../../shared/ui/page';
+import { Strip } from './BoqFrame';
 import type { BoqSummary, BoqViewLine } from '../types';
 import { BoqSheet, sheetText, type SheetCol, type SheetEdit, type SheetGroup } from './BoqSheet';
 
 // Below this width the sheet becomes one card per line (and the BOQ panel edits in its own form instead).
 export const BOQ_WIDE_MIN = 700;
 
-type Props = { lines: BoqViewLine[]; summary?: BoqSummary; onPressItem?: (line: BoqViewLine) => void; edit?: SheetEdit; onStatus?: (s: { saving: number; failed: number }) => void };
+// under: what stands between the sheet and its totals. cardExtra: what a phone card shows at its end. sheet: the sheet
+// itself, also on a phone. units={false}: the page shows the quantities per unit somewhere else.
+type Props = {
+  lines: BoqViewLine[]; summary?: BoqSummary; onPressItem?: (line: BoqViewLine) => void; edit?: SheetEdit; onStatus?: (s: { saving: number; failed: number }) => void;
+  onCell?: (line: BoqViewLine, key: SheetCol['key']) => void; note?: string; under?: ReactNode; cardExtra?: (line: BoqViewLine) => ReactNode; sheet?: boolean; maxHeight?: string; units?: boolean;
+};
 
 // The client's BOQ sheet: Tendering (the BOQ as awarded) | Variation (approved plus / minus) | Execution (approved measurement).
 const GROUPS: SheetGroup[] = [
   { key: 'tender', label: 'TENDERING', tone: '#D6EEF5', cols: [
-    { key: 'serialNo', label: 'Sr. No.', width: 70, kind: 'text' }, { key: 'description', label: 'Description', width: 300, kind: 'text' },
-    { key: 'unit', label: 'Unit', width: 70, kind: 'text' }, { key: 'quantity', label: 'Quantity', width: 96, kind: 'qty' },
-    { key: 'rate', label: 'Unit Price', width: 116, kind: 'money' }, { key: 'itemCode', label: 'BOQ No.', width: 96, kind: 'text' },
-    { key: 'amount', label: 'Total Amount', width: 136, kind: 'money' },
+    { key: 'serialNo', label: 'Sr. No.', width: 56, kind: 'text' }, { key: 'description', label: 'Description', width: 176, kind: 'text' },
+    { key: 'unit', label: 'Unit', width: 46, kind: 'text' }, { key: 'quantity', label: 'Quantity', width: 66, kind: 'qty' },
+    { key: 'rate', label: 'Unit Price', width: 96, kind: 'money' }, { key: 'itemCode', label: 'BOQ No.', width: 68, kind: 'text' },
+    { key: 'amount', label: 'Total Amount', width: 104, kind: 'money' },
   ] },
   { key: 'variation', label: 'VARIATION', tone: '#FDF0C4', cols: [
-    { key: 'variationQty', label: 'Variation Qty', width: 110, kind: 'qty' },
-    { key: 'variationAmount', label: 'Variation Total', width: 136, kind: 'money' },
-    { key: 'variationRemark', label: 'Variation Remark', width: 220, kind: 'text' },
+    { key: 'variationQty', label: 'Variation Qty', width: 96, kind: 'qty' },
+    { key: 'variationAmount', label: 'Variation Total', width: 100, kind: 'money' },
+    { key: 'variationRemark', label: 'Variation Remark', width: 122, kind: 'text' },
   ] },
   { key: 'execution', label: 'EXECUTION', tone: '#DDF5E4', cols: [
-    { key: 'executionQty', label: 'Execution Qty', width: 110, kind: 'qty' },
-    { key: 'executionAmount', label: 'Execution Total', width: 136, kind: 'money' },
-    { key: 'executionRemark', label: 'Execution Remark', width: 220, kind: 'text' },
+    { key: 'executionQty', label: 'Execution Qty', width: 96, kind: 'qty' },
+    { key: 'executionAmount', label: 'Execution Total', width: 106, kind: 'money' },
+    { key: 'executionRemark', label: 'Execution Remark', width: 122, kind: 'text' },
   ] },
-  { key: 'notes', label: 'NOTES', tone: '#ECEEF2', cols: [{ key: 'remarks', label: 'Remarks', width: 240, kind: 'text' }] },
+  { key: 'notes', label: 'NOTES', tone: '#ECEEF2', cols: [{ key: 'remarks', label: 'Remarks', width: 70, kind: 'text' }] },
 ];
+
+// The columns share the width of the page. A number or price is never cut: its column is at least as wide as its
+// longest text. When there is not room for all of them the sheet slides sideways.
+function fit(groups: SheetGroup[], lines: BoqViewLine[], room: number): SheetGroup[] {
+  const need = (c: SheetCol) => (c.kind === 'text' ? c.width : Math.max(c.width, 16 + 7.4 * Math.max(0, ...lines.map((l) => sheetText(l, c).length))));
+  const all = groups.flatMap((g) => g.cols);
+  const wide = new Map(all.map((c) => [c.key, Math.ceil(need(c))]));
+  const total = [...wide.values()].reduce((a, b) => a + b, 0);
+  const spare = Math.max(0, room - 2 - total);
+  return groups.map((g) => ({ ...g, cols: g.cols.map((c) => { const w = wide.get(c.key) ?? c.width; return { ...c, width: Math.floor(w + (spare * w) / total) }; }) }));
+}
 
 const signed = (n: number) => `${n > 0 ? '+' : ''}${formatNumber(n)}`;
 const cell = (l: BoqViewLine, c: SheetCol) => sheetText(l, c);
@@ -37,22 +55,17 @@ const cell = (l: BoqViewLine, c: SheetCol) => sheetText(l, c);
 // One screen, three groups (decision D1: execution = approved measurement). Wide screens get the spreadsheet (its own
 // scrolling, cells edited in place), phones one card per line. Money columns are left out for people who may not see
 // rates (the server removes them).
-export function BoqGroupedTable({ lines, summary, onPressItem, edit, onStatus }: Props) {
+export function BoqGroupedTable({ lines, summary, onPressItem, edit, onStatus, onCell, note, under, cardExtra, sheet, maxHeight, units = true }: Props) {
   const { width } = useWindowDimensions();
   const money = lines.some((l) => l.rate !== undefined);
-  const groups = GROUPS.map((g) => ({ ...g, cols: g.cols.filter((c) => money || c.kind !== 'money') }));
+  const [room, setRoom] = useState(0);
+  const groups = useMemo(() => fit(GROUPS.map((g) => ({ ...g, cols: g.cols.filter((c) => money || c.kind !== 'money') })), lines, room), [money, lines, room]);
 
   // Phone: all three parts of a line, or one part at a time so a long BOQ is quick to read down.
   const [part, setPart] = useState('all');
-  const body = width < BOQ_WIDE_MIN ? (
+  const body = width < BOQ_WIDE_MIN && !sheet ? (
     <View style={styles.cards} testID="boq-grouped-cards">
-      <View style={styles.parts} accessibilityRole="tablist" testID="boqg-parts">
-        {[['all', 'All'], ['tender', 'Tendering'], ['variation', 'Variation'], ['execution', 'Execution']].map(([key, label]) => (
-          <Pressable key={key} onPress={() => setPart(key)} accessibilityRole="tab" accessibilityState={{ selected: part === key }} style={[styles.part, part === key && styles.partOn]} testID={`boqg-part-${key}`}>
-            <Text style={[styles.partText, part === key && styles.partTextOn]}>{label}</Text>
-          </Pressable>
-        ))}
-      </View>
+      <Tabs label="Part of the BOQ" value={part} onChange={setPart} testID="boqg-part" options={[{ value: 'all', label: 'All' }, { value: 'tender', label: 'Tendering' }, { value: 'variation', label: 'Variation' }, { value: 'execution', label: 'Execution' }]} />
       {lines.map((l) => (
         <Pressable key={l.id} onPress={onPressItem ? () => onPressItem(l) : undefined} disabled={!onPressItem} style={({ pressed }) => [styles.card, pressed && styles.pressed]} testID={`boqg-row-${l.serialNo}`}>
           <Text style={styles.cardTitle}>{l.serialNo}. {l.description}</Text>
@@ -60,7 +73,7 @@ export function BoqGroupedTable({ lines, summary, onPressItem, edit, onStatus }:
           {groups.filter((g) => g.key !== 'notes' && (part === 'all' || part === g.key)).map((g) => (
             <View key={g.key} style={[styles.cardGroup, { backgroundColor: g.tone }]}>
               <Text style={styles.groupLabel}>{g.label}</Text>
-              {g.cols.filter((c) => !['serialNo', 'description'].includes(c.key) && (c.key === 'quantity' || cell(l, c) !== '—')).map((c) => (
+              {g.cols.filter((c) => !['serialNo', 'description', 'unit'].includes(c.key) && (c.key === 'quantity' || cell(l, c) !== '—')).map((c) => (
                 <View key={c.key} style={styles.pair}>
                   <Text style={styles.pairLabel}>{c.label}</Text>
                   <Text style={styles.pairValue}>{cell(l, c)}{c.kind === 'qty' && cell(l, c) !== '—' ? ` ${l.unit}` : ''}</Text>
@@ -69,24 +82,46 @@ export function BoqGroupedTable({ lines, summary, onPressItem, edit, onStatus }:
             </View>
           ))}
           {l.remarks ? <Text style={styles.pairLabel}>Remarks: {l.remarks}</Text> : null}
+          {cardExtra?.(l)}
         </Pressable>
       ))}
     </View>
-  ) : <BoqSheet lines={lines} groups={groups} edit={edit} onStatus={onStatus} />;
+  ) : <BoqSheet lines={lines} groups={groups} edit={edit} onStatus={onStatus} onCell={onCell} note={note} maxHeight={maxHeight} />;
 
   return (
-    <View style={styles.gap}>
+    <View style={styles.gap} onLayout={(e) => setRoom(e.nativeEvent.layout.width)}>
       {body}
-      {summary ? <BoqSummaryCard summary={summary} lines={lines} money={money} /> : null}
+      {under}
+      {summary ? <BoqSummaryCard summary={summary} lines={lines} money={money} units={units} /> : null}
     </View>
   );
 }
 
 const SUM: Array<[string, keyof BoqSummary]> = [['Tendering Total', 'tender'], ['Variation Total', 'variation'], ['Revised BOQ Total', 'revised'], ['Execution Total', 'execution'], ['Remaining', 'remaining']];
 
-// Totals under the sheet. Amounts are the server's totals. Quantities are shown per unit, because adding Nos to
-// metres gives a number that means nothing; each unit's figures add up that unit's lines only.
-function BoqSummaryCard({ summary, lines, money }: { summary: BoqSummary; lines: BoqViewLine[]; money: boolean }) {
+const qtyText = (key: keyof BoqSummary, n: number) => (key === 'variation' ? signed(n) : formatNumber(n));
+const oneUnit = (lines: BoqViewLine[]) => (new Set(lines.map((l) => l.unit)).size === 1 ? lines[0].unit : '');
+
+// Totals under the sheet, as the server works them out. A quantity is shown only when the whole BOQ has one unit.
+function BoqSummaryCard({ summary, lines, money, units }: { summary: BoqSummary; lines: BoqViewLine[]; money: boolean; units: boolean }) {
+  const unit = oneUnit(lines);
+  return (
+    <View style={styles.gap} testID="boq-summary">
+      {money || unit ? (
+        <Strip items={SUM.map(([label, key]) => {
+          const qty = unit ? `${qtyText(key, summary[key].qty)} ${unit}` : '';
+          const amount = money ? (summary[key].amount === undefined ? '—' : formatMoney(summary[key].amount ?? 0)) : '';
+          return { label, value: amount || qty, sub: amount && qty ? qty : undefined, testID: `boq-sum-${key}` };
+        })} />
+      ) : null}
+      {units ? <BoqUnitTotals lines={lines} /> : null}
+    </View>
+  );
+}
+
+// Quantities per unit, because adding Nos to metres gives a number that means nothing.
+export function BoqUnitTotals({ lines }: { lines: BoqViewLine[] }) {
+  if (oneUnit(lines) || !lines.length) return null;
   const units = new Map<string, Record<keyof BoqSummary, number>>();
   lines.forEach((l) => {
     const u = units.get(l.unit) ?? { tender: 0, variation: 0, revised: 0, execution: 0, remaining: 0 };
@@ -95,35 +130,19 @@ function BoqSummaryCard({ summary, lines, money }: { summary: BoqSummary; lines:
   });
   const rows = [...units.entries()];
   const shown = rows.slice(0, 8);
-  const qty = (key: keyof BoqSummary, n: number) => (key === 'variation' ? signed(n) : formatNumber(n));
   return (
-    <View style={styles.summary} testID="boq-summary">
-      <Text style={styles.sumTitle}>BOQ summary</Text>
-      {money || rows.length === 1 ? <View style={styles.tiles}>
-        {SUM.map(([label, key]) => (
-          <View key={key} style={[styles.tile, key === 'revised' && styles.tileStrong]} testID={`boq-sum-${key}`}>
-            <Text style={styles.tileLabel}>{label}</Text>
-            {money ? <Text style={styles.tileValue}>{summary[key].amount === undefined ? '—' : formatMoney(summary[key].amount ?? 0)}</Text> : null}
-            {rows.length === 1 ? <Text style={money ? styles.tileSub : styles.tileValue}>{qty(key, summary[key].qty)} {rows[0][0]}</Text> : null}
-          </View>
-        ))}
-      </View> : null}
-      {rows.length > 1 ? (
-        <View style={styles.units} testID="boq-sum-units">
-          <View style={[styles.unitRow, styles.unitHead]}>
-            <Text style={[styles.unitCell, styles.unitName, styles.unitTh]}>Quantity by unit</Text>
-            {SUM.map(([label]) => <Text key={label} style={[styles.unitCell, styles.unitTh, styles.right]}>{label.replace(' Total', '').replace(' BOQ', '')}</Text>)}
-          </View>
-          {shown.map(([unit, u]) => (
-            <View key={unit} style={styles.unitRow}>
-              <Text style={[styles.unitCell, styles.unitName]}>{unit}</Text>
-              {SUM.map(([, key]) => <Text key={key} style={[styles.unitCell, styles.right]}>{qty(key, u[key])}</Text>)}
-            </View>
-          ))}
-          {rows.length > shown.length ? <Text style={styles.note}>and {rows.length - shown.length} more unit(s); export to Excel for all of them.</Text> : null}
+    <View style={styles.units} testID="boq-sum-units">
+      <View style={[styles.unitRow, styles.unitHead]}>
+        <Text style={[styles.unitCell, styles.unitName, styles.unitTh]}>Quantity by unit</Text>
+        {SUM.map(([label]) => <Text key={label} style={[styles.unitCell, styles.unitTh, styles.right]}>{label.replace(' Total', '').replace(' BOQ', '')}</Text>)}
+      </View>
+      {shown.map(([unit, u]) => (
+        <View key={unit} style={styles.unitRow}>
+          <Text style={[styles.unitCell, styles.unitName]}>{unit}</Text>
+          {SUM.map(([, key]) => <Text key={key} style={[styles.unitCell, styles.right]}>{qtyText(key, u[key])}</Text>)}
         </View>
-      ) : null}
-      <Text style={styles.note}>Revised = tendering + approved variation. Execution is the material given out of the project store; billing never changes it. Remaining is what is left to execute.</Text>
+      ))}
+      {rows.length > shown.length ? <Text style={styles.note}>and {rows.length - shown.length} more units. The Excel file has all of them.</Text> : null}
     </View>
   );
 }
@@ -136,24 +155,11 @@ const styles = StyleSheet.create({
   card: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.md, gap: 6, backgroundColor: colors.surface },
   cardTitle: { fontSize: 15, fontWeight: '700', color: colors.text },
   spec: { fontSize: 13, color: colors.textMuted },
-  parts: { flexDirection: 'row', borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, overflow: 'hidden', backgroundColor: colors.surface },
-  part: { flex: 1, minHeight: touch, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
-  partOn: { backgroundColor: colors.primary },
-  partText: { fontSize: 13, fontWeight: '600', color: colors.text },
-  partTextOn: { color: '#FFFFFF' },
   cardGroup: { borderRadius: radius.md, padding: spacing.sm, gap: 2 },
   groupLabel: { fontSize: 12, fontWeight: '800', color: colors.text, letterSpacing: 1 },
   pair: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },
   pairLabel: { fontSize: 13, color: colors.textMuted, flexShrink: 1 },
   pairValue: { fontSize: 14, color: colors.text, fontWeight: '600', flexShrink: 1, textAlign: 'right' },
-  summary: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.md, gap: spacing.sm, backgroundColor: colors.surface },
-  sumTitle: { fontSize: 13, fontWeight: '800', color: colors.textMuted, textTransform: 'uppercase', letterSpacing: 0.6 },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  tile: { flexGrow: 1, flexBasis: 170, borderWidth: 1, borderColor: '#E5E7EB', borderRadius: radius.sm, paddingVertical: 10, paddingHorizontal: 12, gap: 2, backgroundColor: '#FAFBFC' },
-  tileStrong: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
-  tileLabel: { fontSize: 12, fontWeight: '700', color: colors.textMuted },
-  tileValue: { fontSize: 17, fontWeight: '800', color: colors.text },
-  tileSub: { fontSize: 12, color: colors.textMuted },
   units: { borderWidth: 1, borderColor: '#E5E7EB', borderRadius: radius.sm, overflow: 'hidden' },
   unitRow: { flexDirection: 'row', borderBottomWidth: 1, borderColor: '#EEF0F3' },
   unitHead: { backgroundColor: colors.surfaceAlt },

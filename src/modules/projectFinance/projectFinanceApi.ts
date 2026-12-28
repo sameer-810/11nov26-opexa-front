@@ -1,6 +1,7 @@
 import { api, apiBlob } from '../../shared/api/apiClient';
 import { attachmentForm, type PickedFile } from '../requisition/api/requisitionApi';
 import type { Attachment } from '../requisition/types';
+import type { Role } from '../auth/types';
 import type { BoqFormat, BoqItemInput } from '../project/types';
 
 export type Cat = { key: string; estimate: number; actual: number; committed: number; variance: number; forecast: number };
@@ -29,6 +30,7 @@ export type RegRow = {
 export type Regularisation = { boqRevision: number; summary: { excessLines: number; excessValue: number; additionalLines: number; additionalValue: number; unconfirmedAdditional: number; additionalBilled?: number; additionalUnbilled?: number }; rows: RegRow[] };
 export type Revision = {
   id: string; revisionNo: number; reason: string; status: string; createdAt: string; appliedAt?: string | null; changes: { action: string; before: Record<string, unknown> | null; after: Record<string, unknown> }[];
+  waitingFor?: { name: string; role: Role }[]; ownerCanFinish?: boolean; // only the owner gets these
   requestedBy?: string | null; approver?: { id: string; name: string | null; role: string | null } | null; decision?: { action: 'approved' | 'rejected' | 'sent_back'; by: string | null; at: string; comment: string } | null;
 };
 
@@ -53,6 +55,7 @@ export type ProfitLine = {
 };
 export type BoqProfit = { lines: ProfitLine[]; totals: { revenue: number; estimatedCost: number; actualCost: number; billed: number; forecastMargin: number; forecastMarginPct: number | null; overrunLines: number }; rule: string };
 
+export const pct = (v: number | null) => (v == null ? '—' : `${v}%`);
 const base = (id: string) => `/projects/${id}`;
 // One BOQ of a project (BOQ-001 tender, then addenda). Money fields are absent for people who cannot see rates.
 export type BoqPerson = { id: string; name: string; role: string } | null;

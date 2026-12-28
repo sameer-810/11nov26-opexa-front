@@ -4,7 +4,7 @@ import { attachmentForm, type PickedFile } from '../requisition/api/requisitionA
 import { api } from '../../shared/api/apiClient';
 
 export type Basis = 'lots' | 'installed' | 'manual' | 'measurement' | 'milestone';
-export type PreviewLine = { workOrderItemId: string; serialNo: string; description: string; unit: string; boqQty: number; rate: number; hsnSac?: string; gstRate?: number; billedBefore: number; suggestedQty: number; overBoq: boolean };
+export type PreviewLine = { workOrderItemId: string; serialNo: string; description: string; unit: string; boqQty: number; rate: number; hsnSac?: string; gstRate?: number; billedBefore: number; suggestedQty: number; fixedQty?: number; overBoq: boolean };
 export type Preview = {
   project: { id: string; code: string; name: string; clientName: string; clientGstin: string; billingAddress: string; clientState: string; poNumber: string };
   lots: { id: string; lotNo: number; challanNo: string; dispatchDate: string; received: boolean; billedOn: string | null }[];

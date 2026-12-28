@@ -34,7 +34,7 @@ export function ExtraMaterialLines({ value, onChange }: { value: ExtraLine[]; on
 
   const add = (m: Material) => {
     if (value.some((v) => v.materialId === m.id)) return;
-    onChange([...value, { materialId: m.id, label: `${m.code} · ${m.name}`, unit: m.unit, qty: '', specification: m.specifications ?? '', isNew: m.verification === 'pending' }]);
+    onChange([...value, { materialId: m.id, label: m.name, unit: m.unit, qty: '', specification: m.specifications ?? '', isNew: m.verification === 'pending' }]);
   };
   const update = (i: number, patch: Partial<ExtraLine>) => onChange(value.map((x, j) => (j === i ? { ...x, ...patch } : x)));
 

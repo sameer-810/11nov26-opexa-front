@@ -44,7 +44,7 @@ describe('Phase 2 leftovers', () => {
     expect(sent(api.fetchMock.mock.calls as Call[], '/lots/lot1/receive')[0]).toMatchObject({ overReceiptReason: 'Vendor sent 2 extra; site needs them', lines: [{ lineId: 'dl1', qtyReceived: 8, qtyDamaged: 0 }] });
   });
 
-  test('new PO: custody store chips default to the Central Store; choosing another sends it', async () => {
+  test('new PO: the custody store starts as the Central Store; choosing another sends it', async () => {
     const api = installMockApi();
     api.addUser({ email: 'owner@airtech.in', password: 'Owner12345' });
     api.addUser({ email: 'buyer@airtech.in', password: 'Buyer12345', role: 'purchaser', name: 'Sana' });
@@ -60,9 +60,11 @@ describe('Phase 2 leftovers', () => {
     await openModule('requisitions');
     await fireEvent.press(await screen.findByTestId('req-MR-0001'));
     await fireEvent.press(await screen.findByTestId('create-po'));
-    await fireEvent.press(await screen.findByTestId('po-custody-w2'));
+    expect(await screen.findByTestId('po-custody')).toHaveTextContent(/Central Store/);
+    await fireEvent.press(screen.getByTestId('po-custody'));
+    await fireEvent.press(screen.getByTestId('po-custody-w2'));
+    await fireEvent.press(screen.getByTestId('po-vendor'));
     await fireEvent.press(screen.getByTestId('po-vendor-v1'));
-    expect(screen.getByTestId('po-custody-w1')).toHaveTextContent(/Central Store/);
     await fireEvent.press(screen.getByTestId('po-submit'));
     await screen.findByTestId('po-detail-screen');
     expect(sent(api.fetchMock.mock.calls as Call[], '/purchase-orders')[0]).toMatchObject({ requisitionId: 'r1', vendorId: 'v1', custodyWarehouseId: 'w2' });
@@ -79,6 +81,7 @@ describe('Phase 2 leftovers', () => {
     await fireEvent.press(await screen.findByTestId('pay-vendor-Cool Traders'));
     await screen.findByTestId('spay-inv-CT/101');
     await fireEvent.changeText(screen.getByTestId('spay-amount'), '5000');
+    await fireEvent.press(screen.getByTestId('spay-more'));
     await fireEvent.press(screen.getByTestId('req-attach'));
     expect(await screen.findByText('bank-advice.pdf (to upload)')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('spay-save'));

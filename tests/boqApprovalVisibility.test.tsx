@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { VariationCard } from '../src/modules/variation/components/VariationCard';
+import { ChangeSide } from '../src/modules/variation/components/ChangeSide';
 import type { Variation } from '../src/modules/variation/types';
 
 const variation: Variation = {
@@ -9,12 +9,13 @@ const variation: Variation = {
   approvedBy: null, approvedAt: null, decisionNote: '', createdAt: '2026-12-03T10:00:00Z',
   history: [{ action: 'sent_back', at: '2026-12-04T10:00:00Z', by: { id: 'u2', name: 'Manager' }, from: 'pending_approval', to: 'sent_back', note: 'Please clarify quantity' }], attachments: [],
 };
-const callbacks = { onCancel: jest.fn(), onResubmit: jest.fn(), onOpenRequest: jest.fn() };
+const callbacks = { onOpenRequest: jest.fn(), fetchFile: jest.fn() };
 
 test('pending variation shows the review action and names nobody; history retains remarks', async () => {
   const review = jest.fn();
-  await render(<VariationCard v={variation} busy={false} mayCancel={false} mayResubmit={false} mayReview onReview={review} {...callbacks} />);
-  expect(screen.queryByText(/Assigned approver/)).toBeNull();
+  await render(<ChangeSide v={variation} busy={false} onReview={review} {...callbacks} />);
+  expect(screen.queryByText(/Assigned approver|Manager/)).toBeNull();
+  expect(screen.getByText('Sent to all levels above')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('variation-review-VAR-0001'));
   expect(review).toHaveBeenCalledTimes(1);
   await fireEvent.press(screen.getByTestId('variation-history-VAR-0001'));
@@ -23,11 +24,11 @@ test('pending variation shows the review action and names nobody; history retain
 
 test('requester can submit a draft or correct a returned variation when permitted', async () => {
   const submit = jest.fn();
-  const view = await render(<VariationCard v={{ ...variation, status: 'draft' }} busy={false} mayCancel={false} mayResubmit={false} maySubmit onSubmit={submit} {...callbacks} />);
+  const view = await render(<ChangeSide v={{ ...variation, status: 'draft' }} busy={false} onSubmit={submit} {...callbacks} />);
   await fireEvent.press(screen.getByTestId('variation-submit-VAR-0001'));
   expect(submit).toHaveBeenCalledTimes(1);
   await view.unmount();
-  await render(<VariationCard v={{ ...variation, status: 'sent_back' }} busy={false} mayCancel={false} mayResubmit {...callbacks} />);
+  await render(<ChangeSide v={{ ...variation, status: 'sent_back' }} busy={false} onResubmit={jest.fn()} {...callbacks} />);
   expect(screen.queryByTestId('variation-review-VAR-0001')).toBeNull();
   await fireEvent.press(screen.getByTestId('variation-resubmit-VAR-0001'));
   expect(screen.getByTestId('variation-resubmit-save-VAR-0001')).toBeTruthy();

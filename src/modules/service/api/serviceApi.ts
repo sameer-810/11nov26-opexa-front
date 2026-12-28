@@ -9,8 +9,8 @@ export type Asset = {
 export type TicketStatus = 'open' | 'assigned' | 'in-progress' | 'resolved' | 'closed';
 export type Ticket = {
   id: string; number: string; kind: 'complaint' | 'preventive'; title: string; description: string; priority: 'low' | 'normal' | 'urgent';
-  project: { id: string; code?: string; name?: string }; asset: Asset | null; contactName: string; contactPhone: string; source: 'app' | 'client-link' | 'system';
-  status: TicketStatus; underWarranty: boolean; charge: number; assignedTo: { id: string; name: string } | null;
+  project: { id: string; code?: string; name?: string; address?: string; location?: { lat: number; lng: number } | null }; asset: Asset | null; contactName: string; contactPhone: string; source: 'app' | 'client-link' | 'system';
+  status: TicketStatus; underWarranty: boolean; charge: number; assignedTo: { id: string; name: string; phone?: string } | null;
   // 5C: coverage when raised (null: no unit). AMC labour is free; parts per the contract.
   coverage: Coverage | null; amcId: string | null; partsIncluded: boolean; labourFree: boolean; noCharge: boolean;
   serviceInvoiceId: string | null; feedback: string; signOffName: string;
@@ -55,9 +55,11 @@ export async function shareLink(url: string, projectName: string): Promise<'shar
   }
 }
 
-export const STATUS_LABEL: Record<TicketStatus, string> = { open: 'New', assigned: 'Assigned', 'in-progress': 'Working', resolved: 'Resolved', closed: 'Closed' };
+export const STATUS_LABEL: Record<TicketStatus, string> = { open: 'New', assigned: 'Given', 'in-progress': 'Going On', resolved: 'Solved', closed: 'Client Signed' };
 export const STATUS_TONE = { open: 'danger', assigned: 'info', 'in-progress': 'warning', resolved: 'success', closed: 'neutral' } as const;
-export const COVERAGE_LABEL: Record<Coverage, string> = { warranty: 'Warranty', amc: 'AMC', chargeable: 'Chargeable' };
+export const COVERAGE_LABEL: Record<Coverage, string> = { warranty: 'In Warranty', amc: 'Yearly Service', chargeable: 'Client Pays' };
 export const COVERAGE_TONE = { warranty: 'success', amc: 'info', chargeable: 'warning' } as const;
 export const PRIORITY_LABEL = { low: 'Low', normal: 'Normal', urgent: 'Urgent' } as const;
+// January 2028
+export const monthYear = (day: string) => new Date(`${day.slice(0, 10)}T00:00:00`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
 export const splitSerials = (s: string) => s.split(/[\n,]+/).map((x) => x.trim()).filter(Boolean);

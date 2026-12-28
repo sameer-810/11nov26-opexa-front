@@ -1,7 +1,10 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { MeasurementTab } from '../src/modules/billing/MeasurementTab';
 import type { LowSide, Sheet } from '../src/modules/billing/billingApi';
+import { setTokenHandlers } from '../src/shared/api/apiClient';
 import { installMeasurementMock } from './helpers/mockMeasurementApi';
+
+beforeAll(() => setTokenHandlers({ getAccessToken: () => 'token', refreshAccessToken: async () => 'token' }));
 
 const drain = (extra: Partial<LowSide> = {}): LowSide => ({
   workOrderItemId: 'i3', serialNo: '3', description: 'Drain pipe 32 mm', unit: 'Rmt', boqQty: 100, variationQty: 105, allowedQty: 105, executedQty: 98, measuredQty: 110,
@@ -19,16 +22,16 @@ test('3C - quantity ladder per BOQ line, with the over-BOQ warning and the way t
   installMeasurementMock({ lowSide: [drain({ overBoq: true, overBoqQty: 5, overBoqHint: 'To bill more, get a BOQ revision approved or raise an additional-work item.' })], sheets: [] });
   await render(<MeasurementTab projectId="p1" onInvoice={jest.fn()} />);
   await screen.findByTestId('ladder-3');
-  const steps = [['boq', 'BOQ 100'], ['variation', 'Variation 105'], ['executed', 'Execution 98'], ['measured', 'Measured 110'], ['verified', 'Client-verified 110'], ['approved', 'Approved 110'], ['billed', 'Billed 90']];
+  const steps = [['boq', 'BOQ 100'], ['variation', 'BOQ change 105'], ['executed', 'Fixed 98'], ['measured', 'Measured 110'], ['verified', 'Client checked 110'], ['approved', 'Approved 110'], ['billed', 'Billed 90']];
   for (const [key, text] of steps) expect(screen.getByTestId(`ladder-3-${key}`)).toHaveTextContent(new RegExp(text));
-  expect(screen.getByTestId('ladder-3')).toHaveTextContent(/Billing allowed up to 105 Rmt/);
-  expect(screen.getByTestId('ladder-3-over')).toHaveTextContent(/Approved 5 Rmt beyond the allowed quantity.*BOQ revision/);
+  expect(screen.getByTestId('ladder-3')).toHaveTextContent(/You can bill up to 105 Rmt/);
+  expect(screen.getByTestId('ladder-3-over')).toHaveTextContent(/Approved 5 Rmt more than you can bill.*BOQ revision/);
 });
 
 test('3C - correction entry needs a reason; every round stays in the history', async () => {
   const api = installMeasurementMock({ lowSide: [drain()], sheets: [sheet()] });
   await render(<MeasurementTab projectId="p1" onInvoice={jest.fn()} />);
-  expect(await screen.findByTestId('ms-history-MS-0001')).toHaveTextContent(/Row 1: 26 → 25.5 by Mr. Shah \(client engineer\), 23 Nov 2026 — Centre line/);
+  expect(await screen.findByTestId('ms-history-MS-0001')).toHaveTextContent(/Row 1: 26 → 25.5 by Mr. Shah \(client engineer\), 23 Nov 2026. Centre line/);
   expect(screen.getByTestId('sheet-MS-0001')).toHaveTextContent(/floor L3/);
   expect(screen.getByTestId('sheet-MS-0001')).toHaveTextContent(/2 x 13/);
 

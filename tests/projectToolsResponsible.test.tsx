@@ -17,7 +17,7 @@ test('tools in one project: counts, return tells the main store, ask needs a few
   const back = jest.spyOn(inventoryApi, 'sendToolBack').mockResolvedValue(tools.tools[1]);
   const ask = jest.spyOn(inventoryApi, 'askForTool').mockResolvedValue(null);
   await render(<NavigationContainer><ProjectToolsScreen navigation={navigation} route={{ key: 'k', name: 'ProjectTools', params: { projectId: 'p1' } }} /></NavigationContainer>);
-  expect(await screen.findByTestId('tools-counts')).toHaveTextContent(/Still At Site1On The Way Back1Already Returned1/);
+  expect(await screen.findByTestId('tools-counts')).toHaveTextContent(/Already Returned1 Nos.*On The Way Back1 Nos.*Still At Site1 Nos/);
   expect(screen.queryByTestId('tool-back-TL-2')).toBeNull(); // already on its way
   await fireEvent.press(screen.getByTestId('tool-back-TL-1'));
   await waitFor(() => expect(back).toHaveBeenCalledWith('p1', 'TL-1'));

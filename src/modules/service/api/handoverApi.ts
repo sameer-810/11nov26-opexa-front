@@ -38,6 +38,8 @@ export type PickedFile = { uri: string; name: string; mimeType?: string; file?: 
 export const handoverApi = {
   completion: (id: string) => api<Completion>(`${P(id)}/completion`),
   markComplete: (id: string, note: string) => api<Completion>(`${P(id)}/completion`, { method: 'POST', body: note ? { note } : {} }),
+  // The company's list of papers and checks, shown before the first save.
+  settings: () => api<{ handoverChecklist: { key: string; label: string; required: boolean }[] }>('/service/settings'),
   get: (id: string) => api<Handover | null>(`${P(id)}/handover`),
   save: (id: string, body: HandoverInput) => api<Handover>(`${P(id)}/handover`, { method: 'PUT', body }),
   submit: (id: string) => api<Handover>(`${P(id)}/handover/submit`, { method: 'POST' }),
@@ -71,5 +73,6 @@ export const customerApi = {
   syncFromProjects: () => api<{ created: number }>('/customers/sync-from-projects', { method: 'POST' }),
 };
 
-export const COMPLETION_LABEL: Record<CompletionStatus, string> = { not_requested: 'Not marked complete', pending: 'Completion waiting for approval', approved: 'Project complete', rejected: 'Completion rejected', sent_back: 'Completion sent back' };
-export const COMPLETION_TONE = { not_requested: 'neutral', pending: 'warning', approved: 'success', rejected: 'danger', sent_back: 'danger' } as const;
+export const COMPLETION_LABEL: Record<CompletionStatus, string> = { not_requested: 'Not Yet', pending: 'Waiting For Approval', approved: 'Done', rejected: 'Rejected', sent_back: 'Sent Back' };
+export const COMPLETION_TONE = { not_requested: 'danger', pending: 'warning', approved: 'success', rejected: 'danger', sent_back: 'danger' } as const;
+export const AMC_STATUS: Record<string, string> = { active: 'Going On', expired: 'Ended', renewed: 'Made Again', cancelled: 'Stopped' };

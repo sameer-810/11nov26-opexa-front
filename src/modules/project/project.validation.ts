@@ -15,8 +15,8 @@ export function validateProjectForm(f: ProjectForm): ProjectFormErrors {
   const sLat = parseNumber(f.shipLat);
   const sLng = parseNumber(f.shipLng);
   if ((f.shipLat.trim() || f.shipLng.trim()) && (sLat === null || sLng === null || sLat < -90 || sLat > 90 || sLng < -180 || sLng > 180)) e.shipLat = 'Enter a valid latitude and longitude, or leave both empty';
-  for (const k of ['startDate', 'completionDate'] as const) if (f[k].trim() && !/^\d{4}-\d{2}-\d{2}$/.test(f[k].trim())) e[k] = 'Use YYYY-MM-DD';
-  if (f.startDate.trim() && f.completionDate.trim() && f.completionDate.trim() < f.startDate.trim()) e.completionDate = 'Completion cannot be before the start';
+  for (const k of ['startDate', 'completionDate'] as const) if (f[k].trim() && !/^\d{4}-\d{2}-\d{2}$/.test(f[k].trim())) e[k] = 'Choose the date from the calendar';
+  if (f.startDate.trim() && f.completionDate.trim() && f.completionDate.trim() < f.startDate.trim()) e.completionDate = 'The finish date cannot be before the start date';
   const r = parseNumber(f.geofenceRadiusM);
   if (r === null || r < 50 || r > 2000 || !Number.isInteger(r)) e.geofenceRadiusM = 'Enter a whole number from 50 to 2000';
   return e;

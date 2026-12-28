@@ -27,12 +27,13 @@ test('Reminders page: overdue is marked, filters reach the server, record opens,
   const navigation = { navigate: jest.fn() };
   await render(<RemindersScreen {...({ navigation, route: { params: undefined } } as unknown as Parameters<typeof RemindersScreen>[0])} />);
 
-  expect(await screen.findByTestId('rem-status-r1')).toHaveTextContent('Overdue');
-  expect(screen.getByTestId('rem-due-count')).toHaveTextContent('1 reminder is due now');
-  expect(screen.getByTestId('rem-r1')).toHaveTextContent(/BOQ · BOQ-001 Tender · set by Salman/);
+  expect(await screen.findByTestId('rem-status-r1')).toHaveTextContent(/Late/);
+  expect(screen.getByTestId('rem-r1')).toHaveTextContent(/Send BOQ to client.*BOQ.*Salman/);
   // Someone else's reminder is visible and can be ticked off, but not changed or deleted.
-  expect(screen.getByTestId('rem-status-r2')).toHaveTextContent('Upcoming');
+  expect(screen.getByTestId('rem-status-r2')).not.toHaveTextContent(/Late/);
   expect(screen.getByTestId('rem-done-r2')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('rem-r2'));
+  expect(screen.getByTestId('rem-window')).toHaveTextContent(/Call supplier.*made by Asif/);
   expect(screen.queryByTestId('rem-edit-r2')).toBeNull();
   expect(screen.queryByTestId('rem-delete-r2')).toBeNull();
   expect(screen.queryByTestId('rem-open-r2')).toBeNull();
@@ -41,11 +42,14 @@ test('Reminders page: overdue is marked, filters reach the server, record opens,
   await fireEvent.changeText(screen.getByTestId('rem-search'), 'client');
   await waitFor(() => expect(list).toHaveBeenLastCalledWith({ state: 'completed', module: undefined, q: 'client' }));
 
+  await fireEvent.press(await screen.findByTestId('rem-r1'));
+  expect(screen.getByTestId('rem-window')).toHaveTextContent(/BOQ, BOQ-001 Tender/);
   await fireEvent.press(screen.getByTestId('rem-open-r1'));
   expect(navigation.navigate).toHaveBeenCalledWith('ProjectDetail', { id: 'aaaaaaaaaaaaaaaaaaaaaaaa' });
   await fireEvent.press(screen.getByTestId('rem-done-r1'));
   await waitFor(() => expect(complete).toHaveBeenCalledWith('r1'));
 
+  await fireEvent.press(await screen.findByTestId('rem-r1'));
   await fireEvent.press(screen.getByTestId('rem-delete-r1'));
   expect(remove).not.toHaveBeenCalled();
   await fireEvent.press(await screen.findByTestId('rem-delete-yes-r1'));
@@ -60,10 +64,10 @@ test('Set reminder on a record: checks the time, saves against that record, then
   await waitFor(() => expect(list).toHaveBeenCalledWith({ module: 'requisition', recordId: 'q1' }));
 
   await fireEvent.press(screen.getByTestId('req-reminder-open'));
-  expect(screen.getByTestId('req-reminder-form')).toHaveTextContent(/Set reminder for MR-0007/);
+  expect(screen.getByTestId('req-reminder-form')).toHaveTextContent(/Remind Me, MR-0007/);
   await fireEvent.changeText(screen.getByTestId('req-reminder-form-title'), 'Chase delivery');
   await fireEvent.press(screen.getByTestId('req-reminder-form-save'));
-  expect(screen.getByTestId('req-reminder-form-problem')).toHaveTextContent(/YYYY-MM-DD/);
+  expect(screen.getByTestId('req-reminder-form-problem')).toHaveTextContent(/Choose the date and the time/);
   await fireEvent.changeText(screen.getByTestId('req-reminder-form-date'), '2020-01-01');
   await fireEvent.changeText(screen.getByTestId('req-reminder-form-time'), '09:00');
   await fireEvent.press(screen.getByTestId('req-reminder-form-save'));

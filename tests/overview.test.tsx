@@ -41,7 +41,7 @@ describe('Phase 8 - Owner overview', () => {
     await openModule('overview');
     expect(await screen.findByTestId('kpi-boq')).toHaveTextContent(/₹3\.25 Cr/);
     expect(screen.getByTestId('kpi-month')).toHaveTextContent(/₹12\.6 L/);
-    expect(screen.getByTestId('kpi-late')).toHaveTextContent(/1 \/ 3/);
+    expect(screen.getByTestId('kpi-late')).toHaveTextContent(/1 of 3/);
     expect(screen.getByTestId('ov-row-P-001')).toHaveTextContent(/25%/);
     await fireEvent.press(screen.getByTestId('attention-0'));
     expect(await screen.findByTestId('requisition-detail-screen')).toHaveTextContent(/MR-0001/);

@@ -1,14 +1,12 @@
-import { useEffect, useState } from 'react';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { can, PERMS } from '../../../shared/permissions';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { AppScreen } from '../../../shared/ui/AppScreen';
-import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
-import { View } from 'react-native';
-import { Button } from '../../../shared/ui/Button';
-import { s } from '../ui';
-import { StockTab, type StoreKind } from '../components/StockTab';
+import { QuickLinks } from '../../../shared/ui/page';
+import { StoreBoard } from '../components/StoreBoard';
+import { SendMaterial } from '../components/SendMaterial';
+import { StockTab } from '../components/StockTab';
 import { LedgerTab } from '../components/LedgerTab';
 import { TransfersTab } from '../components/TransfersTab';
 import { IssuesTab } from '../components/IssuesTab';
@@ -18,43 +16,32 @@ import { CountsTab } from '../components/CountsTab';
 import { WarehousesTab } from '../components/WarehousesTab';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Store'>;
-const TABS = [{ value: 'stock', label: 'Stock' }, { value: 'ledger', label: 'Ledger' }, { value: 'transfers', label: 'Transfers' }, { value: 'issues', label: 'Issues' }, { value: 'counts', label: 'Physical count' }, { value: 'tools', label: 'Tools' }, { value: 'materials', label: 'Materials' }];
 
-const STORES = [{ value: 'site', label: 'Project store' }, { value: 'warehouse', label: 'Main store' }];
+// The less used parts of the store, opened from "More" at the bottom of the main store.
+const PARTS = [
+  { tab: 'stock', label: 'All Stock', help: 'Every material in the main store and the project stores, with its value and minimum.', View: StockTab },
+  { tab: 'ledger', label: 'Stock Ledger', help: 'Every movement of material, in and out, newest first.', View: LedgerTab },
+  { tab: 'transfers', label: 'Transfers', help: 'Material sent from the main store to a project or to another store.', View: TransfersTab },
+  { tab: 'issues', label: 'Issues', help: 'Material given from a store to a contractor or a person, and what came back.', View: IssuesTab },
+  { tab: 'materials', label: 'Materials', help: 'The list of materials we keep, and corrections waiting for approval.', View: MaterialsTab },
+];
+const STORES = { tab: 'warehouses', label: 'Main Stores', help: 'The company’s stores, where they are and who looks after them.', View: WarehousesTab };
 
 export function StoreScreen({ navigation, route }: Props) {
-  const wanted = route.params?.tab;
-  const [tab, setTab] = useState(wanted ?? 'stock');
-  useEffect(() => { if (wanted) setTab(wanted); }, [wanted]);
+  const tab = route.params?.tab ?? '';
   const { user } = useAuth();
-  // Store staff land on the main stores; project managers and purchasers on the project stores.
-  const [store, setStore] = useState<StoreKind>(can(user, PERMS.STORE_MANAGE) || can(user, PERMS.WAREHOUSE_MANAGE) ? 'warehouse' : 'site');
+  const go = (t?: string) => navigation.navigate('Store', t ? { tab: t } : undefined);
   // Main stores: owner, store managers and purchasers with "Create and edit main stores" (or company settings).
-  const tabs = can(user, PERMS.WAREHOUSE_MANAGE) || can(user, PERMS.SETTINGS_MANAGE) ? [...TABS, { value: 'warehouses', label: 'Main stores' }] : TABS;
+  const parts = can(user, PERMS.WAREHOUSE_MANAGE) || can(user, PERMS.SETTINGS_MANAGE) ? [...PARTS, STORES] : PARTS;
+  const links = (from: typeof parts) => from.map((p) => ({ label: p.label, onPress: () => go(p.tab), testID: `store-tab-${p.tab}` }));
+  if (tab === 'tools') return <ToolsTab onBack={() => go()} />;
+  if (tab.startsWith('count')) return <CountsTab openId={tab.slice('counts-'.length)} onOpen={(id) => go(id ? `counts-${id}` : 'counts')} onBack={() => go()} />;
+  if (tab.startsWith('send-')) return <SendMaterial id={tab.slice(5)} onBack={() => go()} />;
+  const part = parts.find((p) => p.tab === tab);
+  if (!part) return <StoreBoard go={go} more={links(parts)} />;
   return (
-    <AppScreen
-      title="Store"
-      onBack={() => navigation.navigate('Dashboard')}
-      crumbs={[{ label: 'Dashboard', onPress: () => navigation.navigate('Dashboard') }, { label: 'Store' }]}
-      testID="store-screen"
-    >
-      <ChoiceChips label="Store" options={STORES} value={store} onChange={(v) => { setStore(v as StoreKind); setTab('stock'); }} testID="store-kind" />
-      <View style={s.row} testID="store-actions">
-        <Button title="Receive material" variant="outline" onPress={() => navigation.navigate('Challans')} testID="store-receive" />
-        <Button title="Issue material" variant="outline" onPress={() => setTab('issues')} testID="store-issue" />
-        <Button title="Transfer material" variant="outline" onPress={() => setTab('transfers')} testID="store-transfer" />
-        <Button title="Return material" variant="outline" onPress={() => navigation.navigate('Returns')} testID="store-return" />
-        <Button title="View history" variant="outline" onPress={() => setTab('ledger')} testID="store-history" />
-      </View>
-      <ChoiceChips label="Section" options={tabs} value={tab} onChange={setTab} testID="store-tab" />
-      {tab === 'stock' ? <StockTab key={store} kind={store} /> : null}
-      {tab === 'ledger' ? <LedgerTab /> : null}
-      {tab === 'transfers' ? <TransfersTab /> : null}
-      {tab === 'issues' ? <IssuesTab /> : null}
-      {tab === 'counts' ? <CountsTab /> : null}
-      {tab === 'tools' ? <ToolsTab /> : null}
-      {tab === 'materials' ? <MaterialsTab /> : null}
-      {tab === 'warehouses' ? <WarehousesTab /> : null}
+    <AppScreen title={part.label} help={part.help} onBack={() => go()} testID="store-screen" links={<QuickLinks items={[{ label: 'Main Store', onPress: () => go(), testID: 'store-home' }, ...links(parts.filter((p) => p !== part))]} label="Parts of the store" />}>
+      <part.View />
     </AppScreen>
   );
 }

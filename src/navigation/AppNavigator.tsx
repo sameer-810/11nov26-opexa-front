@@ -24,11 +24,13 @@ export function AppNavigator() {
   const { status, isSignedIn, user } = useAuth();
   const pendingLink = useRef<string | null>(null);
   const [route, setRoute] = useState<string | undefined>();
+  const [tab, setTab] = useState<unknown>();
   // The project whose workspace is open (its menu replaces the company menu); null on company pages.
   const [projectId, setProjectId] = useState<string | null>(null);
   const track = () => {
     const r = navigationRef.getCurrentRoute();
     setRoute(r?.name);
+    setTab((r?.params as { tab?: unknown } | undefined)?.tab);
     setProjectId((current) => nextProject(current, r?.name, r?.params as Record<string, unknown> | undefined));
   };
   const { width } = useWindowDimensions();
@@ -68,7 +70,7 @@ export function AppNavigator() {
       {isSignedIn ? <OfflineSync /> : null}
       {isSignedIn && !user?.mustChangePassword ? <NotificationAlert onOpen={go} /> : null}
       {shell ? (
-        <WebShell route={route} projectId={projectId} go={(name, params) => (navigationRef.navigate as (n: string, p?: object) => void)(name, params)}>
+        <WebShell route={route} tab={tab} projectId={projectId} go={(name, params) => (navigationRef.navigate as (n: string, p?: object) => void)(name, params)}>
           <RootNavigator transparent />
         </WebShell>
       ) : isSignedIn && !user?.mustChangePassword ? (

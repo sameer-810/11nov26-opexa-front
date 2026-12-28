@@ -1,82 +1,101 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, spacing } from '../../../shared/designSystem';
-import { formatDate, formatMoney, formatNumber } from '../../../shared/format';
+import { colors } from '../../../shared/designSystem';
+import { brandName, formatDate, formatNumber } from '../../../shared/format';
+import { Lines, Two } from '../../../shared/ui/page';
 import type { ApprovalDetail } from '../api/approvalApi';
+import { rupees } from '../words';
 import { SupplierPaymentApprovalDetails } from '../../supplierPayment/components/SupplierPaymentApprovalDetails';
 import { LocalPurchaseApprovalDetails } from '../../localPurchase/components/LocalPurchaseApprovalDetails';
 import type { LocalPurchase } from '../../localPurchase/types';
 import type { ClosureException } from '../../project/types';
 import type { Variation } from '../../variation/types';
 
+type Details = NonNullable<ApprovalDetail['details']>;
+type Fact = { label: string; value: string | number; sub?: string };
+const qty = (n: number, unit: string) => `${formatNumber(n)} ${unit}`;
+const show = (v: unknown) => (v == null || v === '' ? 'Empty' : /^\d{4}-\d{2}-\d{2}/.test(String(v)) ? formatDate(String(v)) : String(v));
+const FIELD: Record<string, string> = { expectedDate: 'Delivery Date', deliveryDate: 'Delivery Date', promisedDate: 'Delivery Date', deliveryAddress: 'Delivery Address', terms: 'Terms', paymentTerms: 'Payment Terms', vendorId: 'Supplier' };
+const fieldName = (f: string) => FIELD[f] ?? f.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/\b[a-z]/g, (c) => c.toUpperCase());
+
+// The facts of each kind of request, the words below them and the test id of the block.
+function describe(d: Details): { facts: Fact[]; notes?: string[]; testID?: string } {
+  switch (d.kind) {
+    case 'closure_exception': {
+      const ex = d as unknown as ClosureException & { projectName?: string };
+      return {
+        testID: 'approval-closure-exception', notes: [`Close ${brandName(ex.projectName)} with ${ex.leftovers.length} ${ex.leftovers.length === 1 ? 'item' : 'items'} left. Nothing is written off.`],
+        facts: [{ label: 'Reason', value: [ex.reason, ex.remarks].filter(Boolean).join('. ') }, { label: 'Who Looks After It', value: ex.responsible?.name ?? 'Not chosen' }, { label: 'Papers Added', value: String(ex.documents) },
+          ...ex.leftovers.map((l) => ({ label: l.description, sub: [l.location && `At ${l.location}`, l.custodian && `with ${l.custodian}`].filter(Boolean).join(', '), value: l.qty ? qty(l.qty, l.unit) : '' }))],
+      };
+    }
+    case 'boq_variation': {
+      const v = d as unknown as Variation;
+      return {
+        testID: 'approval-variation', notes: ['The BOQ quantity stays as it is. After approval this extra may be asked for, bought and billed.', ...((v.revision ?? 1) > 1 ? [`Version ${v.revision}. It was changed after it was first sent, and this is the latest.`] : [])],
+        facts: [{ label: v.description, sub: `${qty(v.boqQty, v.unit)} in BOQ${v.approvedBefore ? `, ${formatNumber(v.approvedBefore)} extra approved before` : ''}`, value: `${qty(v.extraQty, v.unit)} More` }, { label: 'Why', value: v.reason }, ...(v.requisition ? [{ label: 'Needed For', value: v.requisition.number }] : [])],
+      };
+    }
+    case 'boq_revision':
+    case 'additional_work':
+      return {
+        testID: 'approval-boq-change', notes: ['The BOQ and the project value stay as they are until this is approved.'],
+        facts: [
+          ...(d.boqChanges ?? []).flatMap((c) => {
+            const { before: b, after: a } = c;
+            if (!a) return [];
+            const from = b && b.quantity !== a.quantity ? `${formatNumber(b.quantity)} → ` : '';
+            const rate = a.rate === undefined ? '' : `Rate ${b && b.rate !== a.rate ? `${rupees(b.rate ?? 0)} → ` : ''}${rupees(a.rate)}, value ${b ? `${rupees(b.quantity * (b.rate ?? 0))} → ` : ''}${rupees(a.quantity * a.rate)}`;
+            return [{ label: a.description, sub: [b ? '' : 'New line', rate].filter(Boolean).join(', '), value: `${from}${qty(a.quantity, a.unit)}` }];
+          }),
+          { label: 'Why', value: d.reason || 'Not written' }, ...(d.clientApprovalRef ? [{ label: 'Client Letter', value: d.clientApprovalRef }] : []),
+        ],
+      };
+    case 'supplier_selection':
+      return { facts: [...(d.allocations ?? []).map((a) => ({ label: a.description ?? '', sub: `${a.vendorName ?? ''}, ${qty(a.qty, a.unit ?? '')} at ${rupees(a.rate)}${a.lowest ? '' : ', not the lowest price'}`, value: rupees(a.amount) })), { label: 'Why This Supplier', value: d.justification || 'Not written' }] };
+    case 'expense':
+      return {
+        testID: 'approval-expense', notes: d.attachments?.length ? [] : ['No bill photo added. This type of voucher does not need one.'],
+        facts: [{ label: 'Paid By', value: d.employee?.name ?? '' }, { label: 'For', value: d.category ?? '' }, { label: 'Amount', value: rupees(d.amount ?? 0) }, { label: 'Date', value: formatDate(d.date) }, { label: 'Project', value: d.projectName ? brandName(d.projectName) : 'Office' }, ...(d.billNo ? [{ label: 'Bill Number', value: d.billNo }] : []), ...(d.note ? [{ label: 'Note', value: d.note }] : [])],
+      };
+    case 'over_receipt':
+      return {
+        testID: 'approval-over-receipt', notes: ['Approve to keep the extra and add it to the order. Reject to send it back to the supplier.'],
+        facts: [...(d.excess ?? []).map((l) => ({ label: l.description, sub: `${l.ordered === null ? '' : `${formatNumber(l.ordered)} ordered, `}rate ${rupees(l.rate)}`, value: `${qty(l.qty, l.unit)} Extra` })), { label: 'Order', value: `${d.poNumber}, Lot ${d.lotNo}` }, { label: 'Challan', value: d.challanNo ?? '' }, { label: 'Reason', value: d.reason ?? '' }],
+      };
+    case 'early_billing':
+      return { testID: 'approval-early-billing', facts: [{ label: d.label ?? 'Part Of The Bill', value: d.slab ?? '' }, { label: 'Bill Now', value: rupees(d.amount ?? 0) }, { label: 'Full Part', value: rupees(d.planAmount ?? 0) }, { label: 'Reason', value: d.reason ?? '' }], notes: ['This part of the work is not marked done yet.'] };
+    case 'credit_note':
+      return {
+        testID: 'approval-credit-note',
+        facts: [{ label: d.noteKind === 'credit' ? 'Credit Note To' : 'Debit Note To', value: d.party ?? '' }, { label: 'For Bill', value: d.against ?? '' }, ...(d.noteLines ?? []).map((l) => ({ label: l.description, sub: `${formatNumber(l.qty)} × ${rupees(l.rate)}, GST ${l.gstRate}%`, value: rupees(l.amount) })), { label: 'Before GST', value: rupees(d.taxable ?? 0) }, { label: 'GST', value: rupees(d.gst ?? 0) }, { label: 'Total', value: rupees(d.total ?? 0) }, { label: 'Reason', value: d.reason ?? '' }],
+      };
+    case 'attendance_correction':
+      return {
+        testID: 'approval-attendance-correction',
+        facts: [{ label: d.user?.name ?? 'Employee', value: formatDate(d.date) }, { label: 'Now', value: d.original ? `${d.original.checkIn} to ${d.original.checkOut ?? 'not out'}` : 'Not checked in' }, { label: 'Change To', value: `${d.proposed?.checkIn} to ${d.proposed?.checkOut}` }, ...(d.projectName || d.proposed?.place === 'office' ? [{ label: 'Place', value: d.projectName ? brandName(d.projectName) : 'Office' }] : []), { label: 'Reason', value: d.reason ?? '' }],
+      };
+    case 'po_revision':
+      return { facts: [...(d.changes ?? []).map((c) => ({ label: fieldName(c.field), value: `${show(c.from)} → ${show(c.to)}` })), { label: 'Reason', value: d.reason ?? '' }] };
+    default:
+      return { facts: [...(d.priority && d.priority !== 'normal' ? [{ label: 'Priority', value: fieldName(d.priority) }] : []), ...(d.neededBy ? [{ label: 'Needed By', value: formatDate(d.neededBy) }] : []), ...(d.deliveryAddress ? [{ label: 'Send To', value: d.deliveryAddress }] : []), ...(d.note ? [{ label: 'Note', value: d.note }] : [])] };
+  }
+}
+
 // What the approver decides on, per kind of request.
 export function ApprovalDetails({ d, onOpenLp }: { d: ApprovalDetail['details']; onOpenLp?: (id: string) => void }) {
   if (!d) return null;
-  if (d.kind === 'closure_exception') {
-    const ex = d as unknown as ClosureException & { projectCode?: string; projectName?: string };
-    return (
-      <View style={styles.gap} testID="approval-closure-exception">
-        <Text style={styles.text}>Close {ex.projectCode} {ex.projectName} with {ex.leftovers.length} item(s) left. Nothing is written off.</Text>
-        <Text style={styles.text}>Reason: {ex.reason}{ex.remarks ? ` · ${ex.remarks}` : ''} · responsible: {ex.responsible?.name ?? '—'} · {ex.documents} document(s)</Text>
-        {ex.leftovers.map((l) => <Text key={l.key} style={styles.text}>• {l.description}{l.qty ? `: ${formatNumber(l.qty)} ${l.unit}` : ''}{l.location ? ` at ${l.location}` : ''}{l.custodian ? ` (with ${l.custodian})` : ''}</Text>)}
-      </View>
-    );
-  }
-  if (d.kind === 'boq_variation') {
-    const v = d as unknown as Variation & { projectCode?: string; projectName?: string };
-    return (
-      <View style={styles.gap} testID="approval-variation">
-        {(v.revision ?? 1) > 1 ? <Text style={styles.text} testID="approval-variation-revision">Revision {v.revision}: changed after it was first sent. You are deciding this latest revision; earlier requests are superseded.</Text> : null}
-        <Text style={styles.text}>{v.projectCode} {v.projectName} · S.No {v.serialNo} {v.description}: +{formatNumber(v.extraQty)} {v.unit} over the approved {formatNumber(v.boqQty)}{v.approvedBefore ? ` (approved extra so far ${formatNumber(v.approvedBefore)})` : ''}</Text>
-        <Text style={styles.text}>Why: {v.reason}{v.requisition ? ` · raised by material request ${v.requisition.number}` : ''} · by {v.requestedBy?.name ?? '—'}</Text>
-        <Text style={styles.text}>The approved BOQ quantity stays as it is; once approved this extra may be requested, bought and billed.</Text>
-      </View>
-    );
-  }
-  if (d.kind === 'boq_revision' || d.kind === 'additional_work') {
-    return (
-      <View style={styles.gap} testID="approval-boq-change">
-        <Text style={styles.text}>{d.projectCode} {d.projectName} · {d.kind === 'boq_revision' ? `Tender BOQ revision ${d.revisionNo}` : 'Additional (non-tendered) work'}</Text>
-        <Text style={styles.text}>Why: {d.reason || '—'}{d.clientApprovalRef ? ` · client reference ${d.clientApprovalRef}` : ''}</Text>
-        {d.boqChanges?.map((c, i) => {
-          const a = c.after;
-          if (!a) return null;
-          const qty = c.before && c.before.quantity !== a.quantity ? `quantity ${formatNumber(c.before.quantity)} → ${formatNumber(a.quantity)} ${a.unit}` : `quantity ${formatNumber(a.quantity)} ${a.unit}`;
-          const rate = a.rate === undefined ? '' : c.before && c.before.rate !== a.rate ? ` · rate ${formatMoney(c.before.rate ?? 0)} → ${formatMoney(a.rate)}` : ` · rate ${formatMoney(a.rate)}`;
-          const value = a.rate === undefined ? '' : ` · value ${c.before ? `${formatMoney(c.before.quantity * (c.before.rate ?? 0))} → ` : ''}${formatMoney(a.quantity * a.rate)}`;
-          return <Text key={i} style={styles.text}>• {c.before ? 'Change' : 'New line'} S.No {a.serialNo} {a.description}: {qty}{rate}{value}</Text>;
-        })}
-        <Text style={styles.text}>The approved BOQ and the contract value stay as they are until this is approved.</Text>
-      </View>
-    );
-  }
   if (d.kind === 'local_purchase') { const lp = d as unknown as LocalPurchase; return <LocalPurchaseApprovalDetails d={lp} onOpen={() => onOpenLp?.(lp.id)} />; }
-  if (d.kind === 'supplier_selection') return <View style={styles.gap}><Text style={styles.text}>Why: {d.justification}</Text>{d.allocations?.map((a, i) => <Text key={i} style={styles.text}>S.No {a.serialNo} {a.description}: {formatNumber(a.qty)} {a.unit} from {a.vendorName} @ {formatMoney(a.rate)} = {formatMoney(a.amount)}{a.lowest ? '' : ' (not the lowest)'}</Text>)}</View>;
-  if (d.kind === 'expense') return (
-    <View style={styles.gap} testID="approval-expense">
-      <Text style={styles.text}>{d.employee?.name} · {d.category} · {formatMoney(d.amount ?? 0)}</Text>
-      <Text style={styles.text}>{formatDate(d.date)} · {d.projectCode ? `${d.projectCode} ${d.projectName}` : 'Office expense'}{d.billNo ? ` · bill ${d.billNo}` : ''}</Text>
-      {d.note ? <Text style={styles.text}>{d.note}</Text> : null}
-      {d.attachments?.length ? null : <Text style={styles.text}>No receipt attached (category needs none)</Text>}
-    </View>
-  );
-  if (d.kind === 'over_receipt') return (
-    <View style={styles.gap} testID="approval-over-receipt">
-      <Text style={styles.text}>{d.poNumber} · Lot {d.lotNo} · challan {d.challanNo} · Reason: {d.reason}</Text>
-      {d.excess?.map((l, i) => <Text key={i} style={styles.text}>S.No {l.serialNo} {l.description}: {formatNumber(l.qty)} {l.unit} extra (PO {l.ordered === null ? '—' : formatNumber(l.ordered)}) @ {formatMoney(l.rate)}</Text>)}
-      <Text style={styles.text}>Approve to raise the PO and take it into stock; reject to return it to the supplier.</Text>
-    </View>
-  );
   if (d.kind === 'supplier_payment') return <SupplierPaymentApprovalDetails d={d} />;
-  if (d.kind === 'early_billing') return <View style={styles.gap} testID="approval-early-billing"><Text style={styles.text}>{d.projectCode} {d.projectName} · {d.label}: {d.slab}</Text><Text style={styles.text}>Billing {formatMoney(d.amount ?? 0)} of the {formatMoney(d.planAmount ?? 0)} slab before it is marked complete. Reason: {d.reason}</Text></View>;
-  if (d.kind === 'credit_note') return <View style={styles.gap} testID="approval-credit-note"><Text style={styles.text}>{d.label}: {d.noteKind === 'credit' ? 'credit' : 'debit'} note to {d.party} against {d.against}</Text>{d.noteLines?.map((l, i) => <Text key={i} style={styles.text}>{l.description}: {formatNumber(l.qty)} × {formatMoney(l.rate)} = {formatMoney(l.amount)} (GST {l.gstRate}%)</Text>)}<Text style={styles.text}>Taxable {formatMoney(d.taxable ?? 0)} + GST {formatMoney(d.gst ?? 0)} = {formatMoney(d.total ?? 0)}. Reason: {d.reason}</Text></View>;
-  if (d.kind === 'attendance_correction') return <View style={styles.gap} testID="approval-attendance-correction"><Text style={styles.text}>{d.user?.name ?? 'Employee'} on {d.date}: {d.original ? `${d.original.checkIn} – ${d.original.checkOut ?? '—'}` : 'not checked in'} → {d.proposed?.checkIn} – {d.proposed?.checkOut}{d.projectCode ? ` at ${d.projectCode}` : d.proposed?.place === 'office' ? ' at office' : ''}</Text><Text style={styles.text}>Reason: {d.reason}</Text></View>;
-  if (d.kind === 'po_revision') return <View style={styles.gap}><Text style={styles.text}>Reason: {d.reason}</Text>{d.changes?.map((c, i) => <Text key={i} style={styles.text}>{c.field}: {String(c.from ?? '—').slice(0, 10)} → {String(c.to ?? '—').slice(0, 10)}</Text>)}</View>;
+  const { facts, notes, testID } = describe(d);
+  if (!facts.length && !notes?.length) return null;
+  // Long text goes under its label, short values at the end of the line.
+  const long = facts.filter((f) => String(f.value).length > 34);
   return (
-    <View style={styles.gap}>
-      <Text style={styles.text}>{[d.priority && `Priority ${d.priority}`, d.department, d.neededBy && `Required by ${formatDate(d.neededBy)}`].filter(Boolean).join(' · ')}</Text>
-      {d.deliveryAddress ? <Text style={styles.text}>Deliver to: {d.deliveryAddress}</Text> : null}
-      {d.note ? <Text style={styles.text}>Remarks: {d.note}</Text> : null}
+    <View style={styles.gap} testID={testID}>
+      {facts.length > long.length ? <Lines items={facts.filter((f) => !long.includes(f))} /> : null}
+      {long.map((f) => <Two key={f.label} title={f.label} sub={[f.sub, f.value].filter(Boolean).join(', ')} />)}
+      {notes?.map((n) => <Text key={n} style={styles.text}>{n}</Text>)}
     </View>
   );
 }
-const styles = StyleSheet.create({ gap: { gap: spacing.sm }, text: { color: colors.textMuted } });
+const styles = StyleSheet.create({ gap: { gap: 10 }, text: { fontSize: 15, lineHeight: 22, color: colors.text } });

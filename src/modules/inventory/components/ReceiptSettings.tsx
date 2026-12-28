@@ -21,8 +21,8 @@ export function ReceiptSettings() {
   };
   return (
     <View style={s.row} testID="receipt-settings">
-      <Text style={s.muted}>Over-receipt tolerance: {data.overReceiptTolerancePercent}% of the PO line</Text>
-      <TextField label="New tolerance %" value={value} onChangeText={setValue} keyboardType="decimal-pad" testID="tolerance-input" />
+      <Text style={s.muted}>A supplier may send {data.overReceiptTolerancePercent}% more than the order without asking</Text>
+      <TextField label="New Limit %" value={value} onChangeText={setValue} keyboardType="decimal-pad" testID="tolerance-input" />
       <Button title="Save" variant="outline" onPress={save} loading={busy === 'save'} disabled={!value} testID="tolerance-save" />
       {problem ? <ErrorBanner message={problem} /> : null}
     </View>

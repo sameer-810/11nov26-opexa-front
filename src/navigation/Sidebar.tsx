@@ -28,7 +28,7 @@ export function useProjectTitle(projectId?: string | null) {
   return project;
 }
 
-type Props = { route?: string; go: (route: string, params?: object) => void; projectId?: string | null; unread: number };
+type Props = { route?: string; tab?: unknown; go: (route: string, params?: object) => void; projectId?: string | null; unread: number };
 
 // The menu can be folded to icons only; the choice is remembered on this computer.
 const KEY = 'opexa.sidebar.collapsed';
@@ -53,15 +53,22 @@ function Small({ label, icon, onPress, testID, badge }: { label: string; icon: I
 
 // Left menu of the wide web layout. The same nine parts for the whole company or, while a project is open, for that
 // project only; the part you are in shows its pages. Leave Project goes back to all projects.
-export function Sidebar({ route, go, projectId, unread }: Props) {
+export function Sidebar({ route, tab, go, projectId, unread }: Props) {
   const { user, organization, signOut } = useAuth();
   const mode = useUiMode(user);
   const project = useProjectTitle(projectId);
-  const [collapsed, toggle] = useCollapsed();
+  const [folded, fold] = useCollapsed();
+  // The BOQ sheet needs the whole width: there the menu starts folded, and opening it lasts until the next page.
+  const sheet = route === 'ProjectDetail';
+  const [openOnSheet, setOpenOnSheet] = useState(false);
+  const collapsed = sheet ? !openOnSheet : folded;
+  const toggle = () => (sheet ? setOpenOnSheet((o) => !o) : fold());
   const [account, setAccount] = useState(false);
-  useEffect(() => setAccount(false), [route]);
+  useEffect(() => { setAccount(false); setOpenOnSheet(false); }, [route]);
   const menu = projectId ? projectMenu(user, projectId) : companyMenu(user, organization);
-  const here = activeEntry(menu, route);
+  // Settings pages sit with the person's name at the foot of the menu, not among the nine parts.
+  const settings = companyMenu(user, organization).find((s) => s.key === 'settings')?.items.filter((i) => i.route !== 'ChangePassword') ?? [];
+  const here = activeEntry(menu, route, tab);
   const tid = (id: string) => `${projectId ? 'pnav' : 'nav'}-${id}`;
   return (
     <View style={[styles.bar, collapsed && styles.barCollapsed]} testID={projectId ? 'project-sidebar' : 'sidebar'} role="navigation" aria-label="Main menu">
@@ -80,7 +87,7 @@ export function Sidebar({ route, go, projectId, unread }: Props) {
       )}
       {/* Scrolls with the wheel or touchpad when the menu is taller than the window; no scrollbar shown. */}
       <ScrollView style={styles.flex} showsVerticalScrollIndicator={false}>
-        {menu.map((s) => {
+        {menu.filter((s) => s.key !== 'settings').map((s) => {
           const open = here?.section === s.key;
           return (
             <View key={s.key} testID={tid(`group-${s.key}`)}>
@@ -110,16 +117,18 @@ export function Sidebar({ route, go, projectId, unread }: Props) {
       ) : null}
       {account ? (
         <View style={styles.menu}>
+          {settings.map((i) => <MenuRow key={i.id} icon="sliders" label={i.label} onPress={() => { setAccount(false); go(i.route, i.params); }} testID={`nav-${i.id}`} />)}
+          <MenuRow icon="panel" label={collapsed ? 'Open Menu' : 'Fold Menu'} onPress={() => { setAccount(false); toggle(); }} testID="sidebar-collapse" />
           <MenuRow icon="lock" label="Change Password" onPress={() => go('ChangePassword')} testID="nav-ChangePassword" />
           {user && mode !== 'simple' && can(user, PERMS.REQUISITION_CREATE) ? <MenuRow icon="sliders" label="Simple View" onPress={() => { setAccount(false); void setUiMode(user.id, 'simple'); go('Dashboard'); }} testID="topbar-simple-mode" /> : null}
           <MenuRow icon="logout" label="Sign Out" onPress={() => void signOut()} testID="topbar-signout" />
         </View>
       ) : null}
-      <View style={[styles.foot, collapsed && styles.footCollapsed]}>
+      <View style={[styles.foot, here?.section === 'settings' && styles.active, collapsed && styles.footCollapsed]}>
         <Pressable onPress={() => setAccount((a) => !a)} accessibilityRole="button" accessibilityState={{ expanded: account }} aria-expanded={account} accessibilityLabel={collapsed ? 'Account menu' : undefined} accessibilityHint="Account menu" testID="topbar-user" style={(s) => [styles.user, lit(s) && styles.hover]}>
           {collapsed ? <Icon name="users" size={18} color={onNavy.text} /> : <Text style={styles.userText} numberOfLines={1}>{user?.name}{user ? `, ${ROLE_LABEL[user.role] ?? user.role}` : ''}</Text>}
         </Pressable>
-        <Small label={collapsed ? 'Open menu' : 'Fold menu'} icon={collapsed ? 'chevronRight' : 'chevronLeft'} onPress={toggle} testID="sidebar-collapse" />
+        {collapsed ? <Small label="Open menu" icon="chevronRight" onPress={toggle} testID="sidebar-expand" /> : <Small label="Settings" icon="sliders" onPress={() => { const first = settings[0]; if (first) go(first.route, first.params); }} testID="nav-settings" />}
       </View>
     </View>
   );
@@ -159,11 +168,11 @@ const styles = StyleSheet.create({
   subText: { fontSize: 15, color: onNavy.muted },
   leave: { flexDirection: 'row', gap: 8, height: 40, borderRadius: 7, borderWidth: 1, borderColor: '#8EA6CC', alignItems: 'center', justifyContent: 'center', marginTop: 8 },
   leaveText: { fontSize: 15.5, fontWeight: '600', color: onNavy.text },
-  foot: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 8 },
+  foot: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 8, borderRadius: 7 },
   footCollapsed: { flexDirection: 'column' },
   user: { flex: 1, minHeight: 36, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 7 },
   userText: { fontSize: 15, color: onNavy.muted },
-  menu: { position: 'absolute', left: 14, bottom: 56, width: 210, zIndex: 20, backgroundColor: '#FFFFFF', borderRadius: 9, padding: 6, borderWidth: 1, borderColor: '#D8DFE9', boxShadow: '0px 8px 24px rgba(18,32,58,0.28)' },
+  menu: { position: 'absolute', left: 14, bottom: 56, width: 220, zIndex: 20, backgroundColor: '#FFFFFF', borderRadius: 9, padding: 6, borderWidth: 1, borderColor: '#D8DFE9', boxShadow: '0px 8px 24px rgba(18,32,58,0.28)' },
   menuItem: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 42, paddingHorizontal: 10, borderRadius: 6 },
   menuLit: { backgroundColor: '#EDF4FE' },
 });

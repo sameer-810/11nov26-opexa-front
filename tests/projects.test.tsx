@@ -30,7 +30,7 @@ describe('Phase 3 - Projects (owner)', () => {
     expect(screen.getByTestId('pf-name-error')).toHaveTextContent('Enter the project name');
 
     await fireEvent.changeText(screen.getByTestId('pf-name'), 'Worli Tower HVAC');
-    await fireEvent.changeText(screen.getByTestId('pf-client'), 'Lodha Developers');
+    await fireEvent.changeText(screen.getByTestId('pf-client-search'), 'Lodha Developers');
     await fireEvent.press(screen.getByTestId('pf-locate'));
     expect(await screen.findByDisplayValue('19.017600')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('pf-submit'));

@@ -19,7 +19,7 @@ test('closing check: each leftover shows its history, location and custodian, wi
   const onReturn = jest.fn();
   const onTransfer = jest.fn();
   await render(<ClosureStockTable rows={[row]} canAct onReturn={onReturn} onTransfer={onTransfer} />);
-  expect(screen.getByTestId('closing-row-MAT-00001')).toHaveTextContent(/Split AC 2 TR.*ABC Mall.*5.*Salman.*10.*3.*2.*1.*1\. Split AC 2 TR/s);
+  expect(screen.getByTestId('closing-row-MAT-00001')).toHaveTextContent(/Split AC 2 TR.*5 Nos.*Salman.*10.*3.*2.*1.*1\. Split AC 2 TR/s);
   await fireEvent.press(screen.getByTestId('closing-return-MAT-00001'));
   expect(onReturn).toHaveBeenCalledWith(row);
   await fireEvent.press(screen.getByTestId('closing-transfer-MAT-00001'));
@@ -35,6 +35,7 @@ test('closing check: a manager requests a closure exception with reason and resp
   await fireEvent.press(screen.getByTestId('closing-ex-submit'));
   expect(await screen.findByTestId('closing-ex-error')).toHaveTextContent(/Say why/);
   await fireEvent.changeText(screen.getByTestId('closing-ex-reason'), 'Client keeps 5 units for phase 2');
+  await fireEvent.press(screen.getByTestId('closing-ex-responsible'));
   await fireEvent.press(await screen.findByTestId('closing-ex-responsible-u1'));
   await fireEvent.press(screen.getByTestId('closing-ex-submit'));
   await waitFor(() => expect(ask).toHaveBeenCalledWith('p1', { reason: 'Client keeps 5 units for phase 2', responsibleUserId: 'u1', remarks: undefined }));
@@ -44,7 +45,7 @@ test('closing check: a manager requests a closure exception with reason and resp
 test('closing check: no new request while one waits, or once an approved one covers what is left', async () => {
   const waiting = { id: 'e1', number: 'CEX-0001', status: 'pending_approval' as const, reason: 'r', remarks: '', responsible: null, requestedBy: null, approvedBy: null, approvedAt: null, decisionNote: '', createdAt: '2026-11-28', documents: 0, leftovers: [] };
   const { rerender } = await render(<ClosureExceptionPanel check={check({ exception: waiting })} onDone={jest.fn()} />);
-  expect(screen.getByTestId('closing-exception-status')).toHaveTextContent(/CEX-0001.*Waiting for approval/s);
+  expect(screen.getByTestId('closing-exception-status')).toHaveTextContent(/CEX-0001.*Waiting/s);
   expect(screen.queryByTestId('closing-exception-open')).toBeNull();
   await rerender(<ClosureExceptionPanel check={check({ exception: { ...waiting, status: 'approved' }, exceptionCovers: true, canClose: true })} onDone={jest.fn()} />);
   expect(screen.queryByTestId('closing-exception-open')).toBeNull();

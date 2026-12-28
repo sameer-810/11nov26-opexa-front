@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
@@ -6,17 +6,23 @@ import { ApiError } from '../../../shared/api/apiClient';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { can, canEditBoq, PERMS } from '../../../shared/permissions';
 import { saveBlob } from '../../../shared/download';
+import { ROLE_LABEL } from '../../team/types';
+import { formatDate, formatMoney, formatNumber } from '../../../shared/format';
 import { AskedAbove } from '../../../shared/ui/AskedAbove';
 import { Button } from '../../../shared/ui/Button';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { ErrorBanner } from '../../../shared/ui/Banner';
-import { breakpoints, colors, radius, spacing } from '../../../shared/designSystem';
+import { Lines, Panel, Steps } from '../../../shared/ui/page';
+import { colors, radius } from '../../../shared/designSystem';
 import { projectApi } from '../api/projectApi';
 import { projectFinanceApi, type Revision } from '../../projectFinance/projectFinanceApi';
 import { openPrint } from '../../invoice/invoiceApi';
 import { BoqTable } from './BoqTable';
-import { BOQ_WIDE_MIN, BoqGroupedTable } from './BoqGroupedTable';
+import { BoqLinks, plainFrame, Strip, type BoqFrame } from './BoqFrame';
+import { BOQ_WIDE_MIN, BoqGroupedTable, BoqUnitTotals } from './BoqGroupedTable';
+import { ItemBar, ItemCard, itemSteps, leftToAsk, useQuantities } from './BoqItemProgress';
+import { UnitChangeCards, UnitChangeTable } from './BoqUnitChange';
 import { BoqItemForm } from './BoqItemForm';
 import { BoqColumnsSheet } from './BoqColumnsSheet';
 import { BoqLineHistory } from './BoqLineHistory';
@@ -30,15 +36,18 @@ const nextSerial = (items: BoqItem[]) => {
   const nums = items.map((i) => Number(i.serialNo)).filter((n) => Number.isInteger(n));
   return nums.length ? String(Math.max(...nums) + 1) : String(items.length + 1);
 };
+// The cells Enter goes through in a line, as shown above the sheet of a draft BOQ.
+const WAY: [string, string][] = [['serialNo', 'Sr. No.'], ['description', 'Description'], ['unit', 'Unit'], ['quantity', 'Quantity'], ['rate', 'Unit Price'], ['itemCode', 'BOQ No.'], ['remarks', 'Remarks']];
 const STATUS = { draft: ['Draft', 'neutral'], submitted: ['Pending Approval', 'warning'], approved: ['Approved', 'success'] } as const;
 
 // format / boqId: the tender BOQ's own pricing format and id (the format is the BOQ's, not the project's).
+// frame: puts the name, buttons and content in the page. chooser: which BOQ is open, when the project has several.
 // byRule: the approvers follow who created the BOQ, so none is chosen here. own: created by this person under "Create BOQs".
-type Props = { project: Project; format: BoqFormat; boqId: string; byRule?: boolean; own?: boolean; navigation: NativeStackNavigationProp<RootStackParamList>; onChanged: () => void };
+type Props = { project: Project; format: BoqFormat; boqId: string; byRule?: boolean; own?: boolean; frame?: BoqFrame; chooser?: ReactNode; navigation: NativeStackNavigationProp<RootStackParamList>; onChanged: () => void };
 
 // A project's tender BOQ as a spreadsheet, with every BOQ action around it (approval, Excel / CSV / print, import,
 // columns, rows, history, revisions); shown on the project page and on the BOQ page once a project is chosen.
-export function ProjectBoqPanel({ project, format, boqId, byRule = false, own = false, navigation, onChanged }: Props) {
+export function ProjectBoqPanel({ project, format, boqId, byRule = false, own = false, frame = plainFrame, chooser, navigation, onChanged }: Props) {
   const id = project.id;
   const { user } = useAuth();
   const manage = can(user, PERMS.PROJECT_MANAGE);
@@ -53,9 +62,12 @@ export function ProjectBoqPanel({ project, format, boqId, byRule = false, own = 
   const [editing, setEditing] = useState<BoqItem | 'new' | null>(null);
   const { width } = useWindowDimensions();
   const [columnsOpen, setColumnsOpen] = useState(false);
-  // Phones keep the two main actions in view; exports and the CSV update open under "More actions".
-  const [moreOpen, setMoreOpen] = useState(false);
-  const allActions = width >= breakpoints.tablet || moreOpen;
+  const phone = width < BOQ_WIDE_MIN;
+  // On a phone: the sheet itself (to add rows), or one item with the way it has gone.
+  const [phoneSheet, setPhoneSheet] = useState(false);
+  const [openLine, setOpenLine] = useState('');
+  const [cell, setCell] = useState<{ id: string; key: string } | null>(null);
+  const { figuresOf, reload: reloadQuantities } = useQuantities(id);
   const [busy, setBusy] = useState('');
   // The client's sheet (Tendering | Variation | Execution) or the project's own column set.
   const [layout, setLayout] = useState<'grouped' | 'columns'>('grouped');
@@ -69,12 +81,13 @@ export function ProjectBoqPanel({ project, format, boqId, byRule = false, own = 
   const load = useCallback(async () => {
     projectApi.boqView(id).then(setView).catch(() => setViewError('Execution and approved quantities could not be loaded.'));
     projectFinanceApi.revisions(id).then(setRevisions).catch(() => undefined);
+    reloadQuantities();
     try {
       setItems(await projectApi.boq(id));
     } catch (e) {
       setViewError(e instanceof ApiError ? e.message : 'Could not load the BOQ');
     }
-  }, [id]);
+  }, [id, reloadQuantities]);
   useEffect(() => { setEditing(null); setColumnsOpen(false); setView(null); setViewError(''); void load(); }, [load]);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   // After cell edits: one quiet reload a moment later, for the totals.
@@ -107,7 +120,10 @@ export function ProjectBoqPanel({ project, format, boqId, byRule = false, own = 
   const pendingRevision = revisions.find((r) => r.status === 'pending_approval' && r.revisionNo > 0); // 0 is the baseline itself
   const currentRevision = Math.max(0, ...revisions.filter((r) => r.status === 'applied').map((r) => r.revisionNo));
   const baselineApproval = revisions.find((r) => r.revisionNo === 0);
-  const sheetOn = width >= BOQ_WIDE_MIN && layout === 'grouped' && !!view;
+  // The owner is told whom a waiting BOQ waits for; nobody else is.
+  const waitingFor = (baselineApproval?.waitingFor ?? []).map((w) => `${w.name} (${ROLE_LABEL[w.role] ?? w.role})`).join(' or ');
+  const ownerCanFinish = isMd && Boolean(baselineApproval?.ownerCanFinish);
+  const sheetOn = (!phone || phoneSheet) && layout === 'grouped' && !!view;
   const mode: SheetMode = !editBoq || !sheetOn ? 'none' : openBoq ? 'direct' : boqStatus === 'approved' && !pendingRevision ? 'revise' : 'none';
   const money = Boolean(view?.lines.some((l) => l.rate !== undefined)) || (isMd && !view?.lines.length);
   const sheet = useBoqSheetEdit({
@@ -115,12 +131,14 @@ export function ProjectBoqPanel({ project, format, boqId, byRule = false, own = 
     // Enter past the last cell adds a row only where "+ Add row" itself adds one in the sheet.
     appendOnEnter: openBoq && mode === 'direct' && format === 'sitc',
     refresh: () => { void load(); onChanged(); },
-    onRevision: (r) => { setNotice(r.status === 'applied' ? `Revision ${r.revisionNo} is applied.` : `Revision ${r.revisionNo} is sent for approval. The approved BOQ stays as it is until it is approved.`); setReason(''); void load(); onChanged(); },
+    onRevision: (r) => { setNotice(r.status === 'applied' ? `The BOQ is updated (change ${r.revisionNo}).` : `Change ${r.revisionNo} is sent for approval. The approved BOQ stays as it is until it is approved.`); setReason(''); void load(); onChanged(); },
   });
   // Additional work that is pending or rejected is not part of the BOQ: it shows in the Additional work section with its status.
   const lines = useMemo(() => [...(view?.lines ?? []).filter((l) => l.tendered !== false || l.approvalStatus === 'approved'), ...sheet.drafts], [view?.lines, sheet.drafts]);
-  const row = sheet.selected && lines.find((l) => l.id === sheet.selected?.id);
-  useEffect(() => { setConfirmDelete(false); setHistoryOpen(false); }, [row?.id]);
+  // The item whose way is shown under the sheet: the one of the chosen cell, else the first.
+  const row = lines.find((l) => l.id === cell?.id) ?? lines[0];
+  const rowId = row?.id;
+  useEffect(() => { setConfirmDelete(false); setHistoryOpen(false); }, [rowId]);
 
   const run = async (key: string, fn: () => Promise<unknown>, failed: string) => {
     setViewError('');
@@ -146,38 +164,129 @@ export function ProjectBoqPanel({ project, format, boqId, byRule = false, own = 
   const saveText = saving.failed ? `${saving.failed} cell${saving.failed === 1 ? '' : 's'} not saved` : saving.saving ? 'Saving…' : mode === 'direct' ? 'All changes saved' : '';
   const formLayout = editBoq && !sheetOn; // phones and the custom-column layout edit in the form
 
-  return (
+
+  const addsInSheet = format === 'sitc' && (openBoq || boqStatus === 'approved') && !pendingRevision;
+  const addRow = () => {
+    if (!addsInSheet || !view) { setEditing('new'); return; }
+    if (phone) { setLayout('grouped'); setPhoneSheet(true); }
+    sheet.addRow();
+  };
+  const mayAdd = editBoq && (openBoq || (addsInSheet && Boolean(view)));
+  const typing = mode === 'direct' && Boolean(view);
+  const revising = mode === 'revise' && sheet.changeCount > 0;
+  const f = row && !isDraftRow(row) ? figuresOf(row) : null;
+  const shownItem = phone && !phoneSheet ? lines.find((l) => l.id === openLine) : undefined;
+  const icons = !phone;
+  const mayRequest = can(user, PERMS.REQUISITION_CREATE);
+  const mayLock = (manage || (byRule && own)) && openBoq && items.length > 0;
+
+  const files = items.length ? (
+    <>
+      <Button title="Excel" icon="download" variant="outline" onPress={() => exportBoq('xlsx')} loading={busy === 'xlsx'} testID="export-boq" />
+      <Button title="PDF" icon="download" variant="outline" onPress={printBoq} loading={busy === 'print'} testID="print-boq" />
+    </>
+  ) : null;
+  const upload = !editBoq ? null : openBoq
+    ? <Button title="Upload BOQ" icon="upload" variant="outline" onPress={() => navigation.navigate('BoqImport', { id, boqId })} testID="import-boq" />
+    : boqStatus === 'approved' && items.length ? <Button title="Upload BOQ" icon="upload" variant="outline" onPress={() => navigation.navigate('BoqImport', { id, format, mode: 'upsert' })} testID="update-boq-csv" /> : null;
+  const add = mayAdd ? <Button title="Add Row" icon={icons ? 'plus' : undefined} variant="outline" onPress={addRow} style={phone ? styles.flex : undefined} testID={openBoq ? 'add-boq-item' : 'add-boq-revision-row'} /> : null;
+  const send = mayLock ? <Button title={isMd ? 'Approve BOQ' : 'Send For Approval'} onPress={submitBoq} loading={busy === 'submit'} style={phone ? styles.flex : undefined} testID="boq-submit" /> : null;
+  const saveUnit = <Button title="Save" loading={busy === 'unit'} onPress={() => run('unit', sheet.saveUnit, 'Could not save the unit')} style={phone ? styles.flex : undefined} testID="boq-unit-save" />;
+  const sendRevision = (
+    <>
+      <Button title="Discard" variant="outline" onPress={sheet.discard} style={phone ? styles.flex : undefined} testID="boq-revise-discard" />
+      <Button title={isMd ? 'Update BOQ' : 'Send For Approval'} disabled={reason.trim().length < 5} loading={busy === 'revise'} onPress={() => run('revise', () => sheet.submitRevision(reason), 'Could not send the change')} style={phone ? styles.flex : undefined} testID="boq-revise-submit" />
+    </>
+  );
+
+  const rowActions = (l: BoqViewLine) => (isDraftRow(l) ? <Button title="Remove New Row" variant="outline" onPress={() => sheet.dropRow(l.id)} testID="boq-row-remove" /> : (
+    <>
+      {openBoq && editBoq ? <Button title="Copy Row" variant="outline" loading={busy === 'dup'} onPress={() => run('dup', async () => { await projectApi.duplicateItem(id, l.id); await afterChange(); }, 'Could not copy the row')} testID="boq-row-duplicate" /> : null}
+      {openBoq && editBoq && !confirmDelete ? <Button title="Delete Row" variant="outline" onPress={() => setConfirmDelete(true)} testID="boq-row-delete" /> : null}
+      {openBoq && editBoq && confirmDelete ? (
+        <>
+          <Button title={`Yes, Delete ${l.serialNo}`} style={styles.danger} loading={busy === 'del'} onPress={() => run('del', async () => { await projectApi.deleteItem(id, l.id); sheet.setSelected(null); setOpenLine(''); await afterChange(); }, 'Could not delete the row')} testID="boq-row-confirm-delete" />
+          <Button title="Keep It" variant="outline" onPress={() => setConfirmDelete(false)} />
+        </>
+      ) : null}
+      {openBoq && editBoq ? <Button title="More Fields" variant="outline" onPress={() => { setOpenLine(''); setEditing(l); }} testID="boq-row-more" /> : null}
+      <Button title={historyOpen ? 'Hide History' : 'Row History'} variant="outline" onPress={() => setHistoryOpen((o) => !o)} testID="boq-row-history" />
+    </>
+  ));
+
+  // Phone: one item of the BOQ, or its new unit.
+  if (phone && sheet.unitChange && phoneSheet) {
+    const c = sheet.unitChange;
+    return frame({
+      title: `${c.line.serialNo}. ${c.line.description}`, help: 'Quantity changes, total stays the same', onBack: sheet.dropUnit, alone: true,
+      footer: <><Button title="Cancel" variant="outline" onPress={sheet.dropUnit} style={styles.flex} testID="boq-unit-cancel" />{saveUnit}</>,
+      children: <UnitChangeCards change={c} onUnit={(unit) => void sheet.edit?.commit(c.line, 'unit', unit)} />,
+    });
+  }
+  if (shownItem) {
+    const figures = figuresOf(shownItem);
+    const left = figures ? leftToAsk(figures) : 0;
+    return frame({
+      title: shownItem.description, help: 'How much is asked, received and fixed', onBack: () => setOpenLine(''), alone: true,
+      footer: mayRequest && boqStatus === 'approved' && left > 0 ? <Button title={`Ask For ${formatNumber(left)} ${shownItem.unit}`} icon="clipboard" onPress={() => navigation.navigate('NewRequisition', { projectId: id })} style={styles.flex} testID="boq-item-ask" /> : undefined,
+      children: (
+        <View style={styles.wrap} testID="boq-item-page">
+          {figures ? <Panel><ItemBar f={figures} /><Steps items={itemSteps(figures)} /></Panel>
+            : <Panel><Lines items={[{ label: 'In BOQ', value: `${formatNumber(shownItem.revisedQty ?? shownItem.quantity)} ${shownItem.unit}` }]} /></Panel>}
+          {figures ? <Panel><View style={styles.between}><Text style={styles.b}>Left To Ask</Text><Text style={styles.big}>{formatNumber(left)} {shownItem.unit}</Text></View></Panel> : null}
+          <View style={styles.row}>{rowActions(shownItem)}</View>
+          {historyOpen ? <Panel title="Row History"><BoqLineHistory itemId={shownItem.id} /></Panel> : null}
+        </View>
+      ),
+    });
+  }
+
+  const right = phone ? undefined : sheet.unitChange ? <>{files}<Button title="Cancel" variant="outline" onPress={sheet.dropUnit} testID="boq-unit-cancel" />{saveUnit}</>
+    : revising ? <>{files}{sendRevision}</> : <>{files}{upload}{typing ? null : add}{send}</>;
+  const footer = !phone ? undefined : revising ? sendRevision : phoneSheet ? <>{add}{send}</>
+    : add || send || mayRequest ? <>{add}{send ?? (mayRequest ? <Button title="Ask For Material" onPress={() => navigation.navigate('NewRequisition', { projectId: id })} style={styles.flex} testID="boq-ask-material" /> : null)}</> : undefined;
+  const help = sheet.unitChange ? 'Choose a new unit from the list. The quantity is worked out again and the total amount stays the same.'
+    : revising ? 'Change the number in the sheet and write the reason. It goes for approval before the BOQ changes.'
+      : phoneSheet ? 'Press Next to go to the next box' : phone ? 'All work of this project, with quantities'
+        : typing ? 'Type in the sheet and press Enter to go to the next box, and then to the next line.' : undefined;
+  const hint = sheet.pendingDrafts ? 'New row: fill Description, Unit and Quantity to save it.' : undefined;
+  const tender = view?.summary?.tender.amount;
+  const typed = sheet.drafts.length;
+
+  return frame({
+    title: phoneSheet ? 'BOQ, New Row' : undefined, alone: phoneSheet, help, right, footer, onBack: phoneSheet ? () => setPhoneSheet(false) : undefined,
+    links: <BoqLinks project={project} active={revising ? 'changes' : 'items'} navigation={navigation} />,
+    children: (
     <View style={styles.wrap} testID="project-boq-panel">
-      <View style={styles.toolbar}>
-        <View style={styles.left}>
-          <Text style={styles.section} testID="project-boq-section">BOQ items</Text>
-          <StatusChip label={label} tone={tone} testID="boq-status" />
-          <Text style={styles.muted}>Tender BOQ · {BOQ_FORMAT_LABEL[format]}{currentRevision ? ` · revision ${currentRevision}` : ''}</Text>
-        </View>
-        {items.length ? (
-          <View style={styles.segment} accessibilityRole="tablist">
-            {view ? <Button title="Tendering · Variation · Execution" variant={layout === 'grouped' ? 'primary' : 'ghost'} onPress={() => setLayout('grouped')} testID="boq-layout-grouped" /> : null}
-            <Button title="Custom columns" variant={layout === 'columns' || !view ? 'primary' : 'ghost'} onPress={() => setLayout('columns')} testID="boq-layout-columns" />
-            {manage && layout === 'columns' ? <Button title="Choose columns" variant="outline" onPress={() => setColumnsOpen(true)} testID="boq-columns" /> : null}
-          </View>
-        ) : null}
-        <View style={styles.right}>
-          {items.length && allActions ? <Button title="Export to Excel" variant="ghost" onPress={() => exportBoq('xlsx')} loading={busy === 'xlsx'} testID="export-boq" /> : null}
-          {items.length && allActions ? <Button title="Export CSV" variant="ghost" onPress={() => exportBoq('csv')} loading={busy === 'csv'} testID="export-boq-csv" /> : null}
-          {items.length && allActions ? <Button title="Print / PDF" variant="ghost" onPress={printBoq} loading={busy === 'print'} testID="print-boq" /> : null}
-          {editBoq && items.length && boqStatus !== 'submitted' && allActions ? <Button title="Update from CSV" variant="outline" onPress={() => navigation.navigate('BoqImport', { id, format, mode: 'upsert' })} testID="update-boq-csv" /> : null}
-          {items.length && width < breakpoints.tablet ? <Button title={moreOpen ? 'Fewer actions' : 'More actions'} variant="ghost" onPress={() => setMoreOpen((o) => !o)} testID="boq-more-actions" /> : null}
-          {editBoq && openBoq ? <Button title="Import from Excel" variant="outline" onPress={() => navigation.navigate('BoqImport', { id, boqId })} testID="import-boq" /> : null}
-          {(manage || (byRule && own)) && openBoq && items.length ? <Button title={byRule && user?.role === 'owner' ? 'Approve & lock BOQ' : 'Submit BOQ for approval'} onPress={submitBoq} loading={busy === 'submit'} testID="boq-submit" /> : null}
-        </View>
-      </View>
+      {chooser}
       {viewError ? <ErrorBanner message={viewError} testID="boq-view-error" /> : null}
       {notice ? <Text style={styles.notice} testID="boq-notice">{notice}</Text> : null}
-      {baselineApproval ? <View style={styles.approval} testID="boq-approval-info"><Text style={styles.muted}>Tendering approval · {baselineApproval.status.replace('_', ' ')} · submitted {baselineApproval.createdAt.slice(0, 10)}</Text>{baselineApproval.decision ? <Text style={styles.muted}>Decision: {baselineApproval.decision.action} by {baselineApproval.decision.by ?? '—'} on {baselineApproval.decision.at.slice(0, 10)}{baselineApproval.decision.comment ? ` · ${baselineApproval.decision.comment}` : ''}</Text> : null}</View> : null}
-      {manage && openBoq && items.length ? <AskedAbove testID="boq-asked-above" /> : null}
-      {boqStatus === 'submitted' ? <Text style={styles.banner} testID="boq-readonly">This BOQ is waiting for approval. It is read-only until it is approved or sent back.</Text> : null}
-      {boqStatus === 'submitted' && can(user, PERMS.APPROVAL_ACT) ? <Button title="Review tendering approval" variant="outline" onPress={() => navigation.navigate('Approvals')} testID="boq-review-approval" /> : null}
-      {pendingRevision ? <Text style={styles.banner} testID="boq-readonly">Revision {pendingRevision.revisionNo} is waiting for approval. The BOQ below is the approved one and cannot be changed until the revision is decided.</Text> : null}
+      {boqStatus === 'submitted' ? (
+        <View style={styles.banner}>
+          <Text style={styles.bannerText} testID="boq-readonly">This BOQ is waiting for {waitingFor || 'approval'}. {ownerCanFinish ? 'You are the owner, so you can approve it now.' : 'It cannot be changed until it is approved or sent back.'}</Text>
+          {ownerCanFinish ? <Button title="Approve BOQ" onPress={submitBoq} loading={busy === 'submit'} testID="boq-owner-approve" />
+            : can(user, PERMS.APPROVAL_ACT) ? <Button title="Open Approvals" variant="outline" onPress={() => navigation.navigate('Approvals')} testID="boq-review-approval" /> : null}
+        </View>
+      ) : null}
+      {pendingRevision ? <View style={styles.banner}><Text style={styles.bannerText} testID="boq-readonly">Change {pendingRevision.revisionNo} is waiting for approval. The BOQ below is the approved one. It can be changed again after the answer.</Text></View> : null}
+      {/* Approved BOQ: typed changes are collected here and go for approval together. */}
+      {revising ? (
+        <View style={styles.banner} testID="boq-revise-bar">
+          <Text style={styles.bannerText}><Text style={styles.b}>{sheet.changeCount} change{sheet.changeCount === 1 ? '' : 's'} ready, in yellow.</Text> The approved BOQ stays as it is until this is approved.</Text>
+          <TextInput value={reason} onChangeText={setReason} placeholder="Write why the BOQ must change" placeholderTextColor={colors.textMuted} accessibilityLabel="Reason for the change" maxLength={500} style={styles.reason} testID="boq-revise-reason" />
+        </View>
+      ) : null}
+      {typing && !phone && !sheet.unitChange ? (
+        <View style={styles.way} testID="boq-row-bar">
+          <Text style={styles.b}>Press Enter To Move</Text>
+          {WAY.filter(([key]) => key !== 'rate' || (money && format === 'sitc')).map(([key, label]) => (
+            <View key={key} style={styles.wayStep}><Text style={[styles.key, cell?.key === key && styles.keyOn]}>{label}</Text><Text style={styles.arrow}>→</Text></View>
+          ))}
+          <Text style={styles.key}>Next Line</Text>
+          <View style={styles.flex} />
+          {add}
+        </View>
+      ) : null}
       {columnsOpen ? (
         <BoqColumnsSheet
           columns={columns}
@@ -190,7 +299,6 @@ export function ProjectBoqPanel({ project, format, boqId, byRule = false, own = 
           }}
         />
       ) : null}
-
       {editing ? (
         <BoqItemForm
           key={editing === 'new' ? 'new' : editing.id}
@@ -208,84 +316,73 @@ export function ProjectBoqPanel({ project, format, boqId, byRule = false, own = 
         />
       ) : null}
 
-      {/* Rows: add one, or act on the row of the selected cell. */}
-      {mode !== 'none' || (formLayout && openBoq) ? (
-        <View style={styles.rowBar} testID="boq-row-bar">
-          {openBoq ? <Button title="+ Add row" variant="outline" onPress={mode === 'direct' && format === 'sitc' ? sheet.addRow : () => setEditing('new')} testID="add-boq-item" /> : null}
-          {row && isDraftRow(row) ? <Button title="Remove new row" variant="ghost" onPress={() => sheet.dropRow(row.id)} testID="boq-row-remove" /> : null}
-          {row && !isDraftRow(row) ? (
-            <>
-              <Text style={styles.muted}>Sr. {row.serialNo}:</Text>
-              {mode === 'direct' ? <Button title="Duplicate" variant="ghost" loading={busy === 'dup'} onPress={() => run('dup', async () => { await projectApi.duplicateItem(id, row.id); await afterChange(); }, 'Could not duplicate the row')} testID="boq-row-duplicate" /> : null}
-              {mode === 'direct' && !confirmDelete ? <Button title="Delete" variant="ghost" onPress={() => setConfirmDelete(true)} testID="boq-row-delete" /> : null}
-              {mode === 'direct' && confirmDelete ? (
-                <>
-                  <Button title={`Yes, delete Sr. ${row.serialNo}`} style={styles.danger} loading={busy === 'del'} onPress={() => run('del', async () => { await projectApi.deleteItem(id, row.id); sheet.setSelected(null); await afterChange(); }, 'Could not delete the row')} testID="boq-row-confirm-delete" />
-                  <Button title="Keep it" variant="ghost" onPress={() => setConfirmDelete(false)} />
-                </>
-              ) : null}
-              <Button title={historyOpen ? 'Hide history' : 'History'} variant="ghost" onPress={() => setHistoryOpen((o) => !o)} testID="boq-row-history" />
-              {mode === 'direct' ? <Button title="More fields" variant="ghost" onPress={() => setEditing(row)} testID="boq-row-more" /> : null}
-            </>
-          ) : null}
-          <View style={styles.flex} />
-          {sheet.pendingDrafts ? <Text style={styles.muted} testID="boq-draft-hint">New row: fill Description, Unit and Quantity to save it.</Text> : null}
-          {saveText ? <Text style={[styles.save, saving.failed ? styles.saveFailed : null]} testID="boq-save-state" accessibilityLiveRegion="polite">{saveText}</Text> : null}
-        </View>
-      ) : null}
-      {historyOpen && row && !isDraftRow(row) ? <BoqLineHistory itemId={row.id} /> : null}
-
-      {/* Approved BOQ: typed changes are collected here and go for approval together. */}
-      {mode === 'revise' ? (
-        <View style={styles.revise} testID="boq-revise-bar">
-          <Text style={styles.reviseText}>
-            {sheet.changeCount ? `${sheet.changeCount} change${sheet.changeCount === 1 ? '' : 's'} ready (yellow cells). Nothing changes in the approved BOQ until the revision is approved.` : 'This BOQ is approved. Type in a quantity, price or description cell to prepare a revision; it is applied only after approval.'}
-          </Text>
-          {sheet.changeCount ? (
-            <View style={styles.reviseRow}>
-              <TextInput value={reason} onChangeText={setReason} placeholder="Reason for the revision (at least 5 letters)" accessibilityLabel="Reason for the revision" maxLength={500} style={styles.reason} testID="boq-revise-reason" />
-              <Button title={isMd ? 'Apply revision' : 'Submit revision for approval'} disabled={reason.trim().length < 5} loading={busy === 'revise'} onPress={() => run('revise', () => sheet.submitRevision(reason), 'Could not send the revision')} testID="boq-revise-submit" />
-              <Button title="Discard" variant="ghost" onPress={sheet.discard} testID="boq-revise-discard" />
-            </View>
-          ) : null}
-        </View>
-      ) : null}
-
       {items.length === 0 && !sheet.drafts.length ? (
-        <EmptyState title="No BOQ items yet" body={editBoq ? 'Import the client work order from Excel, or add rows one by one.' : 'The office has not loaded the work order yet.'} />
+        <EmptyState title="No BOQ items yet" body={editBoq ? 'Upload the Excel file of the client, or add rows one by one.' : 'The office has not added the work list yet.'} />
       ) : view && layout === 'grouped' ? (
-        <BoqGroupedTable lines={lines} summary={view.summary} onPressItem={formLayout && openBoq ? (i) => setEditing(i) : undefined} edit={sheet.edit} onStatus={setSaving} />
+        <BoqGroupedTable
+          lines={lines} summary={openBoq || revising || phoneSheet ? undefined : view.summary} units={false} edit={sheet.edit} onStatus={setSaving} note={hint} sheet={phoneSheet} maxHeight={phoneSheet ? '46vh' : undefined}
+          onCell={(l, key) => setCell({ id: l.id, key })} onPressItem={(l) => { setHistoryOpen(false); setOpenLine(l.id); }}
+          cardExtra={(l) => { const x = figuresOf(l); return x ? <View style={styles.gap}><ItemBar f={x} /><Text style={styles.muted}>{formatNumber(leftToAsk(x))} left to ask</Text></View> : null; }}
+          under={sheet.unitChange ? <UnitChangeTable change={sheet.unitChange} /> : !phone && !openBoq && !revising && row && f ? <ItemCard line={row} f={f} /> : null}
+        />
       ) : (
-        <>
-          {formLayout && openBoq ? <Text style={styles.muted}>Tap a row to open it. To type straight into cells, use the Tendering | Variation | Execution sheet on a wide screen.</Text> : null}
-          <BoqTable columns={columns} lines={view?.lines ?? items} onPressItem={formLayout && openBoq ? (i) => setEditing(i) : undefined} />
-        </>
+        <BoqTable columns={columns} lines={view?.lines ?? items} onPressItem={formLayout && openBoq ? (i) => setEditing(i) : undefined} />
       )}
+      {openBoq && !sheet.unitChange && (items.length || typed) ? (
+        <Strip testID="boq-draft-totals" items={[
+          { label: 'Rows', value: `${items.length} saved${typed ? `, ${typed} being typed` : ''}` },
+          ...(money && tender !== undefined ? [{ label: 'Tendering Total', value: formatMoney(tender) }] : []),
+          ...(saveText ? [{ label: 'Saved', value: saveText, tone: saving.failed ? 'bad' as const : undefined, valueTestID: 'boq-save-state' }] : []),
+        ]} />
+      ) : null}
+      {mayLock && !isMd ? <AskedAbove testID="boq-asked-above" /> : null}
+
+      {phoneSheet ? row && cell ? <View style={styles.row}>{rowActions(row)}</View> : null : (
+      <>
+      <Panel title="More" right={<StatusChip label={label} tone={tone} testID="boq-status" />} testID="boq-more"
+        note={`Tender BOQ, ${BOQ_FORMAT_LABEL[format]}${currentRevision ? `, changed ${currentRevision} time${currentRevision === 1 ? '' : 's'}` : ''}${baselineApproval ? `. Sent for approval ${formatDate(baselineApproval.createdAt)}` : ''}`}>
+        {baselineApproval?.decision ? <Text style={styles.muted} testID="boq-approval-info">{{ approved: 'Approved', rejected: 'Rejected', sent_back: 'Sent back' }[baselineApproval.decision.action]} by {baselineApproval.decision.by ?? '—'} on {formatDate(baselineApproval.decision.at)}{baselineApproval.decision.comment ? `: ${baselineApproval.decision.comment}` : ''}</Text>
+          : baselineApproval ? <Text style={styles.muted} testID="boq-approval-info">{baselineApproval.status === 'applied' ? 'Approved' : 'Waiting for approval'}</Text> : null}
+        <View style={styles.row}>
+          {phone ? <>{files}{upload}</> : null}
+          {phone ? <Button title="Changes" variant="outline" onPress={() => navigation.navigate('ProjectVariations', { id })} testID="boq-more-changes" /> : null}
+          {phone ? <Button title="Quantities" variant="outline" onPress={() => navigation.navigate('ProjectQuantities', { id })} testID="boq-more-quantities" /> : null}
+          {items.length ? <Button title="CSV File" icon="download" variant="outline" onPress={() => exportBoq('csv')} loading={busy === 'csv'} testID="export-boq-csv" /> : null}
+          {editBoq && items.length && openBoq ? <Button title="Update From Excel" icon="upload" variant="outline" onPress={() => navigation.navigate('BoqImport', { id, format, mode: 'upsert' })} testID="update-boq-csv" /> : null}
+          {items.length && view ? <Button title={layout === 'grouped' ? 'Other Columns' : 'Back To The Sheet'} variant="outline" onPress={() => setLayout(layout === 'grouped' ? 'columns' : 'grouped')} testID={layout === 'grouped' ? 'boq-layout-columns' : 'boq-layout-grouped'} /> : null}
+          {manage && layout === 'columns' ? <Button title="Choose Columns" variant="outline" onPress={() => setColumnsOpen(true)} testID="boq-columns" /> : null}
+          {!phone && row && (cell || openBoq) ? rowActions(row) : null}
+        </View>
+        {historyOpen && row && !isDraftRow(row) ? <BoqLineHistory itemId={row.id} /> : null}
+        <BoqUnitTotals lines={lines.filter((l) => !isDraftRow(l))} />
+      </Panel>
       <BoqVariationPanel projectId={id} onChanged={() => { void load(); onChanged(); }} onReview={() => navigation.navigate('Approvals')} onOpenAll={() => navigation.navigate('ProjectVariations', { id })} />
       {boqStatus === 'approved' ? <BoqAdditionalWorkPanel projectId={id} canAdd={editBoq} showRate={money} onChanged={() => { void load(); onChanged(); }} /> : null}
       <BoqRevisionsPanel revisions={revisions} />
+      </>
+      )}
     </View>
-  );
+    ),
+  });
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: spacing.md },
+  wrap: { gap: 14 },
+  gap: { gap: 4 },
   flex: { flex: 1 },
-  toolbar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.md, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.sm, paddingHorizontal: spacing.md, backgroundColor: colors.surface },
-  left: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm, maxWidth: '100%' },
-  segment: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4, maxWidth: '100%' },
-  right: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4, maxWidth: '100%' },
-  rowBar: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
-  section: { fontSize: 18, fontWeight: '800', color: colors.text },
-  muted: { fontSize: 13, color: colors.textMuted },
-  save: { fontSize: 13, fontWeight: '600', color: colors.success },
-  saveFailed: { color: colors.danger },
-  notice: { fontSize: 14, color: colors.success, fontWeight: '600' },
-  banner: { fontSize: 14, color: colors.warning, backgroundColor: '#FFFBEB', borderWidth: 1, borderColor: '#FDE68A', borderRadius: radius.sm, padding: spacing.sm },
-  approval: { borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceAlt, borderRadius: radius.sm, padding: spacing.sm, gap: 3 },
-  revise: { gap: spacing.sm, borderWidth: 1, borderColor: '#FDE68A', backgroundColor: '#FFFBEB', borderRadius: radius.md, padding: spacing.md },
-  reviseText: { fontSize: 14, color: colors.text },
-  reviseRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
-  reason: { flexGrow: 1, minWidth: 240, fontSize: 14, color: colors.text, borderWidth: 1, borderColor: colors.border, borderRadius: radius.sm, paddingHorizontal: 10, paddingVertical: 8, backgroundColor: colors.surface },
+  row: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10 },
+  between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  b: { fontSize: 15, lineHeight: 21, fontWeight: '600', color: colors.text },
+  big: { fontSize: 22, lineHeight: 28, fontWeight: '600', color: colors.text },
+  muted: { fontSize: 14, lineHeight: 19, color: colors.textMuted },
+  notice: { fontSize: 15, color: colors.success, fontWeight: '600' },
+  way: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 7, paddingHorizontal: 16, paddingVertical: 9, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, backgroundColor: colors.surface },
+  wayStep: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  key: { fontSize: 15, lineHeight: 21, color: colors.text, borderWidth: 1, borderBottomWidth: 3, borderColor: colors.borderStrong, borderRadius: radius.sm, paddingHorizontal: 9, paddingVertical: 3, backgroundColor: colors.surface },
+  keyOn: { borderColor: colors.primary, backgroundColor: colors.primarySoft, fontWeight: '600' },
+  arrow: { fontSize: 14, color: colors.textMuted },
+  banner: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 12, borderWidth: 1, borderColor: '#FDE68A', backgroundColor: '#FFFBEB', borderRadius: radius.lg, paddingHorizontal: 18, paddingVertical: 13 },
+  bannerText: { flexGrow: 1, flexShrink: 1, flexBasis: 280, fontSize: 15, lineHeight: 21, color: colors.text },
+  reason: { flexGrow: 1, flexBasis: 260, minHeight: 42, fontSize: 15, color: colors.text, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radius.md, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: colors.surface },
   danger: { backgroundColor: colors.danger },
 });

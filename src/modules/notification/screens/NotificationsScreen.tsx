@@ -1,24 +1,31 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { ApiError } from '../../../shared/api/apiClient';
-import { formatDateTime } from '../../../shared/format';
+import { colors } from '../../../shared/designSystem';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { routeForLink } from '../../../navigation/routeForLink';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { Button } from '../../../shared/ui/Button';
+import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { EmptyState } from '../../../shared/ui/EmptyState';
-import { colors, radius, spacing } from '../../../shared/designSystem';
+import { Panel, useWide } from '../../../shared/ui/page';
+import { useProjectNames } from '../../project/useProjectName';
+import { dayText, timeText } from '../../reminder/when';
 import { notificationApi, type AppNotification } from '../api/notificationApi';
+import { messageProject, messageTitle } from '../words';
 import { EmailPreference, SoundPreference } from '../components/EmailPreference';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Notifications'>;
+const when = (n: AppNotification) => (dayText(n.createdAt) === 'Today' ? timeText(n.createdAt) : dayText(n.createdAt));
 
 export function NotificationsScreen({ navigation }: Props) {
   const { user } = useAuth();
+  const phone = !useWide(600);
+  const names = useProjectNames();
   const [items, setItems] = useState<AppNotification[] | null>(null);
   const [error, setError] = useState('');
 
@@ -27,7 +34,7 @@ export function NotificationsScreen({ navigation }: Props) {
     try {
       setItems((await notificationApi.list()).items);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Could not load');
+      setError(e instanceof ApiError ? e.message : 'Could not load the messages');
     }
   }, []);
   useFocusEffect(useCallback(() => void load(), [load]));
@@ -38,51 +45,48 @@ export function NotificationsScreen({ navigation }: Props) {
     if (target) (navigation.navigate as (name: string, params?: object) => void)(target.name, target.params);
     else load();
   };
-
   const readAll = async () => {
     await notificationApi.readAll().catch(() => undefined);
     load();
   };
 
+  const project = (n: AppNotification) => messageProject(n, names);
+  const text = (n: AppNotification) => (
+    <>
+      <Text style={[styles.text, !n.read && styles.bold]} accessibilityLabel={n.read ? messageTitle(n) : `New message: ${messageTitle(n)}`}>{messageTitle(n)}</Text>
+      {n.body && n.type !== 'approval.assigned' ? <Text style={styles.small} numberOfLines={2}>{n.body}</Text> : null}
+    </>
+  );
+  const button = (n: AppNotification) => <Button title="Open" variant="outline" onPress={() => void open(n)} testID={`notif-open-${n.id}`} />;
+  const columns: Column<AppNotification>[] = [
+    { key: 'message', label: 'Message', width: 440, render: text },
+    { key: 'project', label: 'Project', width: 220, render: project },
+    { key: 'when', label: 'When', width: 150, render: when },
+    { key: 'open', label: '', width: 100, align: 'right', render: button },
+  ];
+  const unread = items?.some((i) => !i.read);
+  const readButton = unread ? <Button title="Mark All As Read" variant="outline" onPress={readAll} style={phone ? styles.fill : undefined} testID="read-all" /> : undefined;
+
   return (
-    <AppScreen
-      title="Notifications"
-      onBack={() => navigation.navigate('Dashboard')}
-      right={items?.some((i) => !i.read) ? <Button title="Mark all read" variant="ghost" onPress={readAll} testID="read-all" /> : null}
-      testID="notifications-screen"
-    >
-      <Button title="Reminders" variant="outline" onPress={() => navigation.navigate('Reminders')} testID="open-reminders" />
-      <EmailPreference />
-      <SoundPreference />
+    <AppScreen title="Messages" onBack={() => navigation.navigate('Dashboard')} right={phone ? undefined : readButton} footer={phone ? readButton : undefined} testID="notifications-screen">
       {error ? <ErrorState message={error} onRetry={load} /> : null}
       {!items && !error ? <ActivityIndicator /> : null}
-      {items && items.length === 0 ? <EmptyState title="No notifications yet" /> : null}
-      <View style={styles.list}>
-        {items?.map((n) => (
-          <Pressable key={n.id} onPress={() => open(n)} style={({ pressed }) => [styles.card, !n.read && styles.unread, pressed && styles.pressed]} testID={`notif-${n.type}`}>
-            <View style={styles.top}>
-              <Text style={[styles.title, !n.read && styles.bold]}>{n.title}</Text>
-              {!n.read ? <View style={styles.dot} /> : null}
-            </View>
-            {n.meta?.project ? <Text style={styles.body}>{[n.meta.project, n.meta.number, n.meta.approvalType, n.meta.submittedBy && `by ${n.meta.submittedBy}`, n.meta.status].filter(Boolean).join(' · ')}</Text> : null}
-            {n.body ? <Text style={styles.body}>{n.body}</Text> : null}
-            <Text style={styles.time}>{formatDateTime(n.createdAt)}</Text>
-          </Pressable>
-        ))}
-      </View>
+      {items?.length === 0 ? <EmptyState title="No Messages Yet" body="When someone asks, approves or sends something, you see it here." /> : null}
+      {items?.length ? (
+        <DataTable columns={columns} rows={items} keyOf={(n) => n.id} testID="messages" rowTestID={(n) => `notif-${n.type}`} onRowPress={(n) => void open(n)} compactBelow={600}
+          phoneRow={(n) => ({ title: `${n.read ? '' : '• '}${messageTitle(n)}`, sub: [project(n), when(n)].filter(Boolean).join(', '), right: button(n) })} />
+      ) : null}
+      <Panel title="How You Get Messages" right={<Button title="Reminders" icon="bell" variant="outline" onPress={() => navigation.navigate('Reminders')} testID="open-reminders" />}>
+        <EmailPreference />
+        <SoundPreference />
+      </Panel>
     </AppScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  list: { gap: spacing.sm },
-  card: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: 4 },
-  unread: { borderColor: colors.primary, backgroundColor: '#F8FAFC' },
-  pressed: { backgroundColor: colors.surfaceAlt },
-  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
-  title: { fontSize: 15, color: colors.text, flexShrink: 1 },
+  fill: { flex: 1 },
+  text: { fontSize: 15, lineHeight: 21, color: colors.text },
   bold: { fontWeight: '700' },
-  body: { fontSize: 14, color: colors.textMuted },
-  time: { fontSize: 12, color: colors.textMuted },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary },
+  small: { fontSize: 14, lineHeight: 19, color: colors.textMuted },
 });

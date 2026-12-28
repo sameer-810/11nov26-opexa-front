@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Text } from 'react-native';
-import { ChoiceChips } from '../../shared/ui/ChoiceChips';
+import { SelectField } from '../../shared/ui/SelectField';
 import { colors } from '../../shared/designSystem';
 import { departmentApi, type Department } from './departmentApi';
 import { cached } from '../../shared/api/apiClient';
@@ -18,14 +18,5 @@ export function DepartmentPicker({ label = 'Department', value, onChange, testID
   }, []);
   if (error) return <Text style={{ color: colors.danger }}>{error}</Text>;
   if (!items) return null;
-  if (!items.length) return <Text style={{ color: colors.textMuted }}>No departments yet. Add them under Approvals → Settings.</Text>;
-  return (
-    <ChoiceChips
-      label={label}
-      testID={testID}
-      value={value ?? 'none'}
-      onChange={(v) => onChange(v === 'none' ? null : v)}
-      options={[{ value: 'none', label: 'None' }, ...items.map((d) => ({ value: d.id, label: d.name, hint: d.code }))]}
-    />
-  );
+  return <SelectField label={label} testID={testID} value={value ?? 'none'} onChange={(v) => onChange(v === 'none' ? null : v)} options={[{ value: 'none', label: items.length ? 'None' : 'None added yet' }, ...items.map((d) => ({ value: d.id, label: d.name }))]} />;
 }
