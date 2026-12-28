@@ -9,7 +9,7 @@ import { useUnits } from '../../../shared/units';
 import type { BoqViewLine } from '../types';
 import { isDraftRow } from './useBoqSheetEdit';
 
-export type SheetKey = 'serialNo' | 'description' | 'unit' | 'quantity' | 'rate' | 'itemCode' | 'remarks';
+export type SheetKey = 'serialNo' | 'description' | 'unit' | 'quantity' | 'rate' | 'itemCode' | 'remarks' | 'variationQty';
 export type SheetCol = { key: keyof BoqViewLine; label: string; width: number; kind: 'text' | 'qty' | 'money' };
 export type SheetGroup = { key: string; label: string; tone: string; cols: SheetCol[] };
 // How the sheet is edited. `commit` saves one cell (or keeps it for a revision); when it throws, the cell keeps what
@@ -32,7 +32,7 @@ type Props = { lines: BoqViewLine[]; groups: SheetGroup[]; edit?: SheetEdit; onS
 type CellState = { value: string; saving?: boolean; error?: string };
 type Editing = { row: number; col: number; value: string; select?: boolean } | null;
 
-const EDITABLE: SheetKey[] = ['serialNo', 'description', 'unit', 'quantity', 'rate', 'itemCode', 'remarks'];
+const EDITABLE: SheetKey[] = ['serialNo', 'description', 'unit', 'quantity', 'rate', 'itemCode', 'remarks', 'variationQty'];
 const isKey = (k: string): k is SheetKey => (EDITABLE as string[]).includes(k);
 const ROW_H = 34;
 const WINDOW_FROM = 150; // more lines than this: only the rows on screen are drawn (web)
@@ -41,6 +41,8 @@ const signed = (n: number) => `${n > 0 ? '+' : ''}${formatNumber(n)}`;
 const raw = (l: BoqViewLine, k: keyof BoqViewLine) => { const v = l[k]; return v === null || v === undefined ? '' : String(v); };
 
 export function sheetText(l: BoqViewLine, c: SheetCol, typed?: string): string {
+  // A variation-only item has nothing under Tendering but its price.
+  if (l.tendered === false && (c.key === 'quantity' || c.key === 'amount')) return '—';
   const v = typed ?? l[c.key];
   if (v === null || v === undefined || v === '') return '—';
   if (c.kind === 'text') return String(v);
@@ -49,6 +51,9 @@ export function sheetText(l: BoqViewLine, c: SheetCol, typed?: string): string {
   if (c.key === 'variationQty') return n === 0 ? '—' : signed(n);
   return c.kind === 'qty' ? formatNumber(n) : formatMoney(n);
 }
+
+// An existing line's Variation Qty cell shows the approved total; typing in it starts a new quantity, not that total.
+const startValue = (l: BoqViewLine, key: SheetKey) => (key === 'variationQty' && !(isDraftRow(l) && l.variationQty) ? '' : raw(l, key));
 
 // What is wrong with a typed value, in words; '' when it can be saved.
 function problemWith(key: SheetKey, value: string): string {
@@ -114,7 +119,7 @@ const Row = memo(function Row({ line, index, cols, selCol, editing, cells, stage
         }
         // Amount follows Quantity x Unit Price as soon as either is typed. Until then it is the saved amount: the figures
         // shown are rounded (a converted unit keeps more decimals), so multiplying them could show another total.
-        const live = line.rate !== undefined && (line.amount === undefined || isDraftRow(line) || typed('quantity') !== undefined || typed('rate') !== undefined);
+        const live = line.tendered !== false && line.rate !== undefined && (line.amount === undefined || isDraftRow(line) || typed('quantity') !== undefined || typed('rate') !== undefined);
         const text = c.key === 'amount' && live ? formatMoney(num('quantity') * num('rate')) : sheetText(line, c, typed(c.key));
         const web2 = web ? ({ onDoubleClick: () => onDouble(index, ci) } as object) : {};
         return (
@@ -197,7 +202,7 @@ export function BoqSheet({ lines, groups, edit, onStatus, onCell, note, maxHeigh
     setSel({ row, col });
     e.onSelect?.(line);
     live.current.onCell?.(line, key);
-    setEditing({ row, col, select, value: typed ?? cl[line.id]?.[key]?.value ?? e.staged?.[line.id]?.[key] ?? raw(line, key) });
+    setEditing({ row, col, select, value: typed ?? cl[line.id]?.[key]?.value ?? e.staged?.[line.id]?.[key] ?? startValue(line, key) });
     return true;
   }, []);
 
@@ -219,7 +224,7 @@ export function BoqSheet({ lines, groups, edit, onStatus, onCell, note, maxHeigh
     setEditing(null);
     if (!save || !line || !e) return true;
     const value = ed.value.trim();
-    const before = e.staged?.[line.id]?.[key] ?? raw(line, key);
+    const before = e.staged?.[line.id]?.[key] ?? startValue(line, key);
     const failed = cl[line.id]?.[key]?.error;
     if (value === before.trim() && !failed) { setCell(line.id, key, null); return true; }
     const problem = problemWith(key, value) || e.check?.(line, key, value) || '';

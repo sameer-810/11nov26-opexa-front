@@ -53,7 +53,7 @@ test('mixed units: no single quantity total; quantities are listed per unit', as
 });
 
 // The spreadsheet: a cell is typed in where it stands; Enter saves that one cell; totals are never typed.
-const editOf = (commit: jest.Mock, over: Partial<Parameters<typeof BoqGroupedTable>[0]['edit']> = {}) => ({ canEdit: (_l: BoqViewLine, k: string) => k !== 'unit', commit, ...over });
+const editOf = (commit: jest.Mock, over: Partial<Parameters<typeof BoqGroupedTable>[0]['edit']> = {}) => ({ canEdit: (_l: BoqViewLine, k: string) => k !== 'unit' && k !== 'variationQty', commit, ...over });
 const key = (k: string, shiftKey = false) => ({ nativeEvent: { key: k, shiftKey } });
 
 test('sheet: click a cell, type, Enter saves that cell only and moves to the next cell; the total follows while it saves', async () => {

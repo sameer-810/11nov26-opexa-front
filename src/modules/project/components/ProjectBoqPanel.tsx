@@ -26,10 +26,10 @@ import { UnitChangeCards, UnitChangeTable } from './BoqUnitChange';
 import { BoqItemForm } from './BoqItemForm';
 import { BoqColumnsSheet } from './BoqColumnsSheet';
 import { BoqLineHistory } from './BoqLineHistory';
-import { BoqAdditionalWorkPanel } from './BoqAdditionalWorkPanel';
 import { BoqRevisionsPanel } from './BoqRevisionsPanel';
 import { BoqVariationPanel } from './BoqVariationPanel';
 import { isDraftRow, useBoqSheetEdit, type SheetMode } from './useBoqSheetEdit';
+import { asVariationItem, underVariation } from './boqVariationRows';
 import { BOQ_FORMAT_LABEL, DEFAULT_BOQ_COLUMNS, type BoqFormat, type BoqItem, type BoqView, type BoqViewLine, type Project } from '../types';
 
 const nextSerial = (items: BoqItem[]) => {
@@ -43,11 +43,11 @@ const STATUS = { draft: ['Draft', 'neutral'], submitted: ['Pending Approval', 'w
 // format / boqId: the tender BOQ's own pricing format and id (the format is the BOQ's, not the project's).
 // frame: puts the name, buttons and content in the page. chooser: which BOQ is open, when the project has several.
 // byRule: the approvers follow who created the BOQ, so none is chosen here. own: created by this person under "Create BOQs".
-type Props = { project: Project; format: BoqFormat; boqId: string; byRule?: boolean; own?: boolean; frame?: BoqFrame; chooser?: ReactNode; navigation: NativeStackNavigationProp<RootStackParamList>; onChanged: () => void };
+type Props = { project: Project; format: BoqFormat; boqId: string; byRule?: boolean; own?: boolean; assigneeId?: string; frame?: BoqFrame; chooser?: ReactNode; navigation: NativeStackNavigationProp<RootStackParamList>; onChanged: () => void };
 
 // A project's tender BOQ as a spreadsheet, with every BOQ action around it (approval, Excel / CSV / print, import,
 // columns, rows, history, revisions); shown on the project page and on the BOQ page once a project is chosen.
-export function ProjectBoqPanel({ project, format, boqId, byRule = false, own = false, frame = plainFrame, chooser, navigation, onChanged }: Props) {
+export function ProjectBoqPanel({ project, format, boqId, byRule = false, own = false, assigneeId, frame = plainFrame, chooser, navigation, onChanged }: Props) {
   const id = project.id;
   const { user } = useAuth();
   const manage = can(user, PERMS.PROJECT_MANAGE);
@@ -75,6 +75,8 @@ export function ProjectBoqPanel({ project, format, boqId, byRule = false, own = 
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [reason, setReason] = useState('');
+  // Draws the Variations list again after the sheet saves into it.
+  const [variationStamp, setVariationStamp] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Reads the BOQ again without clearing what is on screen (totals, other people's changes).
@@ -128,15 +130,24 @@ export function ProjectBoqPanel({ project, format, boqId, byRule = false, own = 
   const sheetOn = (!phone || phoneSheet) && layout === 'grouped' && !!view;
   const mode: SheetMode = !editBoq || !sheetOn ? 'none' : openBoq ? 'direct' : boqStatus === 'approved' && !pendingRevision ? 'revise' : 'none';
   const money = Boolean(view?.lines.some((l) => l.rate !== undefined)) || (isMd && !view?.lines.length);
+  // Approved BOQ: variation quantities by the owner or the person it is given to; new variation items by BOQ editors.
+  const approved = boqStatus === 'approved';
+  const mayVary = approved && (isMd || (Boolean(assigneeId) && assigneeId === user?.id));
+  const addItems = approved && editBoq && sheetOn;
   const sheet = useBoqSheetEdit({
+    approved, vary: mayVary && sheetOn, addItems, userId: user?.id,
+    onVariationSaved: () => { setNotice('Saved. Send variation quantities for approval under Variations below.'); setReason(''); setVariationStamp((n) => n + 1); void load(); onChanged(); },
     projectId: id, mode, money, split: format === 'supply_installation', lines: view?.lines ?? [], nextSerial: nextSerial(items), patchLine, addLine,
     // Enter past the last cell adds a row only where "+ Add row" itself adds one in the sheet.
-    appendOnEnter: openBoq && mode === 'direct' && format === 'sitc',
+    appendOnEnter: (openBoq && mode === 'direct' && format === 'sitc') || addItems,
     refresh: () => { void load(); onChanged(); },
     onRevision: (r) => { setNotice(r.status === 'applied' ? `The BOQ is updated (change ${r.revisionNo}).` : `Change ${r.revisionNo} is sent for approval. The approved BOQ stays as it is until it is approved.`); setReason(''); void load(); onChanged(); },
   });
-  // Additional work that is pending or rejected is not part of the BOQ: it shows in the Additional work section with its status.
-  const lines = useMemo(() => [...(view?.lines ?? []).filter((l) => l.tendered !== false || l.approvalStatus === 'approved'), ...sheet.drafts], [view?.lines, sheet.drafts]);
+  // Variation items sit in the same sheet, whatever their approval; only approved ones are counted in totals.
+  const lines = useMemo(() => [
+    ...(view?.lines ?? []).map((l) => (l.tendered === false ? asVariationItem(l, false) : l)),
+    ...sheet.drafts.map((l) => (l.tendered === false ? asVariationItem(l, true) : l)),
+  ], [view?.lines, sheet.drafts]);
   // The item whose way is shown under the sheet: the one of the chosen cell, else the first.
   const row = lines.find((l) => l.id === cell?.id) ?? lines[0];
   const rowId = row?.id;
@@ -167,15 +178,16 @@ export function ProjectBoqPanel({ project, format, boqId, byRule = false, own = 
   const formLayout = editBoq && !sheetOn; // phones and the custom-column layout edit in the form
 
 
-  const addsInSheet = format === 'sitc' && (openBoq || boqStatus === 'approved') && !pendingRevision;
+  const addsInSheet = approved || (format === 'sitc' && openBoq && !pendingRevision);
   const addRow = () => {
     if (!addsInSheet || !view) { setEditing('new'); return; }
-    if (phone) { setLayout('grouped'); setPhoneSheet(true); }
+    setLayout('grouped');
+    if (phone) setPhoneSheet(true);
     sheet.addRow();
   };
   const mayAdd = editBoq && (openBoq || (addsInSheet && Boolean(view)));
   const typing = mode === 'direct' && Boolean(view);
-  const revising = mode === 'revise' && sheet.changeCount > 0;
+  const revising = approved && sheet.changeCount > 0;
   const f = row && !isDraftRow(row) ? figuresOf(row) : null;
   const shownItem = phone && !phoneSheet ? lines.find((l) => l.id === openLine) : undefined;
   const icons = !phone;
@@ -197,7 +209,7 @@ export function ProjectBoqPanel({ project, format, boqId, byRule = false, own = 
   const sendRevision = (
     <>
       <Button title="Discard" variant="outline" onPress={sheet.discard} style={phone ? styles.flex : undefined} testID="boq-revise-discard" />
-      <Button title={isMd ? 'Update BOQ' : 'Send For Approval'} disabled={reason.trim().length < 5} loading={busy === 'revise'} onPress={() => run('revise', () => sheet.submitRevision(reason), 'Could not send the change')} style={phone ? styles.flex : undefined} testID="boq-revise-submit" />
+      <Button title={sheet.variationCount ? 'Save Variation' : isMd ? 'Update BOQ' : 'Send For Approval'} disabled={reason.trim().length < 5 || sheet.unfinished} loading={busy === 'revise'} onPress={() => run('revise', () => sheet.submitRevision(reason), 'Could not send the change')} style={phone ? styles.flex : undefined} testID="boq-revise-submit" />
     </>
   );
 
@@ -244,14 +256,15 @@ export function ProjectBoqPanel({ project, format, boqId, byRule = false, own = 
   }
 
   const right = phone ? undefined : sheet.unitChange ? <>{files}<Button title="Cancel" variant="outline" onPress={sheet.dropUnit} testID="boq-unit-cancel" />{saveUnit}</>
-    : revising ? <>{files}{sendRevision}</> : <>{files}{upload}{typing ? null : add}{send}</>;
-  const footer = !phone ? undefined : revising ? sendRevision : phoneSheet ? <>{add}{send}</>
-    : add || send || mayRequest ? <>{add}{send ?? (mayRequest ? <Button title="Ask For Material" onPress={() => navigation.navigate('NewRequisition', { projectId: id })} style={styles.flex} testID="boq-ask-material" /> : null)}</> : undefined;
+    : revising ? <>{files}{typing ? null : add}{sendRevision}</> : <>{files}{upload}{typing ? null : add}{send}</>;
+  const enterVariation = mayVary ? <Button title="Enter Variation" variant="outline" onPress={() => { setLayout('grouped'); setPhoneSheet(true); }} style={styles.flex} testID="boq-enter-variation" /> : null;
+  const footer = !phone ? undefined : revising ? <>{add}{sendRevision}</> : phoneSheet ? <>{add}{send}</>
+    : add || send || mayRequest || enterVariation ? <>{add}{enterVariation}{send ?? (mayRequest ? <Button title="Ask For Material" onPress={() => navigation.navigate('NewRequisition', { projectId: id })} style={styles.flex} testID="boq-ask-material" /> : null)}</> : undefined;
   const help = sheet.unitChange ? 'Choose a new unit from the list. The quantity is worked out again and the total amount stays the same.'
     : revising ? 'Change the number in the sheet and write the reason. It goes for approval before the BOQ changes.'
       : phoneSheet ? 'Press Next to go to the next box' : phone ? 'All work of this project, with quantities'
         : typing ? 'Type in the sheet and press Enter to go to the next box, and then to the next line.' : undefined;
-  const hint = sheet.pendingDrafts ? 'New row: fill Description, Unit and Quantity to save it.' : undefined;
+  const hint = sheet.pendingDrafts ? `New row: fill Description, Unit and ${approved ? 'Variation Qty' : 'Quantity'} to save it.` : undefined;
   const tender = view?.summary?.tender.amount;
   const typed = sheet.drafts.length;
 
@@ -271,10 +284,10 @@ export function ProjectBoqPanel({ project, format, boqId, byRule = false, own = 
         </View>
       ) : null}
       {pendingRevision ? <View style={styles.banner}><Text style={styles.bannerText} testID="boq-readonly">Change {pendingRevision.revisionNo} is waiting for approval. The BOQ below is the approved one. It can be changed again after the answer.</Text></View> : null}
-      {/* Approved BOQ: typed changes are collected here and go for approval together. */}
+      {/* Approved BOQ: typed changes and new variation items are collected here and saved together. */}
       {revising ? (
         <View style={styles.banner} testID="boq-revise-bar">
-          <Text style={styles.bannerText}><Text style={styles.b}>{sheet.changeCount} change{sheet.changeCount === 1 ? '' : 's'} ready, in yellow.</Text> The approved BOQ stays as it is until this is approved.</Text>
+          <Text style={styles.bannerText}><Text style={styles.b}>{sheet.changeCount} change{sheet.changeCount === 1 ? '' : 's'} ready.</Text> The approved BOQ stays as it is until this is approved.</Text>
           <TextInput value={reason} onChangeText={setReason} placeholder="Write why the BOQ must change" placeholderTextColor={colors.textMuted} accessibilityLabel="Reason for the change" maxLength={500} style={styles.reason} testID="boq-revise-reason" />
         </View>
       ) : null}
@@ -322,10 +335,10 @@ export function ProjectBoqPanel({ project, format, boqId, byRule = false, own = 
         <EmptyState title="No BOQ items yet" body={editBoq ? 'Upload the Excel file of the client, or add rows one by one.' : 'The office has not added the work list yet.'} />
       ) : view && layout === 'grouped' ? (
         <BoqGroupedTable
-          lines={lines} summary={openBoq || revising || phoneSheet ? undefined : view.summary} units={false} edit={sheet.edit} onStatus={setSaving} note={hint} sheet={phoneSheet} maxHeight={phoneSheet ? '46vh' : undefined}
+          lines={lines} summary={openBoq || revising || phoneSheet ? undefined : underVariation(view.summary, view.lines)} units={false} edit={sheet.edit} onStatus={setSaving} note={hint} sheet={phoneSheet} maxHeight={phoneSheet ? '46vh' : undefined}
           onCell={(l, key) => setCell({ id: l.id, key })} onPressItem={(l) => { setHistoryOpen(false); setOpenLine(l.id); }}
           cardExtra={(l) => { const x = figuresOf(l); return x ? <View style={styles.gap}><ItemBar f={x} /><Text style={styles.muted}>{formatNumber(leftToAsk(x))} left to ask</Text></View> : null; }}
-          under={sheet.unitChange ? <UnitChangeTable change={sheet.unitChange} /> : !phone && !openBoq && !revising && row && f ? <ItemCard line={row} f={f} /> : null}
+          under={sheet.unitChange ? <UnitChangeTable change={sheet.unitChange} /> : !phone && !openBoq && !revising && row && row.tendered !== false && f ? <ItemCard line={row} f={f} /> : null}
         />
       ) : (
         <BoqTable columns={columns} lines={view?.lines ?? items} onPressItem={formLayout && openBoq ? (i) => setEditing(i) : undefined} />
@@ -356,10 +369,9 @@ export function ProjectBoqPanel({ project, format, boqId, byRule = false, own = 
           {!phone && row && (cell || openBoq) ? rowActions(row) : null}
         </View>
         {historyOpen && row && !isDraftRow(row) ? <BoqLineHistory itemId={row.id} /> : null}
-        <BoqUnitTotals lines={lines.filter((l) => !isDraftRow(l))} />
+        <BoqUnitTotals lines={lines.filter((l) => !isDraftRow(l) && (l.tendered !== false || l.approvalStatus === 'approved'))} />
       </Panel>
-      <BoqVariationPanel projectId={id} onChanged={() => { void load(); onChanged(); }} onReview={() => navigation.navigate('Approvals')} onOpenAll={() => navigation.navigate('ProjectVariations', { id })} />
-      {boqStatus === 'approved' ? <BoqAdditionalWorkPanel projectId={id} canAdd={editBoq} showRate={money} onChanged={() => { void load(); onChanged(); }} /> : null}
+      <BoqVariationPanel key={variationStamp} projectId={id} onChanged={() => { void load(); onChanged(); }} onReview={() => navigation.navigate('Approvals')} onOpenAll={() => navigation.navigate('ProjectVariations', { id })} />
       <BoqRevisionsPanel revisions={revisions} />
       </>
       )}

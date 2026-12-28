@@ -208,7 +208,7 @@ describe('the Tendering BOQ sheet', () => {
     wide();
     const commit = jest.fn(async () => undefined);
     const onPastEnd = jest.fn();
-    await render(<BoqGroupedTable lines={lines} summary={summary} edit={{ canEdit: () => true, commit, onPastEnd }} />);
+    await render(<BoqGroupedTable lines={lines} summary={summary} edit={{ canEdit: (_l, k) => k !== 'variationQty', commit, onPastEnd }} />);
     await fireEvent.press(screen.getByTestId('boqg-cell-5-quantity'));
     expect(at()).toBe('Quantity, Sr. No. 5');
     expect(input().props.value).toBe('14');
@@ -235,7 +235,7 @@ describe('the Tendering BOQ sheet', () => {
   test('the Unit cell opens the unit list; arrows and Enter save the chosen unit and move on; Enter alone saves nothing', async () => {
     wide();
     const commit = jest.fn(async () => undefined);
-    await render(<BoqGroupedTable lines={lines} summary={summary} edit={{ canEdit: () => true, commit }} />);
+    await render(<BoqGroupedTable lines={lines} summary={summary} edit={{ canEdit: (_l, k) => k !== 'variationQty', commit }} />);
     await fireEvent.press(screen.getByTestId('boqg-cell-3-description'));
     await enter();
     expect(at()).toBe('Unit, Sr. No. 3');
@@ -267,7 +267,7 @@ describe('the Tendering BOQ sheet', () => {
     wide();
     const commit = jest.fn(async () => undefined);
     const onPastEnd = jest.fn();
-    const view = await render(<BoqGroupedTable lines={lines} summary={summary} edit={{ canEdit: () => true, commit, onPastEnd }} />);
+    const view = await render(<BoqGroupedTable lines={lines} summary={summary} edit={{ canEdit: (_l, k) => k !== 'variationQty', commit, onPastEnd }} />);
     await fireEvent.press(screen.getByTestId('boqg-cell-10-remarks'));
     await enter({ repeat: true });
     expect(onPastEnd).not.toHaveBeenCalled();
@@ -291,7 +291,7 @@ describe('the Tendering BOQ sheet', () => {
     await view.unmount();
 
     // A table that does not add rows (an approved BOQ under revision): the end is the end.
-    await render(<BoqGroupedTable lines={lines} summary={summary} edit={{ canEdit: () => true, commit }} />);
+    await render(<BoqGroupedTable lines={lines} summary={summary} edit={{ canEdit: (_l, k) => k !== 'variationQty', commit }} />);
     await fireEvent.press(screen.getByTestId('boqg-cell-10-remarks'));
     await enter();
     expect(screen.getAllByTestId(/^boqg-row-/)).toHaveLength(10);

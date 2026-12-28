@@ -129,7 +129,7 @@ export function BoqListPanel({ project, frame = plainFrame, about, navigation, o
   const chooser = created.length > 1 ? <Tabs label="Which BOQ" value={opened?.id ?? ''} onChange={setOpenId} options={created.map((b) => ({ value: b.id, label: `${b.number.replace('BOQ-', 'BOQ ')}, ${b.name}` }))} testID="boq-choose" /> : null;
   const inner: BoqFrame = (p) => frame({ ...p, children: <View style={styles.wrap}>{p.children}{p.alone ? null : more}</View> });
   const changed = () => { void load(); onChanged(); };
-  if (tenderOpen && opened) return <ProjectBoqPanel key={`${opened.id}-${opened.itemCount ? 'items' : 'empty'}`} project={project} format={opened.pricingFormat ?? 'sitc'} boqId={opened.id} byRule={opened.approvalRule === 'creator'} own={own(opened)} frame={inner} chooser={chooser} navigation={navigation} onChanged={changed} />;
+  if (tenderOpen && opened) return <ProjectBoqPanel key={`${opened.id}-${opened.itemCount ? 'items' : 'empty'}`} project={project} format={opened.pricingFormat ?? 'sitc'} boqId={opened.id} byRule={opened.approvalRule === 'creator'} own={own(opened)} assigneeId={opened.assignedTo?.id} frame={inner} chooser={chooser} navigation={navigation} onChanged={changed} />;
   if (opened) return <BoqDetail key={`${opened.id}-${opened.itemCount ? 'items' : 'empty'}`} project={project} boqId={opened.id} frame={inner} chooser={chooser} navigation={navigation} onChanged={changed} />;
   return inner({ links: <BoqLinks project={project} active="items" navigation={navigation} />, children: null });
 }

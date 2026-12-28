@@ -18,8 +18,8 @@ type Props = { project: Project; boq: BoqHeader };
 const roleOf = (p: BoqPerson) => (p ? ROLE_LABEL[p.role as keyof typeof ROLE_LABEL] ?? p.role : '');
 const message = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
 
-// An approved BOQ that is opened: who it is assigned to, and the variation quantities its assignee (or the owner)
-// enters. Assigning is done in the "Assigned to" cell of the BOQ list (BoqAssignCell).
+// An approved BOQ that is opened: who it is assigned to and, for an addendum BOQ, the variation quantities its assignee
+// (or the owner) enters. The tender BOQ takes them in the Variation Qty column of its sheet. Assigning is done in the "Assigned to" cell of the BOQ list (BoqAssignCell).
 export function BoqAssignment({ project, boq }: Props) {
   const { user } = useAuth();
   const mayVary = user?.role === 'owner' || boq.assignedTo?.id === user?.id;
@@ -27,7 +27,7 @@ export function BoqAssignment({ project, boq }: Props) {
   return (
     <View style={styles.wrap} testID="boq-assignment">
       <Text style={styles.text} testID="boq-assigned-to">{boq.assignedTo ? `Assigned to ${boq.assignedTo.name} (${roleOf(boq.assignedTo)})${boq.assignedBy ? ` by ${boq.assignedBy.name}` : ''}${boq.assignedAt ? ` on ${boq.assignedAt.slice(0, 10)}` : ''}` : 'Not assigned to anyone yet.'}</Text>
-      {mayVary ? <VariationQuantities project={project} boq={boq} /> : null}
+      {mayVary && boq.type !== 'tender' ? <VariationQuantities project={project} boq={boq} /> : null}
     </View>
   );
 }
