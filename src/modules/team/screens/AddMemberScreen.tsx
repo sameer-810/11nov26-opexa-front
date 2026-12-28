@@ -62,7 +62,7 @@ export function AddMemberScreen({ navigation }: Props) {
   };
 
   return (
-    <AppScreen title="Add team member" subtitle="They sign in with this email and the temporary password" onBack={() => navigation.goBack()} testID="add-member-screen">
+    <AppScreen title="Add team member" onBack={() => navigation.goBack()} testID="add-member-screen">
       <View style={styles.form}>
         {formError ? <ErrorBanner message={formError} testID="add-member-error" /> : null}
         <TextField label="Full name" testID="member-name" value={form.name} onChangeText={set('name')} error={errors.name} />

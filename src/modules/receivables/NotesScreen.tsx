@@ -82,7 +82,7 @@ export function NotesScreen({ navigation, route }: Props) {
     : [...(data?.invoices ?? []).slice(0, 40).map((i) => ({ value: i.id, label: `${i.label} · ${i.client.name} · ${formatMoney(i.total)}` })), ...(data?.projects ?? []).map((p) => ({ value: `project:${p.id}`, label: `On account: ${p.code} ${p.name}` }))];
 
   return (
-    <AppScreen title="Credit & debit notes" subtitle="Corrections to issued invoices after Tally export, goods returned to suppliers; each note goes through approval" onBack={() => navigation.navigate('ClientReceipts')} testID="notes-screen">
+    <AppScreen title="Credit & debit notes" onBack={() => navigation.navigate('ClientReceipts')} testID="notes-screen">
       {problem ? <ErrorBanner message={problem} testID="notes-problem" /> : null}
       {data?.requests.length ? (
         <View style={s.card} testID="note-requests">

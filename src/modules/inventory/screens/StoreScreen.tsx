@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { can, PERMS } from '../../../shared/permissions';
@@ -22,8 +22,10 @@ const TABS = [{ value: 'stock', label: 'Stock' }, { value: 'ledger', label: 'Led
 
 const STORES = [{ value: 'site', label: 'Project store' }, { value: 'warehouse', label: 'Main store' }];
 
-export function StoreScreen({ navigation }: Props) {
-  const [tab, setTab] = useState('stock');
+export function StoreScreen({ navigation, route }: Props) {
+  const wanted = route.params?.tab;
+  const [tab, setTab] = useState(wanted ?? 'stock');
+  useEffect(() => { if (wanted) setTab(wanted); }, [wanted]);
   const { user } = useAuth();
   // Store staff land on the main stores; project managers and purchasers on the project stores.
   const [store, setStore] = useState<StoreKind>(can(user, PERMS.STORE_MANAGE) || can(user, PERMS.WAREHOUSE_MANAGE) ? 'warehouse' : 'site');
@@ -32,7 +34,6 @@ export function StoreScreen({ navigation }: Props) {
   return (
     <AppScreen
       title="Store"
-      subtitle="Project store and main store stock, receipts, issues, transfers with gate pass, returns, physical counts and tools"
       onBack={() => navigation.navigate('Dashboard')}
       crumbs={[{ label: 'Dashboard', onPress: () => navigation.navigate('Dashboard') }, { label: 'Store' }]}
       testID="store-screen"

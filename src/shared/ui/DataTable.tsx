@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type TextStyle, type ViewStyle } from 'react-native';
 import { downloadCsv, printGrid } from '../tableExport';
-import { colors, radius, spacing } from '../designSystem';
+import { colors, glass, radius, spacing } from '../designSystem';
 import { Button } from './Button';
 import { lit } from './Glass';
 
@@ -65,7 +65,7 @@ export function DataTable<T>(p: Props<T>) {
   const [page, setPage] = useState(0);
   const cols = useMemo(() => {
     const visible = columns.filter((c) => !c.hidden && !off.includes(c.key));
-    return serial ? [{ key: '__sno', label: 'S.No', width: 56, render: () => '' } as Column<T>, ...visible] : visible;
+    return serial ? [{ key: '__sno', label: 'S.No', width: 62, render: () => '' } as Column<T>, ...visible] : visible;
   }, [columns, serial, off]);
   const shown = useMemo(() => {
     const q = search?.trim().toLowerCase();
@@ -90,6 +90,13 @@ export function DataTable<T>(p: Props<T>) {
     if (!c.sort) return;
     if (sortKey === c.key) setDesc((d) => !d);
     else { setSortKey(c.key); setDesc(false); }
+  };
+  // Numbers and amounts stay on one line: a right-hand column grows to fit its longest value.
+  const widthOf = (c: Column<T>) => {
+    const base = c.width ?? W;
+    if (c.align !== 'right') return base;
+    const longest = [...pageRows.map((r) => c.render(r)), c.total?.(shown)].reduce<number>((n, v) => Math.max(n, typeof v === 'string' || typeof v === 'number' ? String(v).length : 0), 0);
+    return longest > 18 ? base : Math.max(base, longest * 9 + 24);
   };
   const id = (s: string) => (testID ? `${testID}-${s}` : undefined);
   const rid = (r: T) => (rowTestID ? rowTestID(r) : id(`row-${keyOf(r)}`));
@@ -116,7 +123,7 @@ export function DataTable<T>(p: Props<T>) {
           {choosable.map((c) => {
             const on = !off.includes(c.key);
             return (
-              <Pressable key={c.key} onPress={() => setOff((o) => (on ? [...o, c.key] : o.filter((k) => k !== c.key)))} style={[st.colChip, on && st.colOn]} accessibilityRole="checkbox" accessibilityState={{ checked: on }} testID={id(`colvis-${c.key}`)}>
+              <Pressable key={c.key} onPress={() => setOff((o) => (on ? [...o, c.key] : o.filter((k) => k !== c.key)))} style={[st.colChip, on && st.colOn]} accessibilityRole="checkbox" accessibilityState={{ checked: on }} aria-checked={on} testID={id(`colvis-${c.key}`)}>
                 <Text style={[st.text, on && st.bold]}>{on ? '✓ ' : ''}{c.label}</Text>
               </Pressable>
             );
@@ -170,21 +177,21 @@ export function DataTable<T>(p: Props<T>) {
         <View>
           <View style={[st.row, st.head]}>
             {cols.map((c, ci) => (
-              <Pressable key={c.key} onPress={() => tap(c)} disabled={!c.sort} style={[st.cell, ci > 0 && st.sep, { width: c.width ?? W }]} testID={id(`col-${c.key}`)}>
+              <Pressable key={c.key} onPress={() => tap(c)} disabled={!c.sort} style={[st.cell, ci > 0 && st.sep, { width: widthOf(c) }]} testID={id(`col-${c.key}`)}>
                 <Text style={[st.headText, c.align === 'right' && st.right]}>{c.label}{sortKey === c.key ? (desc ? ' ↓' : ' ↑') : ''}</Text>
               </Pressable>
             ))}
           </View>
           {pageRows.map((r, i) => (
             <Pressable key={keyOf(r)} onPress={onRowPress ? () => onRowPress(r) : undefined} style={(s) => [st.row, onRowPress && lit(s) ? st.hover : null, rowStyle?.(r)]} testID={rid(r)}>
-              {cols.map((c, ci) => <View key={c.key} style={[st.cell, ci > 0 && st.sep, { width: c.width ?? W }]}>{text(cell(c, r, i), c.align, false, c.textStyle?.(r))}</View>)}
+              {cols.map((c, ci) => <View key={c.key} style={[st.cell, ci > 0 && st.sep, { width: widthOf(c) }]}>{text(cell(c, r, i), c.align, false, c.textStyle?.(r))}</View>)}
             </Pressable>
           ))}
           {totals ? (
             <View style={[st.row, st.foot]}>
               {cols.map((c, i) => (
-                <View key={c.key} style={[st.cell, i > 0 && st.sep, { width: c.width ?? W }]} testID={c.total ? id(`total-${c.key}`) : undefined}>
-                  {text(c.total ? c.total(shown) : i === 0 ? footLabel ?? `Total (${shown.length})` : '', c.align, true)}
+                <View key={c.key} style={[st.cell, i > 0 && st.sep, { width: widthOf(c) }]} testID={c.total ? id(`total-${c.key}`) : undefined}>
+                  {text(c.total ? c.total(shown) : i === 0 ? footLabel ?? 'Total' : '', c.align, true)}
                 </View>
               ))}
             </View>
@@ -202,21 +209,21 @@ const st = StyleSheet.create({
   bar: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   center: { alignItems: 'center' },
   grid: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, overflow: 'hidden', backgroundColor: colors.surface },
-  row: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.border, backgroundColor: colors.surface },
+  row: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: glass.line, backgroundColor: colors.surface },
   head: { backgroundColor: colors.surfaceAlt },
   foot: { backgroundColor: colors.surfaceAlt, borderBottomWidth: 0 },
   hover: { backgroundColor: colors.primarySoft },
   cell: { paddingVertical: 10, paddingHorizontal: 12, justifyContent: 'center' },
-  sep: { borderLeftWidth: 1, borderLeftColor: colors.border },
+  sep: { borderLeftWidth: 1, borderLeftColor: glass.line },
   colChip: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.sm, paddingVertical: 6, paddingHorizontal: 10, backgroundColor: colors.surface },
   colOn: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
-  headText: { fontSize: 12.5, fontWeight: '700', color: colors.textMuted },
-  text: { fontSize: 13, color: colors.text },
+  headText: { fontSize: 14, fontWeight: '500', color: colors.textMuted, textTransform: 'capitalize' },
+  text: { fontSize: 14.5, color: colors.text },
   right: { textAlign: 'right' },
   bold: { fontWeight: '700' },
-  empty: { fontSize: 13, color: colors.textMuted },
+  empty: { fontSize: 15, color: colors.textMuted },
   cards: { gap: spacing.sm },
   card: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.md, gap: 6, backgroundColor: colors.surface },
   pair: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },
-  label: { fontSize: 13, color: colors.textMuted },
+  label: { fontSize: 14, color: colors.textMuted, textTransform: 'capitalize' },
 });

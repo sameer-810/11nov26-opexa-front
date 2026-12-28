@@ -24,7 +24,8 @@ const STATES = [{ value: 'all', label: 'All' }, { value: 'due', label: 'Due' }, 
 const MODULES = [{ value: 'all', label: 'All modules' }, ...(Object.keys(MODULE_LABEL) as ReminderModule[]).map((m) => ({ value: m, label: MODULE_LABEL[m] }))];
 
 // Every reminder of the company, for everyone: search, filter, open the record, tick off, change, delete.
-export function RemindersScreen({ navigation }: Props) {
+export function RemindersScreen({ navigation, route }: Props) {
+  const projectId = route.params?.projectId; // inside a project: only that project's reminders
   const { user } = useAuth();
   const [state, setState] = useState('all');
   const [module, setModule] = useState('all');
@@ -40,10 +41,10 @@ export function RemindersScreen({ navigation }: Props) {
 
   const load = useCallback(async () => {
     try {
-      setData(await reminderApi.list({ state: state === 'all' ? undefined : state, module: module === 'all' ? undefined : module, q: q.trim() || undefined }));
+      setData(await reminderApi.list({ state: state === 'all' ? undefined : state, module: module === 'all' ? undefined : module, projectId, q: q.trim() || undefined }));
       setError(null);
     } catch (e) { setError(errText(e)); }
-  }, [state, module, q]);
+  }, [state, module, projectId, q]);
   useEffect(() => { const t = setTimeout(() => void load(), 250); return () => clearTimeout(t); }, [load]);
 
   const act = async (key: string, fn: () => Promise<unknown>) => {
@@ -57,19 +58,19 @@ export function RemindersScreen({ navigation }: Props) {
     else setProblem('You do not have access to that record.');
   };
 
-  if (error && !data) return <AppScreen title="Reminders" onBack={() => navigation.navigate('Dashboard')}><ErrorState message={error} onRetry={() => void load()} /></AppScreen>;
+  if (error && !data) return <AppScreen title="Reminders" onBack={projectId ? () => navigation.navigate('ProjectWorkspace', { id: projectId }) : () => navigation.navigate('Dashboard')}><ErrorState message={error} onRetry={() => void load()} /></AppScreen>;
   return (
-    <AppScreen title="Reminders" subtitle="Shared with everyone in the company. Set one from a BOQ, request, purchase order or challan, or add a general one here." onBack={() => navigation.navigate('Dashboard')} testID="reminders-screen">
+    <AppScreen title="Reminders" onBack={projectId ? () => navigation.navigate('ProjectWorkspace', { id: projectId }) : () => navigation.navigate('Dashboard')} testID="reminders-screen">
       {problem ? <ErrorBanner message={problem} testID="rem-problem" /> : null}
-      {data?.due ? <Text style={s.danger} testID="rem-due-count">{data.due} reminder{data.due === 1 ? ' is' : 's are'} due now</Text> : null}
+      {data?.due && !projectId ? <Text style={s.danger} testID="rem-due-count">{data.due} reminder{data.due === 1 ? ' is' : 's are'} due now</Text> : null}
       <ChoiceChips label="Show" options={STATES} value={state} onChange={setState} testID="rem-state" />
       <View style={s.row}>
         <View style={s.cell}><SelectField label="Module" options={MODULES} value={module} onChange={setModule} testID="rem-module" /></View>
         <View style={s.cell}><TextField label="Search" value={q} onChangeText={setQ} placeholder="Title, note or record" testID="rem-search" /></View>
       </View>
       {adding
-        ? <ReminderForm module="general" onSaved={() => { setAdding(false); void load(); }} onCancel={() => setAdding(false)} testID="rem-new-form" />
-        : <Button title="+ New general reminder" variant="outline" onPress={() => setAdding(true)} style={s.self} testID="rem-new" />}
+        ? <ReminderForm module={projectId ? 'project' : 'general'} recordId={projectId} onSaved={() => { setAdding(false); void load(); }} onCancel={() => setAdding(false)} testID="rem-new-form" />
+        : <Button title={projectId ? '+ New Reminder' : '+ New general reminder'} variant="outline" onPress={() => setAdding(true)} style={s.self} testID="rem-new" />}
       {!data ? <ActivityIndicator /> : null}
       {data && !data.items.length ? <EmptyState title="No reminders here" body="Nothing matches this filter." /> : null}
       <View style={s.list}>

@@ -16,7 +16,7 @@ export function HandoverAmcScreen({ navigation, route }: Props) {
   const { user } = useAuth();
   const [handover, setHandover] = useState<Handover | null>(null);
   return (
-    <AppScreen title="Handover & AMC" subtitle="Equipment moves to the service team after the project is complete and the service head verifies it" onBack={() => navigation.navigate('ProjectDetail', { id })} testID="handover-screen">
+    <AppScreen title="Handover & AMC" onBack={() => navigation.navigate('ProjectDetail', { id })} testID="handover-screen">
       <HandoverPanel projectId={id} pm={can(user, PERMS.PROJECT_MANAGE)} service={can(user, PERMS.SERVICE_MANAGE)} onLoaded={setHandover} />
       <AmcPanel projectId={id} handover={handover} service={can(user, PERMS.SERVICE_MANAGE)} canBill={can(user, PERMS.INVOICE_CREATE) || can(user, PERMS.INVOICE_EDIT)} />
     </AppScreen>

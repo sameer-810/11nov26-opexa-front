@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { notificationApi } from '../../notification/api/notificationApi';
 import { requisitionApi } from '../../requisition/api/requisitionApi';
@@ -12,18 +12,21 @@ import type { RootStackParamList } from '../../../navigation/types';
 import { routeForLink } from '../../../navigation/routeForLink';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { can, PERMS } from '../../../shared/permissions';
-import { lit, Backdrop } from '../../../shared/ui/Glass';
+import { lit } from '../../../shared/ui/Glass';
 import { Icon } from '../../../shared/ui/Icon';
 import { brandName, formatShortMoney as short } from '../../../shared/format';
-import { glass, maxDashboardWidth, palette, spacing } from '../../../shared/designSystem';
+import { glass, palette } from '../../../shared/designSystem';
 import { ROLE_LABEL } from '../../team/types';
 import { overviewApi, type Overview } from '../api/overviewApi';
 import { BarList, Donut, Funnel } from '../components/charts';
 import { PayChip, Panel, StatCard } from '../components/widgets';
-import { ActivityList, HeroCard, MobileHeader, SectionTitle, type HeroChip } from '../components/mobile';
+import { ActivityList, SectionTitle } from '../components/mobile';
 import type { AppNotification } from '../../notification/api/notificationApi';
 import { IssuesAwaitingMe } from '../../inventory/components/IssuesAwaitingMe';
 import { RoleDashboard } from '../components/RoleDashboard';
+import { ProjectProgress } from '../components/ProjectProgress';
+import { AppScreen } from '../../../shared/ui/AppScreen';
+import { Button } from '../../../shared/ui/Button';
 import { QuickActions } from '../components/QuickActions';
 import { SimpleHome } from '../components/SimpleHome';
 import { useUiMode } from '../../../shared/uiMode';
@@ -31,8 +34,6 @@ import { cached } from '../../../shared/api/apiClient';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Dashboard'>;
 type Nav = Props['navigation'];
-
-const pctChange = (cur: number, prev: number) => (prev ? Math.round(((cur - prev) / prev) * 1000) / 10 : null);
 
 // Home: the Simple Mode home for site staff, the full dashboard for everyone else (each person can switch).
 export function DashboardScreen({ navigation, route }: Props) {
@@ -45,7 +46,6 @@ function FullDashboard({ navigation }: Props) {
   const { user, organization, signOut } = useAuth();
   const { width } = useWindowDimensions();
   const wide = Platform.OS === 'web' && width >= 1024; // the web shell shows sign-out in the top bar
-  const [unread, setUnread] = useState(0);
   const [recent, setRecent] = useState<AppNotification[]>([]);
   const [openRequests, setOpenRequests] = useState<number | null>(null);
   const [att, setAtt] = useState<Today | null>(null);
@@ -62,7 +62,7 @@ function FullDashboard({ navigation }: Props) {
   // Refresh counts each time the dashboard is shown.
   useFocusEffect(
     useCallback(() => {
-      cached(() => notificationApi.list(), (r) => { setUnread(r.unread); setRecent((r.items ?? []).slice(0, 4)); }).catch(() => undefined);
+      cached(() => notificationApi.list(), (r) => setRecent((r.items ?? []).slice(0, 4))).catch(() => undefined);
       if (buyer) requisitionApi.list().then((r) => setOpenRequests(r.filter((x) => x.status === 'open').length)).catch(() => undefined);
       if (site) receivingApi.toReceive().then(setToReceive).catch(() => undefined);
       if (can(user, PERMS.ATTENDANCE_SELF)) attendanceApi.today().then(setAtt).catch(() => undefined);
@@ -76,84 +76,29 @@ function FullDashboard({ navigation }: Props) {
     if (t) (navigation.navigate as (n: string, p?: object) => void)(t.name, t.params);
     else navigation.navigate('Notifications');
   };
-  const userLine = `${user?.name ?? ''} · ${user ? ROLE_LABEL[user.role] ?? user.role : ''}`;
+  const go = (r: string, params?: object) => (navigation.navigate as (n: string, p?: object) => void)(r, params);
+  const late = ov?.material.lotsLate;
 
   return (
-    <View style={styles.root}>
-      {wide ? null : <Backdrop />}
-      <ScrollView contentContainerStyle={styles.page} testID="dashboard-screen">
-{wide ? (
-          <>
-        <View style={styles.header}>
-          <View style={styles.flex}>
-            <Text style={styles.hello} testID="dashboard-welcome">Welcome, {user?.name?.split(' ')[0]}</Text>
-            <Text style={styles.title} accessibilityRole="header" testID="dashboard-company">{brandName(organization?.name)}</Text>
-            <Text style={styles.subtitle} testID="dashboard-user">
-              {user?.name} · {user ? ROLE_LABEL[user.role] ?? user.role : ''}
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.row}>
-          {ov ? (
-            <>
-              <StatCard icon="folder" tint={glass.indigo} label="Active projects" value={String(ov.projects.active)} sub={`${ov.projects.closing} closing · ${ov.projects.closed} closed`} onPress={() => navigation.navigate('Projects')} testID="stat-projects" />
-              <StatCard icon="receipt" tint={glass.violet} label="Billed this month" value={short(ov.billing.months[5]?.billed ?? 0)} delta={pctChange(ov.billing.months[5]?.billed ?? 0, ov.billing.months[4]?.billed ?? 0)} sub="vs. previous month" onPress={invoices ? () => navigation.navigate('Invoices') : undefined} testID="stat-billed" />
-              <StatCard icon="wallet" tint={glass.pink} label="Outstanding from clients" value={short(ov.billing.outstanding)} sub="Issued invoices not yet received" testID="stat-outstanding" />
-            </>
-          ) : commercial && ov === undefined ? null : (
-            <>
-              <StatCard icon="bell" tint={glass.indigo} label="Unread notifications" value={String(unread)} onPress={() => navigation.navigate('Notifications')} testID="stat-unread" />
-              {site ? <StatCard icon="truck" tint={glass.sky} label="Deliveries on the way" value={String(toReceive?.length ?? '—')} testID="stat-receive" /> : null}
-              {buyer ? <StatCard icon="clipboard" tint={glass.violet} label="Open material requests" value={String(openRequests ?? '—')} testID="stat-requests" /> : null}
-              {returnsWaiting !== null ? <StatCard icon="undo" tint={glass.pink} label="Returns to confirm" value={String(returnsWaiting)} testID="stat-returns" /> : null}
-            </>
-          )}
-        </View>
-
-          </>
-        ) : (
-          <>
-        <MobileHeader name={user?.name} welcome={`Welcome, ${user?.name?.split(' ')[0] ?? ''}`} company={brandName(organization?.name)} userLine={userLine}
-          unread={unread} onBell={() => navigation.navigate('Notifications')} onSignOut={() => void signOut()} />
-        {ov ? (
-          <HeroCard
-            label="Outstanding from clients"
-            value={short(ov.billing.outstanding)}
-            sub="Issued invoices not yet received"
-            trend={ov.billing.months.map((m) => m.billed)}
-            chips={[
-              { label: 'This month', value: short(ov.billing.months[5]?.billed ?? 0), tone: (pctChange(ov.billing.months[5]?.billed ?? 0, ov.billing.months[4]?.billed ?? 0) ?? 0) >= 0 ? 'up' : 'down' },
-              { label: 'Projects', value: String(ov.projects.active) },
-            ]}
-            testID="hero-card"
-          />
-        ) : (
-          <HeroCard
-            label="Unread alerts"
-            value={String(unread)}
-            sub={brandName(organization?.name)}
-            chips={([
-              site ? { label: 'On the way', value: String(toReceive?.length ?? '—') } : null,
-              buyer ? { label: 'Requests', value: String(openRequests ?? '—') } : null,
-              returnsWaiting !== null ? { label: 'Returns', value: String(returnsWaiting) } : null,
-              can(user, PERMS.ATTENDANCE_SELF) ? { label: 'Attendance', value: att?.open ? 'Checked in' : 'Not in' } : null,
-            ].filter(Boolean) as HeroChip[]).slice(0, 3)}
-            testID="hero-card"
-          />
-        )}
-        <SectionTitle action="See all" onAction={() => navigation.navigate('Notifications')}>Recent activity</SectionTitle>
-        <ActivityList items={recent} onOpen={(n) => openLink(n.link)} testID="activity-list" />
-          </>
-        )}
-
-        <QuickActions user={user} organization={organization} go={(r) => (navigation.navigate as (n: string) => void)(r)} />
-        <IssuesAwaitingMe />
-        {ov ? <ManagerPanels ov={ov} navigation={navigation} invoices={invoices} user={user} /> : null}
-
-        <RoleDashboard onDrill={(t) => { if (navigation.getState()?.routeNames.includes(t.screen as keyof RootStackParamList)) (navigation.navigate as (n: string, p?: object) => void)(t.screen, t.params); }} />
-      </ScrollView>
-    </View>
+    <AppScreen title="Dashboard" testID="dashboard-screen"
+      right={manager ? <Button title="New Project" icon="plus" variant="outline" onPress={() => navigation.navigate('NewProject')} testID="dashboard-new-project" /> : undefined}>
+      <Text style={styles.muted} testID="dashboard-user">{user?.name}, {user ? ROLE_LABEL[user.role] ?? user.role : ''}</Text>
+      <QuickActions user={user} organization={organization} go={go} />
+      <ProjectProgress onOpen={(id) => navigation.navigate('ProjectWorkspace', { id })} />
+      <View style={styles.row} testID="hero-card">
+        {ov ? <StatCard label="To Receive From Clients" value={short(ov.billing.outstanding)} sub={`${short(ov.billing.months[5]?.billed ?? 0)} billed this month`} onPress={invoices ? () => navigation.navigate('Invoices') : undefined} testID="stat-outstanding" /> : null}
+        {late !== undefined ? <StatCard label="Late Material" value={String(late)} sub={`${ov?.material.lotsInTransit ?? 0} deliveries on the way`} onPress={buyer ? () => navigation.navigate('FollowUps') : undefined} testID="stat-late" /> : null}
+        {!ov && site ? <StatCard label="On The Way" value={String(toReceive?.length ?? '—')} sub="Deliveries to count when they come" testID="stat-receive" /> : null}
+        {!ov && buyer ? <StatCard label="Open Requests" value={String(openRequests ?? '—')} sub="Material requests still open" onPress={() => navigation.navigate('Requisitions')} testID="stat-requests" /> : null}
+        {returnsWaiting !== null ? <StatCard label="Returns" value={String(returnsWaiting)} sub="Coming back to the store" onPress={() => navigation.navigate('Returns')} testID="stat-returns" /> : null}
+        {!wide && can(user, PERMS.ATTENDANCE_SELF) ? <StatCard label="Attendance" value={att?.open ? 'Checked in' : 'Not in'} onPress={() => navigation.navigate('Attendance')} testID="stat-attendance" /> : null}
+      </View>
+      <IssuesAwaitingMe />
+      {recent.length ? <View><SectionTitle action="See All" onAction={() => navigation.navigate('Notifications')}>Messages</SectionTitle><ActivityList items={recent} onOpen={(n) => openLink(n.link)} testID="activity-list" /></View> : null}
+      {ov ? <ManagerPanels ov={ov} navigation={navigation} invoices={invoices} user={user} /> : null}
+      <RoleDashboard onDrill={(t) => { if (navigation.getState()?.routeNames.includes(t.screen as keyof RootStackParamList)) go(t.screen, t.params); }} />
+      {wide ? null : <Button title="Sign Out" icon="logout" variant="ghost" onPress={() => void signOut()} testID="signout" />}
+    </AppScreen>
   );
 }
 
@@ -197,8 +142,8 @@ function ManagerPanels({ ov, navigation, invoices, user }: { ov: Overview; navig
             format={short}
             stages={[
               { label: 'BOQ value', value: ov.totals.boqValue, colors: [palette.navy, palette.navy] },
-              { label: 'Supplied to site', value: ov.totals.suppliedValue, colors: [palette.teal, palette.teal] },
-              { label: 'Installed', value: ov.totals.installedValue, colors: [palette.cyan, palette.cyan] },
+              { label: 'Supplied to site', value: ov.totals.suppliedValue, colors: [palette.blue, palette.blue] },
+              { label: 'Installed', value: ov.totals.installedValue, colors: [palette.sky, palette.sky] },
             ]}
           />
         </Panel>
@@ -266,14 +211,8 @@ function ManagerPanels({ ov, navigation, invoices, user }: { ov: Overview; navig
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
   flex: { flex: 1 },
-  page: { width: '100%', maxWidth: maxDashboardWidth, alignSelf: 'center', padding: spacing.lg, gap: 20, paddingBottom: spacing.xxl },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.md, flexWrap: 'wrap' },
-  hello: { fontSize: 15, color: glass.inkMuted },
-  title: { fontSize: 32, fontWeight: '800', color: glass.ink, marginTop: 2 },
-  subtitle: { fontSize: 15, color: glass.inkMuted, marginTop: 4 },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 20 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
   muted: { fontSize: 13, color: glass.inkMuted },
   small: { fontSize: 12, color: glass.inkMuted },
   warn: { fontSize: 13, color: '#B45309', fontWeight: '600' },
@@ -282,7 +221,7 @@ const styles = StyleSheet.create({
   th: { fontSize: 12, fontWeight: '600', color: glass.inkMuted },
   td: { fontSize: 14, color: glass.ink },
   num: { textAlign: 'right' },
-  hover: { backgroundColor: 'rgba(255,255,255,0.6)' },
+  hover: { backgroundColor: '#EDF4FE' },
   track: { height: 6, borderRadius: 3, backgroundColor: glass.line, overflow: 'hidden' },
   fill: { height: 6, borderRadius: 3, backgroundColor: glass.indigo },
   alert: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 8, borderRadius: 10 },

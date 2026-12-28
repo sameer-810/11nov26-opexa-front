@@ -105,7 +105,7 @@ function BoqCsvUpdate({ navigation, route }: Props) {
   const total = preview?.rows.reduce((s, r) => s + (r.quantity ?? 0) * (r.rate ?? 0), 0) ?? 0;
 
   return (
-    <AppScreen title={upsert ? 'Update BOQ from a file' : 'Import BOQ from Excel'} subtitle="Rows are checked first. Nothing is saved until you confirm." onBack={() => navigation.navigate('ProjectDetail', { id })} testID="boq-import-screen">
+    <AppScreen title={upsert ? 'Update BOQ from a file' : 'Import BOQ from Excel'} onBack={() => navigation.navigate('ProjectDetail', { id })} testID="boq-import-screen">
       {upsert ? (
         <View style={styles.steps} testID="import-upsert-help">
           <Text style={styles.step}>1. Export the BOQ to CSV, change the Tendering columns (Description, Unit, Quantity, Unit Price, BOQ No., Remarks) or add new rows.</Text>

@@ -3,7 +3,8 @@ import { installMockApi } from './helpers/mockApi';
 import { renderApp } from './helpers/renderApp';
 import { openMenu } from './helpers/phoneMenu';
 import { groupedNav, groupOf, NAV_GROUPS, NAV_ITEMS } from '../src/navigation/navItems';
-import { myWork } from '../src/navigation/PhoneTabBar';
+import { activeEntry, companyMenu, projectMenu, PROJECT_MENU } from '../src/navigation/menu';
+import { PROJECT_NAV } from '../src/navigation/projectNav';
 import { quickActions } from '../src/modules/dashboard/components/QuickActions';
 import { PERMS as P } from '../src/shared/permissions';
 import type { Role, User } from '../src/modules/auth/types';
@@ -21,15 +22,28 @@ test('menu groups: every entry sits in exactly one group, in the fixed order, an
   expect(groups.flatMap((g) => g.items)).toHaveLength(NAV_ITEMS.length);
   expect(new Set(groups.flatMap((g) => g.items)).size).toBe(NAV_ITEMS.length);
   const of = (label: string) => groupOf(NAV_ITEMS.find((i) => i.label === label)!);
-  expect([of('Material requests'), of('Purchase'), of('Store'), of('BOQ'), of('Finance'), of('Team'), of('Settings')]).toEqual(['Procurement', 'Procurement', 'Inventory', 'Execution', 'Finance', 'People', 'More']);
+  expect([of('Material requests'), of('Purchase'), of('Store'), of('BOQ'), of('Finance'), of('Team'), of('Settings')]).toEqual(['Material Request', 'Purchase', 'Store', 'BOQ', 'Bills', 'People', 'Settings']);
 });
 
-test('My Work opens the list each person acts on, always an existing page they may open', () => {
-  expect(myWork(manager)).toBe('Approvals');
-  expect(myWork(engineer)).toBe('Requisitions');
-  expect(myWork(buyer)).toBe('Requisitions');
-  expect(myWork(accounts)).toBe('Approvals');
-  expect(myWork(staff)).toBe('Reminders');
+test('the menu has the same nine parts everywhere, and only pages the person may open', () => {
+  const pages = (u: User) => companyMenu(u).flatMap((s) => s.items.map((i) => i.route));
+  expect(companyMenu(manager).map((s) => s.label).filter((l) => l !== 'Settings')).toEqual(['Dashboard', 'BOQ', 'Material Request', 'Purchase', 'Store', 'Site Work', 'Bills', 'People', 'Analysis']);
+  expect(pages(manager)).toEqual(expect.arrayContaining(['Projects', 'Approvals', 'Boqs', 'Requisitions', 'Store']));
+  expect(pages(engineer)).toContain('Requisitions');
+  expect(pages(buyer)).toEqual(expect.arrayContaining(['Requisitions', 'Procurement', 'PurchaseOrders', 'Vendors']));
+  expect(pages(accounts)).toEqual(expect.arrayContaining(['Invoices', 'Payables', 'Vouchers']));
+  expect(pages(staff)).toContain('Reminders');
+  for (const hidden of ['Store', 'Procurement', 'Invoices', 'Costing', 'Settings', 'Payroll']) expect(pages(staff)).not.toContain(hidden);
+});
+
+test('inside a project every page is in the menu once, and every link stays in that project', () => {
+  expect(Object.values(PROJECT_MENU).flat().map(([key]) => key).sort()).toEqual(PROJECT_NAV.map((i) => i.key).sort());
+  const menu = projectMenu(manager, 'p1');
+  for (const i of menu.flatMap((s) => s.items)) expect(Object.values(i.params ?? {})).toContain('p1');
+  expect(menu.flatMap((s) => s.items.map((i) => i.label))).toContain('Project Store');
+  expect(menu.flatMap((s) => s.items.map((i) => i.label))).not.toContain('Main Store'); // the main store is for all projects only
+  expect(activeEntry(menu, 'ProjectStore')).toEqual({ section: 'store', id: 'store' });
+  expect(activeEntry(menu, 'RequisitionDetail')).toEqual({ section: 'request', id: 'requests' });
 });
 
 test('home quick actions follow what the person may do and never offer a page they cannot open', () => {
@@ -52,7 +66,7 @@ test('phone: five places in the bottom bar; More lists the modules that are not 
   await fireEvent.press(screen.getByTestId('signin-submit'));
   await screen.findByTestId('dashboard-screen');
   expect(screen.getByTestId('home-actions')).toBeTruthy();
-  for (const id of ['tab-Dashboard', 'tab-MyWork', 'tab-Projects', 'tab-Notifications', 'tab-fab']) expect(await screen.findByTestId(id)).toBeTruthy();
+  for (const id of ['tab-dashboard', 'tab-boq', 'tab-request', 'tab-store', 'tab-fab', 'phone-place', 'tab-Notifications']) expect(await screen.findByTestId(id)).toBeTruthy();
   expect(screen.queryByTestId('tab-Requisitions')).toBeNull();
   await openMenu();
   for (const id of ['menu-requisitions', 'menu-boqs', 'menu-reminders']) expect(screen.getByTestId(id)).toBeTruthy();

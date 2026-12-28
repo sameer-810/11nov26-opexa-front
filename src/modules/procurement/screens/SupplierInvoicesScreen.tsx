@@ -20,7 +20,7 @@ export function SupplierInvoicesScreen({ navigation }: Props) {
   const fetcher = useCallback(() => procurementApi.invoices({ status }), [status]);
   const { data, error, reload } = useLoad(fetcher);
   return (
-    <AppScreen title="Supplier invoices" subtitle="Each invoice is matched against its PO and accepted goods receipts" onBack={() => navigation.navigate(navigation.getState().routeNames.includes('Procurement') ? 'Procurement' : 'Dashboard')} testID="sinv-screen">
+    <AppScreen title="Supplier invoices" onBack={() => navigation.navigate(navigation.getState().routeNames.includes('Procurement') ? 'Procurement' : 'Dashboard')} testID="sinv-screen">
       <HubTabs hub="finance" />
       <ChoiceChips label="Status" options={FILTERS} value={status} onChange={setStatus} />
       <Loading error={error} onRetry={reload} loaded={Boolean(data)} />

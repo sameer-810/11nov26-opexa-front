@@ -15,7 +15,7 @@ export function ProjectActivityScreen({ navigation, route }: Props) {
   const [entityType, setEntityType] = useState('');
   const filters = { projectId: id, entityType: entityType || undefined };
   return (
-    <AppScreen title="Project activity" subtitle="Who changed what, and when" onBack={() => navigation.navigate('ProjectDetail', { id })} testID="project-activity-screen">
+    <AppScreen title="Project activity" onBack={() => navigation.navigate('ProjectDetail', { id })} testID="project-activity-screen">
       <ChoiceChips label="Show" value={entityType} onChange={setEntityType} options={TYPES.map((t) => ({ value: t, label: t ? entityLabel(t) : 'Everything' }))} testID="pa-type" />
       <ActivityFeed key={JSON.stringify(filters)} filters={filters} />
     </AppScreen>

@@ -14,9 +14,8 @@ export function statusSentence(req: Requisition): { tone: Tone; text: string } {
   switch (req.status) {
     case 'draft': return { tone: 'info', text: 'Not sent yet. Only you can see it.' };
     case 'pending_approval': {
-      const who = req.approver?.name ? ` from ${req.approver.name}` : '';
       const over = req.lines.some((l) => l.variationId) ? ' Some quantities are more than planned, so a manager must approve them first.' : '';
-      return { tone: 'wait', text: `Waiting for approval${who}.${over}` };
+      return { tone: 'wait', text: `Waiting for approval.${over}` };
     }
     case 'sent_back': return { tone: 'problem', text: 'Sent back to you. Change it and send it again.' };
     case 'rejected': return { tone: 'problem', text: 'Not approved.' };

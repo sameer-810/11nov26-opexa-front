@@ -36,7 +36,7 @@ export function ActivityLogScreen({ navigation }: Props) {
   const filters: ActivityFilters = Object.fromEntries(Object.entries(applied).filter(([, v]) => v !== ALL));
 
   return (
-    <AppScreen title="Activity log" subtitle="Every change across the company, with old and new values" onBack={() => navigation.navigate('Dashboard')} testID="activity-log-screen">
+    <AppScreen title="Activity log" onBack={() => navigation.navigate('Dashboard')} testID="activity-log-screen">
       <View style={s.form}>
         <View style={s.row}>
           <View style={s.cell}><TextField label="From (YYYY-MM-DD)" value={f.from} onChangeText={set('from')} testID="al-from" /></View>

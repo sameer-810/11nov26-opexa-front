@@ -50,7 +50,7 @@ export function MrImportScreen({ navigation, route }: Props) {
   const set = (row: number, c: Choice) => setLines((s) => ({ ...s, [row]: c }));
 
   return (
-    <AppScreen title={requisitionId ? 'Update the draft from Excel' : 'Material request from Excel'} subtitle="The file becomes a draft. You check it and send it for approval yourself." onBack={back} testID="mr-import-screen">
+    <AppScreen title={requisitionId ? 'Update the draft from Excel' : 'Material request from Excel'} onBack={back} testID="mr-import-screen">
       <Text style={styles.muted}>Columns: Sr. No., Material description, Make, Unit, Qty, Remark, and optionally BOQ item no. and BOQ number. A letterhead above the headings and a signature block below are fine.</Text>
       <ExcelImportPanel<MrImportRow, MrImportExtra>
         docType="mr" columns={COLS} fields={{ projectId, requisitionId, resolutions: { lines } }}

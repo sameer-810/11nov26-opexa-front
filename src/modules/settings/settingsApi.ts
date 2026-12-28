@@ -17,7 +17,11 @@ export type { Unit };
 export type UnitInput = { code: string; name: string; dimension: string; description?: string; baseUnit?: string; conversionFactor?: number; isActive?: boolean };
 export type Conversion = { from: { qty: number; unit: string }; to: { qty: number; unit: string }; factor: number; dimension: Unit['dimension'] };
 
+export type Responsible = { canEdit: boolean; parts: { part: string; people: { id: string; name: string; role: string }[] }[]; people: { id: string; name: string; role: string }[] };
+
 export const settingsApi = {
+  responsible: () => api<Responsible>('/settings/responsible'),
+  setResponsible: (part: string, userIds: string[]) => api<Responsible>('/settings/responsible', { method: 'PUT', body: { part, userIds } }),
   get: () => api<CompanySettings>('/settings'),
   update: (body: SettingsPatch) => api<CompanySettings>('/settings', { method: 'PATCH', body }),
   units: (all = false) => api<Unit[]>(`/units${all ? '?all=true' : ''}`),

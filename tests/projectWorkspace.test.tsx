@@ -26,6 +26,7 @@ const user = (role: User['role'], permissions: string[]) => ({ id: 'u', name: 'X
 const PM = user('project_manager', ['project.manage', 'attendance.self', 'approval.act']);
 const OWNER = user('owner', ['project.manage', 'commercial.view', 'purchase.manage', 'invoice.create', 'invoice.edit', 'reports.view', 'project.view', 'approval.act', 'attendance.viewAll', 'receiving.record', 'store.manage']);
 const BUYER = user('purchaser', ['purchase.manage', 'reports.view', 'attendance.self', 'warehouse.manage']);
+const PROJECT_NAV_COUNT = 28; // the 23 pages before, plus BOQ Changes, Local Purchase, Tools, Site Check and Reminders
 const keys = (u: User) => PROJECT_NAV.filter((i) => i.show(u)).map((i) => i.key);
 
 describe('project workspace navigation', () => {
@@ -47,9 +48,9 @@ describe('project workspace navigation', () => {
   });
 
   test('the menu has the 23 project modules and marks the open one', () => {
-    expect(PROJECT_NAV).toHaveLength(23);
-    expect(new Set(PROJECT_NAV.map((i) => i.key)).size).toBe(23);
-    expect(keys(OWNER)).toHaveLength(23);
+    expect(PROJECT_NAV).toHaveLength(PROJECT_NAV_COUNT);
+    expect(new Set(PROJECT_NAV.map((i) => i.key)).size).toBe(PROJECT_NAV_COUNT);
+    expect(keys(OWNER)).toHaveLength(PROJECT_NAV_COUNT);
     expect(activeProjectItem('ProjectWorkspace')).toBe('overview');
     expect(activeProjectItem('LotDetail')).toBe('receiving');
     // Every entry carries the project id into its screen.

@@ -10,14 +10,20 @@ import { colors, radius, spacing } from '../../../shared/designSystem';
 import { ROLE_LABEL } from '../../team/types';
 import { UserActions } from '../../team/components/UserActions';
 import type { Role } from '../../auth/types';
+import { can, PERMS } from '../../../shared/permissions';
+import { useAuth } from '../../../shared/store/useAuthStore';
 import { projectApi } from '../api/projectApi';
 import type { AssignableUser } from '../types';
+import { PeopleTree } from '../components/PeopleTree';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ProjectTeam'>;
 
 export function ProjectTeamScreen({ navigation, route }: Props) {
   const { id } = route.params;
+  const { user } = useAuth();
   const [users, setUsers] = useState<AssignableUser[] | null>(null);
+  const [owners, setOwners] = useState<AssignableUser[]>([]);
+  const [tree, setTree] = useState(true);
   const [selected, setSelected] = useState<string[]>([]);
   const [projectName, setProjectName] = useState('');
   const [error, setError] = useState('');
@@ -28,6 +34,7 @@ export function ProjectTeamScreen({ navigation, route }: Props) {
       Promise.all([projectApi.assignableUsers(), projectApi.get(id)])
         .then(([u, p]) => {
           setUsers(u.filter((x) => x.role !== 'owner'));
+          setOwners(u.filter((x) => x.role === 'owner'));
           setSelected(p.memberIds);
           setProjectName(p.name);
         })
@@ -53,10 +60,13 @@ export function ProjectTeamScreen({ navigation, route }: Props) {
   };
 
   return (
-    <AppScreen title="Project team" subtitle={projectName ? `Who works on ${projectName}` : undefined} onBack={() => navigation.navigate('ProjectDetail', { id })} testID="project-team-screen">
+    <AppScreen title={projectName ? `People On ${projectName}` : 'People'} onBack={() => navigation.navigate('ProjectDetail', { id })} testID="project-team-screen"
+      right={<Button title={tree ? 'Add Or Remove People' : 'See As Tree'} variant={tree ? 'primary' : 'outline'} onPress={() => setTree((t) => !t)} testID="team-view" />}>
       {error ? <ErrorBanner message={error} /> : null}
       {!users ? <ActivityIndicator /> : null}
       {users && users.length === 0 ? <Text style={styles.muted}>Add team members first (Dashboard → Team).</Text> : null}
+      {tree && users ? <PeopleTree people={[...owners, ...users.filter((u) => selected.includes(u.id))]} onOpen={can(user, PERMS.TEAM_MANAGE) ? (uid) => navigation.navigate('MemberDetail', { id: uid }) : undefined} /> : null}
+      {tree ? null : <>
       <Text style={styles.muted}>Assigned people see this project and its BOQ. The owner and project managers see all projects.</Text>
       <View style={styles.list}>
         {users?.map((u) => {
@@ -77,6 +87,7 @@ export function ProjectTeamScreen({ navigation, route }: Props) {
         })}
       </View>
       <Button title={`Save team (${selected.length})`} onPress={save} loading={busy} testID="save-project-team" style={styles.self} />
+      </>}
     </AppScreen>
   );
 }

@@ -1,5 +1,5 @@
 import { api, apiBlob } from '../../../shared/api/apiClient';
-import type { ApproverOption, Attachment, BalanceRow, NewRequisition, Requisition, TimelineEvent } from '../types';
+import type { ApproverOption, Attachment, BalanceRow, IssueSheet, NewRequisition, Requisition, TimelineEvent } from '../types';
 
 // A file picked on the phone ({ uri, name, type }) or in the browser (Blob).
 export type PickedFile = { name: string; file: Blob | { uri: string; name: string; type: string } };
@@ -27,6 +27,7 @@ export const requisitionApi = {
     return api<Requisition[]>(`/requisitions${s ? `?${s}` : ''}`);
   },
   get: (id: string) => api<Requisition>(`/requisitions/${id}`),
+  issues: (id: string) => api<IssueSheet>(`/requisitions/${id}/issues`),
   timeline: (id: string) => api<TimelineEvent[]>(`/requisitions/${id}/timeline`),
   cancel: (id: string, reason: string) => api<Requisition>(`/requisitions/${id}/cancel`, { method: 'POST', body: { reason } }),
   close: (id: string, reason?: string) => api<Requisition>(`/requisitions/${id}/close`, { method: 'POST', body: reason ? { reason } : {} }),

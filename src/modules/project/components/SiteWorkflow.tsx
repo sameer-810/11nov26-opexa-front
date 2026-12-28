@@ -121,7 +121,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
   title: { fontSize: 18, fontWeight: '800', color: colors.text },
   muted: { fontSize: 13, color: colors.textMuted },
-  next: { backgroundColor: '#E6F4F8', borderRadius: radius.md, padding: spacing.md, gap: 2 },
+  next: { backgroundColor: '#EDF4FE', borderRadius: radius.md, padding: spacing.md, gap: 2 },
   nextLabel: { fontSize: 15, fontWeight: '800', color: colors.primaryDark },
   nextText: { fontSize: 14, color: colors.text },
   step: { flexDirection: 'row', gap: spacing.sm, paddingVertical: spacing.sm, paddingHorizontal: spacing.sm, borderRadius: radius.md },

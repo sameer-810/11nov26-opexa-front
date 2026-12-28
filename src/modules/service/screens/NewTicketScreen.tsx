@@ -50,7 +50,7 @@ export function NewTicketScreen({ navigation, route }: Props) {
   };
 
   return (
-    <AppScreen title="New complaint" subtitle="Log a client call or a fault found on site" onBack={() => navigation.navigate('Service')} testID="new-ticket-screen">
+    <AppScreen title="New complaint" onBack={() => navigation.navigate('Service')} testID="new-ticket-screen">
       {!projects ? <ActivityIndicator /> : (
         <ChoiceChips label="Project / site" options={projects.map((p) => ({ value: p.id, label: `${p.code} ${p.name}` }))} value={projectId} onChange={setProjectId} testID="nt-project" />
       )}

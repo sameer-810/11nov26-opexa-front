@@ -74,7 +74,7 @@ export function AssetsScreen({ navigation }: Props) {
 
   const today = todayLocal();
   return (
-    <AppScreen title="Equipment & warranty" subtitle="Installed units, warranty dates and service schedule" onBack={() => navigation.navigate('Service')} testID="assets-screen">
+    <AppScreen title="Equipment & warranty" onBack={() => navigation.navigate('Service')} testID="assets-screen">
       {!projects ? <ActivityIndicator /> : <ChoiceChips label="Project / site" options={projects.map((p) => ({ value: p.id, label: `${p.code} ${p.name}` }))} value={projectId} onChange={setProjectId} testID="as-project" />}
       {projectId ? (
         <View style={styles.row}>

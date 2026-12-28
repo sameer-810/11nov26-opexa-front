@@ -126,7 +126,7 @@ const styles = StyleSheet.create({
   iconBtn: { width: 42, height: 42, borderRadius: 14, backgroundColor: glass.panel, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: glass.panelBorder },
   badge: { position: 'absolute', top: 5, right: 5, minWidth: 17, height: 17, borderRadius: 9, paddingHorizontal: 3, backgroundColor: glass.violet, alignItems: 'center', justifyContent: 'center' },
   badgeText: { color: '#fff', fontSize: 9, fontWeight: '800' },
-  hero: { borderRadius: 16, padding: 20, overflow: 'hidden', backgroundColor: '#003B5C' },
+  hero: { borderRadius: 16, padding: 20, overflow: 'hidden', backgroundColor: '#173460' },
   heroLabel: { color: 'rgba(255,255,255,0.85)', fontSize: 14, fontWeight: '600' },
   heroValue: { color: '#fff', fontSize: 34, fontWeight: '800', marginTop: 4 },
   heroSub: { color: 'rgba(255,255,255,0.8)', fontSize: 13, marginTop: 2 },

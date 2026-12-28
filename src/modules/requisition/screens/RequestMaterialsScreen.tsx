@@ -6,13 +6,13 @@ import { ApiError } from '../../../shared/api/apiClient';
 import { colors, spacing, touch } from '../../../shared/designSystem';
 import { newKey, submitOrQueue } from '../../../shared/offline/outbox';
 import { useAuth } from '../../../shared/store/useAuthStore';
+import { AskedAbove } from '../../../shared/ui/AskedAbove';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { BigButton, Notice } from '../../../shared/ui/simple';
-import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { projectApi } from '../../project/api/projectApi';
 import type { Project } from '../../project/types';
 import { requisitionApi, type PickedFile } from '../api/requisitionApi';
-import type { ApproverOption, BalanceRow, Requisition } from '../types';
+import type { BalanceRow, Requisition } from '../types';
 import { overBalance, qtyOf, requestBody, keyOf, type SimpleLine } from '../simple/simpleLines';
 import { StepProject } from '../simple/StepProject';
 import { StepMaterials } from '../simple/StepMaterials';
@@ -52,8 +52,6 @@ export function RequestMaterialsScreen({ navigation, route }: Props) {
   const [projectId, setProjectId] = useState(route.params?.projectId ?? '');
   const [projectAddress, setProjectAddress] = useState('');
   const [rows, setRows] = useState<BalanceRow[]>([]);
-  const [approvers, setApprovers] = useState<ApproverOption[]>([]);
-  const [approverId, setApproverId] = useState('');
   const [recent, setRecent] = useState<SimpleLine[]>([]);
   const [step, setStep] = useState<Step>(1);
   const [lines, setLines] = useState<SimpleLine[]>([]);
@@ -85,9 +83,6 @@ export function RequestMaterialsScreen({ navigation, route }: Props) {
     let live = true;
     setRows([]);
     setRecent([]);
-    setApproverId('');
-    setApprovers([]);
-    requisitionApi.approvers(projectId).then((a) => { if (live) setApprovers(a); }).catch(() => { if (live) setApprovers([]); });
     requisitionApi.balance(projectId).then((r) => { if (live) setRows(r); }).catch(() => { if (live) setRows([]); });
     requisitionApi.list({ projectId }).then((r) => { if (live) setRecent(recentLines(r, user?.id)); }).catch(() => undefined);
     projectApi.get(projectId).then((p) => { if (live) setProjectAddress(p.siteAddress ?? ''); }).catch(() => undefined);
@@ -139,13 +134,12 @@ export function RequestMaterialsScreen({ navigation, route }: Props) {
 
   const submit = async () => {
     if (sending.current) return;
-    if (!approverId) return setProblem('Choose the Owner or Project Manager who will approve this request.');
     if (needsApproval && reason.trim().length < 3) return setReasonError('Write a short reason for the manager.');
     sending.current = true;
     setReasonError('');
     setProblem('');
     setBusy(true);
-    const body = { ...requestBody({ lines, address, neededBy, note, reason: needsApproval ? reason.trim() : undefined }), approverId };
+    const body = requestBody({ lines, address, neededBy, note, reason: needsApproval ? reason.trim() : undefined });
     try {
       const count = body.lines.length;
       const r = await submitOrQueue<Requisition>(`Material request (${count} item${count === 1 ? '' : 's'})`, 'POST', `/projects/${projectId}/requisitions`, body, submitKey.current);
@@ -220,7 +214,7 @@ export function RequestMaterialsScreen({ navigation, route }: Props) {
             );
           })}
         </View>
-        {step === 1 ? <StepProject projects={projects} projectId={projectId} onProject={chooseProject} /> : null}
+        {step === 1 ? <StepProject projects={route.params?.projectId ? projects.filter((p) => p.id === route.params?.projectId) : projects} projectId={projectId} onProject={chooseProject} /> : null}
         {step === 2 ? <StepMaterials rows={rows} recent={recent} lines={lines} onChange={(v) => { setLines(v); setServerOver(false); setProblem(''); }} /> : null}
         {step === 3 ? (
           <StepDelivery
@@ -251,7 +245,7 @@ export function RequestMaterialsScreen({ navigation, route }: Props) {
             reasonError={reasonError}
             onEdit={edit}
           />
-          <ChoiceChips label="Send for approval to" value={approverId} onChange={(id) => { setApproverId(id); setProblem(''); }} options={approvers.map((a) => ({ value: a.id, label: `${a.name} · ${a.label}` }))} testID="simple-approver" />
+          <AskedAbove testID="simple-asked-above" />
           </>
         ) : null}
 

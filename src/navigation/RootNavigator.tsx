@@ -95,6 +95,9 @@ const SiteVerificationScreen = lazyScreen(() => import('../modules/siteVerificat
 const LocalPurchaseDetailScreen = lazyScreen(() => import('../modules/localPurchase/screens/LocalPurchaseDetailScreen'), 'LocalPurchaseDetailScreen');
 const AllLocalPurchasesScreen = lazyScreen(() => import('../modules/localPurchase/screens/AllLocalPurchasesScreen'), 'AllLocalPurchasesScreen');
 const UsageScreen = lazyScreen(() => import('../modules/material/screens/UsageScreen'), 'UsageScreen');
+const ProjectToolsScreen = lazyScreen(() => import('../modules/inventory/screens/ProjectToolsScreen'), 'ProjectToolsScreen');
+const ResponsibleScreen = lazyScreen(() => import('../modules/settings/screens/ResponsibleScreen'), 'ResponsibleScreen');
+const ProjectStoreScreen = lazyScreen(() => import('../modules/material/screens/ProjectStoreScreen'), 'ProjectStoreScreen');
 const ReturnsScreen = lazyScreen(() => import('../modules/material/screens/ReturnsScreen'), 'ReturnsScreen');
 const NewReturnScreen = lazyScreen(() => import('../modules/material/screens/NewReturnScreen'), 'NewReturnScreen');
 const ReturnDetailScreen = lazyScreen(() => import('../modules/material/screens/ReturnDetailScreen'), 'ReturnDetailScreen');
@@ -197,6 +200,9 @@ export function RootNavigator({ showLanding = Platform.OS === 'web', transparent
         {can(user, PERMS.APPROVAL_MANAGE) && <Stack.Screen name="ApprovalSettings" component={ApprovalSettingsScreen} options={{ title: pageTitle('Approval settings') }} />}
         <Stack.Screen name="ProjectLots" component={ProjectLotsScreen} options={{ title: pageTitle('Deliveries') }} />
         <Stack.Screen name="LotDetail" component={LotDetailScreen} options={{ title: pageTitle('Lot') }} />
+        <Stack.Screen name="ProjectTools" component={ProjectToolsScreen} options={{ title: pageTitle('Tools') }} />
+        <Stack.Screen name="Responsible" component={ResponsibleScreen} options={{ title: pageTitle('Who Is Responsible') }} />
+        <Stack.Screen name="ProjectStore" component={ProjectStoreScreen} options={{ title: pageTitle('Project Store') }} />
         <Stack.Screen name="MaterialStatus" component={MaterialStatusScreen} options={{ title: pageTitle('Material status') }} />
         <Stack.Screen name="LocalPurchases" component={LocalPurchasesScreen} options={{ title: pageTitle('Local purchase') }} />
         <Stack.Screen name="ProjectClosing" component={ProjectClosingScreen} options={{ title: pageTitle('Closing check') }} />

@@ -6,16 +6,14 @@ import { ApiError } from '../../../shared/api/apiClient';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { can, canEditBoq, PERMS } from '../../../shared/permissions';
 import { saveBlob } from '../../../shared/download';
+import { AskedAbove } from '../../../shared/ui/AskedAbove';
 import { Button } from '../../../shared/ui/Button';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { ErrorBanner } from '../../../shared/ui/Banner';
-import { SelectField } from '../../../shared/ui/SelectField';
 import { breakpoints, colors, radius, spacing } from '../../../shared/designSystem';
 import { projectApi } from '../api/projectApi';
 import { projectFinanceApi, type Revision } from '../../projectFinance/projectFinanceApi';
-import { requisitionApi } from '../../requisition/api/requisitionApi';
-import type { ApproverOption } from '../../requisition/types';
 import { openPrint } from '../../invoice/invoiceApi';
 import { BoqTable } from './BoqTable';
 import { BOQ_WIDE_MIN, BoqGroupedTable } from './BoqGroupedTable';
@@ -65,8 +63,6 @@ export function ProjectBoqPanel({ project, format, boqId, byRule = false, own = 
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [reason, setReason] = useState('');
-  const [approvers, setApprovers] = useState<ApproverOption[]>([]);
-  const [approverId, setApproverId] = useState('');
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Reads the BOQ again without clearing what is on screen (totals, other people's changes).
@@ -80,12 +76,6 @@ export function ProjectBoqPanel({ project, format, boqId, byRule = false, own = 
     }
   }, [id]);
   useEffect(() => { setEditing(null); setColumnsOpen(false); setView(null); setViewError(''); void load(); }, [load]);
-  useEffect(() => {
-    let live = true;
-    setApproverId('');
-    requisitionApi.approvers(id).then((rows) => { if (live) setApprovers(rows); }).catch(() => { if (live) setApprovers([]); });
-    return () => { live = false; };
-  }, [id]);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   // After cell edits: one quiet reload a moment later, for the totals.
   const refreshSoon = useCallback(() => {
@@ -145,8 +135,7 @@ export function ProjectBoqPanel({ project, format, boqId, byRule = false, own = 
     }
   };
   const submitBoq = () => {
-    if (!byRule && !approverId) { setViewError('Select one Owner/MD or Project Manager before submitting the BOQ.'); return; }
-    void run('submit', async () => { await projectFinanceApi.lock(id, byRule ? undefined : approverId); await afterChange(); }, 'Could not submit the BOQ');
+    void run('submit', async () => { await projectFinanceApi.lock(id); await afterChange(); }, 'Could not submit the BOQ');
   };
   const exportBoq = (kind: 'xlsx' | 'csv') => run(kind, async () => {
     if (!saveBlob(await projectApi.exportBoq(id, kind), `${project.code}-boq.${kind}`)) setViewError('Export the BOQ from the web app on a computer.');
@@ -184,9 +173,9 @@ export function ProjectBoqPanel({ project, format, boqId, byRule = false, own = 
       </View>
       {viewError ? <ErrorBanner message={viewError} testID="boq-view-error" /> : null}
       {notice ? <Text style={styles.notice} testID="boq-notice">{notice}</Text> : null}
-      {baselineApproval ? <View style={styles.approval} testID="boq-approval-info"><Text style={styles.muted}>Tendering approval · {baselineApproval.approver?.name ? `${baselineApproval.approver.name}${baselineApproval.approver.role ? ` (${baselineApproval.approver.role.replace('_', ' ')})` : ''}` : 'Approver not assigned'} · {baselineApproval.status.replace('_', ' ')} · submitted {baselineApproval.createdAt.slice(0, 10)}</Text>{baselineApproval.decision ? <Text style={styles.muted}>Decision: {baselineApproval.decision.action} by {baselineApproval.decision.by ?? '—'} on {baselineApproval.decision.at.slice(0, 10)}{baselineApproval.decision.comment ? ` · ${baselineApproval.decision.comment}` : ''}</Text> : null}</View> : null}
-      {manage && !byRule && openBoq && items.length ? <SelectField label="Approver" placeholder="Search Owner/MD or Project Manager" options={approvers.map((a) => ({ value: a.id, label: a.name, hint: a.label }))} value={approverId} onChange={setApproverId} testID="boq-approver" /> : null}
-      {boqStatus === 'submitted' ? <Text style={styles.banner} testID="boq-readonly">This BOQ is with the company owner for approval. It is read-only until it is approved or sent back.</Text> : null}
+      {baselineApproval ? <View style={styles.approval} testID="boq-approval-info"><Text style={styles.muted}>Tendering approval · {baselineApproval.status.replace('_', ' ')} · submitted {baselineApproval.createdAt.slice(0, 10)}</Text>{baselineApproval.decision ? <Text style={styles.muted}>Decision: {baselineApproval.decision.action} by {baselineApproval.decision.by ?? '—'} on {baselineApproval.decision.at.slice(0, 10)}{baselineApproval.decision.comment ? ` · ${baselineApproval.decision.comment}` : ''}</Text> : null}</View> : null}
+      {manage && openBoq && items.length ? <AskedAbove testID="boq-asked-above" /> : null}
+      {boqStatus === 'submitted' ? <Text style={styles.banner} testID="boq-readonly">This BOQ is waiting for approval. It is read-only until it is approved or sent back.</Text> : null}
       {boqStatus === 'submitted' && can(user, PERMS.APPROVAL_ACT) ? <Button title="Review tendering approval" variant="outline" onPress={() => navigation.navigate('Approvals')} testID="boq-review-approval" /> : null}
       {pendingRevision ? <Text style={styles.banner} testID="boq-readonly">Revision {pendingRevision.revisionNo} is waiting for approval. The BOQ below is the approved one and cannot be changed until the revision is decided.</Text> : null}
       {columnsOpen ? (

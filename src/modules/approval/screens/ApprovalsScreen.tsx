@@ -36,7 +36,7 @@ const TABS: { value: Tab; label: string }[] = [{ value: 'waiting', label: 'Waiti
 const typeLabel = (t: string) => t.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 const role = (r: string | null | undefined) => (r ? ROLE_LABEL[r as keyof typeof ROLE_LABEL] ?? typeLabel(r) : '');
 const project = (a: PendingApproval) => (a.projectCode ? `${a.projectCode} ${a.projectName ?? ''}`.trim() : '—');
-const level = (a: PendingApproval) => (a.currentLevel ? `Level ${a.currentLevel.sequence}${a.currentLevel.role ? ` · ${role(a.currentLevel.role)}` : ''}` : a.status === 'pending' ? `Level ${a.currentSequence}` : '—');
+const level = (a: PendingApproval) => (a.currentLevel ? `Level ${a.currentLevel.sequence}` : a.status === 'pending' ? `Level ${a.currentSequence}` : '—');
 const statusTone = (s: string) => (s === 'approved' ? 'success' : s === 'rejected' ? 'danger' : s === 'sent_back' ? 'warning' : 'info');
 const day = (d: string) => (d ? d.slice(0, 10) : '');
 const waitingDuration = (d: string) => {
@@ -105,17 +105,20 @@ export function ApprovalsScreen({ navigation, route }: Props) {
     { key: 'waiting', label: 'Waiting', width: 90, render: (a) => a.status === 'pending' ? waitingDuration(a.submittedAt) : '—', sort: (a) => a.submittedAt },
     { key: 'lines', label: 'Pending lines', width: 100, align: 'right', render: (a) => a.pendingLineCount == null ? '—' : String(a.pendingLineCount), sort: (a) => a.pendingLineCount ?? -1 },
     { key: 'level', label: 'Current level', width: 170, render: level, sort: (a) => a.currentSequence },
-    { key: 'approver', label: 'Approver', width: 140, render: (a) => a.currentLevel?.approverName ?? (a.currentLevel?.role ? role(a.currentLevel.role) : '—') },
     { key: 'amount', label: 'Amount', width: 120, align: 'right', render: (a) => (a.amount == null ? '—' : formatMoney(a.amount)), sort: (a) => a.amount ?? 0, total: (rs) => (rs.some((a) => a.amount == null) ? '—' : formatMoney(rs.reduce((x, a) => x + (a.amount ?? 0), 0))) },
     { key: 'status', label: 'Status', width: 150, csv: (a) => a.status, sort: (a) => a.status, render: (a) => <StatusChip label={typeLabel(a.status)} tone={statusTone(a.status)} /> },
     { key: 'action', label: 'Action', width: 110, noExport: true, render: (a) => (waiting ? <Button title="Review" variant="outline" onPress={() => void expand(a)} testID={`review-${a.id}`} /> : <Button title="View" variant="ghost" onPress={() => void expand(a)} testID={`view-${a.id}`} />) },
   ];
   const d = open?.detail?.details ?? null;
 
+  // One button for the whole request until a line is changed or rejected.
+  const asked = (open?.detail?.details?.lines ?? []).filter((l) => l.status !== 'rejected');
+  const changed = asked.some((l) => { const x = drafts[l.id]; return x && (x.rejectReason !== null || Number(x.qty) !== l.qtyApproved); });
+  const approveTitle = changed ? 'Save My Decision' : asked.length > 1 ? `Approve All ${asked.length} Lines` : 'Approve';
+
   return (
     <AppScreen
       title="My approvals"
-      subtitle="Requests waiting for your decision and the ones you have decided"
       onBack={() => navigation.navigate('Dashboard')}
       crumbs={[{ label: 'Dashboard', onPress: () => navigation.navigate('Dashboard') }, { label: 'Approvals' }]}
       right={
@@ -180,7 +183,7 @@ export function ApprovalsScreen({ navigation, route }: Props) {
             <>
               <TextField label="Comment (required to reject or send back)" value={comment} onChangeText={setComment} testID="approval-comment" />
               <View style={styles.row}>
-                <Button title="Approve" onPress={() => act(open.item.id, 'approve')} loading={acting === `${open.item.id}:approve`} testID={`approve-${open.item.id}`} />
+                <Button title={approveTitle} onPress={() => act(open.item.id, 'approve')} loading={acting === `${open.item.id}:approve`} testID={`approve-${open.item.id}`} />
                 <Button title="Request changes" variant="outline" onPress={() => act(open.item.id, 'send_back')} loading={acting === `${open.item.id}:send_back`} testID={`send-back-${open.item.id}`} />
                 <Button title="Reject" variant="ghost" onPress={() => act(open.item.id, 'reject')} loading={acting === `${open.item.id}:reject`} testID={`reject-${open.item.id}`} />
               </View>

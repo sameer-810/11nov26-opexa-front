@@ -90,8 +90,16 @@ export type NewRequisition = {
   additionalReason?: string;
 };
 
+// The request as a sheet: what was ordered, what each lot brought, and every issue to a contractor.
+export type RequestIssue = { id: string; qty: number; person: string; contractor: string; mobile: string; at: string; note: string; givenBy: string; leftInStore: number; leftInBoq: number | null };
+export type IssueLine = {
+  lineId: string; workOrderItemId: string | null; serialNo: string; description: string; unit: string; ordered: number; lots: number[]; received: number;
+  issues: RequestIssue[]; given: number; leftInStore: number; boqQty: number | null; executionQty: number | null; leftInBoq: number | null; canGive: boolean;
+};
+export type IssueSheet = { requisitionId: string; number: string; projectId: string; closed: boolean; lots: { no: number; date: string; ref: string }[]; issueCount: number; lines: IssueLine[] };
+
 export type TimelineEvent = {
-  type: 'created' | 'submitted' | 'approved' | 'rejected' | 'sent_back' | 'resubmitted' | 'skipped' | 'cancelled' | 'ordered' | 'dispatched' | 'received' | 'challan' | 'challan_cancelled';
+  type: 'created' | 'submitted' | 'approved' | 'rejected' | 'sent_back' | 'resubmitted' | 'skipped' | 'cancelled' | 'ordered' | 'dispatched' | 'received' | 'issued' | 'challan' | 'challan_cancelled';
   at: string;
   by: { id: string; name: string; role: string } | null;
   comment: string;

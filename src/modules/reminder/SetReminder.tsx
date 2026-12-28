@@ -11,7 +11,7 @@ type Props = { module: Exclude<ReminderModule, 'general'>; recordId: string; rec
 
 export const stateTone = (r: Reminder) => (r.state === 'completed' ? 'success' : r.overdue ? 'danger' : 'info');
 
-// The same "Set reminder" action on every record page, with the reminders already set on that record under it.
+// The same "Remind Me" action on every record page, with the reminders already set on that record under it.
 export function SetReminder({ module, recordId, recordLabel, onOpenAll, testID = 'set-reminder' }: Props) {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<Reminder[]>([]);
@@ -30,7 +30,7 @@ export function SetReminder({ module, recordId, recordLabel, onOpenAll, testID =
   return (
     <View style={s.list} testID={testID}>
       <View style={s.row}>
-        {!open ? <Button title="Set reminder" variant="outline" onPress={() => setOpen(true)} testID={`${testID}-open`} /> : null}
+        {!open ? <Button title="Remind Me" icon="bell" variant="outline" onPress={() => setOpen(true)} testID={`${testID}-open`} /> : null}
         {items.length && onOpenAll ? <Button title="All reminders" variant="outline" onPress={onOpenAll} testID={`${testID}-all`} /> : null}
       </View>
       {open ? <ReminderForm module={module} recordId={recordId} recordLabel={recordLabel} onSaved={() => { setOpen(false); void load(); }} onCancel={() => setOpen(false)} testID={`${testID}-form`} /> : null}

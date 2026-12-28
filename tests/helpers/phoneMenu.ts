@@ -1,8 +1,8 @@
 import { fireEvent, screen } from '@testing-library/react-native';
 
 // Where each module opens from on a phone: a bottom tab, a quick action, or the module list in the More menu
-// (material requests moved there when the bar became Home, My Work, Projects, Alerts, More).
-const DIRECT: Record<string, string> = { projects: 'tab-Projects', notifications: 'tab-Notifications' };
+// (the project name in the header opens the projects; the bell beside it opens the messages).
+const DIRECT: Record<string, string> = { projects: 'phone-place', notifications: 'tab-Notifications' };
 const QUICK: Record<string, string> = { approvals: 'quick-Approvals', attendance: 'quick-Attendance', receive: 'quick-receive' };
 
 // Opens the More menu (quick actions and all modules), as a phone user does.

@@ -186,8 +186,7 @@ export function installMockApi() {
     const newReq = path.match(/^\/projects\/([^/]+)\/requisitions$/);
     const editReq = path.match(/^\/requisitions\/([^/]+)$/);
     if ((newReq && method === 'POST') || (editReq && method === 'PUT')) {
-      if (!body.draft && !body.approverId) return fail(422, 'APPROVER_REQUIRED', 'Choose the Owner or Project Manager before submitting');
-      if (!body.draft && !approverOptions.some((a) => a.id === body.approverId && ['owner', 'project_manager'].includes(a.role))) return fail(422, 'NOT_ELIGIBLE_APPROVER', 'Choose an eligible approver');
+      if (body.approverId && !approverOptions.some((a) => a.id === body.approverId && ['owner', 'project_manager'].includes(a.role))) return fail(422, 'NOT_ELIGIBLE_APPROVER', 'Choose an eligible approver');
       const lines = body.lines.map((l: { workOrderItemId?: string; qty: number; reason?: string; billable?: boolean; materialId?: string; specification?: string; extraWorkItemId?: string }) => {
         if (!l.workOrderItemId) {
           const m = inventory.materials.find((x) => x.id === l.materialId);

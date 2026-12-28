@@ -34,8 +34,9 @@ export type Party = { kind: 'employee' | 'subcontractor' | 'other'; name: string
 export type Tool = {
   id: string; code: string; name: string; serialNo: string; category: string; condition: ToolCondition; status: 'available' | 'issued' | 'in_repair' | 'missing' | 'scrapped';
   nextServiceDue?: string | null; serviceDue?: boolean;
-  holder: null | { kind: string; name: string; projectId: string | null; issuedAt: string; expectedReturn: string | null; conditionAtIssue?: string | null; overdue: boolean };
+  holder: null | { kind: string; name: string; projectId: string | null; issuedAt: string; expectedReturn: string | null; returningAt?: string | null; conditionAtIssue?: string | null; overdue: boolean };
 };
+export type ProjectTools = { tools: Tool[]; returned: { id: string; code: string; name: string; person: string; date: string; condition: string }[] };
 export type ToolMaintenance = { id: string; type: 'repair' | 'service' | 'calibration'; status: 'open' | 'done'; date: string; completedAt: string | null; vendor: string; cost: number; notes: string; nextDueDate: string | null; projectId: string | null; project: string | null; documentIds: string[] };
 export type ToolHistory = Tool & {
   history: { action: string; holderName: string; condition: string; note: string; project: string | null; responsible: { kind: string; name: string } | null; recoveryAmount: number | null; by: string | null; date: string }[];

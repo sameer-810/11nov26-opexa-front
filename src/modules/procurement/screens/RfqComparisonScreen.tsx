@@ -43,7 +43,7 @@ export function RfqComparisonScreen({ navigation, route }: Props) {
   const saveRemarks = async () => { setBusy('remarks'); try { await procurementApi.saveEvaluation(id, remarks); } catch (e) { setProblem(errorText(e)); } finally { setBusy(''); } };
 
   return (
-    <AppScreen title={cmp ? `Compare ${cmp.rfq.number}` : 'Comparative statement'} subtitle="Lowest landed cost is highlighted; you choose — and justify — the supplier for each item" onBack={() => navigation.navigate('RfqDetail', { id })} testID="comparison-screen"
+    <AppScreen title={cmp ? `Compare ${cmp.rfq.number}` : 'Comparative statement'} onBack={() => navigation.navigate('RfqDetail', { id })} testID="comparison-screen"
       right={<Button title="Print statement" variant="outline" onPress={() => printDoc('comparison', id).catch((e) => setProblem(errorText(e)))} />}>
       <Loading error={error} onRetry={reload} loaded={Boolean(cmp)} />
       {problem ? <ErrorBanner message={problem} testID="cmp-problem" /> : null}

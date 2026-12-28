@@ -62,7 +62,7 @@ export function ProjectDocumentsScreen({ navigation, route }: Props) {
   const total = (n: { count: number; attachments: number }) => n.count + n.attachments;
 
   return (
-    <AppScreen title="Project drive" subtitle="Every project file in one place: uploads and the files on each transaction" onBack={back} testID="documents-screen">
+    <AppScreen title="Project drive" onBack={back} testID="documents-screen">
       {problem ? <ErrorBanner message={problem} testID="doc-problem" /> : null}
       {data ? <ChoiceChips label="Folder" options={[{ value: '', label: 'All' }, ...data.folders.map((x) => ({ value: x.name, label: `${x.name}${total(x) ? ` (${total(x)})` : ''}` }))]} value={folder} onChange={setFolder} testID="doc-folder" /> : null}
       <ChoiceChips label="Show" options={[{ value: 'live', label: 'Current' }, { value: 'archived', label: 'Archived' }]} value={archived ? 'archived' : 'live'} onChange={(v) => setArchived(v === 'archived')} testID="doc-show" />

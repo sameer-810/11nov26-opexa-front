@@ -40,7 +40,7 @@ export function SubcontractScreen({ navigation, route }: Props) {
   const lineOf = (woId: string, lineId: string) => data?.wos.find((w) => w.id === woId)?.lines.find((l) => l.id === lineId);
 
   return (
-    <AppScreen title="Subcontractors" subtitle="Work orders, verified progress and payment certificates — pay only for approved work" onBack={() => navigation.navigate('Dashboard')} testID="subcontract-screen">
+    <AppScreen title="Subcontractors" onBack={() => navigation.navigate('Dashboard')} testID="subcontract-screen">
       {pm ? (
         <View style={s.row} testID="sc-create">
           <Button title="+ Create work order" onPress={() => setTab('work')} testID="sc-create-wo" />

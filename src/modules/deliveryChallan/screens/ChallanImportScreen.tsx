@@ -54,7 +54,7 @@ export function ChallanImportScreen({ navigation, route }: Props) {
   })) };
 
   return (
-    <AppScreen title="Supplier challan from Excel" subtitle="Recorded as a challan waiting for confirmation. Stock is added only when the store or project manager confirms it." onBack={() => navigation.navigate('RequisitionDetail', { id: requisitionId })} testID="challan-import-screen">
+    <AppScreen title="Supplier challan from Excel" onBack={() => navigation.navigate('RequisitionDetail', { id: requisitionId })} testID="challan-import-screen">
       <View style={styles.grid}>
         <View style={styles.cell}><TextField label="Supplier name" value={supplierName} onChangeText={setSupplierName} maxLength={120} testID="dci-supplier" /></View>
         <View style={styles.cell}><TextField label="Supplier challan no. (else from the sheet)" value={vendorChallanNo} onChangeText={setVendorChallanNo} maxLength={60} testID="dci-challan-no" /></View>

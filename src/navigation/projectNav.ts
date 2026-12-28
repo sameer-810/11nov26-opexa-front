@@ -16,19 +16,23 @@ const always = () => true;
 
 // `show` must match the screen registration in RootNavigator.
 export const PROJECT_NAV: ProjectNavItem[] = [
-  { key: 'overview', label: 'Project Overview', icon: 'home', route: 'ProjectWorkspace', params: id, show: always, also: ['EditProject', 'ProjectTeam'] },
-  { key: 'boq', label: 'BOQ', icon: 'table', route: 'ProjectDetail', params: id, show: always, also: ['BoqImport', 'ProjectVariations', 'SiteVerification'] },
-  { key: 'requests', label: 'Material Requests', icon: 'clipboard', route: 'Requisitions', params: pid, show: always, also: ['NewRequisition', 'RequisitionDetail', 'RequestMaterials'] },
+  { key: 'overview', label: 'Project Overview', icon: 'home', route: 'ProjectWorkspace', params: id, show: always, also: ['EditProject', 'ProjectTeam', 'SiteDetail', 'ProjectClosing', 'ProjectMilestones'] },
+  { key: 'boq', label: 'BOQ', icon: 'table', route: 'ProjectDetail', params: id, show: always, also: ['BoqImport'] },
+  { key: 'variations', label: 'BOQ Changes', icon: 'swap', route: 'ProjectVariations', params: id, show: always },
+  { key: 'requests', label: 'Material Requests', icon: 'clipboard', route: 'Requisitions', params: pid, show: always, also: ['NewRequisition', 'RequisitionDetail', 'RequestMaterials', 'MrImport'] },
   { key: 'procurement', label: 'Procurement', icon: 'cart', route: 'Procurement', params: pid, show: (u) => can(u, PERMS.PURCHASE_MANAGE) },
   { key: 'purchase-orders', label: 'Purchase Orders', icon: 'receipt', route: 'PurchaseOrders', params: pid, show: (u) => any(u, [PERMS.PURCHASE_MANAGE, PERMS.PROJECT_MANAGE]) },
-  { key: 'receiving', label: 'Material Receiving', icon: 'truck', route: 'ProjectLots', params: id, show: always, also: ['LotDetail', 'LocalPurchases'] },
-  { key: 'challans', label: 'Delivery Challans', icon: 'file', route: 'Challans', params: pid, show: (u) => any(u, CHALLAN_VIEWERS) },
-  { key: 'store', label: 'Project Store', icon: 'store', route: 'SiteDetail', params: pid, show: always, also: ['StockCount'] },
+  { key: 'receiving', label: 'Material Receiving', icon: 'truck', route: 'ProjectLots', params: id, show: always, also: ['LotDetail'] },
+  { key: 'local-purchases', label: 'Local Purchase', icon: 'cart', route: 'LocalPurchases', params: id, show: always, also: ['LocalPurchaseDetail'] },
+  { key: 'challans', label: 'Delivery Challans', icon: 'file', route: 'Challans', params: pid, show: (u) => any(u, CHALLAN_VIEWERS), also: ['ChallanDetail', 'MaterialReceived', 'ChallanImport'] },
+  { key: 'store', label: 'Project Store', icon: 'store', route: 'ProjectStore', params: pid, show: always, also: ['StockCount'] },
+  { key: 'tools', label: 'Tools', icon: 'tool', route: 'ProjectTools', params: pid, show: always },
   { key: 'products', label: 'Material Status', icon: 'box', route: 'MaterialStatus', params: id, show: always },
-  { key: 'returns', label: 'Material Issue and Returns', icon: 'undo', route: 'ProjectReturns', params: id, show: always, also: ['NewReturn'] },
+  { key: 'returns', label: 'Material Issue and Returns', icon: 'undo', route: 'ProjectReturns', params: id, show: always, also: ['NewReturn', 'ReturnDetail'] },
   { key: 'attendance', label: 'Labour and Attendance', icon: 'hardhat', route: 'TeamAttendance', params: pid, show: (u) => can(u, PERMS.ATTENDANCE_VIEW) },
   { key: 'subcontract', label: 'Subcontractors', icon: 'users', route: 'Subcontract', params: pid, show: (u) => any(u, [PERMS.PROJECT_MANAGE, PERMS.PURCHASE_MANAGE, PERMS.SUPPLIER_INVOICE_VERIFY, PERMS.RECEIVING_RECORD, PERMS.REPORTS_VIEW]) },
-  { key: 'execution', label: 'Project Execution', icon: 'tool', route: 'Usage', params: id, show: always, also: ['ProjectMilestones'] },
+  { key: 'execution', label: 'Project Execution', icon: 'tool', route: 'Usage', params: id, show: always },
+  { key: 'site-check', label: 'Site Check', icon: 'flag', route: 'SiteVerification', params: id, show: always },
   { key: 'measurement', label: 'Measurement and Progress', icon: 'trend', route: 'ProjectQuantities', params: id, show: always },
   { key: 'vouchers', label: 'Expenses and Vouchers', icon: 'wallet', route: 'Vouchers', params: (p) => ({ scope: p, tab: 'project' }), show: always },
   { key: 'costing', label: 'Project Costing', icon: 'pie', route: 'ProjectCost', params: id, show: canSeeCosting, also: ['ProjectCostLedger', 'ProjectFinance'] },
@@ -36,6 +40,7 @@ export const PROJECT_NAV: ProjectNavItem[] = [
   { key: 'testing', label: 'Testing and Commissioning', icon: 'check', route: 'ProjectCommissioning', params: id, show: always },
   { key: 'documents', label: 'Documents', icon: 'folder', route: 'ProjectDocuments', params: id, show: always },
   { key: 'approvals', label: 'Project Approvals', icon: 'shield', route: 'Approvals', params: pid, show: canSeeApprovals },
+  { key: 'reminders', label: 'Project Reminders', icon: 'clock', route: 'Reminders', params: pid, show: always },
   { key: 'handover', label: 'Handover and AMC', icon: 'layers', route: 'HandoverAmc', params: id, show: (u) => any(u, [PERMS.PROJECT_MANAGE, PERMS.SERVICE_MANAGE, PERMS.SERVICE_VIEW, PERMS.PROJECT_VIEW, PERMS.REPORTS_VIEW]) },
   { key: 'activity', label: 'Project Activity History', icon: 'clock', route: 'ProjectActivity', params: id, show: always },
   { key: 'reports', label: 'Project Reports', icon: 'chart', route: 'ProjectReports', params: id, show: always, also: ['ProjectClosing'] },
@@ -45,11 +50,11 @@ export const PROJECT_NAV: ProjectNavItem[] = [
 // section. "Team" has no page of its own in the menu; the workspace shows the people there.
 export type ProjectSectionKey = 'overview' | 'boq' | 'materials' | 'procurement' | 'execution' | 'measurements' | 'finance' | 'documents' | 'team' | 'activity';
 export const PROJECT_SECTIONS: { key: ProjectSectionKey; label: string; icon: IconName; items: string[] }[] = [
-  { key: 'overview', label: 'Overview', icon: 'home', items: ['overview', 'approvals'] },
-  { key: 'boq', label: 'BOQ & Variations', icon: 'table', items: ['boq'] },
-  { key: 'materials', label: 'Materials', icon: 'box', items: ['requests', 'products', 'store', 'returns'] },
-  { key: 'procurement', label: 'Procurement', icon: 'cart', items: ['procurement', 'purchase-orders', 'receiving', 'challans'] },
-  { key: 'execution', label: 'Site Execution', icon: 'tool', items: ['execution', 'attendance', 'subcontract', 'testing', 'handover'] },
+  { key: 'overview', label: 'Overview', icon: 'home', items: ['overview', 'approvals', 'reminders'] },
+  { key: 'boq', label: 'BOQ & Variations', icon: 'table', items: ['boq', 'variations'] },
+  { key: 'materials', label: 'Materials', icon: 'box', items: ['requests', 'products', 'store', 'tools', 'returns'] },
+  { key: 'procurement', label: 'Procurement', icon: 'cart', items: ['procurement', 'purchase-orders', 'receiving', 'challans', 'local-purchases'] },
+  { key: 'execution', label: 'Site Execution', icon: 'tool', items: ['execution', 'site-check', 'attendance', 'subcontract', 'testing', 'handover'] },
   { key: 'measurements', label: 'Measurements', icon: 'ruler', items: ['measurement'] },
   { key: 'finance', label: 'Billing & Finance', icon: 'rupee', items: ['billing', 'costing', 'vouchers'] },
   { key: 'documents', label: 'Documents', icon: 'folder', items: ['documents', 'reports'] },
@@ -64,7 +69,7 @@ type Params = Record<string, unknown> | undefined;
 const str = (v: unknown) => (typeof v === 'string' && v ? v : null);
 
 // Screens whose `id` is something other than a project (a request, a lot, a person...).
-const PROJECT_ID_ROUTES = new Set<string>(PROJECT_NAV.filter((i) => i.params === id).flatMap((i) => [i.route, ...(i.also ?? [])]).filter((r) => !['RequisitionDetail', 'LotDetail', 'RequestMaterials', 'NewRequisition'].includes(r)));
+const PROJECT_ID_ROUTES = new Set<string>(PROJECT_NAV.filter((i) => i.params === id).flatMap((i) => [i.route, ...(i.also ?? [])]).filter((r) => !['RequisitionDetail', 'LotDetail', 'RequestMaterials', 'NewRequisition', 'MrImport', 'ReturnDetail', 'LocalPurchaseDetail', 'ChallanDetail', 'MaterialReceived', 'ChallanImport'].includes(r)));
 const TOP_LEVEL = new Set<string>([...NAV_ITEMS.map((i) => i.route), 'Notifications']);
 
 // The project a route belongs to, if it names one.

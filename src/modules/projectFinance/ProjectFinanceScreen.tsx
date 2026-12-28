@@ -4,13 +4,13 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../navigation/types';
 import { formatMoney, formatNumber, parseNumber } from '../../shared/format';
 import { AppScreen } from '../../shared/ui/AppScreen';
+import { AskedAbove } from '../../shared/ui/AskedAbove';
 import { Button } from '../../shared/ui/Button';
 import { ChoiceChips } from '../../shared/ui/ChoiceChips';
 import { ErrorBanner } from '../../shared/ui/Banner';
 import { ErrorState } from '../../shared/ui/ErrorState';
 import { StatusChip } from '../../shared/ui/StatusChip';
 import { TextField } from '../../shared/ui/TextField';
-import { SelectField } from '../../shared/ui/SelectField';
 import { useAuth } from '../../shared/store/useAuthStore';
 import { can, canEditBoq, PERMS } from '../../shared/permissions';
 import { s, useAction, useData } from '../inventory/ui';
@@ -19,7 +19,6 @@ import { BoqProfitTab } from './BoqProfitTab';
 import { ChangeRequestsTab } from './ChangeRequestsTab';
 import { ExtraMaterialsTab } from './ExtraMaterialsTab';
 import { LINE_CATS, LUMP_CATS, projectFinanceApi } from './projectFinanceApi';
-import { requisitionApi } from '../requisition/api/requisitionApi';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ProjectFinance'>;
 const pct = (v: number | null) => (v == null ? '—' : `${v}%`);
@@ -85,13 +84,12 @@ function EstimateTab({ id, editable }: { id: string; editable: boolean }) {
 
 function BoqChanges({ id }: { id: string }) {
   const fetcher = useCallback(async () => {
-    const [reg, revs, est, crs, approvers] = await Promise.all([projectFinanceApi.regularisation(id), projectFinanceApi.revisions(id), projectFinanceApi.estimate(id), projectFinanceApi.changeRequests(id), requisitionApi.approvers(id)]);
-    return { reg, revs, est, crs, approvers };
+    const [reg, revs, est, crs] = await Promise.all([projectFinanceApi.regularisation(id), projectFinanceApi.revisions(id), projectFinanceApi.estimate(id), projectFinanceApi.changeRequests(id)]);
+    return { reg, revs, est, crs };
   }, [id]);
   const { data, error, reload } = useData(fetcher);
   const { busy, problem, run } = useAction(() => void reload());
   const [refs, setRefs] = useState<Record<string, string>>({});
-  const [approverId, setApproverId] = useState('');
   if (error) return <ErrorState message={error} onRetry={reload} />;
   if (!data) return null;
   return (
@@ -99,9 +97,9 @@ function BoqChanges({ id }: { id: string }) {
       {problem ? <ErrorBanner message={problem} /> : null}
       <View style={s.row}>
         <StatusChip label={data.est.boqLocked ? `BOQ approved & locked · revision ${data.est.boqRevision}` : 'BOQ not approved yet'} tone={data.est.boqLocked ? 'success' : 'warning'} />
-        {!data.est.boqLocked ? <Button title="Submit BOQ for approval" variant="outline" onPress={() => run('lock', () => approverId ? projectFinanceApi.lock(id, approverId) : Promise.reject(new Error('Select one Owner/MD or Project Manager before submitting the BOQ.')))} testID="boq-lock" /> : null}
+        {!data.est.boqLocked ? <Button title="Submit BOQ for approval" variant="outline" onPress={() => run('lock', () => projectFinanceApi.lock(id))} testID="boq-lock" /> : null}
       </View>
-      {!data.est.boqLocked ? <SelectField label="Approver" placeholder="Search Owner/MD or Project Manager" options={data.approvers.map((a) => ({ value: a.id, label: a.name, hint: a.label }))} value={approverId} onChange={setApproverId} testID="pf-boq-approver" /> : null}
+      {!data.est.boqLocked ? <AskedAbove testID="pf-boq-asked" /> : null}
       <Text style={s.title} testID="reg-summary">Excess {data.reg.summary.excessLines} line(s) {formatMoney(data.reg.summary.excessValue)} · additional work {data.reg.summary.additionalLines} line(s) {formatMoney(data.reg.summary.additionalValue)} · awaiting client confirmation {data.reg.summary.unconfirmedAdditional}</Text>
       {data.reg.rows.filter((r) => !r.tendered || r.excess > 0).map((r) => (
         <View key={r.workOrderItemId} style={s.card}>
@@ -128,7 +126,7 @@ export function ProjectFinanceScreen({ navigation, route }: Props) {
   const { user } = useAuth();
   const pm = can(user, PERMS.PROJECT_MANAGE);
   return (
-    <AppScreen title="Estimate & profit" subtitle="Estimated vs actual cost, BOQ revisions and additional work" onBack={() => navigation.navigate('ProjectDetail', { id })} testID="project-finance-screen">
+    <AppScreen title="Estimate & profit" onBack={() => navigation.navigate('ProjectDetail', { id })} testID="project-finance-screen">
       <ChoiceChips label="Section" options={[{ value: 'profit', label: 'Profit' }, { value: 'lines', label: 'BOQ-wise profit' }, { value: 'estimate', label: 'Estimate' }, { value: 'extras', label: 'Extra materials' }, { value: 'changes', label: 'Change requests' }, { value: 'boq', label: 'BOQ changes' }]} value={tab} onChange={setTab} />
       {tab === 'profit' ? <Profit id={id} /> : null}
       {tab === 'estimate' ? <EstimateTab id={id} editable={canEditBoq(user)} /> : null}

@@ -19,6 +19,10 @@ export type RootStackParamList = {
   ProjectTeam: { id: string };
   // One project = one site: the project's site page (engineer, workflow, BOQ use, stock).
   SiteDetail: { projectId: string };
+  // The material lying at the project, and who took it.
+  ProjectStore: { projectId: string };
+  ProjectTools: { projectId: string };
+  Responsible: undefined;
   Boqs: { projectId?: string } | undefined;
   BoqImport: { id: string; boqId?: string; format?: 'sitc' | 'supply_installation'; mode?: 'upsert' };
   Requisitions: { projectId?: string; overBoq?: string } | undefined;
@@ -88,7 +92,7 @@ export type RootStackParamList = {
   FollowUps: undefined;
   SupplierInvoices: undefined;
   SupplierInvoiceDetail: { id: string };
-  Store: undefined;
+  Store: { tab?: string } | undefined;
   MaterialHistory: { id: string };
   MaterialTrace: { id: string };
   ProjectFinance: { id: string };
@@ -98,7 +102,7 @@ export type RootStackParamList = {
   SubcontractCertificate: { id: string };
   ProjectBilling: { id: string };
   Commitments: undefined;
-  Reminders: undefined;
+  Reminders: { projectId?: string } | undefined;
   ProjectDocuments: { id: string };
   ProjectQuantities: { id: string };
   HandoverAmc: { id: string };
@@ -133,6 +137,6 @@ export type RootStackParamList = {
 };
 
 // Screens that need a signed-in user.
-export const PROTECTED_ROUTES = ['Dashboard', 'Team', 'AddMember', 'MemberDetail', 'ChangePassword', 'SetPassword', 'Projects', 'NewProject', 'Clients', 'ClientForm', 'ProjectDetail', 'ProjectWorkspace', 'ProjectReports', 'EditProject', 'ProjectTeam', 'SiteDetail', 'Boqs', 'BoqImport', 'Requisitions', 'NewRequisition', 'RequestMaterials', 'RequisitionDetail', 'MaterialReceived', 'Challans', 'ChallanDetail', 'Notifications', 'Approvals', 'ApprovalSettings', 'Delegations', 'Vendors', 'PurchaseOrders', 'NewPurchaseOrder', 'PurchaseOrderDetail', 'ProjectLots', 'LotDetail', 'MaterialStatus', 'ProjectClosing', 'ProjectVariations', 'SiteVerification', 'LocalPurchases', 'LocalPurchaseDetail', 'AllLocalPurchases', 'Usage', 'Returns', 'ProjectReturns', 'NewReturn', 'ReturnDetail', 'StockCount', 'Overview', 'Outbox', 'Attendance', 'TeamAttendance', 'Payroll', 'PayrollRun', 'PayrollPeople', 'Payslips', 'Invoices', 'InvoiceForm', 'InvoiceDetail', 'Costing', 'ProjectCost', 'ProjectCostLedger', 'Service', 'NewTicket', 'TicketDetail', 'ServiceAssets', 'Customers', 'Sales', 'NewLead', 'LeadDetail', 'QuoteForm', 'Procurement', 'PendingQuantities', 'Rfqs', 'NewRfq', 'RfqDetail', 'RfqComparison', 'SelectionDetail', 'FollowUps', 'SupplierInvoices', 'SupplierInvoiceDetail', 'Store', 'MaterialHistory', 'MaterialTrace', 'ProjectFinance', 'Subcontract', 'SubcontractorDetail', 'SubcontractWorkOrder', 'SubcontractCertificate', 'ProjectBilling', 'Commitments', 'ProjectDocuments', 'ProjectQuantities', 'HandoverAmc', 'Tally', 'Notes', 'ClientReceipts', 'ClientLedger', 'MyExpenses', 'NewExpense', 'ExpenseForm', 'ExpensesToPay', 'ExpenseReport', 'ExpenseCategories', 'Vouchers', 'ProjectMilestones', 'ProjectCommissioning', 'ProjectActivity', 'ActivityLog', 'AttendanceReport', 'AttendanceCalendar', 'Payables', 'SupplierPayments', 'SupplierPaymentForm', 'SupplierPaymentDetail', 'SupplierLedger', 'VendorDetail', 'VendorRanking', 'Settings', 'Units', 'SupplierPrices', 'PurchasePlan', 'MrImport', 'ChallanImport', 'Reminders'] as const;
+export const PROTECTED_ROUTES = ['Dashboard', 'Team', 'AddMember', 'MemberDetail', 'ChangePassword', 'SetPassword', 'Projects', 'NewProject', 'Clients', 'ClientForm', 'ProjectDetail', 'ProjectWorkspace', 'ProjectReports', 'EditProject', 'ProjectTeam', 'SiteDetail', 'ProjectStore', 'ProjectTools', 'Responsible', 'Boqs', 'BoqImport', 'Requisitions', 'NewRequisition', 'RequestMaterials', 'RequisitionDetail', 'MaterialReceived', 'Challans', 'ChallanDetail', 'Notifications', 'Approvals', 'ApprovalSettings', 'Delegations', 'Vendors', 'PurchaseOrders', 'NewPurchaseOrder', 'PurchaseOrderDetail', 'ProjectLots', 'LotDetail', 'MaterialStatus', 'ProjectClosing', 'ProjectVariations', 'SiteVerification', 'LocalPurchases', 'LocalPurchaseDetail', 'AllLocalPurchases', 'Usage', 'Returns', 'ProjectReturns', 'NewReturn', 'ReturnDetail', 'StockCount', 'Overview', 'Outbox', 'Attendance', 'TeamAttendance', 'Payroll', 'PayrollRun', 'PayrollPeople', 'Payslips', 'Invoices', 'InvoiceForm', 'InvoiceDetail', 'Costing', 'ProjectCost', 'ProjectCostLedger', 'Service', 'NewTicket', 'TicketDetail', 'ServiceAssets', 'Customers', 'Sales', 'NewLead', 'LeadDetail', 'QuoteForm', 'Procurement', 'PendingQuantities', 'Rfqs', 'NewRfq', 'RfqDetail', 'RfqComparison', 'SelectionDetail', 'FollowUps', 'SupplierInvoices', 'SupplierInvoiceDetail', 'Store', 'MaterialHistory', 'MaterialTrace', 'ProjectFinance', 'Subcontract', 'SubcontractorDetail', 'SubcontractWorkOrder', 'SubcontractCertificate', 'ProjectBilling', 'Commitments', 'ProjectDocuments', 'ProjectQuantities', 'HandoverAmc', 'Tally', 'Notes', 'ClientReceipts', 'ClientLedger', 'MyExpenses', 'NewExpense', 'ExpenseForm', 'ExpensesToPay', 'ExpenseReport', 'ExpenseCategories', 'Vouchers', 'ProjectMilestones', 'ProjectCommissioning', 'ProjectActivity', 'ActivityLog', 'AttendanceReport', 'AttendanceCalendar', 'Payables', 'SupplierPayments', 'SupplierPaymentForm', 'SupplierPaymentDetail', 'SupplierLedger', 'VendorDetail', 'VendorRanking', 'Settings', 'Units', 'SupplierPrices', 'PurchasePlan', 'MrImport', 'ChallanImport', 'Reminders'] as const;
 
 export type NavMode = 'signedOut' | 'setPassword' | 'app';

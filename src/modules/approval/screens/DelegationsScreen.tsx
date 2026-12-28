@@ -72,7 +72,7 @@ export function DelegationsScreen({ navigation }: Props) {
   );
 
   return (
-    <AppScreen title="Delegate approvals" subtitle="Someone approves for you while you are away; both names are kept on every decision" onBack={back} testID="delegations-screen">
+    <AppScreen title="Delegate approvals" onBack={back} testID="delegations-screen">
       {error ? <ErrorBanner message={error} testID="delegation-error" /> : null}
       <View style={styles.card}>
         <Text style={styles.section}>New delegation</Text>

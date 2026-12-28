@@ -54,7 +54,7 @@ async function toReview() {
   await screen.findByTestId('simple-step-delivery');
   await fireEvent.press(screen.getByTestId('simple-next'));
   await screen.findByTestId('simple-step-review');
-  await fireEvent.press(await screen.findByTestId('simple-approver-md'));
+  expect(await screen.findByTestId('simple-asked-above')).toBeTruthy();
 }
 
 test('a site engineer starts in Simple Mode; a purchaser starts in the full app; each can switch', async () => {
@@ -93,15 +93,12 @@ test('Test 1: choose the project, add two materials and submit without technical
   expect(screen.queryByTestId('simple-needs-approval')).toBeNull();
   expect(screen.queryByText(TECHNICAL)).toBeNull();
 
-  await fireEvent.press(screen.getByTestId('simple-submit'));
-  expect(screen.getByTestId('simple-problem')).toHaveTextContent(/Choose the Owner or Project Manager/);
-  expect(api.reqs).toHaveLength(0);
-  await fireEvent.press(await screen.findByTestId('simple-approver-md'));
+  expect(await screen.findByTestId('simple-asked-above')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('simple-submit'));
   expect(await screen.findByTestId('simple-success')).toHaveTextContent('Your material request has been submitted successfully.');
   expect(screen.getByTestId('simple-done-number')).toHaveTextContent('MR-0001');
   expect(api.reqs).toHaveLength(1);
-  expect(api.reqs[0]).toMatchObject({ approverId: 'md', deliveryAddress: 'Worli Sea Face, Mumbai', neededBy: dateIn(1), overBoq: false });
+  expect(api.reqs[0]).toMatchObject({ approverId: null, deliveryAddress: 'Worli Sea Face, Mumbai', neededBy: dateIn(1), overBoq: false });
   expect(api.reqs[0].lines.map((l: { workOrderItemId: string | null; materialId?: string; qtyRequested: number }) => [l.workOrderItemId, l.materialId ?? null, l.qtyRequested])).toEqual([['i1', null, 3], [null, 'm1', 15]]);
 });
 

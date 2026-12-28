@@ -5,13 +5,11 @@ import { formatDateTime, formatNumber, parseNumber } from '../../../shared/forma
 import { can, PERMS } from '../../../shared/permissions';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { ErrorBanner } from '../../../shared/ui/Banner';
+import { AskedAbove } from '../../../shared/ui/AskedAbove';
 import { Button } from '../../../shared/ui/Button';
-import { SelectField } from '../../../shared/ui/SelectField';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { TextField } from '../../../shared/ui/TextField';
 import { useAction, useData } from '../../inventory/ui';
-import { requisitionApi } from '../../requisition/api/requisitionApi';
-import type { ApproverOption } from '../../requisition/types';
 import { variationChip, type Variation } from '../../variation/types';
 import { variationApi } from '../../variation/variationApi';
 
@@ -25,12 +23,11 @@ const qtyText = (v: Variation) => (v.type === 'changed' ? `changed ${formatNumbe
 export function BoqVariationPanel({ projectId, onChanged, onReview, onOpenAll }: Props) {
   const { user } = useAuth();
   const fetcher = useCallback(async () => {
-    const [variations, approvers] = await Promise.all([variationApi.list(projectId), requisitionApi.approvers(projectId).catch((): ApproverOption[] => [])]);
-    return { variations: variations.filter((v) => v.status !== 'cancelled'), approvers };
+    const variations = await variationApi.list(projectId);
+    return { variations: variations.filter((v) => v.status !== 'cancelled') };
   }, [projectId]);
   const { data, reload } = useData(fetcher);
   const { busy, problem, run } = useAction(() => { void reload(); onChanged(); });
-  const [approverId, setApproverId] = useState('');
   const [editing, setEditing] = useState<{ id: string; qty: string; reason: string; remarks: string } | null>(null);
   const [history, setHistory] = useState('');
   const rows = data?.variations ?? [];
@@ -70,11 +67,11 @@ export function BoqVariationPanel({ projectId, onChanged, onReview, onOpenAll }:
             <Text style={styles.name}>{v.description}</Text>
             <Text style={styles.qty}>{qtyText(v)}</Text>
             <Text style={styles.muted}>Reason: {v.reason}</Text>
-            {v.approver || v.approvedBy ? <Text style={styles.muted}>{[v.approver ? `Approver: ${v.approver.name}` : '', v.approvedBy ? `Approved by ${v.approvedBy.name}` : ''].filter(Boolean).join(' · ')}</Text> : null}
+            {v.approvedBy ? <Text style={styles.muted}>Approved by {v.approvedBy.name}</Text> : null}
             <View style={styles.row}>
               {mayEdit ? <Button title={open ? 'Close' : 'Edit'} variant="ghost" onPress={() => setEditing(open ? null : { id: v.id, qty: String(v.extraQty), reason: v.reason, remarks: v.engineerRemarks ?? '' })} testID={`boq-variation-edit-${v.number}`} /> : null}
               <Button title={history === v.id ? 'Hide history' : 'History'} variant="ghost" onPress={() => setHistory(history === v.id ? '' : v.id)} testID={`boq-variation-history-${v.number}`} />
-              {v.status === 'pending_approval' && v.approver?.id === user?.id ? <Button title="Review approval" variant="outline" onPress={onReview} testID={`boq-variation-review-${v.number}`} /> : null}
+              {v.status === 'pending_approval' && v.requestedBy?.id !== user?.id && can(user, PERMS.APPROVAL_ACT) ? <Button title="Review approval" variant="outline" onPress={onReview} testID={`boq-variation-review-${v.number}`} /> : null}
             </View>
             {history === v.id ? v.history.map((h, i) => (
               <Text key={`${h.action}-${i}`} style={styles.muted}>{formatDateTime(h.at)} · {h.revision && h.revision > 1 ? `Rev ${h.revision} · ` : ''}{h.action.replace('_', ' ')} · {h.by?.name ?? 'System'}{h.note ? ` · ${h.note}` : ''}</Text>
@@ -84,7 +81,7 @@ export function BoqVariationPanel({ projectId, onChanged, onReview, onOpenAll }:
                 {v.type !== 'changed' ? <TextField label={`Variation quantity (${v.unit}): minus to reduce`} value={editing.qty} onChangeText={(qty) => setEditing({ ...editing, qty })} keyboardType="decimal-pad" testID={`boq-variation-qty-${v.number}`} /> : null}
                 <TextField label="Reason" value={editing.reason} onChangeText={(reason) => setEditing({ ...editing, reason })} testID={`boq-variation-reason-${v.number}`} />
                 <TextField label="Remarks" value={editing.remarks} onChangeText={(remarks) => setEditing({ ...editing, remarks })} testID={`boq-variation-remarks-${v.number}`} />
-                {v.status !== 'draft' ? <Text style={styles.warn}>Saving a change makes revision {(v.revision ?? 1) + 1} and sends it to {v.approver?.name ?? 'the approver'} for approval again. The earlier approval no longer counts.</Text> : null}
+                {v.status !== 'draft' ? <Text style={styles.warn}>Saving a change makes revision {(v.revision ?? 1) + 1} and sends it for approval again. The earlier approval no longer counts.</Text> : null}
                 <Button title={v.status === 'draft' ? 'Save' : 'Save and send for reapproval'} disabled={editing.reason.trim().length < 3} loading={busy === `edit-${v.id}`} onPress={() => save(v)} testID={`boq-variation-save-${v.number}`} />
               </View>
             ) : null}
@@ -93,10 +90,10 @@ export function BoqVariationPanel({ projectId, onChanged, onReview, onOpenAll }:
       })}
       {drafts.length ? (
         <View style={styles.form} testID="boq-variation-send">
-          <SelectField label="Approver" placeholder="Search Owner/MD or Project Manager" options={data?.approvers.map((a) => ({ value: a.id, label: a.name, hint: a.label })) ?? []} value={approverId} onChange={setApproverId} testID="boq-variation-approver" />
+          <AskedAbove testID="boq-variation-asked" />
           <Button
-            title="Send for Approval" disabled={!approverId} loading={busy === 'send'} testID="boq-variation-send-btn"
-            onPress={() => { void run('send', async () => { try { for (const v of drafts) await variationApi.submit(projectId, v.id, approverId); } finally { void reload(); } }); }}
+            title="Send for Approval" loading={busy === 'send'} testID="boq-variation-send-btn"
+            onPress={() => { void run('send', async () => { try { for (const v of drafts) await variationApi.submit(projectId, v.id); } finally { void reload(); } }); }}
           />
         </View>
       ) : overall ? (

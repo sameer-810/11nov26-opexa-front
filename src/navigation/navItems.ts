@@ -24,7 +24,7 @@ const SERVICE_USERS = [PERMS.SERVICE_MANAGE, PERMS.SERVICE_VIEW, PERMS.PROJECT_M
 // Sidebar entries. `show` must match the screen registration in RootNavigator.
 export const NAV_ITEMS: NavItem[] = [
   { route: 'Dashboard', label: 'Dashboard', icon: 'home', show: always },
-  { route: 'Projects', label: 'Projects', icon: 'folder', show: always, also: ['ProjectDetail', 'ProjectWorkspace', 'ProjectReports', 'SiteDetail', 'NewProject', 'EditProject', 'ProjectTeam', 'BoqImport', 'ProjectLots', 'LotDetail', 'MaterialStatus', 'Usage', 'ProjectBilling', 'ProjectFinance', 'ProjectDocuments', 'ProjectQuantities', 'ProjectMilestones', 'ProjectActivity'] },
+  { route: 'Projects', label: 'Projects', icon: 'folder', show: always, also: ['ProjectDetail', 'ProjectWorkspace', 'ProjectReports', 'SiteDetail', 'ProjectStore', 'NewProject', 'EditProject', 'ProjectTeam', 'BoqImport', 'ProjectLots', 'LotDetail', 'MaterialStatus', 'Usage', 'ProjectBilling', 'ProjectFinance', 'ProjectDocuments', 'ProjectQuantities', 'ProjectMilestones', 'ProjectActivity'] },
   { route: 'Boqs', label: 'BOQ', icon: 'table', show: (u) => any(u, MATERIAL_USERS) },
   { route: 'Requisitions', label: 'Material requests', icon: 'clipboard', show: (u) => any(u, MATERIAL_USERS), also: ['NewRequisition', 'RequisitionDetail', 'MaterialReceived'] },
   { route: 'Challans', label: 'Delivery challans', icon: 'receipt', show: (u) => any(u, CHALLAN_VIEWERS), also: ['ChallanDetail'] },
@@ -51,23 +51,24 @@ export const NAV_ITEMS: NavItem[] = [
 
 // Menu groups, in the order they are shown (desktop sidebar and the phone's More sheet). Grouping is presentation
 // only: every entry keeps its own route and its own rule for who sees it.
-export const NAV_GROUPS = ['Home', 'Projects', 'Procurement', 'Inventory', 'Execution', 'Finance', 'People', 'More'] as const;
+export const NAV_GROUPS = ['Dashboard', 'BOQ', 'Material Request', 'Purchase', 'Store', 'Site Work', 'Bills', 'People', 'Analysis', 'Settings'] as const;
 export type NavGroup = (typeof NAV_GROUPS)[number];
 const GROUP_OF: Record<string, NavGroup> = {
-  Dashboard: 'Home', Approvals: 'Home', Overview: 'Home',
-  Projects: 'Projects',
-  Requisitions: 'Procurement', Procurement: 'Procurement', Challans: 'Procurement',
-  Store: 'Inventory',
-  Boqs: 'Execution', Service: 'Execution', MyServiceJobs: 'Execution',
-  Vouchers: 'Finance', Finance: 'Finance', Costing: 'Finance',
-  HR: 'People', Team: 'People', Subcontract: 'People',
+  Dashboard: 'Dashboard', Projects: 'Dashboard', Approvals: 'Dashboard', Reminders: 'Dashboard', ActivityLog: 'Dashboard',
+  Boqs: 'BOQ', Requisitions: 'Material Request', Procurement: 'Purchase',
+  Store: 'Store', Challans: 'Store', Returns: 'Store',
+  Subcontract: 'Site Work', Service: 'Site Work', MyServiceJobs: 'Site Work',
+  Vouchers: 'Bills', Finance: 'Bills',
+  HR: 'People', Team: 'People',
+  Costing: 'Analysis', Overview: 'Analysis',
 };
-export const groupOf = (i: NavItem): NavGroup => GROUP_OF[i.id ?? i.route] ?? 'More';
+export const groupOf = (i: NavItem): NavGroup => GROUP_OF[i.id ?? i.route] ?? 'Settings';
 export const groupedNav = (items: NavItem[]) => NAV_GROUPS.map((group) => ({ group, items: items.filter((i) => groupOf(i) === group) })).filter((g) => g.items.length);
 // The group of any page, through the menu entry it belongs to.
 export const groupOfRoute = (route: string): NavGroup => {
+  if (GROUP_OF[route]) return GROUP_OF[route];
   const item = NAV_ITEMS.find((i) => i.route === route || i.also?.includes(route as keyof RootStackParamList));
-  return item ? groupOf(item) : 'More';
+  return item ? groupOf(item) : 'Settings';
 };
 
 export const activeItem = (route: string | undefined) =>

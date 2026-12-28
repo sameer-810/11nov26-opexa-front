@@ -61,7 +61,7 @@ export function ClientLedgerScreen({ navigation }: Props) {
   const load = () => run('load', async () => { if (tab === 'ledger') setLedger(await receiptsApi.ledger(filter)); else setRecon(await receiptsApi.reconciliation(filter)); });
 
   return (
-    <AppScreen title="Client ledger" subtitle="Invoices, credit / debit notes, receipts, TDS and advances with a running balance" onBack={() => navigation.navigate('ClientReceipts')} testID="client-ledger-screen">
+    <AppScreen title="Client ledger" onBack={() => navigation.navigate('ClientReceipts')} testID="client-ledger-screen">
       {problem ? <ErrorBanner message={problem} testID="cl-problem" /> : null}
       <ChoiceChips label="Client or project" value={scope} onChange={setScope} options={options} testID="cl-scope" />
       <ChoiceChips label="View" value={tab} onChange={setTab} options={[{ value: 'ledger', label: 'Ledger' }, { value: 'recon', label: 'Reconciliation' }]} testID="cl-tab" />

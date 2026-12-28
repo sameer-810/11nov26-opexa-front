@@ -34,7 +34,7 @@ export function QuantityViewScreen({ navigation, route }: Props) {
   const title = (l: QuantityLine) => `${l.boq ? l.serialNo : 'Non-BOQ'} · ${l.description}${l.unit ? ` (${l.unit})` : ''}`;
 
   return (
-    <AppScreen title="Quantities" subtitle="Approved, received, at site, issued, installed and remaining, per BOQ line" onBack={back} testID="quantities-screen">
+    <AppScreen title="Quantities" onBack={back} testID="quantities-screen">
       {problem ? <ErrorBanner message={problem} /> : null}
       <View style={s.row}><Button title="Download Excel" variant="outline" onPress={excel} loading={busy === 'x'} testID="qty-excel" /></View>
       {data && data.lines.length === 0 ? <Text style={s.muted}>No BOQ lines yet.</Text> : null}

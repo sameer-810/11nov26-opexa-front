@@ -19,10 +19,11 @@ const LABEL: Record<TimelineEvent['type'], string> = {
   ordered: 'Purchase order raised',
   dispatched: 'Dispatched by supplier',
   received: 'Received at site',
+  issued: 'Given to contractor',
   challan: 'Material received · delivery challan',
   challan_cancelled: 'Delivery challan cancelled',
 };
-const TONE: Partial<Record<TimelineEvent['type'], string>> = { approved: colors.success, received: colors.success, challan: colors.success, challan_cancelled: colors.danger, rejected: colors.danger, cancelled: colors.danger, sent_back: '#B45309' };
+const TONE: Partial<Record<TimelineEvent['type'], string>> = { approved: colors.success, received: colors.success, issued: colors.success, challan: colors.success, challan_cancelled: colors.danger, rejected: colors.danger, cancelled: colors.danger, sent_back: '#B45309' };
 const role = (r: string | null | undefined) => (r ? ROLE_LABEL[r as Role] ?? r.replace(/_/g, ' ') : '');
 
 type Stage = { key: string; label: string; state: 'done' | 'now' | 'stopped' | 'todo'; note: string; last?: TimelineEvent; refs: string[] };
@@ -86,7 +87,7 @@ export function RequisitionTimeline({ requisitionId, version, status }: { requis
           </View>
         </View>
       ))}
-      <Text style={styles.muted}>Material issued to site and its use are recorded in the Project Store.</Text>
+      <Text style={styles.muted}>Who took the material is shown above, issue by issue, and in the Project Store.</Text>
     </View>
     <View style={styles.box} testID="req-timeline">
       <Text style={styles.title}>Full history</Text>

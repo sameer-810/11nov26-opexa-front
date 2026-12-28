@@ -110,7 +110,7 @@ export function PayrollPeopleScreen({ navigation }: Props) {
   const sel = rows?.find((x) => x.user.id === openId) ?? null;
   const rateLabel = { monthly: 'Salary per month ₹', daily: 'Wage per day ₹', hourly: 'Pay per hour ₹' }[form.payType];
   return (
-    <AppScreen title="People & pay rates" subtitle="How each person is paid. People without pay details are not in payroll." onBack={() => navigation.navigate('Payroll')} testID="payroll-people-screen">
+    <AppScreen title="People & pay rates" onBack={() => navigation.navigate('Payroll')} testID="payroll-people-screen">
       {loadError ? <ErrorState message={loadError} onRetry={load} /> : null}
       {!rows && !loadError ? <ActivityIndicator /> : null}
       {sel ? (

@@ -58,7 +58,7 @@ export function PurchasePlanScreen({ navigation, route }: Props) {
   const ordered = plan?.lines.some((l) => l.orderRef) ?? false;
 
   return (
-    <AppScreen title={plan ? `Purchase plan ${plan.number}` : 'Purchase plan'} subtitle="Purchase planning and supplier comparison" onBack={() => navigation.navigate('SupplierPrices', { tab: 'plans' })} testID="purchase-plan-screen"
+    <AppScreen title={plan ? `Purchase plan ${plan.number}` : 'Purchase plan'} onBack={() => navigation.navigate('SupplierPrices', { tab: 'plans' })} testID="purchase-plan-screen"
       right={plan ? <StatusChip label={PLAN_LABEL[plan.status]} tone={PLAN_TONE[plan.status]} testID="plan-status" /> : undefined}>
       <Loading error={error} onRetry={reload} loaded={Boolean(plan)} />
       {problem ? <ErrorBanner message={problem} testID="plan-error" /> : null}

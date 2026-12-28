@@ -1,18 +1,22 @@
+import { useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { colors, glass } from '../shared/designSystem';
+import { onNavy, palette } from '../shared/designSystem';
 import { useAuth } from '../shared/store/useAuthStore';
 import { lit } from '../shared/ui/Glass';
 import { Icon, type IconName } from '../shared/ui/Icon';
-import { BrandMark } from '../shared/ui/BrandMark';
 import { BRAND } from '../shared/brand';
-import { activeItem, groupedNav, NAV_ITEMS } from './navItems';
-import { activeProjectItem, projectSections } from './projectNav';
-import { useEffect, useState } from 'react';
 import { brandName } from '../shared/format';
 import { projectApi } from '../modules/project/api/projectApi';
+import { ROLE_LABEL } from '../modules/team/types';
+import { can, PERMS } from '../shared/permissions';
+import { setUiMode, useUiMode } from '../shared/uiMode';
 import { cached } from '../shared/api/apiClient';
+import { activeEntry, companyMenu, projectMenu } from './menu';
 
-// The open project's code and name, for the project menu and the top bar.
+// The open project's code and name, for the project menu and the phone header.
+// The page you are on, for a screen reader on the web (React Native has no type for it).
+const current = (here: boolean) => (here ? ({ 'aria-current': 'page' } as object) : {});
+
 export function useProjectTitle(projectId?: string | null) {
   const [project, setProject] = useState<{ code: string; name: string } | null>(null);
   useEffect(() => {
@@ -24,7 +28,7 @@ export function useProjectTitle(projectId?: string | null) {
   return project;
 }
 
-type Props = { route?: string; go: (route: string, params?: object) => void; projectId?: string | null; project?: { code: string; name: string } | null };
+type Props = { route?: string; go: (route: string, params?: object) => void; projectId?: string | null; unread: number };
 
 // The menu can be folded to icons only; the choice is remembered on this computer.
 const KEY = 'opexa.sidebar.collapsed';
@@ -38,112 +42,128 @@ function useCollapsed(): [boolean, () => void] {
   return [collapsed, toggle];
 }
 
-function Item({ label, icon, active, onPress, testID, collapsed }: { label: string; icon: IconName; active: boolean; onPress: () => void; testID: string; collapsed?: boolean }) {
+function Small({ label, icon, onPress, testID, badge }: { label: string; icon: IconName; onPress: () => void; testID: string; badge?: number }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="link" accessibilityLabel={label} accessibilityState={{ selected: active }} testID={testID}
-      style={(s) => [styles.item, collapsed && styles.itemCollapsed, lit(s) && styles.hover, active && styles.active]} {...(collapsed ? ({ title: label } as object) : {})}>
-      {active ? <View style={styles.marker} /> : null}
-      <Icon name={icon} size={18} color={active ? colors.primary : glass.inkMuted} />
-      {collapsed ? null : <Text style={[styles.label, active && styles.labelActive]} numberOfLines={1}>{label}</Text>}
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} testID={testID} style={(s) => [styles.small, lit(s) && styles.hover]} {...({ title: label } as object)}>
+      <Icon name={icon} size={19} color={onNavy.text} />
+      {badge ? <View style={styles.badge}><Text style={styles.badgeText}>{badge > 99 ? '99+' : badge}</Text></View> : null}
     </Pressable>
   );
 }
 
-function Fold({ collapsed, toggle }: { collapsed: boolean; toggle: () => void }) {
-  return (
-    <View style={styles.footer}>
-      <Item label={collapsed ? 'Expand menu' : 'Collapse menu'} icon={collapsed ? 'chevronRight' : 'chevronLeft'} active={false} onPress={toggle} testID="sidebar-collapse" collapsed={collapsed} />
-    </View>
-  );
-}
-
-// Project workspace menu: shown instead of the company menu while a project is open. Every entry opens that
-// module for this project only.
-function ProjectSidebar({ route, go, projectId, project }: { route?: string; go: Props['go']; projectId: string; project?: Props['project'] }) {
-  const { user } = useAuth();
+// Left menu of the wide web layout. The same nine parts for the whole company or, while a project is open, for that
+// project only; the part you are in shows its pages. Leave Project goes back to all projects.
+export function Sidebar({ route, go, projectId, unread }: Props) {
+  const { user, organization, signOut } = useAuth();
+  const mode = useUiMode(user);
+  const project = useProjectTitle(projectId);
   const [collapsed, toggle] = useCollapsed();
-  const current = activeProjectItem(route);
+  const [account, setAccount] = useState(false);
+  useEffect(() => setAccount(false), [route]);
+  const menu = projectId ? projectMenu(user, projectId) : companyMenu(user, organization);
+  const here = activeEntry(menu, route);
+  const tid = (id: string) => `${projectId ? 'pnav' : 'nav'}-${id}`;
   return (
-    <View style={[styles.bar, collapsed && styles.barCollapsed]} testID="project-sidebar" accessibilityRole="menu">
-      <Item label="All projects" icon="chevronLeft" active={false} onPress={() => go('Projects')} testID="pnav-back" collapsed={collapsed} />
-      {collapsed ? null : (
-        <View style={styles.project}>
-          <Text style={styles.code} numberOfLines={1}>{project?.code ?? 'Project'}</Text>
-          <Text style={styles.projectName} numberOfLines={2} testID="project-sidebar-name">{project?.name ?? ''}</Text>
-        </View>
-      )}
-      <ScrollView style={styles.flex} contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
-        {projectSections(user).filter((s) => s.items.length).map((s, n) => (
-          <View key={s.key} style={styles.group} testID={`pnav-group-${s.key}`}>
-            {collapsed ? (n ? <View style={styles.rule} /> : null) : <Text style={styles.groupLabel} accessibilityRole="header">{s.label}</Text>}
-            {s.items.map((i) => (
-              <Item key={i.key} label={i.label} icon={i.icon} active={current === i.key} onPress={() => go(i.route, i.params(projectId))} testID={`pnav-${i.key}`} collapsed={collapsed} />
-            ))}
-          </View>
-        ))}
-      </ScrollView>
-      <Fold collapsed={collapsed} toggle={toggle} />
-    </View>
-  );
-}
-
-// Left navigation for the wide web layout: the company menu, or the project menu while a project is open.
-export function Sidebar({ route, go, projectId, project }: Props) {
-  const { user, organization } = useAuth();
-  const [collapsed, toggle] = useCollapsed();
-  if (projectId) return <ProjectSidebar route={route} go={go} projectId={projectId} project={project} />;
-  const current = activeItem(route);
-  return (
-    <View style={[styles.bar, collapsed && styles.barCollapsed]} testID="sidebar" accessibilityRole="menu">
+    <View style={[styles.bar, collapsed && styles.barCollapsed]} testID={projectId ? 'project-sidebar' : 'sidebar'} role="navigation" aria-label="Main menu">
       <View style={[styles.brand, collapsed && styles.brandCollapsed]}>
-        <BrandMark showName={false} />
-        {collapsed ? null : (
-          <View style={styles.flex}>
-            <Text style={styles.brandName} numberOfLines={2}>{BRAND.name}</Text>
-            <Text style={styles.org} numberOfLines={1}>{brandName(organization?.name) || 'HVAC projects'}</Text>
-          </View>
-        )}
+        {collapsed ? null : <Text style={styles.brandName} numberOfLines={1}>{BRAND.name}</Text>}
+        <Small label={unread ? `Messages, ${unread} unread` : 'Messages'} icon="bell" onPress={() => go('Notifications')} testID="topbar-bell" badge={unread} />
       </View>
+      {collapsed ? null : projectId ? (
+        <Pressable onPress={() => go('ProjectWorkspace', { id: projectId })} accessibilityRole="link" accessibilityLabel={`Project ${project?.name ?? ''}`} style={[styles.place, styles.placeOne]} testID="topbar-project">
+          <Text style={styles.placeOneText} numberOfLines={1} testID="project-sidebar-name">{project?.name ?? 'Project'}</Text>
+        </Pressable>
+      ) : (
+        <Pressable onPress={() => go('Projects')} accessibilityRole="link" accessibilityLabel="All Projects. Choose a project" style={styles.place} testID="topbar-all-projects">
+          <Text style={styles.placeText}>All Projects</Text><Icon name="chevronDown" size={17} color="#12203A" />
+        </Pressable>
+      )}
       {/* Scrolls with the wheel or touchpad when the menu is taller than the window; no scrollbar shown. */}
-      <ScrollView style={styles.flex} contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
-        {groupedNav(NAV_ITEMS.filter((i) => i.show(user, organization))).map(({ group, items }, n) => (
-          <View key={group} style={styles.group} testID={`nav-group-${group}`}>
-            {collapsed ? (n ? <View style={styles.rule} /> : null) : <Text style={styles.groupLabel} accessibilityRole="header">{group}</Text>}
-            {items.map((i) => (
-              <Item key={i.id ?? i.route} label={i.label} icon={i.icon} active={current === i.route} onPress={() => go(i.to?.(user, organization) ?? i.route)} testID={`nav-${i.id ?? i.route}`} collapsed={collapsed} />
-            ))}
-          </View>
-        ))}
+      <ScrollView style={styles.flex} showsVerticalScrollIndicator={false}>
+        {menu.map((s) => {
+          const open = here?.section === s.key;
+          return (
+            <View key={s.key} testID={tid(`group-${s.key}`)}>
+              <Pressable onPress={() => go(s.items[0].route, s.items[0].params)} accessibilityRole="link" accessibilityLabel={s.label} accessibilityState={{ selected: open }} aria-expanded={open} testID={tid(s.key)}
+                style={(st) => [styles.item, collapsed && styles.itemCollapsed, lit(st) && styles.hover, open && styles.active]} {...(collapsed ? ({ title: s.label } as object) : {})}>
+                <Icon name={s.icon} size={19} color={open ? onNavy.text : onNavy.muted} />
+                {collapsed ? null : <Text style={[styles.label, open && styles.labelActive]} numberOfLines={1}>{s.label}</Text>}
+              </Pressable>
+              {open && !collapsed && s.items.length > 1 ? (
+                <View style={styles.subs}>
+                  {s.items.map((i) => (
+                    <Pressable key={i.id} onPress={() => go(i.route, i.params)} accessibilityRole="link" accessibilityState={{ selected: here?.id === i.id }} {...current(here?.id === i.id)} testID={tid(i.id)}
+                      style={(st) => [styles.sub, here?.id === i.id && styles.subOn, lit(st) && styles.hover]}>
+                      <Text style={[styles.subText, here?.id === i.id && styles.labelActive]} numberOfLines={1}>{i.label}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
+            </View>
+          );
+        })}
       </ScrollView>
-      <View style={styles.footer}>
-        <Item label="Password" icon="lock" active={route === 'ChangePassword'} onPress={() => go('ChangePassword')} testID="nav-ChangePassword" collapsed={collapsed} />
+      {projectId ? (
+        <Pressable onPress={() => go('Projects')} accessibilityRole="link" accessibilityLabel="Leave Project" testID="pnav-back" style={(s) => [styles.leave, lit(s) && styles.hover]}>
+          <Icon name="chevronLeft" size={17} color={onNavy.text} />{collapsed ? null : <Text style={styles.leaveText}>Leave Project</Text>}
+        </Pressable>
+      ) : null}
+      {account ? (
+        <View style={styles.menu}>
+          <MenuRow icon="lock" label="Change Password" onPress={() => go('ChangePassword')} testID="nav-ChangePassword" />
+          {user && mode !== 'simple' && can(user, PERMS.REQUISITION_CREATE) ? <MenuRow icon="sliders" label="Simple View" onPress={() => { setAccount(false); void setUiMode(user.id, 'simple'); go('Dashboard'); }} testID="topbar-simple-mode" /> : null}
+          <MenuRow icon="logout" label="Sign Out" onPress={() => void signOut()} testID="topbar-signout" />
+        </View>
+      ) : null}
+      <View style={[styles.foot, collapsed && styles.footCollapsed]}>
+        <Pressable onPress={() => setAccount((a) => !a)} accessibilityRole="button" accessibilityState={{ expanded: account }} aria-expanded={account} accessibilityLabel={collapsed ? 'Account menu' : undefined} accessibilityHint="Account menu" testID="topbar-user" style={(s) => [styles.user, lit(s) && styles.hover]}>
+          {collapsed ? <Icon name="users" size={18} color={onNavy.text} /> : <Text style={styles.userText} numberOfLines={1}>{user?.name}{user ? `, ${ROLE_LABEL[user.role] ?? user.role}` : ''}</Text>}
+        </Pressable>
+        <Small label={collapsed ? 'Open menu' : 'Fold menu'} icon={collapsed ? 'chevronRight' : 'chevronLeft'} onPress={toggle} testID="sidebar-collapse" />
       </View>
-      <Fold collapsed={collapsed} toggle={toggle} />
     </View>
+  );
+}
+
+function MenuRow({ icon, label, onPress, testID }: { icon: IconName; label: string; onPress: () => void; testID: string }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" testID={testID} style={(s) => [styles.menuItem, lit(s) && styles.menuLit]}>
+      <Icon name={icon} size={17} color="#12203A" /><Text style={styles.placeText}>{label}</Text>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  bar: { width: 252, alignSelf: 'stretch', paddingVertical: 10, paddingHorizontal: 8, gap: 6, backgroundColor: '#FFFFFF', borderRightWidth: 1, borderColor: glass.line },
-  barCollapsed: { width: 60 },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 8, paddingBottom: 10, borderBottomWidth: 1, borderColor: glass.line },
-  brandCollapsed: { justifyContent: 'center', paddingHorizontal: 0 },
-  brandName: { fontSize: 15, fontWeight: '800', color: glass.ink },
-  org: { fontSize: 11, color: glass.inkMuted },
-  project: { paddingHorizontal: 12, paddingVertical: 8, gap: 2, borderRadius: 8, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: glass.line },
-  code: { fontSize: 11, fontWeight: '800', color: colors.primary, letterSpacing: 0.6 },
-  projectName: { fontSize: 14, fontWeight: '700', color: glass.ink },
-  list: { gap: 2 },
-  group: { gap: 2, marginBottom: 8 },
-  groupLabel: { fontSize: 11.5, fontWeight: '700', color: glass.inkMuted, paddingHorizontal: 12, paddingTop: 6, paddingBottom: 2 },
-  rule: { height: 1, backgroundColor: glass.line, marginVertical: 4, marginHorizontal: 10 },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 11, height: 36, paddingHorizontal: 12, borderRadius: 7 },
+  bar: { width: 232, alignSelf: 'stretch', paddingTop: 16, paddingBottom: 10, paddingHorizontal: 14, backgroundColor: palette.navy },
+  barCollapsed: { width: 68, paddingHorizontal: 10 },
+  brand: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 10, marginBottom: 12 },
+  brandCollapsed: { justifyContent: 'center', paddingLeft: 0 },
+  brandName: { flex: 1, fontSize: 18, fontWeight: '600', color: onNavy.text },
+  small: { width: 36, height: 36, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
+  badge: { position: 'absolute', top: 0, right: -2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: palette.orange, alignItems: 'center', justifyContent: 'center' },
+  badgeText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
+  place: { minHeight: 42, borderRadius: 7, backgroundColor: '#FFFFFF', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, marginBottom: 14 },
+  placeOne: { backgroundColor: onNavy.active },
+  placeText: { fontSize: 15, fontWeight: '500', color: '#12203A' },
+  placeOneText: { flex: 1, fontSize: 15, fontWeight: '600', color: onNavy.text },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 13, height: 44, paddingHorizontal: 11, borderRadius: 7, marginBottom: 2 },
   itemCollapsed: { justifyContent: 'center', paddingHorizontal: 0 },
-  hover: { backgroundColor: '#EEF2F6' },
-  active: { backgroundColor: colors.primarySoft },
-  marker: { position: 'absolute', left: 0, top: 8, bottom: 8, width: 3, borderRadius: 2, backgroundColor: colors.primary },
-  label: { flex: 1, fontSize: 13.5, color: '#334155', fontWeight: '500' },
-  labelActive: { color: colors.primaryDark, fontWeight: '700' },
-  footer: { borderTopWidth: 1, borderColor: glass.line, paddingTop: 6 },
+  hover: { backgroundColor: 'rgba(255,255,255,0.10)' },
+  active: { backgroundColor: onNavy.active },
+  label: { flex: 1, fontSize: 16, color: onNavy.muted },
+  labelActive: { color: onNavy.text, fontWeight: '600' },
+  subs: { marginLeft: 42, marginTop: 2, marginBottom: 6 },
+  sub: { minHeight: 30, justifyContent: 'center', paddingLeft: 12, borderLeftWidth: 2, borderColor: onNavy.line },
+  subOn: { borderColor: onNavy.text },
+  subText: { fontSize: 15, color: onNavy.muted },
+  leave: { flexDirection: 'row', gap: 8, height: 40, borderRadius: 7, borderWidth: 1, borderColor: '#8EA6CC', alignItems: 'center', justifyContent: 'center', marginTop: 8 },
+  leaveText: { fontSize: 15.5, fontWeight: '600', color: onNavy.text },
+  foot: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 8 },
+  footCollapsed: { flexDirection: 'column' },
+  user: { flex: 1, minHeight: 36, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 7 },
+  userText: { fontSize: 15, color: onNavy.muted },
+  menu: { position: 'absolute', left: 14, bottom: 56, width: 210, zIndex: 20, backgroundColor: '#FFFFFF', borderRadius: 9, padding: 6, borderWidth: 1, borderColor: '#D8DFE9', boxShadow: '0px 8px 24px rgba(18,32,58,0.28)' },
+  menuItem: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 42, paddingHorizontal: 10, borderRadius: 6 },
+  menuLit: { backgroundColor: '#EDF4FE' },
 });

@@ -95,7 +95,7 @@ export function StockCountScreen({ navigation, route }: Props) {
   };
 
   return (
-    <AppScreen title="Stock count" subtitle="Count what is lying at site and compare with the books" onBack={() => navigation.navigate('ProjectDetail', { id })} testID="stock-count-screen">
+    <AppScreen title="Stock count" onBack={() => navigation.navigate('ProjectDetail', { id })} testID="stock-count-screen">
       {loadError ? <ErrorState message={loadError} onRetry={load} /> : null}
       {!rows && !loadError ? <ActivityIndicator /> : null}
       {rows && rows.length === 0 ? <EmptyState title="Nothing has come to site yet" /> : null}

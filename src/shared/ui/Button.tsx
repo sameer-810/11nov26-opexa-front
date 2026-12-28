@@ -1,18 +1,23 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, type ViewStyle } from 'react-native';
 import { colors, radius, spacing } from '../designSystem';
+import { lit } from './Glass';
+import { Icon, type IconName } from './Icon';
 
 type Props = {
   title: string;
   onPress: () => void;
   variant?: 'primary' | 'outline' | 'ghost';
+  icon?: IconName;
   style?: ViewStyle;
   testID?: string;
   loading?: boolean;
   disabled?: boolean;
 };
 
-export function Button({ title, onPress, variant = 'primary', style, testID, loading, disabled }: Props) {
+// Primary is orange: the one main action of a page. Everything else is outline or ghost.
+export function Button({ title, onPress, variant = 'primary', icon, style, testID, loading, disabled }: Props) {
   const inactive = loading || disabled;
+  const ink = variant === 'primary' ? '#FFFFFF' : variant === 'ghost' ? colors.primary : colors.text;
   return (
     <Pressable
       accessibilityRole="button"
@@ -20,23 +25,24 @@ export function Button({ title, onPress, variant = 'primary', style, testID, loa
       onPress={onPress}
       disabled={inactive}
       accessibilityState={{ disabled: !!inactive, busy: !!loading }}
-      style={({ pressed }) => [styles.base, styles[variant], (pressed || inactive) && styles.pressed, style]}
+      style={(s) => [styles.base, styles[variant], variant !== 'primary' && lit(s) && styles.hover, (s.pressed || inactive) && styles.pressed, style]}
     >
-      {loading ? (
-        <ActivityIndicator color={variant === 'primary' ? '#fff' : colors.primary} />
-      ) : (
-        <Text style={[styles.label, variant !== 'primary' && styles.labelAlt]}>{title}</Text>
+      {loading ? <ActivityIndicator color={ink} /> : (
+        <>
+          {icon ? <Icon name={icon} size={17} color={ink} /> : null}
+          <Text style={[styles.label, { color: ink }]}>{title}</Text>
+        </>
       )}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  base: { paddingVertical: spacing.sm + 4, paddingHorizontal: spacing.lg, borderRadius: radius.md, alignItems: 'center' },
-  primary: { backgroundColor: colors.primary },
-  outline: { borderWidth: 1, borderColor: colors.primary, backgroundColor: colors.surface },
+  base: { flexDirection: 'row', justifyContent: 'center', gap: spacing.sm, minHeight: 42, paddingVertical: 9, paddingHorizontal: 16, borderRadius: radius.md, alignItems: 'center' },
+  primary: { backgroundColor: colors.action },
+  outline: { borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.surface },
   ghost: { backgroundColor: 'transparent' },
-  pressed: { opacity: 0.8 },
-  label: { color: '#fff', fontWeight: '600', fontSize: 15 },
-  labelAlt: { color: colors.primary },
+  hover: { backgroundColor: colors.primarySoft },
+  pressed: { opacity: 0.75 },
+  label: { fontWeight: '600', fontSize: 15, textTransform: 'capitalize', textAlign: 'center' },
 });

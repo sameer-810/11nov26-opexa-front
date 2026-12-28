@@ -89,7 +89,7 @@ export function UnitsScreen({ navigation }: Props) {
 
   if (error) return <AppScreen title="Unit management" onBack={() => navigation.navigate('Dashboard')}><ErrorState message={error} onRetry={reload} /></AppScreen>;
   return (
-    <AppScreen title="Unit management" subtitle="One unit list for BOQ, material requests, purchase, store and execution" onBack={() => navigation.navigate('Dashboard')} testID="units-screen">
+    <AppScreen title="Unit management" onBack={() => navigation.navigate('Dashboard')} testID="units-screen">
       {!data ? <ActivityIndicator /> : (
         <View style={s.list}>
           <View style={s.row}>

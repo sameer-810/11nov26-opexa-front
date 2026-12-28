@@ -18,6 +18,7 @@ export function ChoiceChips({ label, options, value, onChange, error, testID }: 
               onPress={() => onChange(o.value)}
               accessibilityRole="radio"
               accessibilityState={{ selected }}
+              aria-checked={selected}
               testID={testID ? `${testID}-${o.value}` : undefined}
               style={[styles.chip, selected && styles.selected]}
             >
@@ -34,12 +35,12 @@ export function ChoiceChips({ label, options, value, onChange, error, testID }: 
 
 const styles = StyleSheet.create({
   wrap: { gap: 6 },
-  label: { fontSize: 14, fontWeight: '600', color: colors.text },
+  label: { fontSize: 15, fontWeight: '500', color: colors.textMuted, textTransform: 'capitalize' },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  chip: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, paddingVertical: 10, paddingHorizontal: 14, backgroundColor: colors.surface, maxWidth: 240 },
-  selected: { borderColor: colors.primary, backgroundColor: '#E6F4F8' },
-  chipText: { fontSize: 15, fontWeight: '600', color: colors.text },
-  selectedText: { color: colors.primaryDark },
+  chip: { borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radius.md, minHeight: 42, justifyContent: 'center', paddingVertical: 9, paddingHorizontal: 14, backgroundColor: colors.surface, maxWidth: 240 },
+  selected: { borderColor: colors.primary, backgroundColor: colors.primarySoft, boxShadow: `inset 0 0 0 1px ${colors.primary}` },
+  chipText: { fontSize: 15, fontWeight: '500', color: colors.text, textTransform: 'capitalize' },
+  selectedText: { color: colors.primaryDark, fontWeight: '600' },
   hint: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
   selectedHint: { color: colors.primaryDark },
   error: { fontSize: 13, color: colors.danger },

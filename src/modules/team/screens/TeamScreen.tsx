@@ -60,7 +60,6 @@ export function TeamScreen({ navigation }: Props) {
   return (
     <AppScreen
       title="Team"
-      subtitle="People who can sign in to your company account"
       onBack={() => navigation.navigate('Dashboard')}
       right={manage ? <Button title="+ Create employee" onPress={() => navigation.navigate('AddMember')} testID="add-member" /> : undefined}
       testID="team-screen"

@@ -31,11 +31,12 @@ test('Phase C - the engineer sends the material request to the project manager',
   await fireEvent(screen.getByTestId('mr-material-1'), 'focus');
   await fireEvent.press(await screen.findByText('1 · Item 1'));
   await fireEvent.changeText(screen.getByTestId('mr-qty-1'), '10');
-  await fireEvent.press(screen.getByTestId('req-approver-pm'));
+  expect(screen.getByTestId('req-asked-above')).toBeTruthy();
+  expect(screen.queryByText(/Ehtesham|Ahmed/)).toBeNull(); // nobody is picked or named
   await fireEvent.press(screen.getByTestId('req-review-open'));
   await fireEvent.press(screen.getByTestId('req-submit'));
   await waitFor(() => expect(api.reqs).toHaveLength(1));
-  expect(api.reqs[0].approverId).toBe('pm');
+  expect(api.reqs[0].approverId).toBeNull();
 });
 
 test('Phase C - each BOQ line shows delivered and pending, and the total requested with this request', async () => {

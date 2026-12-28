@@ -96,7 +96,7 @@ export function UsageScreen({ navigation, route }: Props) {
   };
 
   return (
-    <AppScreen title="Installation log" subtitle="What was fixed at site each day. Installed material leaves the site stock." onBack={() => navigation.navigate('ProjectDetail', { id })} testID="usage-screen">
+    <AppScreen title="Installation log" onBack={() => navigation.navigate('ProjectDetail', { id })} testID="usage-screen">
       {loadError ? <ErrorState message={loadError} onRetry={load} /> : null}
       {!rows && !loadError ? <ActivityIndicator /> : null}
       {message ? <Text style={styles.ok} testID="usage-message">{message}</Text> : null}

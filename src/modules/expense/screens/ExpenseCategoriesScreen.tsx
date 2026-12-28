@@ -25,7 +25,7 @@ export function ExpenseCategoriesScreen({ navigation }: Props) {
 
   if (error) return <AppScreen title="Expense categories" onBack={() => navigation.navigate('Vouchers')}><ErrorState message={error} onRetry={reload} /></AppScreen>;
   return (
-    <AppScreen title="Expense categories" subtitle="Tally ledger defaults to the category name" onBack={() => navigation.navigate('Vouchers')} testID="expense-categories-screen">
+    <AppScreen title="Expense categories" onBack={() => navigation.navigate('Vouchers')} testID="expense-categories-screen">
       {problem ? <ErrorBanner message={problem} testID="cat-problem" /> : null}
       {!data ? <ActivityIndicator /> : null}
       <View style={s.list}>

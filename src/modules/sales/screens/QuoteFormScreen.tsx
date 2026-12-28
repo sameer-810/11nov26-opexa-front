@@ -68,7 +68,7 @@ export function QuoteFormScreen({ navigation, route }: Props) {
 
   if (!ready) return <AppScreen title="Quotation"><ActivityIndicator /></AppScreen>;
   return (
-    <AppScreen title={quoteId ? 'Edit quotation' : 'New quotation'} subtitle="Draft - you can change it until you mark it sent" onBack={() => navigation.navigate('LeadDetail', { id: leadId })} testID="quote-form-screen">
+    <AppScreen title={quoteId ? 'Edit quotation' : 'New quotation'} onBack={() => navigation.navigate('LeadDetail', { id: leadId })} testID="quote-form-screen">
       <TextField label="Subject" value={subject} onChangeText={setSubject} placeholder="e.g. Supply & installation of VRF system" testID="qf-subject" />
       <View style={styles.row}>
         <View style={styles.grow}><TextField label="Date (YYYY-MM-DD)" value={quoteDate} onChangeText={setQuoteDate} testID="qf-date" /></View>

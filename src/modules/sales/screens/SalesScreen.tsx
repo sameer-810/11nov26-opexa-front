@@ -54,7 +54,7 @@ export function SalesScreen({ navigation }: Props) {
   );
 
   return (
-    <AppScreen title="Sales" subtitle="Enquiries, quotations and follow-ups" onBack={() => navigation.navigate('Dashboard')} testID="sales-screen">
+    <AppScreen title="Sales" onBack={() => navigation.navigate('Dashboard')} testID="sales-screen">
       <HubTabs hub="finance" />
       {sum ? (
         <View style={styles.stats}>

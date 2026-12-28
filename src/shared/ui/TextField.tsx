@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
-import { colors, radius, spacing } from '../designSystem';
+import { colors, radius } from '../designSystem';
 
 type Props = TextInputProps & { label: string; error?: string; testID?: string };
 
-export function TextField({ label, error, testID, style, secureTextEntry, ...rest }: Props) {
+export function TextField({ label, error, testID, style, secureTextEntry, onFocus, onBlur, ...rest }: Props) {
+  const [focused, setFocused] = useState(false);
   const [shown, setShown] = useState(false);
   return (
     <View style={styles.wrap}>
@@ -13,9 +14,11 @@ export function TextField({ label, error, testID, style, secureTextEntry, ...res
         <TextInput
           testID={testID}
           accessibilityLabel={label}
-          placeholderTextColor="#475569"
+          placeholderTextColor={colors.textMuted}
+          onFocus={(e) => { setFocused(true); onFocus?.(e); }}
+          onBlur={(e) => { setFocused(false); onBlur?.(e); }}
           secureTextEntry={secureTextEntry && !shown}
-          style={[styles.input, error ? styles.inputError : null, secureTextEntry ? styles.inputWithEye : null, style]}
+          style={[styles.input, focused ? styles.inputOn : null, error ? styles.inputError : null, secureTextEntry ? styles.inputWithEye : null, style]}
           {...rest}
         />
         {secureTextEntry ? (
@@ -42,17 +45,20 @@ export function TextField({ label, error, testID, style, secureTextEntry, ...res
 
 const styles = StyleSheet.create({
   wrap: { gap: 6 },
-  label: { fontSize: 14, fontWeight: '600', color: colors.text },
+  label: { fontSize: 15, fontWeight: '500', color: colors.textMuted, textTransform: 'capitalize' },
   input: {
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.borderStrong,
     borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    minHeight: 44,
     fontSize: 16,
     color: colors.text,
     backgroundColor: colors.surface,
   },
+  // The box being typed in: orange edge, as in the design.
+  inputOn: { borderColor: colors.action, boxShadow: `inset 0 0 0 1px ${colors.action}`, outlineWidth: 0 },
   inputError: { borderColor: colors.danger },
   inputWithEye: { paddingRight: 44 },
   eye: { position: 'absolute', right: 0, top: 0, bottom: 0, width: 44, alignItems: 'center', justifyContent: 'center' },

@@ -52,10 +52,9 @@ test('BOQ variations: commercial users see the amount; the requester cancels a w
   await fireEvent.press(screen.getByTestId('variation-cancel-save-VAR-0001'));
   await waitFor(() => expect(cancel).toHaveBeenCalledWith('p1', 'v1', 'Client dropped it'));
   const again = jest.spyOn(variationApi, 'resubmit').mockResolvedValue(variation({ id: 'v2', number: 'VAR-0002' }));
-  await fireEvent.press(screen.getByTestId('variation-approver'));
-  await fireEvent.press(screen.getByTestId('variation-approver-md'));
+  expect(screen.getByTestId('variation-asked')).toBeTruthy(); // nobody is picked by name
   await fireEvent.press(await screen.findByTestId('variation-resubmit-VAR-0002'));
   await fireEvent.changeText(screen.getByTestId('variation-resubmit-qty-VAR-0002'), '2');
   await fireEvent.press(screen.getByTestId('variation-resubmit-save-VAR-0002'));
-  await waitFor(() => expect(again).toHaveBeenCalledWith('p1', 'v2', { extraQty: 2, reason: 'Server room needs one more unit', approverId: 'md' }));
+  await waitFor(() => expect(again).toHaveBeenCalledWith('p1', 'v2', { extraQty: 2, reason: 'Server room needs one more unit' }));
 });

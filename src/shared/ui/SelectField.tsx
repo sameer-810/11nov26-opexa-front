@@ -19,12 +19,12 @@ export function SelectField({ label, options, value, onChange, placeholder = 'Se
   return (
     <View style={styles.wrap}>
       <Text style={[styles.label, compact && styles.labelCompact]} numberOfLines={compact ? 1 : undefined}>{label}</Text>
-      <Pressable onPress={() => setOpen((x) => !x)} style={[styles.box, open && styles.boxOpen]} accessibilityRole="combobox" accessibilityLabel={label} accessibilityState={{ expanded: open }} testID={testID}>
+      <Pressable onPress={() => setOpen((x) => !x)} style={[styles.box, open && styles.boxOpen]} accessibilityRole="combobox" accessibilityLabel={label} accessibilityState={{ expanded: open }} aria-expanded={open} testID={testID}>
         <View style={styles.flex}>
           <Text style={chosen ? styles.value : styles.placeholder} numberOfLines={1}>{chosen ? chosen.label : placeholder}</Text>
           {chosen?.hint && !compact ? <Text style={styles.hint} numberOfLines={1}>{chosen.hint}</Text> : null}
         </View>
-        <Icon name={open ? 'chevronDown' : 'chevronRight'} size={18} color={colors.textMuted} />
+        <Icon name="chevronDown" size={18} color={colors.textMuted} />
       </Pressable>
       {open ? (
         <View style={styles.menu}>
@@ -47,17 +47,17 @@ export function SelectField({ label, options, value, onChange, placeholder = 'Se
 const styles = StyleSheet.create({
   wrap: { gap: 6 },
   flex: { flex: 1 },
-  label: { fontSize: 14, fontWeight: '600', color: colors.text },
-  labelCompact: { fontSize: 13 },
-  box: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, paddingVertical: 10, paddingHorizontal: 12, backgroundColor: colors.surface, minHeight: 48 },
-  boxOpen: { borderColor: colors.primary },
-  value: { fontSize: 15, color: colors.text, fontWeight: '600' },
+  label: { fontSize: 15, fontWeight: '500', color: colors.textMuted, textTransform: 'capitalize' },
+  labelCompact: { fontSize: 14 },
+  box: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radius.md, paddingVertical: 8, paddingHorizontal: 12, backgroundColor: colors.surface, minHeight: 44 },
+  boxOpen: { borderColor: colors.action, boxShadow: `inset 0 0 0 1px ${colors.action}` },
+  value: { fontSize: 15.5, color: colors.text },
   placeholder: { fontSize: 15, color: colors.textMuted },
   hint: { fontSize: 13, color: colors.textMuted },
   menu: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface, overflow: 'hidden' },
   search: { borderBottomWidth: 1, borderColor: colors.border, paddingVertical: 10, paddingHorizontal: 12, fontSize: 15, color: colors.text },
   list: { maxHeight: 320 },
   option: { paddingVertical: 10, paddingHorizontal: 12, borderBottomWidth: 1, borderColor: colors.border, gap: 2 },
-  optionOn: { backgroundColor: colors.surfaceAlt },
+  optionOn: { backgroundColor: colors.primarySoft },
   pad: { padding: 12 },
 });

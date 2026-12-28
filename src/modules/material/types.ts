@@ -29,7 +29,14 @@ export type Usage = {
   id: string; date: string; area: string; note: string; createdBy: Person; createdAt: string;
   lines: { workOrderItemId: string; serialNo: string; description: string; unit: string; qty: number }[];
 };
-export type NewUsage = { date: string; area?: string; note?: string; workOrderId?: string; issuedToType?: 'employee' | 'subcontractor' | 'area'; issuedToName?: string; acknowledgedBy?: string; returnable?: boolean; lines: { workOrderItemId: string; qty: number }[] };
+// The project store: what came for this project, what was given out and to whom, and what is still lying there.
+export type StoreItem = {
+  workOrderItemId: string; serialNo: string; description: string; unit: string; came: number; returned: number; given: number; inStore: number;
+  boqQty: number; executionQty: number; leftInBoq: number; lastGiven: { person: string; contractor: string; at: string } | null;
+  requests: { id: string; number: string; lineId: string; left: number; nextIssue: number }[]; // open requests with material still to give
+};
+export type ProjectStore = { projectId: string; canGive: boolean; contractors: string[]; items: StoreItem[] };
+export type NewUsage = { requisitionId?: string; contractorName?: string; receiverMobile?: string; date: string; area?: string; note?: string; workOrderId?: string; issuedToType?: 'employee' | 'subcontractor' | 'area'; issuedToName?: string; acknowledgedBy?: string; returnable?: boolean; lines: { workOrderItemId: string; qty: number }[] };
 
 export type StockCount = {
   id: string; number: string; countedAt: string; note: string; varianceValue?: number; adjustmentId: string | null; createdBy: Person; createdAt: string;

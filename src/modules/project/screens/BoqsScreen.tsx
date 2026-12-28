@@ -44,7 +44,7 @@ export function BoqsScreen({ navigation, route }: Props) {
   }));
 
   return (
-    <AppScreen title="BOQ" subtitle="Choose a project to see its BOQ, or create a new BOQ." onBack={() => navigation.navigate('Dashboard')} testID="boqs-screen">
+    <AppScreen title="BOQ" onBack={() => navigation.navigate('Dashboard')} testID="boqs-screen">
       {canEditBoq(user) ? <CreateNew title="+ Create BOQ" testID="create-boq" onGo={({ project: p }) => { setCreatingFor(p.id); setProjectId(p.id); }} /> : null}
       {error ? <ErrorState message={error} onRetry={reload} /> : null}
       {data ? <SelectField label="Select Project" value={projectId} onChange={setProjectId} options={options} placeholder="Search by project code, name or client" testID="boqs-project" /> : null}

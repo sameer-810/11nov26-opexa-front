@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { ApiError } from '../../../shared/api/apiClient';
@@ -16,7 +16,11 @@ import { ErrorBanner } from '../../../shared/ui/Banner';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { colors, radius, spacing } from '../../../shared/designSystem';
 import { requisitionApi } from '../api/requisitionApi';
-import { LINE_STATUS_LABEL, PURCHASE_LABEL, REQ_STATUS_LABEL, type Requisition } from '../types';
+import { LINE_STATUS_LABEL, PURCHASE_LABEL, REQ_STATUS_LABEL, type IssueSheet as Sheet, type Requisition } from '../types';
+import { IssueSheet, issueGrid } from '../components/IssueSheet';
+import { GiveMaterial } from '../../material/components/GiveMaterial';
+import { downloadCsv, printGrid } from '../../../shared/tableExport';
+import { errText } from '../../inventory/ui';
 import { AttachmentList, pickImage } from '../components/Attachments';
 import { RequisitionTimeline } from '../components/RequisitionTimeline';
 import { CloseRequest } from '../components/CloseRequest';
@@ -43,10 +47,17 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
   const [reasonError, setReasonError] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [sheet, setSheet] = useState<Sheet | null>(null);
+  const [sheetError, setSheetError] = useState('');
+  const [giving, setGiving] = useState<{ itemId?: string } | null>(null);
+  const [given, setGiven] = useState('');
+  const wide = useWindowDimensions().width >= 700;
 
   const load = useCallback(async () => {
     try {
-      setReq(await requisitionApi.get(id));
+      const r = await requisitionApi.get(id);
+      setReq(r);
+      if (r.status === 'open') requisitionApi.issues(id).then((x) => { setSheet(x?.lines ? x : null); setSheetError(''); }).catch((e) => setSheetError(errText(e)));
       setChallans(await challanApi.list({ requisitionId: id }).catch(() => []));
     } catch (e) {
       setLoadError(e instanceof ApiError ? e.message : 'Could not load');
@@ -82,6 +93,9 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
   };
   const canResubmit = (req.status === 'sent_back' || (req.status === 'open' && req.lines.some((l) => l.status === 'rejected'))) && req.raisedBy.id === user?.id && can(user, PERMS.REQUISITION_CREATE);
 
+  const canGive = Boolean(sheet?.lines.some((l) => l.canGive && l.leftInStore > 0));
+  const giveButton = canGive ? <Button title="Give Material" onPress={() => setGiving({})} style={wide ? undefined : styles.flex} testID="req-give" /> : null;
+
   const doCancel = async () => {
     if (reason.trim().length < 3) return setReasonError('Give a reason');
     setBusy(true);
@@ -109,8 +123,8 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
 
   return (
     <AppScreen
-      title={`Request ${req.number}`}
-      subtitle={`${req.projectCode} · ${req.projectName} · by ${req.raisedBy.name} · ${formatDateTime(req.createdAt)}${req.approver ? ` · sent to ${req.approver.name}` : ''}`}
+      title={req.number}
+      subtitle={`${req.projectCode} · ${req.projectName} · by ${req.raisedBy.name} · ${formatDateTime(req.createdAt)}`}
       onBack={back}
       right={
         <View style={styles.row}>
@@ -120,10 +134,15 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
             tone={req.purchaseStatus === 'ordered' || req.purchaseStatus === 'received' ? 'success' : req.status === 'cancelled' ? 'neutral' : 'info'}
             testID="req-status"
           />
+          {sheet ? <Button title="Excel" variant="outline" onPress={() => { downloadCsv(`${req.number}.csv`, issueGrid(sheet)); }} testID="req-excel" /> : null}
+          {sheet ? <Button title="PDF" variant="outline" onPress={() => { printGrid(issueGrid(sheet)); }} testID="req-pdf" /> : null}
+          {wide ? giveButton : null}
         </View>
       }
+      footer={!wide && giveButton ? giveButton : undefined}
       testID="requisition-detail-screen"
     >
+      {given ? <View style={styles.ok} accessibilityLiveRegion="polite"><Text style={styles.okText} testID="req-given">{given}</Text></View> : null}
       {justCreated ? (
         <View style={styles.ok} testID="req-created">
           <Text style={styles.okText}>Request sent. The purchaser has been notified.</Text>
@@ -157,11 +176,13 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
           ))}
         </View>
       ) : null}
-      {canAddMore ? (
-        <Button title="+ Add additional material" variant="outline" onPress={() => navigation.navigate('NewRequisition', { projectId: req.projectId, parentId: req.id })} testID="req-add-more" style={styles.self} />
-      ) : null}
       {attachFailed ? <ErrorBanner message="The request was saved, but some attachments could not be uploaded." testID="req-attach-failed" /> : null}
-      {req.status !== 'draft' ? <SetReminder module="requisition" recordId={req.id} recordLabel={req.number} onOpenAll={() => navigation.navigate('Reminders')} testID="req-reminder" /> : null}
+      <View style={styles.pair}>
+        {canAddMore ? (
+          <Button title="+ Add additional material" variant="outline" onPress={() => navigation.navigate('NewRequisition', { projectId: req.projectId, parentId: req.id })} testID="req-add-more" style={styles.self} />
+        ) : null}
+        {req.status !== 'draft' ? <SetReminder module="requisition" recordId={req.id} recordLabel={req.number} onOpenAll={() => navigation.navigate('Reminders', { projectId: req.projectId })} testID="req-reminder" /> : null}
+      </View>
       <View style={styles.info} testID="req-info">
         {req.deliveryAddress ? <Text style={styles.note}>Deliver to: {req.deliveryAddress}</Text> : null}
         {req.neededBy ? <Text style={styles.note}>Required by: {formatDate(req.neededBy)}</Text> : null}
@@ -169,7 +190,7 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
       </View>
       {canResubmit ? (
         <View style={styles.backBox}>
-          <Text style={styles.backText}>{req.status === 'open' ? 'Only rejected material lines can be corrected. Approved lines stay locked.' : 'An approver sent this request back. See the history below, change it and resubmit.'}</Text>
+          <Text style={styles.backText}>{req.status === 'open' ? 'Only rejected material lines can be corrected. Approved lines stay locked.' : 'This request was sent back. See the history below, change it and resubmit.'}</Text>
           <Button title={req.status === 'open' ? 'Correct rejected lines' : 'Change and resubmit'} onPress={() => navigation.navigate('NewRequisition', { projectId: req.projectId, requisitionId: req.id })} testID="req-resubmit" style={styles.self} />
         </View>
       ) : null}
@@ -182,6 +203,8 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
         </View>
       ) : null}
 
+      {sheet && sheet.lines.some((l) => l.received > 0) ? <IssueSheet sheet={sheet} onGive={(itemId) => setGiving({ itemId })} /> : null}
+      {sheetError ? <Text style={styles.muted} testID="req-issues-error">Received and given quantities could not be loaded: {sheetError}</Text> : null}
       {simple ? <SimpleRequestLines req={req} /> : (
       <ScrollView horizontal>
         <View style={styles.table}>
@@ -260,14 +283,17 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
           </View>
         </View>
       ) : null}
-      <RequisitionTimeline requisitionId={req.id} status={req.status} version={`${req.status}:${challans.map((c) => c.status).join(',')}`} />
+      {giving ? <GiveMaterial projectId={req.projectId} requisitionId={req.id} itemId={giving.itemId} onClose={() => setGiving(null)} onGiven={(m) => { setGiving(null); setGiven(m); void load(); }} /> : null}
+      <RequisitionTimeline requisitionId={req.id} status={req.status} version={`${req.status}:${challans.map((c) => c.status).join(',')}:${sheet?.lines.reduce((t, l) => t + l.issues.length, 0) ?? 0}`} />
     </AppScreen>
   );
 }
 
-const W = [80, 260, 60, 70, 70, 100, 90, 80, 80, 90, 90, 80];
+const W = [60, 260, 60, 70, 90, 100, 90, 80, 80, 90, 90, 80];
 
 const styles = StyleSheet.create({
+  pair: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: spacing.sm },
+  flex: { flex: 1 },
   row: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap', alignItems: 'center' },
   ok: { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0', borderWidth: 1, borderRadius: radius.md, padding: spacing.md },
   okText: { color: '#065F46', fontWeight: '700' },
@@ -280,9 +306,9 @@ const styles = StyleSheet.create({
   head: { backgroundColor: colors.surfaceAlt },
   overRow: { backgroundColor: '#FEF2F2' },
   extraRow: { backgroundColor: '#FFFBEB' },
-  linkBox: { gap: 4, borderWidth: 1, borderColor: '#66C6E3', backgroundColor: '#E6F4F8', borderRadius: radius.lg, padding: spacing.md },
-  linkTitle: { fontSize: 14, fontWeight: '700', color: '#003B5C' },
-  linkText: { fontSize: 14, color: '#003B5C' },
+  linkBox: { gap: 4, borderWidth: 1, borderColor: '#8EB0E2', backgroundColor: '#EDF4FE', borderRadius: radius.lg, padding: spacing.md },
+  linkTitle: { fontSize: 14, fontWeight: '700', color: '#173460' },
+  linkText: { fontSize: 14, color: '#173460' },
   link: { color: colors.primary, fontWeight: '700', textDecorationLine: 'underline' },
   rejectedRow: { backgroundColor: '#F8FAFC', opacity: 0.8 },
   info: { gap: 2 },

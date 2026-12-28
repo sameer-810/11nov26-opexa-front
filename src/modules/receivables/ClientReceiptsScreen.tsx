@@ -87,7 +87,7 @@ export function ClientReceiptsScreen({ navigation }: Props) {
   });
 
   return (
-    <AppScreen title="Client receipts" subtitle="Payments received, allocated to invoices; advances kept on account" onBack={() => navigation.navigate('Dashboard')} testID="client-receipts-screen">
+    <AppScreen title="Client receipts" onBack={() => navigation.navigate('Dashboard')} testID="client-receipts-screen">
       <HubTabs hub="finance" />
       <View style={s.row}>
         <Button title="Client ledger & reconciliation" variant="outline" onPress={() => navigation.navigate('ClientLedger')} testID="rc-ledger" />

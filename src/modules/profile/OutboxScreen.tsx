@@ -21,7 +21,7 @@ export function OutboxScreen({ navigation }: Props) {
   useFocusEffect(useCallback(() => void load(), [load, net.pending, net.failed])); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <AppScreen title="Saved on this device" subtitle="Changes made without network" onBack={() => navigation.navigate('Dashboard')} testID="outbox-screen" hideOfflineBar>
+    <AppScreen title="Saved on this device" onBack={() => navigation.navigate('Dashboard')} testID="outbox-screen" hideOfflineBar>
       {items.some((i) => i.status === 'pending') ? <Button title="Send now" onPress={async () => { await flushOutbox(); load(); }} loading={net.syncing} testID="outbox-send" style={styles.self} /> : null}
       {items.length === 0 ? <EmptyState title="Nothing waiting" body="Everything has been sent." /> : null}
       {items.map((i) => (

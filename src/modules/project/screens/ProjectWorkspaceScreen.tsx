@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
@@ -6,13 +6,16 @@ import { projectSections, type ProjectSectionKey } from '../../../navigation/pro
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { can, PERMS } from '../../../shared/permissions';
 import { breakpoints, colors, glass, radius, spacing, touch, type } from '../../../shared/designSystem';
-import { brandName, formatDate, formatMoney, formatNumber } from '../../../shared/format';
+import { brandName, formatDate, formatMoney, formatNumber, formatShortMoney } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { Button } from '../../../shared/ui/Button';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { Icon, type IconName } from '../../../shared/ui/Icon';
 import { StatusChip } from '../../../shared/ui/StatusChip';
+import { progressApi, StepLine, type ProjectStep } from '../../dashboard/components/ProjectProgress';
+import { RemindMe } from '../../reminder/RemindMe';
+import { cached } from '../../../shared/api/apiClient';
 import { Panel } from '../../dashboard/components/widgets';
 import { useData } from '../../inventory/ui';
 import { notificationApi } from '../../notification/api/notificationApi';
@@ -78,6 +81,8 @@ export function ProjectWorkspaceScreen({ navigation, route }: Props) {
   const hasSidebar = Platform.OS === 'web' && width >= breakpoints.desktop;
   const { data: w, error, reload } = useData(useCallback(() => projectApi.workspace(id), [id]), { saved: true });
   const { data: notices } = useData(useCallback(() => notificationApi.list(id), [id]));
+  const [step, setStep] = useState<ProjectStep | null>(null);
+  useEffect(() => { cached(() => progressApi.list(), (r) => setStep((Array.isArray(r) ? r : []).find((x) => x.id === id) ?? null)).catch(() => undefined); }, [id]);
   const sections = projectSections(user);
   const items = sections.flatMap((s) => s.items);
   const open = (name: string, params: object) => (navigation.navigate as (name: string, params: object) => void)(name, params);
@@ -169,9 +174,18 @@ export function ProjectWorkspaceScreen({ navigation, route }: Props) {
       );
       case 'documents': case 'activity': return links();
       default: return (<>
+        {step ? (
+          <View style={styles.steps} testID="ws-steps">
+            <StepLine step={step.step} notes={{
+              boq: `${step.boqValue === undefined ? '' : `${formatShortMoney(step.boqValue)}, `}${plural(step.items, 'item', 'items')}`,
+              material: plural(w.requests.count, 'request', 'requests'), site: `${step.fixedPct}% fixed`,
+              billing: w.finance ? `${formatShortMoney(w.finance.billed)} billed` : undefined, handover: p?.completionDate ? formatDate(p.completionDate) : undefined,
+            }} />
+          </View>
+        ) : null}
         <View style={styles.stats} testID="ws-summary">
           {statsOf(w).map((s) => (
-            <Pressable key={s.key} onPress={() => go(s.key)} disabled={!has(s.key)} accessibilityRole={has(s.key) ? 'link' : undefined} accessibilityLabel={`${s.label}: ${s.value}`} style={({ pressed }) => [styles.stat, pressed && styles.pressed]} testID={`ws-stat-${s.key}`}>
+            <Pressable key={s.key} onPress={() => go(s.key)} disabled={!has(s.key)} accessibilityRole={has(s.key) ? 'link' : undefined} style={({ pressed }) => [styles.stat, pressed && styles.pressed]} testID={`ws-stat-${s.key}`}>
               <View style={styles.statHead}><Icon name={s.icon} size={16} color={glass.indigo} /><Text style={styles.statLabel} numberOfLines={1}>{s.label}</Text></View>
               <Text style={styles.statValue} testID={s.testID}>{s.value}</Text>
               {s.pct === undefined ? null : <View style={styles.track}><View style={[styles.fill, { width: `${Math.max(0, Math.min(100, s.pct))}%` }]} /></View>}
@@ -186,6 +200,13 @@ export function ProjectWorkspaceScreen({ navigation, route }: Props) {
             </Pressable>
           )) : <Text style={styles.muted}>Nothing is waiting on this project.</Text>}
         </Panel>
+        {w.finance ? (
+          <Panel icon="rupee" title="Money" style={styles.cell} testID="ws-money">
+            {([['Billed', w.finance.billed], ['Received', w.finance.received], ['Spent', w.finance.actualCost], ['Billed minus spent', w.finance.billed - w.finance.actualCost]] as [string, number][]).map(([label, v]) => (
+              <View key={label} style={styles.moneyRow}><Text style={styles.moneyLabel}>{label}</Text><Text style={[styles.factValue, v < 0 && styles.minus]}>{formatMoney(v)}</Text></View>
+            ))}
+          </Panel>
+        ) : null}
         <Panel icon="bell" title="Project notifications" action="All notifications" onAction={() => navigation.navigate('Notifications')} style={styles.cell} testID="ws-notifications">
           {notices?.items.length ? notices.items.map((x) => (
             <View key={x.id} style={styles.alert}>
@@ -193,7 +214,24 @@ export function ProjectWorkspaceScreen({ navigation, route }: Props) {
             </View>
           )) : <Text style={styles.muted}>No notifications for this project.</Text>}
         </Panel>
-        {hasSidebar ? links() : (
+        <Panel title="Project Details" style={styles.wide} testID="ws-details">
+          <View style={styles.identity} testID="ws-info">
+            {([['Client', brandName(w.project.clientName) || 'Not set'], ['Location', w.project.address || 'No address entered'], ['Project Manager', w.project.projectManager?.name || 'Not assigned'], ['Project Engineer', w.project.engineer?.name || 'Not assigned'],
+              ['Start date', w.project.startDate ? formatDate(w.project.startDate) : 'Not set'], ['Expected completion', w.project.completionDate ? formatDate(w.project.completionDate) : 'Not set'],
+              ...((w.project.workAreas ?? []).length ? [['Work areas', (w.project.workAreas ?? []).join(', ')]] : [])] as [string, string][]).map(([label, value]) => (
+              <View key={label} style={styles.fact}><Text style={styles.figureLabel}>{label}</Text><Text style={styles.factValue}>{value}</Text></View>
+            ))}
+          </View>
+          <View style={styles.menu}>
+            <Button title="Site" icon="pin" variant="outline" onPress={() => navigation.navigate('SiteDetail', { projectId: id })} testID="ws-site" />
+            <Button title="Plan" icon="calendar" variant="outline" onPress={() => navigation.navigate('ProjectMilestones', { id })} testID="ws-plan" />
+            <Button title="Documents" icon="file" variant="outline" onPress={() => go('documents')} testID="ws-documents" />
+            {manage ? <Button title="People" icon="users" variant="outline" onPress={() => navigation.navigate('ProjectTeam', { id })} testID="ws-people" /> : null}
+            {manage ? <Button title="Edit Project" icon="edit" variant="outline" onPress={() => navigation.navigate('EditProject', { id })} testID="workspace-edit" /> : null}
+            <Button title="Close Project" icon="check" variant="outline" onPress={() => navigation.navigate('ProjectClosing', { id })} testID="ws-closing" />
+          </View>
+        </Panel>
+        {hasSidebar ? null : (
           <View style={styles.directory} testID="ws-menu">
             <Text style={styles.directoryTitle} accessibilityRole="header">Everything in this project</Text>
             {sections.filter((s) => s.items.some((i) => i.key !== 'overview')).map((s) => (
@@ -210,8 +248,7 @@ export function ProjectWorkspaceScreen({ navigation, route }: Props) {
 
   return (
     <AppScreen title={p ? brandName(p.name) : 'Project'} subtitle={p ? `${p.code} · ${brandName(p.clientName)}` : undefined} testID="project-workspace-screen"
-      crumbs={[{ label: 'Projects', onPress: () => navigation.navigate('Projects') }, { label: p ? brandName(p.name) : 'Project' }]}
-      right={p ? <View style={styles.right}><StatusChip label={p.status === 'active' ? 'Active' : p.status.replace(/_/g, ' ')} tone={p.status === 'active' ? 'success' : 'neutral'} />{manage ? <Button title="Edit" variant="outline" onPress={() => navigation.navigate('EditProject', { id })} testID="workspace-edit" /> : null}</View> : undefined}>
+      right={p ? <View style={styles.right}><StatusChip label={p.status === 'active' ? 'Active' : p.status.replace(/_/g, ' ')} tone={p.status === 'active' ? 'success' : 'neutral'} /><RemindMe about={brandName(p.name)} projectId={id} /></View> : undefined}>
       {!w && !error ? <View style={styles.loading} testID="ws-loading"><ActivityIndicator color={colors.primary} /><Text style={styles.muted}>Loading this project…</Text></View> : null}
       {error && !p ? (
         <View testID="ws-error">
@@ -223,17 +260,10 @@ export function ProjectWorkspaceScreen({ navigation, route }: Props) {
       {error && p ? <View style={styles.stale}><ErrorBanner message={`${error} Showing what was loaded last.`} testID="ws-stale" /><Button title="Try again" variant="outline" onPress={reload} testID="ws-retry" /></View> : null}
       {w && p ? (
         <>
-          <View style={styles.identity} testID="ws-info">
-            {([['Client', brandName(p.clientName) || 'Not set'], ['Location', p.address || 'No address entered'], ['Project Manager', p.projectManager?.name || 'Not assigned'], ['Project Engineer', p.engineer?.name || 'Not assigned'],
-              ['Start date', p.startDate ? formatDate(p.startDate) : 'Not set'], ['Expected completion', p.completionDate ? formatDate(p.completionDate) : 'Not set'],
-              ...((p.workAreas ?? []).length ? [['Work areas', (p.workAreas ?? []).join(', ')]] : [])] as [string, string][]).map(([label, value]) => (
-              <View key={label} style={styles.fact}><Text style={styles.figureLabel}>{label}</Text><Text style={styles.factValue}>{value}</Text></View>
-            ))}
-          </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs} accessibilityRole="tablist" testID="ws-tabs">
             {sections.filter((s) => s.items.length || s.key === 'team' || (s.key === 'finance' && w.finance)).map((s) => (
-              <Pressable key={s.key} onPress={() => setTab(s.key)} accessibilityRole="tab" accessibilityState={{ selected: tab === s.key }} style={[styles.tab, tab === s.key && styles.tabOn]} testID={`ws-tab-${s.key}`}>
-                <Icon name={s.icon} size={16} color={tab === s.key ? '#FFFFFF' : glass.inkMuted} /><Text style={[styles.tabText, tab === s.key && styles.tabTextOn]}>{s.label}</Text>
+              <Pressable key={s.key} onPress={() => setTab(s.key)} accessibilityRole="tab" accessibilityState={{ selected: tab === s.key }} aria-selected={tab === s.key} style={[styles.tab, tab === s.key && styles.tabOn]} testID={`ws-tab-${s.key}`}>
+                <Text style={[styles.tabText, tab === s.key && styles.tabTextOn]}>{s.label}</Text>
               </Pressable>
             ))}
           </ScrollView>
@@ -250,13 +280,13 @@ const styles = StyleSheet.create({
   loading: { alignItems: 'center', gap: spacing.sm, padding: spacing.xl },
   center: { alignSelf: 'center' },
   stale: { gap: spacing.sm, alignItems: 'flex-start' },
-  identity: { ...card, flexDirection: 'row', flexWrap: 'wrap', padding: spacing.md, rowGap: spacing.md, columnGap: spacing.lg },
+  identity: { flexDirection: 'row', flexWrap: 'wrap', rowGap: spacing.md, columnGap: spacing.lg },
   fact: { flexBasis: 150, flexGrow: 1, gap: 2 },
   factValue: { fontSize: type.body, fontWeight: '600', color: glass.ink },
   tabs: { gap: spacing.sm, paddingVertical: 2 },
-  tab: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: touch, paddingHorizontal: 14, ...card, borderRadius: 999 },
-  tabOn: { backgroundColor: colors.primary, borderColor: colors.primary },
-  tabText: { fontSize: type.small, fontWeight: '600', color: glass.ink },
+  tab: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 38, paddingHorizontal: 13, borderRadius: radius.md, backgroundColor: '#E7EDF7' },
+  tabOn: { backgroundColor: colors.primaryDark },
+  tabText: { fontSize: 14.5, fontWeight: '600', color: colors.primaryDark },
   tabTextOn: { color: '#FFFFFF' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   wide: { flexBasis: '100%', flexGrow: 1 },
@@ -266,15 +296,19 @@ const styles = StyleSheet.create({
   stat: { ...card, flexBasis: 160, flexGrow: 1, padding: spacing.md, gap: 4 },
   statHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   statLabel: { flex: 1, fontSize: type.small, fontWeight: '600', color: glass.inkMuted },
-  statValue: { fontSize: 22, fontWeight: '800', color: glass.ink },
+  statValue: { fontSize: 22, fontWeight: '600', color: glass.ink },
   statNote: { fontSize: type.label, color: glass.inkMuted },
   track: { height: 6, borderRadius: 3, backgroundColor: glass.line, overflow: 'hidden' },
   fill: { height: 6, borderRadius: 3, backgroundColor: colors.success },
   pressed: { backgroundColor: colors.primarySoft },
   figures: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   figure: { minWidth: 120, flexGrow: 1 },
-  figureValue: { fontSize: 18, fontWeight: '800', color: glass.ink },
+  figureValue: { fontSize: 18, fontWeight: '600', color: glass.ink },
   figureLabel: { fontSize: type.label, color: glass.inkMuted, marginTop: 2 },
+  steps: { ...card, flexBasis: '100%', padding: spacing.md },
+  moneyRow: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md, paddingVertical: 9, borderBottomWidth: 1, borderColor: glass.line },
+  moneyLabel: { fontSize: type.body, color: glass.ink },
+  minus: { color: colors.danger },
   muted: { fontSize: 14, color: glass.inkMuted },
   alert: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: touch, borderBottomWidth: 1, borderColor: glass.line },
   alertText: { flex: 1, fontSize: 14, color: glass.ink },

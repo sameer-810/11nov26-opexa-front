@@ -7,6 +7,8 @@ export async function selectMrItem(serial = '1') {
   await fireEvent.press(await screen.findByText(`${serial} · Item ${serial}`));
 }
 
+// Nobody is picked by name: the form only says that everyone above is told.
 export async function selectMrApprover() {
-  await fireEvent.press(await screen.findByTestId('req-approver-md'));
+  expect(await screen.findByTestId('req-asked-above')).toHaveTextContent('Everyone above you gets a message. One of them approves.');
+  expect(screen.queryByTestId('req-approver-md')).toBeNull();
 }

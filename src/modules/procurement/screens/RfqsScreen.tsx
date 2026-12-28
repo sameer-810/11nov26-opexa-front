@@ -19,7 +19,7 @@ export function RfqsScreen({ navigation }: Props) {
   const fetcher = useCallback(() => procurementApi.rfqs({ status }), [status]);
   const { data, error, reload } = useLoad(fetcher);
   return (
-    <AppScreen title="RFQs" subtitle="Raise an RFQ from an approved material request (open the request → Request quotations)" onBack={() => navigation.navigate('Procurement')} testID="rfqs-screen">
+    <AppScreen title="RFQs" onBack={() => navigation.navigate('Procurement')} testID="rfqs-screen">
       <ChoiceChips label="Status" options={FILTERS} value={status} onChange={setStatus} />
       <Loading error={error} onRetry={reload} loaded={Boolean(data)} />
       {data?.length === 0 ? <EmptyState title="No RFQs" body="Open an approved material request and choose 'Request quotations'." /> : null}

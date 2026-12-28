@@ -37,7 +37,7 @@ export function CustomersScreen({ navigation }: Props) {
   });
 
   return (
-    <AppScreen title="Customers" subtitle="Clients with their projects, equipment and AMCs" onBack={() => navigation.navigate('Service')} testID="customers-screen">
+    <AppScreen title="Customers" onBack={() => navigation.navigate('Service')} testID="customers-screen">
       {problem ? <ErrorBanner message={problem} testID="cust-problem" /> : null}
       <View style={s.row}>
         <View style={s.cell}><TextField label="Search" value={q} onChangeText={setQ} testID="cust-search" /></View>

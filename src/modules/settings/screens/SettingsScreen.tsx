@@ -24,7 +24,7 @@ export function SettingsScreen({ navigation }: Props) {
   const { busy, problem, run, setProblem } = useAction(() => void reload());
   if (error) return <AppScreen title="Settings" onBack={() => navigation.navigate('Dashboard')}><ErrorState message={error} onRetry={reload} /></AppScreen>;
   return (
-    <AppScreen title="Settings" subtitle="Company-wide defaults; projects and people can still have their own" onBack={() => navigation.navigate('Dashboard')} testID="settings-screen">
+    <AppScreen title="Settings" onBack={() => navigation.navigate('Dashboard')} testID="settings-screen">
       {problem ? <ErrorBanner message={problem} testID="settings-problem" /> : null}
       {!data ? <ActivityIndicator /> : (
         <View style={s.list}>
@@ -90,7 +90,7 @@ function AttendanceSection({ data, busy, run, setProblem }: SectionProps) {
           const on = offs.includes(i);
           return (
             <Pressable key={d} onPress={() => setOffs((o) => (on ? o.filter((x) => x !== i) : [...o, i].sort()))} accessibilityRole="checkbox" accessibilityState={{ checked: on }} testID={`off-${d}`}
-              style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: on ? colors.primary : colors.border, backgroundColor: on ? '#E6F4F8' : '#fff' }}>
+              style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: on ? colors.primary : colors.border, backgroundColor: on ? '#EDF4FE' : '#fff' }}>
               <Text style={{ color: on ? colors.primary : colors.text, fontWeight: '600' }}>{d}</Text>
             </Pressable>
           );

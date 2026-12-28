@@ -21,7 +21,7 @@ export function PendingQuantitiesScreen({ navigation }: Props) {
   const { data, error, reload } = useLoad<PendingQuantities>(fetcher);
 
   return (
-    <AppScreen title="Pending quantities" subtitle="Requested → approved → RFQ → quoted → selected → ordered → received, per item" onBack={() => navigation.navigate('Procurement')} testID="pending-screen">
+    <AppScreen title="Pending quantities" onBack={() => navigation.navigate('Procurement')} testID="pending-screen">
       <ChoiceChips label="View" options={VIEWS} value={view} onChange={setView} testID="pq-view" />
       <TextField label="Filter by material" value={material} onChangeText={setMaterial} placeholder="e.g. copper" testID="pq-material" />
       <Loading error={error} onRetry={reload} loaded={Boolean(data)} />

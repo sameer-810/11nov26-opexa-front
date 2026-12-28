@@ -19,7 +19,7 @@ export function FollowUpsScreen({ navigation }: Props) {
   const fetcher = useCallback(() => procurementApi.followUpBoard({ overdue: filter === 'overdue' ? 'true' : undefined }), [filter]);
   const { data, error, reload } = useLoad(fetcher);
   return (
-    <AppScreen title="Pending deliveries" subtitle="Open POs with quantity still due; log supplier follow-ups" onBack={() => navigation.navigate('Procurement')} testID="followups-screen">
+    <AppScreen title="Pending deliveries" onBack={() => navigation.navigate('Procurement')} testID="followups-screen">
       <ChoiceChips label="Show" options={[{ value: '', label: 'All open' }, { value: 'overdue', label: 'Overdue only' }]} value={filter} onChange={setFilter} />
       <Loading error={error} onRetry={reload} loaded={Boolean(data)} />
       {data?.length === 0 ? <EmptyState title="Nothing pending" body="Every issued PO has been fully received." /> : null}

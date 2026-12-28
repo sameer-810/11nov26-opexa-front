@@ -48,7 +48,7 @@ export function ProjectBillingScreen({ navigation, route }: Props) {
   const [tab, setTab] = useState('slabs');
   const openInvoice = (invoiceId: string) => navigation.navigate('InvoiceDetail', { id: invoiceId });
   return (
-    <AppScreen title="Client billing" subtitle="High-side by payment terms, low-side by client-verified measurement" onBack={() => navigation.navigate('ProjectDetail', { id })} testID="project-billing-screen">
+    <AppScreen title="Client billing" onBack={() => navigation.navigate('ProjectDetail', { id })} testID="project-billing-screen">
       <ChoiceChips label="Section" options={[{ value: 'slabs', label: 'Payment terms' }, { value: 'measure', label: 'Measurement sheets' }, { value: 'ra', label: 'RA abstract' }, { value: 'recv', label: 'Receivables' }]} value={tab} onChange={setTab} testID="billing-tab" />
       {tab === 'slabs' ? <SlabsTab projectId={id} onInvoice={openInvoice} /> : null}
       {tab === 'measure' ? <MeasurementTab projectId={id} onInvoice={openInvoice} /> : null}

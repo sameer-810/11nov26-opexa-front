@@ -54,7 +54,7 @@ export function VendorsScreen({ navigation }: Props) {
   ];
 
   return (
-    <AppScreen title="Vendors" subtitle="Suppliers you raise purchase orders to" onBack={() => navigation.navigate('Dashboard')} right={!adding ? <View style={styles.actions}><Button title="Performance" variant="outline" onPress={() => navigation.navigate('VendorRanking')} testID="vendor-ranking" /><Button title="Add vendor" onPress={() => setAdding(true)} testID="add-vendor" /></View> : null} testID="vendors-screen">
+    <AppScreen title="Vendors" onBack={() => navigation.navigate('Dashboard')} right={!adding ? <View style={styles.actions}><Button title="Performance" variant="outline" onPress={() => navigation.navigate('VendorRanking')} testID="vendor-ranking" /><Button title="Add vendor" onPress={() => setAdding(true)} testID="add-vendor" /></View> : null} testID="vendors-screen">
       {adding ? <VendorForm onSaved={() => { setAdding(false); load(); }} onCancel={() => setAdding(false)} /> : null}
       <TextField label="Search suppliers" value={search} onChangeText={setSearch} placeholder="Name, GSTIN, city, material or SUP code" testID="vendor-search" />
       {error ? <ErrorState message={error} onRetry={load} /> : null}

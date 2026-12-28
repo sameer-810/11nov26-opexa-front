@@ -94,7 +94,7 @@ export function ExpenseFormScreen({ navigation, route }: Props) {
   const editable = !voucher || EDITABLE.includes(voucher.status);
 
   return (
-    <AppScreen title={title} subtitle="Manager, then Accounts approve; Accounts pay" onBack={() => navigation.navigate('Vouchers')} testID="expense-form-screen">
+    <AppScreen title={title} onBack={() => navigation.navigate('Vouchers')} testID="expense-form-screen">
       {voucher ? (
         <View style={s.row}>
           <StatusChip label={STATUS_LABEL[voucher.status]} tone={statusTone(voucher.status)} testID="exp-status" />

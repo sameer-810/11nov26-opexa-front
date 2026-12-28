@@ -67,7 +67,7 @@ test('request detail in plain words; "All 10 came" records the arrival for confi
 
 test('status sentence covers each state', () => {
   const base = approvedRequest('u1') as unknown as Requisition;
-  expect(statusSentence({ ...base, status: 'pending_approval', approver: { id: 'a', name: 'Priya' } }).text).toBe('Waiting for approval from Priya.');
+  expect(statusSentence({ ...base, status: 'pending_approval', approver: { id: 'a', name: 'Priya' } }).text).toBe('Waiting for approval.');
   expect(statusSentence({ ...base, status: 'pending_approval', lines: [{ ...base.lines[0], variationId: 'v1' }] }).text).toMatch(/more than planned/);
   expect(statusSentence({ ...base, status: 'sent_back' })).toEqual({ tone: 'problem', text: 'Sent back to you. Change it and send it again.' });
   expect(statusSentence({ ...base, purchaseStatus: 'ordered' }).text).toBe('Approved. The material has been ordered.');

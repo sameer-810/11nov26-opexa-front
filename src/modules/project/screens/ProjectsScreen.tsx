@@ -54,7 +54,6 @@ export function ProjectsScreen({ navigation }: Props) {
   return (
     <AppScreen
       title="Projects"
-      subtitle={manage ? 'All company projects' : 'Projects you are assigned to'}
       onBack={() => navigation.navigate('Dashboard')}
       right={manage ? <View style={styles.actions}><Button title="Clients" variant="outline" onPress={() => navigation.navigate('Clients')} testID="clients" /><Button title="+ Create project" onPress={() => navigation.navigate('NewProject')} testID="new-project" /></View> : null}
       testID="projects-screen"

@@ -11,10 +11,10 @@ const variation: Variation = {
 };
 const callbacks = { onCancel: jest.fn(), onResubmit: jest.fn(), onOpenRequest: jest.fn() };
 
-test('pending variation shows the assigned approver and review action; history retains remarks', async () => {
+test('pending variation shows the review action and names nobody; history retains remarks', async () => {
   const review = jest.fn();
   await render(<VariationCard v={variation} busy={false} mayCancel={false} mayResubmit={false} mayReview onReview={review} {...callbacks} />);
-  expect(screen.getByText(/Assigned approver: Manager.*project manager/)).toBeTruthy();
+  expect(screen.queryByText(/Assigned approver/)).toBeNull();
   await fireEvent.press(screen.getByTestId('variation-review-VAR-0001'));
   expect(review).toHaveBeenCalledTimes(1);
   await fireEvent.press(screen.getByTestId('variation-history-VAR-0001'));

@@ -63,7 +63,6 @@ export function ReturnsScreen({ navigation, route }: Props) {
   return (
     <AppScreen
       title={projectId ? 'Returns & transfers' : 'Returns to confirm'}
-      subtitle={projectId ? 'Material sent back to store, to a vendor, or to another site' : 'Confirm when returned material reaches the store, vendor or other site'}
       onBack={() => (projectId ? navigation.navigate('ProjectDetail', { id: projectId }) : navigation.navigate('Dashboard'))}
       testID="returns-screen"
     >

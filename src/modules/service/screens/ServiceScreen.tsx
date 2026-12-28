@@ -38,7 +38,6 @@ export function ServiceScreen({ navigation }: Props) {
   return (
     <AppScreen
       title={manager ? 'Service & warranty' : 'My service jobs'}
-      subtitle={manager ? 'Complaints, technician visits and preventive maintenance' : 'Jobs given to you'}
       onBack={() => navigation.navigate('Dashboard')}
       testID="service-screen"
     >

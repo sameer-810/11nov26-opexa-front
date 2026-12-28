@@ -42,7 +42,7 @@ export function TallyScreen({ navigation }: Props) {
   if (error) return <AppScreen title="Tally export" onBack={() => navigation.navigate('Dashboard')}><ErrorState message={error} onRetry={reload} /></AppScreen>;
   const download = (e: Exp) => run(`dl-${e.id}`, async () => { saveBlob(await apiBlob(`/tally/exports/${e.id}/file`), `${BRAND.filePrefix}-tally-${e.kind}-${e.from}-to-${e.to}.xml`); });
   return (
-    <AppScreen title="Tally export" subtitle="Vouchers are checked to balance before export; each document goes to Tally once" onBack={() => navigation.navigate('Dashboard')} testID="tally-screen">
+    <AppScreen title="Tally export" onBack={() => navigation.navigate('Dashboard')} testID="tally-screen">
       <HubTabs hub="finance" />
       {problem ? <ErrorBanner message={problem} testID="tally-problem" /> : null}
       <View style={s.form}>

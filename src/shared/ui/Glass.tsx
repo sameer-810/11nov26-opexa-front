@@ -21,7 +21,7 @@ const styles = StyleSheet.create({
     backgroundColor: glass.panel,
     borderColor: glass.panelBorder,
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: 9,
     padding: 20,
   },
   canvas: { backgroundColor: glass.canvas },

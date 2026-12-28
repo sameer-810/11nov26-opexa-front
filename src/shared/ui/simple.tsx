@@ -41,6 +41,7 @@ export function ChoiceCard({ title, detail, selected, onPress, icon, testID }: C
     <Pressable
       accessibilityRole="radio"
       accessibilityState={{ selected: !!selected }}
+      aria-checked={!!selected}
       onPress={onPress}
       testID={testID}
       style={({ pressed }) => [s.card, selected && s.cardOn, pressed && s.dim]}
@@ -118,12 +119,12 @@ const s = StyleSheet.create({
   secondary: { backgroundColor: colors.surface, borderWidth: 2, borderColor: colors.primary },
   quiet: { backgroundColor: 'transparent' },
   card: { minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: radius.lg, borderWidth: 2, borderColor: colors.border, backgroundColor: colors.surface },
-  cardOn: { borderColor: colors.primary, backgroundColor: '#E6F4F8' },
-  cardIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#E6F4F8', alignItems: 'center', justifyContent: 'center' },
+  cardOn: { borderColor: colors.primary, backgroundColor: '#EDF4FE' },
+  cardIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#EDF4FE', alignItems: 'center', justifyContent: 'center' },
   cardTitle: { fontSize: 18, fontWeight: '700', color: colors.text },
   cardDetail: { fontSize: 15, color: colors.textMuted, marginTop: 2 },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  stepBtn: { width: simple.touch, height: simple.touch, borderRadius: radius.lg, backgroundColor: '#E6F4F8', borderWidth: 2, borderColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  stepBtn: { width: simple.touch, height: simple.touch, borderRadius: radius.lg, backgroundColor: '#EDF4FE', borderWidth: 2, borderColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   stepSign: { fontSize: 28, fontWeight: '700', color: colors.primary, lineHeight: 32 },
   stepInput: { width: 96, height: simple.touch, borderWidth: 2, borderColor: colors.border, borderRadius: radius.lg, textAlign: 'center', fontSize: 22, fontWeight: '700', color: colors.text, backgroundColor: colors.surface },
   unit: { fontSize: simple.text, color: colors.text, fontWeight: '600' },
@@ -135,12 +136,12 @@ const s = StyleSheet.create({
   title: { fontSize: simple.title, fontWeight: '800', color: colors.text, marginTop: spacing.sm },
   hint: { fontSize: simple.text, color: colors.textMuted },
   notice: { borderRadius: radius.lg, padding: spacing.md, borderWidth: 1 },
-  n_info: { backgroundColor: '#E6F4F8', borderColor: '#66C6E3' },
+  n_info: { backgroundColor: '#EDF4FE', borderColor: '#8EB0E2' },
   n_good: { backgroundColor: '#F0FDF4', borderColor: '#86EFAC' },
   n_wait: { backgroundColor: '#FFFBEB', borderColor: '#FCD34D' },
   n_problem: { backgroundColor: '#FEF2F2', borderColor: '#FCA5A5' },
   noticeText: { fontSize: 16, lineHeight: 23 },
-  t_info: { color: '#003B5C' },
+  t_info: { color: '#173460' },
   t_good: { color: '#14532D' },
   t_wait: { color: '#78350F' },
   t_problem: { color: '#991B1B' },

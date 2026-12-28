@@ -98,6 +98,8 @@ describe('Project team: the same actions on the same accounts', () => {
     await screen.findByTestId('dashboard-screen');
     await act(async () => { ref.navigate('ProjectTeam', { id: 'p1' }); });
     await screen.findByTestId('project-team-screen');
+    expect(await screen.findByTestId('tree-ravi@airtech.in')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('team-view'));
     expect(await screen.findByTestId('edit-user-ravi@airtech.in')).toBeTruthy();
     expect(screen.getByTestId('reset-user-ravi@airtech.in')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('delete-user-ravi@airtech.in'));
@@ -115,6 +117,7 @@ describe('Project team: the same actions on the same accounts', () => {
     const ref = await signInAs('pm@airtech.in', 'Pm12345678');
     await screen.findByTestId('dashboard-screen');
     await act(async () => { ref.navigate('ProjectTeam', { id: 'p1' }); });
+    await fireEvent.press(await screen.findByTestId('team-view'));
     expect(await screen.findByTestId('assign-ravi@airtech.in')).toBeTruthy();
     expect(screen.queryByTestId('edit-user-ravi@airtech.in')).toBeNull();
     expect(screen.queryByTestId('delete-user-ravi@airtech.in')).toBeNull();

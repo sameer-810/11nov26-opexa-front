@@ -46,7 +46,7 @@ export function SupplierPricesScreen({ navigation, route }: Props) {
   const openPlan = (id: string) => navigation.navigate('PurchasePlan', { id });
 
   return (
-    <AppScreen title="Supplier price comparison" subtitle="What each supplier charged or quoted, side by side. Choose a supplier for each product." onBack={() => navigation.navigate(manage ? 'Procurement' : 'Dashboard')} testID="supplier-prices-screen">
+    <AppScreen title="Supplier price comparison" onBack={() => navigation.navigate(manage ? 'Procurement' : 'Dashboard')} testID="supplier-prices-screen">
       <ChoiceChips label="View" options={tabs} value={tab} onChange={(t) => { setNote(''); setTab(t); }} testID="sp-tab" />
       {note ? <Text style={styles.title} testID="sp-note">{note}</Text> : null}
       {tab === 'compare' ? (manage ? <CompareTab requisitionId={requisitionId} onSaved={openPlan} /> : <Text style={styles.muted}>Only the purchase team prepares a comparison. Open "Purchase plans" to see saved decisions.</Text>) : null}

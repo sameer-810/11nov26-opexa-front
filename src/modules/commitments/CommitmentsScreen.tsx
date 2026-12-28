@@ -44,7 +44,7 @@ export function CommitmentsScreen({ navigation }: Props) {
   const download = (key: string, path: string, name: string) => run(key, async () => { saveBlob(await apiBlob(`${C}${path}`), name); });
 
   return (
-    <AppScreen title="Retention & guarantees" subtitle="Retention held by clients and bank guarantees, with release and expiry reminders" onBack={() => navigation.navigate('Dashboard')} testID="commitments-screen">
+    <AppScreen title="Retention & guarantees" onBack={() => navigation.navigate('Dashboard')} testID="commitments-screen">
       <HubTabs hub="finance" />
       <ChoiceChips label="Section" options={[{ value: 'retention', label: 'Retention' }, { value: 'bg', label: 'Bank guarantees' }]} value={tab} onChange={setTab} testID="cm-tab" />
       {problem ? <ErrorBanner message={problem} testID="cm-problem" /> : null}

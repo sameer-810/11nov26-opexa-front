@@ -19,7 +19,7 @@ const query = (q: Record<string, string | undefined>) => {
 };
 
 export const reminderApi = {
-  list: (q: { state?: string; module?: string; recordId?: string; q?: string } = {}) => api<{ items: Reminder[]; due: number }>(`/reminders${query(q)}`),
+  list: (q: { state?: string; module?: string; recordId?: string; projectId?: string; q?: string } = {}) => api<{ items: Reminder[]; due: number }>(`/reminders${query(q)}`),
   create: (body: ReminderInput) => api<Reminder>('/reminders', { method: 'POST', body }),
   update: (id: string, body: Partial<Pick<ReminderInput, 'title' | 'note' | 'dueAt'>>) => api<Reminder>(`/reminders/${id}`, { method: 'PATCH', body }),
   complete: (id: string) => api<Reminder>(`/reminders/${id}/complete`, { method: 'POST' }),

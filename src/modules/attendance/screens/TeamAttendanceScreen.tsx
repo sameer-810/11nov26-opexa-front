@@ -120,7 +120,7 @@ export function TeamAttendanceScreen({ navigation, route }: Props) {
   );
 
   return (
-    <AppScreen title="Team attendance" subtitle="Who checked in where, with GPS and selfie" onBack={() => navigation.navigate('Dashboard')} right={<View style={styles.two}><Button title="Calendar" variant="outline" onPress={() => navigation.navigate('AttendanceCalendar')} testID="open-attendance-calendar" /><Button title="Report" variant="outline" onPress={() => navigation.navigate('AttendanceReport')} testID="open-attendance-report" /></View>} testID="team-attendance-screen">
+    <AppScreen title="Team attendance" onBack={() => navigation.navigate('Dashboard')} right={<View style={styles.two}><Button title="Calendar" variant="outline" onPress={() => navigation.navigate('AttendanceCalendar')} testID="open-attendance-calendar" /><Button title="Report" variant="outline" onPress={() => navigation.navigate('AttendanceReport')} testID="open-attendance-report" /></View>} testID="team-attendance-screen">
       {route.params?.projectId ? null : <HubTabs hub="hr" />}
       <ChoiceChips label="View" value={mode} onChange={setMode} testID="att-mode" options={[{ value: 'day', label: 'Day' }, { value: 'month', label: 'Month total' }]} />
       <View style={styles.nav}>

@@ -82,7 +82,7 @@ export function PayrollScreen({ navigation }: Props) {
   };
 
   return (
-    <AppScreen title="Payroll" subtitle="Monthly pay from attendance, with advances and Tally export" onBack={() => navigation.navigate('Dashboard')} testID="payroll-screen">
+    <AppScreen title="Payroll" onBack={() => navigation.navigate('Dashboard')} testID="payroll-screen">
       <HubTabs hub="hr" />
       <View style={styles.row}>
         <Button title="People & pay rates" variant="outline" onPress={() => navigation.navigate('PayrollPeople')} testID="payroll-people" />

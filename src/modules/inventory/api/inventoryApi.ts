@@ -1,5 +1,5 @@
 import { api, apiBlob } from '../../../shared/api/apiClient';
-import type { Adjustment, AgeingRow, MaterialHistory, MaterialPrices, MaterialTrace, DamagedInput, Issue, LedgerRow, Material, MaterialInput, Party, Receiver, Resolution, StockCount, StockLevel, StockRow, Tool, ToolHistory, ToolMaintenance, Transfer, Warehouse, WarehouseInput } from '../types';
+import type { Adjustment, AgeingRow, MaterialHistory, MaterialPrices, MaterialTrace, DamagedInput, Issue, LedgerRow, Material, MaterialInput, Party, Receiver, Resolution, StockCount, StockLevel, StockRow, Tool, ProjectTools, ToolHistory, ToolMaintenance, Transfer, Warehouse, WarehouseInput } from '../types';
 
 const qs = (q: Record<string, string | undefined>) => {
   const p = new URLSearchParams(Object.entries(q).filter(([, v]) => v) as [string, string][]).toString();
@@ -50,6 +50,10 @@ export const inventoryApi = {
   settings: () => api<{ overReceiptTolerancePercent: number }>('/inventory/settings'),
   saveSettings: (body: { overReceiptTolerancePercent: number }) => api<{ overReceiptTolerancePercent: number }>('/inventory/settings', { method: 'PUT', body }),
   tools: (q: { status?: string; q?: string; due?: 'service' } = {}) => api<Tool[]>(`/inventory/tools${qs(q)}`),
+  // The tools at one project, and the site's two messages to the main store about them.
+  projectTools: (projectId: string) => api<ProjectTools>(`/projects/${projectId}/tools`),
+  askForTool: (projectId: string, note: string) => api<null>(`/projects/${projectId}/tools/ask`, { method: 'POST', body: { note } }),
+  sendToolBack: (projectId: string, toolId: string) => api<Tool>(`/projects/${projectId}/tools/${toolId}/send-back`, { method: 'POST', body: {} }),
   tool: (id: string) => api<ToolHistory>(`/inventory/tools/${id}`),
   createTool: (body: { name: string; serialNo?: string; category?: string }) => api<Tool>('/inventory/tools', { method: 'POST', body }),
   issueTool: (id: string, body: { holder: Party; projectId?: string; expectedReturn?: string; condition?: 'good' | 'fair' | 'needs_repair'; note?: string }) => api<Tool>(`/inventory/tools/${id}/issue`, { method: 'POST', body }),

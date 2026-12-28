@@ -35,7 +35,7 @@ describe('1E - Return to store', () => {
     await fireEvent.press(await screen.findByTestId('return-new'));
     await screen.findByTestId('new-return-screen');
     // Central store is the default; choose Bhiwandi.
-    await waitFor(() => expect(screen.getByTestId('rt-warehouse-w1')).toHaveProp('accessibilityState', { selected: true }));
+    await waitFor(() => expect(screen.getByTestId('rt-warehouse-w1')).toHaveProp('accessibilityState', expect.objectContaining({ selected: true })));
     await fireEvent.press(screen.getByTestId('rt-warehouse-w2'));
     await fireEvent.press(screen.getByTestId('rt-returnable-yes'));
     await fireEvent.changeText(screen.getByTestId('rt-search'), '1');

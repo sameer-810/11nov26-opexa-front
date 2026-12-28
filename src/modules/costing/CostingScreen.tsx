@@ -12,7 +12,7 @@ import { colors, spacing } from '../../shared/designSystem';
 import { costingApi, type Cost } from './costingApi';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Costing'>;
-const COLS = [['Project', 210], ['Contract', 100], ['Billed', 100], ['Material', 100], ['Labour', 90], ['Other', 80], ['Total cost', 100], ['Margin', 110], ['Loss items', 80]] as const;
+const COLS = [['Project', 210], ['Contract', 130], ['Billed', 130], ['Material', 130], ['Labour', 120], ['Other', 110], ['Total cost', 130], ['Margin', 110], ['Loss items', 80]] as const;
 
 export function CostingScreen({ navigation }: Props) {
   const [rows, setRows] = useState<Cost[] | null>(null);
@@ -28,14 +28,14 @@ export function CostingScreen({ navigation }: Props) {
   useFocusEffect(useCallback(() => void load(), [load]));
 
   return (
-    <AppScreen title="Project costing" subtitle="What each project earned against what it cost" onBack={() => navigation.navigate('Dashboard')} testID="costing-screen">
+    <AppScreen title="Project costing" onBack={() => navigation.navigate('Dashboard')} testID="costing-screen">
       <CreateNew title="+ Add cost entry" testID="create-cost" onGo={({ project }) => navigation.navigate('ProjectCost', { id: project.id })} />
       {error ? <ErrorState message={error} onRetry={load} /> : null}
       {!rows && !error ? <ActivityIndicator /> : null}
       {rows ? (
         <ScrollView horizontal>
           <View>
-            <View style={[styles.tr, styles.head]}>{COLS.map(([h, w]) => <Text key={h} style={[styles.th, { width: w }]}>{h}</Text>)}</View>
+            <View style={[styles.tr, styles.head]}>{COLS.map(([h, w], i) => <Text key={h} style={[styles.th, { width: w }, i > 0 && styles.num]}>{h}</Text>)}</View>
             {rows.map((r) => (
               <Pressable key={r.project.id} onPress={() => navigation.navigate('ProjectCost', { id: r.project.id })} style={styles.tr} testID={`cost-row-${r.project.code}`}>
                 <Text style={[styles.td, { width: COLS[0][1] }]}>{r.project.code} {r.project.name}</Text>

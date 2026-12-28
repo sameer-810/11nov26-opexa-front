@@ -26,7 +26,6 @@ export function VariationCard({ v, mayCancel, mayResubmit, maySubmit, mayCreateM
   const extra = parseNumber(qty);
   return (
     <View style={s.card} testID={`variation-${v.number}`}>
-      {v.approver ? <Text style={s.muted}>Assigned approver: {v.approver.name}{v.approver.role ? ` · ${v.approver.role === 'owner' ? 'Owner / MD' : v.approver.role.replace('_', ' ')}` : ''}</Text> : null}
       <View style={s.row}>
         <Text style={s.number}>{v.number}</Text>
         <StatusChip label={st.label} tone={st.tone} />

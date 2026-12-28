@@ -58,6 +58,7 @@ export function ToolsTab() {
           <View style={s.row}>
             <Text style={s.title}>{t.code} · {t.name}{t.serialNo ? ` · S/N ${t.serialNo}` : ''}</Text>
             <StatusChip label={label(t.status)} tone={STATUS_TONE[t.status]} testID={`tool-status-${t.code}`} />
+            {t.holder?.returningAt ? <StatusChip label="On the way back" tone="warning" testID={`tool-returning-${t.code}`} /> : null}
             {t.condition !== 'good' ? <StatusChip label={label(t.condition)} tone="warning" /> : null}
             {t.serviceDue ? <StatusChip label={`Service due ${formatDate(t.nextServiceDue ?? null)}`} tone="warning" testID={`tool-due-${t.code}`} /> : null}
           </View>

@@ -123,14 +123,14 @@ function BoqSummaryCard({ summary, lines, money }: { summary: BoqSummary; lines:
           {rows.length > shown.length ? <Text style={styles.note}>and {rows.length - shown.length} more unit(s); export to Excel for all of them.</Text> : null}
         </View>
       ) : null}
-      <Text style={styles.note}>Revised = tendering + approved variation. Execution is the approved measurement; billing never changes it. Remaining is what is left to execute.</Text>
+      <Text style={styles.note}>Revised = tendering + approved variation. Execution is the material given out of the project store; billing never changes it. Remaining is what is left to execute.</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   gap: { gap: spacing.md },
-  pressed: { backgroundColor: '#E6F4F8' },
+  pressed: { backgroundColor: '#EDF4FE' },
   right: { textAlign: 'right' },
   cards: { gap: spacing.sm },
   card: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.md, gap: 6, backgroundColor: colors.surface },

@@ -76,7 +76,7 @@ export function InvoicesScreen({ navigation }: Props) {
   };
 
   return (
-    <AppScreen title="Client invoices" subtitle="Bill delivered lots or installed work from the BOQ" onBack={() => navigation.navigate('Dashboard')} testID="invoices-screen">
+    <AppScreen title="Client invoices" onBack={() => navigation.navigate('Dashboard')} testID="invoices-screen">
       <HubTabs hub="finance" />
       <View style={styles.box}>
         <Text style={styles.title}>New invoice</Text>

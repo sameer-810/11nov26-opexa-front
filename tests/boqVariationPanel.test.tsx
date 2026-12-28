@@ -26,29 +26,28 @@ const show = async (list: Variation[]) => {
   return { ...props, listed };
 };
 
-test('a draft variation shows Send for Approval after the last row and goes to the chosen approver', async () => {
+test('a draft variation shows Send for Approval after the last row and names nobody', async () => {
   const { listed } = await show([variation({ id: 'v0', number: 'VAR-0000', status: 'approved', requestedBy: { id: 'pm', name: 'Ahmed' } }), variation()]);
   expect(screen.getByTestId('boq-variation-VAR-0001')).toHaveTextContent(/Draft/);
   expect(screen.queryByTestId('boq-variation-status')).toBeNull();
   const submit = jest.spyOn(variationApi, 'submit').mockResolvedValue(variation({ status: 'pending_approval' }));
-  expect(screen.getByTestId('boq-variation-send-btn')).toBeDisabled();
-  await fireEvent.press(screen.getByTestId('boq-variation-approver'));
-  await fireEvent.press(screen.getByTestId('boq-variation-approver-md'));
+  expect(screen.getByTestId('boq-variation-asked')).toBeTruthy();
   listed.mockResolvedValue([variation({ status: 'pending_approval', approver: owner })]);
   await fireEvent.press(screen.getByTestId('boq-variation-send-btn'));
-  await waitFor(() => expect(submit).toHaveBeenCalledWith('p1', 'v1', 'md'));
+  await waitFor(() => expect(submit).toHaveBeenCalledWith('p1', 'v1'));
   expect(submit).toHaveBeenCalledTimes(1); // only my own draft, not the approved one
-  // Submitted: the button is gone, the status and the approver are shown in its place.
+  // Submitted: the button is gone, the status is shown in its place.
   await waitFor(() => expect(screen.getByTestId('boq-variation-status')).toHaveTextContent(/Approving/));
   expect(screen.queryByTestId('boq-variation-send-btn')).toBeNull();
-  expect(screen.getByTestId('boq-variation-VAR-0001')).toHaveTextContent(/Approving.*Approver: Ehtesham/);
+  expect(screen.getByTestId('boq-variation-VAR-0001')).toHaveTextContent(/Approving/);
+  expect(screen.queryByText(/Ehtesham/)).toBeNull();
 });
 
 test('approved shows Approved; editing during approval warns, saves a revision and shows Updated – Reapproval Required', async () => {
   const pending = variation({ status: 'pending_approval', approver: owner });
   const { listed } = await show([pending]);
   await fireEvent.press(screen.getByTestId('boq-variation-edit-VAR-0001'));
-  expect(screen.getByTestId('boq-variation-VAR-0001')).toHaveTextContent(/makes revision 2 and sends it to Ehtesham for approval again/);
+  expect(screen.getByTestId('boq-variation-VAR-0001')).toHaveTextContent(/makes revision 2 and sends it for approval again/);
   const revised = variation({ status: 'pending_approval', approver: owner, extraQty: 3, revision: 2, reapprovalRequired: true, history: [...pending.history, { action: 'revised', by: { id: 'eng', name: 'Salman' }, at: '2026-12-02T10:00:00Z', from: 'pending_approval', to: 'pending_approval', note: 'extraQty 2 to 3', revision: 2 }] });
   const revise = jest.spyOn(variationApi, 'revise').mockResolvedValue(revised);
   listed.mockResolvedValue([revised]);

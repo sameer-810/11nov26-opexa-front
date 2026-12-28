@@ -5,8 +5,8 @@ import type { RootStackParamList } from '../../../navigation/types';
 import { ApiError } from '../../../shared/api/apiClient';
 import { formatNumber, parseNumber } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
+import { AskedAbove } from '../../../shared/ui/AskedAbove';
 import { Button } from '../../../shared/ui/Button';
-import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { SelectField } from '../../../shared/ui/SelectField';
 import { TextField } from '../../../shared/ui/TextField';
 import { ErrorBanner } from '../../../shared/ui/Banner';
@@ -14,7 +14,7 @@ import { ErrorState } from '../../../shared/ui/ErrorState';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { colors, radius, spacing } from '../../../shared/designSystem';
 import { requisitionApi, type PickedFile } from '../api/requisitionApi';
-import type { ApproverOption, Attachment, BalanceRow, NewRequisition, OverBoqLine, Requisition } from '../types';
+import type { Attachment, BalanceRow, NewRequisition, OverBoqLine, Requisition } from '../types';
 import { submitOrQueue } from '../../../shared/offline/outbox';
 import { projectApi } from '../../project/api/projectApi';
 import type { Project } from '../../project/types';
@@ -35,7 +35,7 @@ const message = (e: unknown) => (e instanceof ApiError ? e.message : 'Something 
 export function NewRequisitionScreen({ navigation, route }: Props) {
   const { requisitionId, parentId } = route.params;
   const editing = Boolean(requisitionId);
-  const [projectId, setProjectId] = useState(route.params.projectId);
+  const { projectId } = route.params;
   const [projects, setProjects] = useState<Project[]>([]);
   const [rows, setRows] = useState<BalanceRow[] | null>(null);
   const [loadError, setLoadError] = useState('');
@@ -46,8 +46,6 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
   const [others, setOthers] = useState<ExtraLine[]>([]);
   const [address, setAddress] = useState('');
   // Opened from a site's page: that site is already chosen.
-  const [approvers, setApprovers] = useState<ApproverOption[]>([]);
-  const [approverId, setApproverId] = useState('');
   const [neededBy, setNeededBy] = useState('');
   const [remarks, setRemarks] = useState('');
   const [picked, setPicked] = useState<PickedFile[]>([]);
@@ -74,8 +72,6 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
     setRows(null);
     requisitionApi.balance(projectId).then((r) => { if (live) setRows(r); }).catch((e) => { if (live) setLoadError(message(e)); });
     // People the requester may send it to (MD, project manager, other managers of this project).
-    requisitionApi.approvers(projectId).then((a) => { if (live) setApprovers(a); }).catch(() => { if (live) setApprovers([]); });
-    if (!editing) setApproverId('');
     // Delivery address starts as the project's site address; the user may change it.
     if (!editing && !parentId) projectApi.get(projectId).then((p) => { if (live) setAddress(p.siteAddress ?? ''); }).catch(() => undefined);
     return () => { live = false; };
@@ -95,7 +91,6 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
       setAddress(r.deliveryAddress ?? '');
       setNeededBy(r.neededBy ? r.neededBy.slice(0, 10) : '');
       setRemarks(r.remarks ?? r.note ?? '');
-      setApproverId(r.approver?.id ?? '');
       setExisting(r.attachments ?? []);
       const editableLines = r.status === 'open' ? r.lines.filter((l) => l.status === 'rejected') : r.lines;
       setMrRows(editableLines.filter((l) => l.workOrderItemId && l.billable !== false).map((l) => ({ key: l.id, boqId: l.boqId ?? '', workOrderItemId: l.workOrderItemId as string, qty: String(l.qtyRequested), specification: l.specification ?? '', make: l.make ?? '', remark: l.remark ?? '', images: [] })) || [newMrGridRow()]);
@@ -119,14 +114,6 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
   ];
   const count = summary.length;
 
-  const chooseProject = (id: string) => {
-    if (id === projectId) return;
-    setProjectId(id);
-    setMrRows([newMrGridRow()]);
-    setBoqId('');
-    setExtras([]);
-    setOver(null);
-  };
   const edited = () => { setOver(null); setReviewing(false); };
 
   const upload = async (saved: Requisition) => {
@@ -148,7 +135,6 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
     if (!count) return 'Enter a quantity for at least one item.';
     if (neededBy.trim() && !DATE.test(neededBy.trim())) return 'Required date must be YYYY-MM-DD';
     if ((parentId || loaded?.parentId) && whyMore.trim().length < 3) return 'Say why the additional material is needed.';
-    if (!asDraft && !approverId) return 'Choose the Owner or Project Manager who will approve this request.';
     return '';
   };
 
@@ -165,7 +151,7 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
       ...(parentId ? { parentRequisitionId: parentId } : {}),
       ...(parentId || loaded?.parentId ? { additionalReason: whyMore.trim() } : {}),
       ...(asDraft ? { draft: true } : {}),
-      approverId: approverId || null,
+      approverId: null, // nobody is picked: an older request with a picked approver also goes to everyone above
       deliveryAddress: address.trim(),
       remarks: remarks.trim(),
       ...(neededBy.trim() ? { neededBy: neededBy.trim() } : {}),
@@ -228,7 +214,7 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
 
   const sending = !editing || isDraft;
   return (
-    <AppScreen title={title} subtitle="Enter the quantity you need for each item, check the summary and send" onBack={back} testID="new-requisition-screen">
+    <AppScreen title={title} onBack={back} testID="new-requisition-screen">
       {linkedTo ? (
         <View style={styles.linkBox} testID="req-additional-info">
           <Text style={styles.linkText}>This is a new request linked to {linkedTo.number}, for the same project. {linkedTo.number} and its approvals stay as they are; this one gets its own number and approval.</Text>
@@ -236,9 +222,8 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
         </View>
       ) : null}
       {!editing && !parentId && projectId ? <Button title="Upload the request from Excel" variant="outline" onPress={() => navigation.navigate('MrImport', { projectId })} testID="req-upload-excel" style={{ alignSelf: 'flex-start' }} /> : null}
-      {!editing && !parentId && projects.length > 1 ? (
-        <ChoiceChips label="1. Project" options={projects.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }))} value={projectId} onChange={chooseProject} testID="req-project" />
-      ) : current ? (
+      {/* The project is chosen before this page opens. Inside a project no other project is named. */}
+      {current ? (
         <Text style={styles.section} testID="req-project-fixed">1. Project: {current.code} · {current.name}</Text>
       ) : null}
       <TextField label="2. Delivery address" value={address} onChangeText={setAddress} placeholder="Site address, gate, floor…" maxLength={300} multiline testID="req-address" />
@@ -276,15 +261,7 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
         <ExtraMaterialLines value={others} onChange={(v) => { setOthers(v); edited(); }} />
       </View>
 
-      {approvers.length ? (
-        <ChoiceChips
-          label="Send for approval to"
-          value={approverId}
-          onChange={setApproverId}
-          options={approvers.map((a) => ({ value: a.id, label: `${a.name} · ${a.label}` }))}
-          testID="req-approver"
-        />
-      ) : null}
+      <AskedAbove testID="req-asked-above" />
       <TextField label="4. Required date (YYYY-MM-DD, optional)" value={neededBy} onChangeText={setNeededBy} placeholder="2026-12-01" maxLength={10} testID="req-needed-by" />
       <TextField label="5. Remarks (optional)" value={remarks} onChangeText={setRemarks} testID="req-note" placeholder="e.g. Needed for floors 1-5" maxLength={500} multiline />
       <AttachmentPicker picked={picked} onPick={setPicked} existing={existing} onRemoveExisting={editing ? removeExisting : undefined} />
@@ -315,8 +292,8 @@ const styles = StyleSheet.create({
   muted: { fontSize: 13, color: colors.textMuted },
   extra: { color: colors.danger, fontWeight: '700' },
   extraSection: { gap: spacing.sm, padding: spacing.md, borderRadius: radius.lg, borderWidth: 1, borderColor: '#FCD34D', backgroundColor: '#FFFBEB' },
-  linkBox: { gap: spacing.sm, padding: spacing.md, borderRadius: radius.lg, borderWidth: 1, borderColor: '#66C6E3', backgroundColor: '#E6F4F8' },
-  linkText: { fontSize: 14, color: '#003B5C' },
+  linkBox: { gap: spacing.sm, padding: spacing.md, borderRadius: radius.lg, borderWidth: 1, borderColor: '#8EB0E2', backgroundColor: '#EDF4FE' },
+  linkText: { fontSize: 14, color: '#173460' },
   warn: { borderWidth: 1, borderColor: '#FCA5A5', backgroundColor: '#FEF2F2', borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
   warnTitle: { fontSize: 17, fontWeight: '800', color: colors.danger },
   warnLine: { fontSize: 14, color: colors.text },

@@ -6,13 +6,13 @@ import { useAuth } from '../../../shared/store/useAuthStore';
 import { can, PERMS } from '../../../shared/permissions';
 import { formatNumber, parseNumber } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
+import { AskedAbove } from '../../../shared/ui/AskedAbove';
 import { Button } from '../../../shared/ui/Button';
 import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { colors } from '../../../shared/designSystem';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { TextField } from '../../../shared/ui/TextField';
-import { SelectField } from '../../../shared/ui/SelectField';
 import { projectApi } from '../../project/api/projectApi';
 import type { BoqViewLine } from '../../project/types';
 import { errText, s, useData } from '../../inventory/ui';
@@ -20,8 +20,6 @@ import { BoqQuantityRows } from '../components/BoqQuantityRows';
 import { VariationCard } from '../components/VariationCard';
 import { variationApi } from '../variationApi';
 import { projectFinanceApi } from '../../projectFinance/projectFinanceApi';
-import { requisitionApi } from '../../requisition/api/requisitionApi';
-import type { ApproverOption } from '../../requisition/types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ProjectVariations'>;
 const FILTERS = [{ value: 'open', label: 'Waiting' }, { value: '', label: 'All' }];
@@ -34,8 +32,8 @@ export function VariationsScreen({ navigation, route }: Props) {
   const { user } = useAuth();
   const [filter, setFilter] = useState('open');
   const fetcher = useCallback(async () => {
-    const [project, boq, variations, approvers] = await Promise.all([projectApi.get(id), projectApi.boqView(id), variationApi.list(id, filter === 'open' ? 'open' : undefined), requisitionApi.approvers(id)]);
-    return { project, boq, variations, approvers };
+    const [project, boq, variations] = await Promise.all([projectApi.get(id), projectApi.boqView(id), variationApi.list(id, filter === 'open' ? 'open' : undefined)]);
+    return { project, boq, variations };
   }, [id, filter]);
   const { data, error, reload } = useData(fetcher);
   const [line, setLine] = useState<BoqViewLine | null>(null);
@@ -46,7 +44,6 @@ export function VariationsScreen({ navigation, route }: Props) {
   const [remarks, setRemarks] = useState('');
   const [changedQty, setChangedQty] = useState('');
   const [newRate, setNewRate] = useState('');
-  const [approverId, setApproverId] = useState('');
   const [busy, setBusy] = useState('');
   const [problem, setProblem] = useState('');
   const [message, setMessage] = useState('');
@@ -65,14 +62,8 @@ export function VariationsScreen({ navigation, route }: Props) {
   const submit = () => run('create', async () => {
     const v = await variationApi.create(id, { workOrderItemId: line!.id, reason: reason.trim(), ...(vtype ? { type: vtype } : {}), ...(vname.trim() ? { name: vname.trim() } : {}), ...(remarks.trim() ? { engineerRemarks: remarks.trim() } : {}), ...(vtype === 'changed' ? { changedQty: parseNumber(changedQty) ?? 0, revisedRate: parseNumber(newRate) ?? 0 } : { extraQty: extra ?? 0 }) });
     setLine(null); setQty(''); setReason(''); setVtype(''); setVname(''); setRemarks(''); setChangedQty(''); setNewRate('');
-    setMessage(`${v.number} saved as a draft. Select an approver and submit it when ready.`);
+    setMessage(`${v.number} saved as a draft. Send it for approval when ready.`);
   }, '');
-  const requireApprover = () => {
-    if (approverId) return true;
-    setProblem('Select one Owner/MD or Project Manager before submitting the variation.');
-    return false;
-  };
-
   return (
     <AppScreen
       title="BOQ variations" subtitle={`${data.project.code} ${data.project.name}`} onBack={back} testID="variations-screen" scrollRef={scrollRef}
@@ -105,7 +96,7 @@ export function VariationsScreen({ navigation, route }: Props) {
 
       <Text style={s.title}>Variations</Text>
       <ChoiceChips label="Show" options={FILTERS} value={filter} onChange={setFilter} testID="variation-filter" />
-      {data.variations.some((v) => v.requestedBy?.id === user?.id && ['draft', 'sent_back'].includes(v.status)) ? <SelectField label="Approver for submission" placeholder="Search Owner/MD or Project Manager" options={data.approvers.map((a: ApproverOption) => ({ value: a.id, label: a.name, hint: a.label }))} value={approverId} onChange={setApproverId} testID="variation-approver" /> : null}
+      {data.variations.some((v) => v.requestedBy?.id === user?.id && ['draft', 'sent_back'].includes(v.status)) ? <AskedAbove testID="variation-asked" /> : null}
       {data.variations.length === 0 ? <Text style={s.muted}>{filter === 'open' ? 'Nothing waiting for approval.' : 'No variations yet.'}</Text> : null}
       {data.variations.map((v) => {
         const mine = v.requestedBy?.id === user?.id;
@@ -118,8 +109,8 @@ export function VariationsScreen({ navigation, route }: Props) {
             mayCreateMr={v.status === 'approved' && !v.requisition}
             mayReview={v.status === 'pending_approval' && can(user, PERMS.APPROVAL_ACT)}
             onCancel={(why) => run(v.id, () => variationApi.cancel(id, v.id, why), `${v.number} cancelled`)}
-            onResubmit={(q, why) => { if (requireApprover()) void run(v.id, () => variationApi.resubmit(id, v.id, { extraQty: q, reason: why, approverId }), `${v.number} sent for approval again`); }}
-            onSubmit={() => { if (requireApprover()) void run(v.id, () => variationApi.submit(id, v.id, approverId), `${v.number} submitted for approval`); }}
+            onResubmit={(q, why) => { void run(v.id, () => variationApi.resubmit(id, v.id, { extraQty: q, reason: why }), `${v.number} sent for approval again`); }}
+            onSubmit={() => { void run(v.id, () => variationApi.submit(id, v.id), `${v.number} submitted for approval`); }}
             onCreateMr={() => run(v.id, async () => { const mr = await projectFinanceApi.generateRequirement(id, { variationId: v.id }); navigation.navigate('RequisitionDetail', { id: mr.id }); }, '')}
             onReview={() => navigation.navigate('Approvals')}
             onOpenRequest={(reqId) => navigation.navigate('RequisitionDetail', { id: reqId })}

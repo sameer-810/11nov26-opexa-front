@@ -49,7 +49,7 @@ export function PurchaseOrdersScreen({ navigation, route }: Props) {
   useFocusEffect(useCallback(() => void load(), [load]));
 
   return (
-    <AppScreen title="Purchase orders" subtitle="Raise POs from material requests; record each delivery as a lot" onBack={() => navigation.navigate('Dashboard')} testID="pos-screen">
+    <AppScreen title="Purchase orders" onBack={() => navigation.navigate('Dashboard')} testID="pos-screen">
       {can(user, PERMS.PURCHASE_MANAGE) ? <CreateNew title="+ Create purchase order" testID="create-po" pickRequest onGo={({ requisitionId }) => requisitionId && navigation.navigate('NewPurchaseOrder', { requisitionId })} /> : null}
       {error ? <ErrorState message={error} onRetry={load} /> : null}
       {!rows && !error ? <ActivityIndicator /> : null}
