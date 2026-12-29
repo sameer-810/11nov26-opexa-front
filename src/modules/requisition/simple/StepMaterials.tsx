@@ -6,7 +6,7 @@ import { BigButton, Field, Notice, QtyStepper } from '../../../shared/ui/simple'
 import type { Material } from '../../inventory/types';
 import type { BalanceRow } from '../types';
 import { AddExtraMaterial, AddNewMaterial, useMaterialSearch } from './AddMaterialForms';
-import { keyOf, overBalance, type SimpleLine } from './simpleLines';
+import { inList, isNonBoq, keyOf, orderLines, overBalance, takenBy, type SimpleLine } from './simpleLines';
 import { StepTitle } from './StepTitle';
 
 type Props = {
@@ -17,7 +17,7 @@ type Props = {
 };
 
 type Option = { line: SimpleLine; detail: string };
-const boqLine = (r: BalanceRow): SimpleLine => ({ key: keyOf({ kind: 'boq', workOrderItemId: r.workOrderItemId }), kind: 'boq', name: r.description, unit: r.unit, qty: '1', details: '', remark: '', workOrderItemId: r.workOrderItemId });
+const boqLine = (r: BalanceRow): SimpleLine => ({ key: keyOf({ kind: 'boq', workOrderItemId: r.workOrderItemId }), kind: 'boq', name: r.description, unit: r.unit, qty: '1', details: '', remark: '', workOrderItemId: r.workOrderItemId, materialId: r.materialId ?? undefined });
 const materialLine = (m: Material): SimpleLine => {
   const kind = m.verification === 'pending' ? 'new' : 'catalog';
   return { key: keyOf({ kind, materialId: m.id }), kind, name: m.name, unit: m.unit, qty: '1', details: m.specifications ?? '', remark: '', materialId: m.id };
@@ -37,9 +37,11 @@ export function StepMaterials({ rows, recent, lines, onChange }: Props) {
   const boqDetail = (r: BalanceRow) => `Unit: ${r.unit} · ${r.boqNumber ?? 'Project list'} · ${formatNumber(Math.max(0, r.balance))} ${r.unit} left to request`;
   const text = q.trim().toLowerCase();
   const over = new Set(overBalance(lines, rows).map((l) => l.key));
-  const has = (key: string) => lines.some((l) => l.key === key);
+  const taken = takenBy(lines, rows);
+  const has = (l: SimpleLine) => inList(l, lines, rows);
+  const [twice, setTwice] = useState('');
 
-  const options: Option[] = text
+  const all: Option[] = text
     ? [
       ...inBoq.filter((r) => `${r.serialNo} ${r.description}`.toLowerCase().includes(text)).slice(0, 8).map((r) => ({ line: boqLine(r), detail: boqDetail(r) })),
       ...found.slice(0, 8).map((m) => ({ line: materialLine(m), detail: `Unit: ${m.unit} · Code ${m.code}` })),
@@ -47,8 +49,12 @@ export function StepMaterials({ rows, recent, lines, onChange }: Props) {
     : boq ? inBoq.slice(0, 12).map((r) => ({ line: boqLine(r), detail: boqDetail(r) }))
       : (recent.length ? recent : rows.slice(0, 6).map(boqLine)).map((l) => ({ line: l, detail: `Unit: ${l.unit}` }));
 
+  // What is in the list is not offered again.
+  const options = all.filter((o) => !has(o.line));
+
   const add = (l: SimpleLine) => {
-    if (!has(l.key)) onChange([...lines, l]);
+    setTwice(has(l) ? l.name : '');
+    if (!has(l)) onChange(orderLines([...lines, l]));
     setPanel('');
   };
   const update = (key: string, patch: Partial<SimpleLine>) => onChange(lines.map((l) => (l.key === key ? { ...l, ...patch } : l)));
@@ -62,7 +68,8 @@ export function StepMaterials({ rows, recent, lines, onChange }: Props) {
           <Text style={styles.label}>Your list ({lines.length})</Text>
           {lines.map((l, i) => (
             <View key={l.key} style={styles.line} testID={`simple-line-${i}`}>
-              <Text style={styles.name}>{l.name}</Text>
+              <Text style={styles.name}>{i + 1}. {l.name}</Text>
+              {isNonBoq(l) ? <Text style={[styles.tag, styles.tagNew]} testID={`simple-line-nonboq-${i}`}>Non-BOQ</Text> : null}
               {l.kind === 'extra' ? <Text style={styles.tag}>Extra material for: {l.forItem}</Text> : null}
               {l.kind === 'new' ? <Text style={[styles.tag, styles.tagNew]} testID={`simple-line-new-${i}`}>New material · the purchaser will check it</Text> : null}
               <QtyStepper value={l.qty} onChange={(v) => update(l.key, { qty: v })} unit={l.unit} testID={`simple-qty-${i}`} />
@@ -76,14 +83,15 @@ export function StepMaterials({ rows, recent, lines, onChange }: Props) {
               ) : null}
               <View style={styles.row}>
                 {open !== l.key ? <Pressable accessibilityRole="button" onPress={() => setOpen(l.key)} style={styles.link} testID={`simple-more-${i}`}><Text style={styles.linkText}>Add description or note</Text></Pressable> : null}
-                <Pressable accessibilityRole="button" onPress={() => onChange(lines.filter((x) => x.key !== l.key))} style={styles.link} testID={`simple-remove-${i}`}><Text style={[styles.linkText, styles.danger]}>Remove</Text></Pressable>
+                <Pressable accessibilityRole="button" onPress={() => { setTwice(''); onChange(lines.filter((x) => x.key !== l.key)); }} style={styles.link} testID={`simple-remove-${i}`}><Text style={[styles.linkText, styles.danger]}>Remove</Text></Pressable>
               </View>
             </View>
           ))}
         </View>
       ) : null}
 
-      {panel === 'extra' ? <AddExtraMaterial rows={rows} onAdd={add} onCancel={() => setPanel('')} /> : null}
+      {twice ? <Notice tone="problem" testID="simple-twice">{twice} is already in your list. Change its quantity there.</Notice> : null}
+      {panel === 'extra' ? <AddExtraMaterial rows={rows} taken={taken} onAdd={add} onCancel={() => setPanel('')} /> : null}
       {panel === 'new' ? <AddNewMaterial initialName={q.trim()} onAdd={add} onCancel={() => setPanel('')} /> : null}
 
       {!panel ? (
@@ -99,20 +107,17 @@ export function StepMaterials({ rows, recent, lines, onChange }: Props) {
             </View>
           ) : null}
           {!text ? <Text style={styles.label}>{boq ? `Materials of ${boq}` : recent.length ? 'You used these recently' : 'Materials for this project'}</Text> : null}
-          {options.map((o) => {
-            const added = has(o.line.key);
-            return (
-              <Pressable key={o.line.key} accessibilityRole="button" accessibilityState={{ disabled: added }} disabled={added} onPress={() => add(o.line)} style={({ pressed }) => [styles.option, pressed && styles.pressed]} testID={`simple-option-${o.line.key}`}>
-                <View style={styles.flex}>
-                  <Text style={styles.name}>{o.line.name}</Text>
-                  <Text style={styles.detail}>{o.detail}</Text>
-                </View>
-                <Text style={[styles.add, added && styles.added]}>{added ? 'Added ✓' : '+ Add'}</Text>
-              </Pressable>
-            );
-          })}
+          {options.map((o) => (
+            <Pressable key={o.line.key} accessibilityRole="button" onPress={() => add(o.line)} style={({ pressed }) => [styles.option, pressed && styles.pressed]} testID={`simple-option-${o.line.key}`}>
+              <View style={styles.flex}>
+                <Text style={styles.name}>{o.line.name}</Text>
+                <Text style={styles.detail}>{o.detail}</Text>
+              </View>
+              <Text style={styles.add}>+ Add</Text>
+            </Pressable>
+          ))}
           {!text && !options.length ? <Notice tone="info" testID="simple-no-list">This project has no approved BOQ materials to pick from yet. Search the material list above, or add a new material below.</Notice> : null}
-          {text && !options.length ? <Notice tone="info" testID="simple-not-found">No material found for “{q.trim()}”. Check the spelling, or add it as a new material below.</Notice> : null}
+          {text && !all.length ? <Notice tone="info" testID="simple-not-found">No material found for “{q.trim()}”. Check the spelling, or add it as a new material below.</Notice> : null}
           {rows.length ? <BigButton title="Extra Material For This Work" variant="secondary" onPress={() => setPanel('extra')} testID="simple-open-extra" /> : null}
           <BigButton title="Material Not In The List" variant="secondary" onPress={() => setPanel('new')} testID="simple-open-new" />
         </View>
@@ -134,7 +139,6 @@ const styles = StyleSheet.create({
   option: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   pressed: { opacity: 0.6 },
   add: { fontSize: 17, fontWeight: '800', color: colors.primary },
-  added: { color: colors.success },
   link: { minHeight: 44, justifyContent: 'center' },
   linkText: { fontSize: 16, fontWeight: '700', color: colors.primary },
   danger: { color: colors.danger },

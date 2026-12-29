@@ -1,4 +1,5 @@
 import { parseNumber } from '../../../shared/format';
+import { isTaken, productOf, type Product } from '../components/mrLines';
 import type { BalanceRow, NewRequisition, NewRequisitionLine } from '../types';
 
 // One material in the Simple Mode request. The employee only sees name, quantity, unit and two optional notes;
@@ -21,6 +22,15 @@ export type SimpleLine = {
 };
 
 export const keyOf = (l: Pick<SimpleLine, 'kind' | 'workOrderItemId' | 'materialId'>) => `${l.kind === 'boq' ? 'boq' : l.kind === 'extra' ? `x-${l.workOrderItemId}` : 'm'}-${l.kind === 'boq' ? l.workOrderItemId : l.materialId}`;
+
+// Same identity rules as the full table: a material is in the list once.
+const product = (l: SimpleLine, rows: BalanceRow[]) => productOf(l.kind === 'boq' ? 'boq' : l.kind === 'extra' ? 'package' : 'extra', l.workOrderItemId, l.materialId, l.unit, rows);
+export const takenBy = (lines: SimpleLine[], rows: BalanceRow[]): Product[] => lines.map((l) => product(l, rows));
+export const inList = (l: SimpleLine, lines: SimpleLine[], rows: BalanceRow[]) => lines.some((x) => x.key === l.key) || isTaken(takenBy(lines, rows), product(l, rows));
+
+// Work-list lines (and material for them) first, Non-BOQ material last.
+export const isNonBoq = (l: SimpleLine) => l.kind === 'catalog' || l.kind === 'new';
+export const orderLines = (lines: SimpleLine[]) => [...lines.filter((l) => !isNonBoq(l)), ...lines.filter(isNonBoq)];
 
 export const qtyOf = (l: SimpleLine) => parseNumber(l.qty) ?? 0;
 

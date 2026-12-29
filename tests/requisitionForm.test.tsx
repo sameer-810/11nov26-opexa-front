@@ -46,16 +46,15 @@ describe('1B - Material request form', () => {
     await fireEvent.changeText(screen.getByTestId('mr-qty-1'), '2');
     await fireEvent.changeText(screen.getByTestId('mr-spec-1'), 'Inverter, 5 star');
     await fireEvent.press(screen.getByTestId('req-extra-add'));
-    await fireEvent.press(screen.getByTestId('extra-open'));
-    await fireEvent.press(await screen.findByTestId('extra-mat-MAT-00001'));
-    await fireEvent.changeText(screen.getByTestId('extra-qty-0'), '30');
-    await fireEvent.press(screen.getByTestId('extra-new-open'));
-    await fireEvent.changeText(screen.getByTestId('extra-new-name'), 'Anchor fastener M10');
-    await fireEvent.changeText(screen.getByTestId('extra-new-unit'), 'Nos');
-    await fireEvent.changeText(screen.getByTestId('extra-new-specs'), 'SS 304');
-    await fireEvent.press(screen.getByTestId('extra-new-save'));
-    expect(await screen.findByTestId('extra-line-1')).toHaveTextContent(/New – verify/);
-    await fireEvent.changeText(screen.getByTestId('extra-qty-1'), '100');
+    await fireEvent(screen.getByTestId('mr-material-2'), 'focus');
+    await fireEvent.press(await screen.findByTestId('mr-material-2-opt-m1'));
+    await fireEvent.changeText(screen.getByTestId('mr-qty-2'), '30');
+    await fireEvent.press(screen.getByTestId('req-extra-add'));
+    await fireEvent.changeText(screen.getByTestId('mr-material-3'), 'Anchor fastener M10');
+    await fireEvent.changeText(screen.getByTestId('mr-unit-3'), 'Nos');
+    await fireEvent.press(screen.getByTestId('mr-new-material-3'));
+    await waitFor(() => expect(screen.getByTestId('mr-grid-row-3')).toHaveTextContent(/New – verify/));
+    await fireEvent.changeText(screen.getByTestId('mr-qty-3'), '100');
 
     await fireEvent.changeText(screen.getByTestId('req-needed-by'), '15-12-2026');
     await fireEvent.press(screen.getByTestId('req-review-open'));
@@ -66,7 +65,7 @@ describe('1B - Material request form', () => {
     await fireEvent.press(screen.getByTestId('req-submit'));
 
     expect(await screen.findByTestId('req-created')).toBeTruthy();
-    expect(api.inventory.materials[1]).toMatchObject({ name: 'Anchor fastener M10', verification: 'pending', specifications: 'SS 304' });
+    expect(api.inventory.materials[1]).toMatchObject({ name: 'Anchor fastener M10', verification: 'pending' });
     expect(api.reqs[0]).toMatchObject({ deliveryAddress: 'Worli Sea Face, Mumbai', neededBy: '2026-12-15', remarks: 'For floor 3' });
     expect(api.reqs[0].lines).toHaveLength(3);
     expect(api.reqs[0].lines[0]).toMatchObject({ workOrderItemId: 'i1', qtyRequested: 2, specification: 'Inverter, 5 star' });

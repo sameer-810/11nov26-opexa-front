@@ -3,7 +3,7 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { ApiError } from '../../../shared/api/apiClient';
-import { formatNumber, parseNumber } from '../../../shared/format';
+import { formatNumber } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { AskedAbove } from '../../../shared/ui/AskedAbove';
 import { Button } from '../../../shared/ui/Button';
@@ -21,12 +21,10 @@ import { useSubmitKey } from '../../material/submitKey';
 import { DateField } from '../../invoice/components/DateField';
 import { projectApi } from '../../project/api/projectApi';
 import type { Project } from '../../project/types';
-import { PackageMaterialLines, packageLinesFor, type PackageLine } from '../../inventory/components/PackageMaterialLines';
 import { MrSpreadsheet, newMrGridRow, sameItemRow, type MrGridRow } from '../components/MrSpreadsheet';
-import { ExtraMaterialLines, extraLinesFor, type ExtraLine } from '../components/ExtraMaterialLines';
+import { isSendable, isUnfinished, orderRows, requestLines, rowQty, rowsFromLines } from '../components/mrLines';
 import { RequestSummary, type SummaryLine } from '../components/RequestSummary';
 import { AttachmentPicker } from '../components/Attachments';
-import { makeRemarkOf } from '../components/MakeRemarkFields';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'NewRequisition'>;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -34,7 +32,7 @@ const message = (e: unknown) => (e instanceof ApiError ? e.message : 'Something 
 
 // A new material request; a draft or a sent-back one being finished (requisitionId); or additional material for a
 // request already sent (parentId: a new request linked to it, same project, with a reason).
-// Order: project, delivery, A. BOQ material, B. extra / non-BOQ material, approver, date, remarks, attachments.
+// Order: project, delivery, the item table (BOQ lines, then Non-BOQ), approver, date, remarks, attachments.
 export function NewRequisitionScreen({ navigation, route }: Props) {
   const { requisitionId, parentId } = route.params;
   const editing = Boolean(requisitionId);
@@ -43,8 +41,6 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
   const [rows, setRows] = useState<BalanceRow[] | null>(null);
   const [loadError, setLoadError] = useState('');
   const [mrRows, setMrRows] = useState<MrGridRow[]>([newMrGridRow()]);
-  const [extras, setExtras] = useState<PackageLine[]>([]);
-  const [others, setOthers] = useState<ExtraLine[]>([]);
   const [address, setAddress] = useState('');
   const [neededBy, setNeededBy] = useState('');
   const [remarks, setRemarks] = useState('');
@@ -54,7 +50,6 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
   const [parent, setParent] = useState<Requisition | null>(null);
   const [whyMore, setWhyMore] = useState('');
   const [reviewing, setReviewing] = useState(false);
-  const [moreExtra, setMoreExtra] = useState(false); // the boxes to add extra material are open
   const pc = useWide(1024);
   const wide = useWide(600);
   const [queued, setQueued] = useState(false);
@@ -96,24 +91,19 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
       setRemarks(r.remarks ?? r.note ?? '');
       setExisting(r.attachments ?? []);
       const editableLines = r.status === 'open' ? r.lines.filter((l) => l.status === 'rejected') : r.lines;
-      setMrRows(editableLines.filter((l) => l.workOrderItemId && l.billable !== false).map((l) => ({ key: l.id, boqId: l.boqId ?? '', workOrderItemId: l.workOrderItemId as string, qty: String(l.qtyRequested), specification: l.specification ?? '', make: l.make ?? '', remark: l.remark ?? '', images: [] })) || [newMrGridRow()]);
-      setExtras(r.status === 'open' ? [] : r.lines.filter((l) => l.workOrderItemId && l.billable === false && l.materialId).map((l) => ({ workOrderItemId: l.workOrderItemId as string, materialId: l.materialId as string, label: `${l.description} (${l.unit}) for S.No ${l.serialNo}`, unit: l.unit, qty: String(l.qtyRequested), ...(l.extraWorkItemId ? { extraWorkItemId: l.extraWorkItemId } : {}) })));
-      setOthers(r.status === 'open' ? [] : r.lines.filter((l) => !l.workOrderItemId && l.materialId).map((l) => ({ materialId: l.materialId as string, label: `${l.serialNo} · ${l.description}`, unit: l.unit, qty: String(l.qtyRequested), specification: l.specification ?? '', make: l.make ?? '', remark: l.remark ?? '', isNew: Boolean(l.newMaterial) })));
+      const saved = rowsFromLines(r.status === 'open' ? editableLines.filter((l) => l.workOrderItemId && l.billable !== false) : editableLines);
+      setMrRows(saved.length ? saved : [newMrGridRow()]);
     }).catch((e) => setLoadError(message(e)));
   }, [requisitionId]);
 
-  const chosen = mrRows.map((v) => ({ id: v.workOrderItemId, qty: parseNumber(v.qty), specification: v.specification.trim(), extra: makeRemarkOf(v) })).filter((x): x is { id: string; qty: number; specification: string; extra: ReturnType<typeof makeRemarkOf> } => Boolean(x.id) && x.qty !== null && x.qty > 0);
-  const badQty = [...mrRows.map((v) => v.qty), ...extras.map((v) => v.qty), ...others.map((v) => v.qty)].some((q) => q.trim() !== '' && !((parseNumber(q) ?? 0) > 0));
+  const badQty = mrRows.some((v) => v.qty.trim() !== '' && !(rowQty(v) > 0));
   const current = projects.find((p) => p.id === projectId);
-  const summary: SummaryLine[] = [
-    ...chosen.map((c) => {
-      const r = (rows ?? []).find((x) => x.workOrderItemId === c.id);
-      return { key: `boq-${r?.serialNo ?? c.id}`, label: `${r?.serialNo}. ${r?.description}`, kind: 'boq' as const, qty: c.qty, unit: r?.unit ?? '', over: Math.max(0, c.qty - Math.max(r?.balance ?? 0, 0)) };
-    }),
-    ...extras.filter((e) => (parseNumber(e.qty) ?? 0) > 0).map((e, i) => ({ key: `pkg-${i}`, label: e.label, kind: 'extra' as const, qty: parseNumber(e.qty) ?? 0, unit: e.unit ?? '', over: 0 })),
-    ...others.filter((e) => (parseNumber(e.qty) ?? 0) > 0).map((e, i) => ({ key: `non-${i}`, label: e.label, kind: 'extra' as const, qty: parseNumber(e.qty) ?? 0, unit: e.unit, over: 0 })),
-  ];
-  const extraSummary = summary.filter((l) => l.kind === 'extra');
+  const summary: SummaryLine[] = orderRows(mrRows).filter(isSendable).map((v) => {
+    const r = (rows ?? []).find((x) => x.workOrderItemId === v.workOrderItemId);
+    const qty = rowQty(v);
+    if (v.kind === 'boq') return { key: `boq-${r?.serialNo ?? v.workOrderItemId}`, label: `${r?.serialNo}. ${r?.description}`, kind: 'boq' as const, qty, unit: r?.unit ?? '', over: Math.max(0, qty - Math.max(r?.balance ?? 0, 0)) };
+    return { key: `${v.kind}-${v.key}`, label: v.kind === 'package' ? `${v.label} (${v.unit}) for S.No ${r?.serialNo}` : v.label, kind: 'extra' as const, qty, unit: v.unit, over: 0 };
+  });
   const count = summary.length;
 
   const edited = () => { setOver(null); setReviewing(false); };
@@ -123,8 +113,8 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
     for (const f of picked) {
       try { await requisitionApi.addAttachment(saved.id, f); } catch { failed += 1; }
     }
-    for (const row of mrRows) {
-      const line = saved.lines.find((l) => l.workOrderItemId === row.workOrderItemId);
+    for (const row of mrRows.filter((r) => r.kind === 'boq')) {
+      const line = saved.lines.find((l) => l.workOrderItemId === row.workOrderItemId && l.billable !== false);
       if (!line) continue;
       for (const image of row.images) try { await requisitionApi.addLineImage(saved.id, line.id, image); } catch { failed += 1; }
     }
@@ -133,8 +123,11 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
 
   // The form's own checks, shown next to the buttons before anything is sent.
   const problem = (asDraft = false): string => {
-    const twice = mrRows.findIndex((_, i) => sameItemRow(mrRows, i) > 0);
-    if (twice >= 0) return `Row ${twice + 1} and row ${sameItemRow(mrRows, twice)} have the same BOQ item. Keep one row for it.`;
+    const table = orderRows(mrRows);
+    const twice = table.findIndex((_, i) => sameItemRow(table, i, rows ?? []) > 0);
+    if (twice >= 0) return `Row ${twice + 1} and row ${sameItemRow(table, twice, rows ?? [])} have the same material. Keep one row for it.`;
+    const open = table.findIndex(isUnfinished);
+    if (open >= 0) return `Row ${open + 1}: choose the material (or add it as a new material), or delete the row.`;
     if (badQty) return 'Quantities must be numbers above 0. Clear any box you do not need.';
     if (!count) return 'Enter a quantity for at least one item.';
     if (neededBy.trim() && !DATE.test(neededBy.trim())) return 'Required Date must be a date, like 2026-12-31';
@@ -147,11 +140,7 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
     const p = problem(asDraft);
     if (p) return setError(p);
     const body: NewRequisition = {
-      lines: [
-        ...chosen.map((c) => ({ workOrderItemId: c.id, qty: c.qty, ...(c.specification ? { specification: c.specification } : {}), ...c.extra, ...(withReason ? { reason: withReason } : {}) })),
-        ...packageLinesFor(extras),
-        ...extraLinesFor(others),
-      ],
+      lines: requestLines(mrRows, withReason),
       ...(parentId ? { parentRequisitionId: parentId } : {}),
       ...(parentId || loaded?.parentId ? { additionalReason: whyMore.trim() } : {}),
       ...(asDraft ? { draft: true } : {}),
@@ -249,26 +238,9 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
         </Panel>
       ) : dateField}
 
-      <Text style={styles.section} accessibilityRole="header">3A. BOQ Material</Text>
+      <Text style={styles.section} accessibilityRole="header">3. Material</Text>
       {rows.length === 0 ? <EmptyState title="No BOQ items" body="Add extra material below, or ask the office to load the BOQ of this project." /> : null}
       <MrSpreadsheet items={rows} value={mrRows} onChange={(next) => { setMrRows(next); edited(); }} />
-      {wide ? null : <Text style={styles.muted}>Slide for more columns</Text>}
-
-      <View style={styles.extraSection} testID="req-extra-section">
-        <View style={styles.between}>
-          <Text style={[styles.section, styles.flex]} accessibilityRole="header">3B. Extra / Non-BOQ Material</Text>
-          {moreExtra ? null : <Button title={wide ? '+ Add Extra Material' : '+ Add'} variant="outline" onPress={() => setMoreExtra(true)} testID="req-extra-add" />}
-        </View>
-        {moreExtra ? (
-          <>
-            {rows.length ? <PackageMaterialLines boq={rows} value={extras} onChange={(v) => { setExtras(v); edited(); }} /> : null}
-            <ExtraMaterialLines value={others} onChange={(v) => { setOthers(v); edited(); }} />
-            <Button title="Done" variant="outline" onPress={() => setMoreExtra(false)} style={styles.self} testID="req-extra-done" />
-          </>
-        ) : extraSummary.length ? (
-          <FormGrid>{extraSummary.map((l) => <View key={l.key} style={styles.between}><Text style={[styles.text, styles.flex]}>{l.label}</Text><Text style={styles.b}>{formatNumber(l.qty)} {l.unit}</Text></View>)}</FormGrid>
-        ) : <Text style={styles.muted}>Material the site needs that is not in the BOQ. It does not change the BOQ.</Text>}
-      </View>
       {wide ? null : <Panel>{addressField}{noteField}</Panel>}
       <AttachmentPicker picked={picked} onPick={setPicked} existing={existing} onRemoveExisting={editing ? removeExisting : undefined} />
       <AskedAbove testID="req-asked-above" />
@@ -297,16 +269,11 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  self: { alignSelf: 'flex-start' },
   queued: { fontSize: 15, lineHeight: 22, color: colors.text },
   section: { fontSize: 17, lineHeight: 23, fontWeight: '600', color: colors.text },
   field: { gap: 6 },
   label: { fontSize: 14, lineHeight: 19, color: colors.textMuted },
   fixed: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radius.md, backgroundColor: colors.surfaceAlt },
   text: { fontSize: 15, lineHeight: 21, color: colors.text },
-  b: { fontSize: 15, lineHeight: 21, fontWeight: '600', color: colors.text },
-  muted: { fontSize: 14, lineHeight: 19, color: colors.textMuted },
   extra: { color: colors.danger, fontWeight: '600' },
-  between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  extraSection: { gap: 10, padding: 16, borderRadius: radius.lg, borderWidth: 1, borderColor: '#F3D27A', backgroundColor: '#FFFBEB' },
 });

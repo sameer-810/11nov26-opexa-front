@@ -12,6 +12,9 @@ import { CheckedRows, type CheckedColumn } from '../../import/CheckedRows';
 import { ExcelImportSheet } from '../../import/ExcelImportSheet';
 import type { ImportRowBase } from '../../import/importApi';
 import { inventoryApi } from '../../inventory/api/inventoryApi';
+import { isTaken, productOf, type Product } from '../components/mrLines';
+import { requisitionApi } from '../api/requisitionApi';
+import type { BalanceRow } from '../types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'MrImport'>;
 type Target = { type: 'boq' | 'material' | 'new_material' | 'skip'; id?: string; label?: string; unit?: string; boqNumber?: string; balance?: number } | null;
@@ -45,11 +48,19 @@ const decode = (v: string): Choice => (v === 'skip' ? { skip: true } : v === 'ne
 export function MrImportScreen({ navigation, route }: Props) {
   const { projectId, requisitionId } = route.params;
   const [lines, setLines] = useState<Record<string, Choice>>({});
-  const [materials, setMaterials] = useState<{ value: string; label: string; hint: string }[]>([]);
+  const [materials, setMaterials] = useState<{ value: string; label: string; hint: string; unit: string }[]>([]);
+  const [boqRows, setBoqRows] = useState<BalanceRow[]>([]); // for the material each BOQ item is stocked as
   useEffect(() => {
-    inventoryApi.materials().then((m) => setMaterials(m.filter((x) => x.isActive).map((x) => ({ value: `mat:${x.id}`, label: x.name, hint: `Material, ${x.unit}` })))).catch(() => undefined);
-  }, []);
+    inventoryApi.materials().then((m) => setMaterials(m.filter((x) => x.isActive).map((x) => ({ value: `mat:${x.id}`, label: x.name, hint: `Material, ${x.unit}`, unit: x.unit })))).catch(() => undefined);
+    requisitionApi.balance(projectId).then(setBoqRows).catch(() => undefined);
+  }, [projectId]);
   const back = () => (requisitionId ? navigation.navigate('RequisitionDetail', { id: requisitionId }) : navigation.navigate('Requisitions', { projectId }));
+  // What the other rows of the sheet go to (your choice, else the app's match) is not offered again.
+  const productFor = (value: string, unit: string): Product => (value.startsWith('boq:') ? productOf('boq', value.slice(4), null, unit, boqRows) : productOf('extra', undefined, value.slice(4), unit));
+  const takenElsewhere = (all: MrImportRow[], row: number) => all.filter((x) => x.row !== row).flatMap((x) => {
+    const value = encode(lines[x.row]) || (x.target?.id ? `${x.target.type === 'boq' ? 'boq' : 'mat'}:${x.target.id}` : '');
+    return value.includes(':') ? [productFor(value, materials.find((m) => m.value === value)?.unit ?? x.target?.unit ?? '')] : [];
+  });
   const set = (row: number, c: Choice) => setLines((s) => ({ ...s, [row]: c }));
 
   return (
@@ -76,13 +87,15 @@ export function MrImportScreen({ navigation, route }: Props) {
             {open.length ? (
               <Panel title="Rows That Need Your Choice" testID="mr-import-choices">
                 <View style={styles.gap}>
-                {open.map((r) => (
+                {open.map((r) => {
+                  const taken = takenElsewhere(p.rows, r.row);
+                  return (
                   <View key={r.row} style={styles.gapSm}>
                     <SelectField label={`Row ${r.row}: ${r.description} (${r.quantity ?? '?'} ${r.unit})`} placeholder="Choose the BOQ item or material" value={encode(lines[r.row])} onChange={(v) => set(r.row, { ...decode(v), unitOk: lines[r.row]?.unitOk })} testID={`mr-row-${r.row}`}
                       options={[
-                        ...r.suggestions.map((s) => ({ value: `${s.type === 'boq' ? 'boq' : 'mat'}:${s.id}`, label: s.label, hint: `Same name, ${s.unit}` })),
-                        ...p.options.filter((o) => !r.suggestions.some((s) => s.id === o.id)).map((o) => ({ value: `boq:${o.id}`, label: o.label, hint: `${formatNumber(o.balance)} ${o.unit} left in BOQ` })),
-                        ...materials.filter((m) => !r.suggestions.some((s) => `mat:${s.id}` === m.value)),
+                        ...[...r.suggestions.map((s) => ({ value: `${s.type === 'boq' ? 'boq' : 'mat'}:${s.id}`, label: s.label, hint: `Same name, ${s.unit}`, unit: s.unit })),
+                        ...p.options.filter((o) => !r.suggestions.some((s) => s.id === o.id)).map((o) => ({ value: `boq:${o.id}`, label: o.label, hint: `${formatNumber(o.balance)} ${o.unit} left in BOQ`, unit: o.unit })),
+                        ...materials.filter((m) => !r.suggestions.some((s) => `mat:${s.id}` === m.value))].filter((o) => !isTaken(taken, productFor(o.value, o.unit))).map(({ value, label, hint }) => ({ value, label, hint })),
                         { value: 'new', label: `Add "${r.description}" as a new material`, hint: 'Not in BOQ' }, { value: 'skip', label: 'Skip this row' },
                       ]} />
                     {r.unitMismatch && r.target?.unit ? (
@@ -90,7 +103,8 @@ export function MrImportScreen({ navigation, route }: Props) {
                         onPress={() => set(r.row, { ...lines[r.row], unitOk: !lines[r.row]?.unitOk })} testID={`mr-unit-${r.row}`} style={{ alignSelf: 'flex-start' }} />
                     ) : null}
                   </View>
-                ))}
+                  );
+                })}
                 <Button title="Check The Rows Again" variant="outline" onPress={recheck} testID="mr-import-recheck" style={{ alignSelf: 'flex-start' }} />
                 </View>
               </Panel>

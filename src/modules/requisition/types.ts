@@ -1,5 +1,5 @@
 // Workflow Phase C: approved BOQ qty (once the MD approved the BOQ), delivered to site so far and still pending.
-export type BalanceRow = { workOrderItemId: string; serialNo: string; description: string; unit: string; boqId?: string | null; boqNumber?: string; boqQty: number; approvedBoqQty?: number | null; delivered?: number; pending?: number; requested: number; approved?: number; ordered?: number; balance: number; tendered?: boolean; additionalStatus?: string | null };
+export type BalanceRow = { workOrderItemId: string; serialNo: string; description: string; unit: string; boqId?: string | null; boqNumber?: string; boqQty: number; approvedBoqQty?: number | null; delivered?: number; pending?: number; requested: number; approved?: number; ordered?: number; balance: number; tendered?: boolean; additionalStatus?: string | null; materialId?: string | null; specification?: string };
 
 // Someone who may approve requests for a project; label = MD, Project Manager or their role.
 export type ApproverOption = { id: string; name: string; role: string; label: string };

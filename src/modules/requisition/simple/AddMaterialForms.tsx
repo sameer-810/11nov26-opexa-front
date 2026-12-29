@@ -9,6 +9,7 @@ import { BigButton, ChoiceCard, Field, Notice, QtyStepper } from '../../../share
 import { inventoryApi } from '../../inventory/api/inventoryApi';
 import type { Material } from '../../inventory/types';
 import type { BalanceRow } from '../types';
+import { isTaken, materialProduct, type Product } from '../components/mrLines';
 import { keyOf, type SimpleLine } from './simpleLines';
 
 
@@ -27,11 +28,11 @@ export function useMaterialSearch(q: string) {
 
 // "Add an extra material for this work": material a work-list item needs but the list does not show
 // (e.g. clamps for duct work). Kept against that item; the BOQ quantity and rate do not change.
-export function AddExtraMaterial({ rows, onAdd, onCancel }: { rows: BalanceRow[]; onAdd: (l: SimpleLine) => void; onCancel: () => void }) {
+export function AddExtraMaterial({ rows, taken, onAdd, onCancel }: { rows: BalanceRow[]; taken: Product[]; onAdd: (l: SimpleLine) => void; onCancel: () => void }) {
   const [workQ, setWorkQ] = useState('');
   const [work, setWork] = useState<BalanceRow | null>(null);
   const [matQ, setMatQ] = useState('');
-  const found = useMaterialSearch(matQ);
+  const found = useMaterialSearch(matQ).filter((m) => !isTaken(taken, materialProduct(m)));
   const works = rows.filter((r) => !workQ.trim() || `${r.serialNo} ${r.description}`.toLowerCase().includes(workQ.trim().toLowerCase())).slice(0, 6);
 
   const pick = (m: Material) => {

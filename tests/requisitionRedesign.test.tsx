@@ -36,7 +36,7 @@ test('each BOQ item shows its figures and one clearly marked box; the summary an
   await openNewRequest();
   expect(screen.getByTestId('mr-boq-1').props.value).toBe('BOQ-001');
   expect(screen.getByTestId('mr-material-1').props.value).toContain('Item 1');
-  expect(screen.getByTestId('req-extra-section')).toHaveTextContent(/Extra \/ Non-BOQ Material/);
+  expect(screen.getByTestId('req-extra-add')).toHaveTextContent('+ Add Extra Material');
 
   await fireEvent.changeText(screen.getByTestId('mr-qty-1'), '5');
   await selectMrApprover();
