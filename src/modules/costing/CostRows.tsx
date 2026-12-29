@@ -54,5 +54,6 @@ export function useCostRows(projectId: string, mayEdit: boolean, reload: () => v
       ) : null}
     </>
   );
-  return { actions, windows, add: () => setEditing('new') };
+  const open = (r: LedgerRow) => { if (r.source === 'manual' && r.entryId && mayEdit) { setProblem(''); setOpened(r); } };
+  return { actions, windows, open, add: () => setEditing('new') };
 }

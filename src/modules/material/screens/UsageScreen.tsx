@@ -6,6 +6,7 @@ import type { RootStackParamList } from '../../../navigation/types';
 import { ApiError } from '../../../shared/api/apiClient';
 import { formatDate, formatNumber, parseNumber, todayLocal } from '../../../shared/format';
 import { submitOrQueue } from '../../../shared/offline/outbox';
+import { useRowPage } from '../../../shared/hooks/useRowPage';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { ErrorBanner } from '../../../shared/ui/Banner';
@@ -14,7 +15,7 @@ import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { useEnterNav } from '../../../shared/ui/enterNav';
 import { ErrorState } from '../../../shared/ui/ErrorState';
-import { Split, useWide } from '../../../shared/ui/page';
+import { useWide } from '../../../shared/ui/page';
 import { SelectField } from '../../../shared/ui/SelectField';
 import { TextField } from '../../../shared/ui/TextField';
 import { ActionPage, b, DateBox, SideForm, Stepper, type Act } from '../../inventory/blocks';
@@ -42,7 +43,6 @@ type Row = Usage['lines'][number] & { entry: Usage; by: string };
 export function UsageScreen({ navigation, route }: Props) {
   const { id } = route.params;
   const { user } = useAuth();
-  const wide = useWide(1000);
   const fetcher = useCallback(async () => {
     const [entries, m, p, orders, teams] = await Promise.all([
       materialApi.usage(id), receivingApi.material(id), projectApi.get(id), subcontractApi.workOrders(id).catch(() => []), subcontractApi.subcontractors().catch(() => []),
@@ -59,11 +59,11 @@ export function UsageScreen({ navigation, route }: Props) {
   useFocusEffect(useCallback(() => void reload(), [reload]));
   const [adding, setAdding] = useState(false);
   const [message, setMessage] = useState('');
-  const [open, setOpen] = useState(''); // the entry being accepted, cancelled or returned
+  const row = useRowPage(navigation, route); // a row opens its entry's own page
   const [uncounted, setUncounted] = useState(false);
-  const [stamp, setStamp] = useState(0);
 
   const back = () => navigation.navigate('ProjectDetail', { id });
+  if (row.open) return <IssueActions page projectId={id} usageId={row.open} onClose={row.hide} onChanged={() => void reload()} onReturned={(returnId) => navigation.navigate('ReturnDetail', { id: returnId })} />;
   if (!data) return <AppScreen title="Work Done" onBack={back} testID="usage-screen">{error ? <ErrorState message={error} onRetry={reload} /> : <ActivityIndicator />}</AppScreen>;
 
   const columns: Column<Row>[] = [
@@ -76,22 +76,17 @@ export function UsageScreen({ navigation, route }: Props) {
   ];
   const excel = () => { downloadCsv('work-done.csv', { title: 'Work Done', head: [...columns.map((c) => c.label), 'Note', 'Written By'], rows: data.rows.map((r) => [`${r.serialNo} ${r.description}`, r.entry.area, `${formatNumber(r.qty)} ${r.unit}`, r.by, usageStatus(r.entry), formatDate(r.entry.date), r.entry.note, r.entry.createdBy?.name ?? '']) }); };
   const add = () => { setAdding(true); setMessage(''); };
-  const form = data.mayAdd && (wide || adding) ? <WorkForm projectId={id} items={data.items} orders={data.orders} userId={user?.id} page={!wide} onClose={() => setAdding(false)} canCancel={!wide || adding} onSaved={(m) => { setMessage(m); setAdding(false); void reload(); }} /> : null;
-  if (form && !wide) return form;
+  if (adding && data.mayAdd) return <WorkForm projectId={id} items={data.items} orders={data.orders} userId={user?.id} page onClose={() => setAdding(false)} canCancel onSaved={(m) => { setMessage(m); setAdding(false); void reload(); }} />;
   const actions: Act[] = [
     { title: 'Not Counted Yet', short: 'Not Counted', onPress: () => setUncounted(true), testID: 'usage-uncounted' },
     ...(data.rows.length ? [{ title: 'Download Excel', short: 'Excel', icon: 'download' as const, onPress: excel, testID: 'usage-excel' }] : []),
-    ...(data.mayAdd ? [{ title: "Add Today's Work", short: 'Add Work', icon: 'plus' as const, primary: !wide, onPress: add, testID: 'usage-add' }] : []),
+    ...(data.mayAdd ? [{ title: "Add Today's Work", short: 'Add Work', icon: 'plus' as const, primary: true, onPress: add, testID: 'usage-add' }] : []),
   ];
   return (
     <ActionPage title="Work Done" onBack={back} testID="usage-screen" actions={actions}>
       {message ? <Text style={b.good} accessibilityLiveRegion="polite" testID="usage-message">{message}</Text> : null}
-      <Split side={form} main={(
-        <DataTable testID="usage-table" columns={columns} rows={data.rows} keyOf={(r) => `${r.entry.id}${r.workOrderItemId}`} rowTestID={(r) => `usage-entry-${r.entry.id}`} onRowPress={(r) => setOpen(r.entry.id)} empty="Nothing is written yet."
-          phoneRow={(r) => ({ title: r.description, sub: [r.entry.area, r.by, formatDate(r.entry.date), usageStatus(r.entry)].filter(Boolean).join(', '), right: `${formatNumber(r.qty)} ${r.unit}` })} />
-      )} />
-      {uncounted ? <ExecutionSources projectId={id} title="Not Counted Yet" stamp={stamp} onClose={() => setUncounted(false)} onOpen={(u) => { setUncounted(false); setOpen(u); }} /> : null}
-      {open ? <IssueActions projectId={id} usageId={open} onClose={() => setOpen('')} onChanged={() => { setStamp((n) => n + 1); void reload(); }} onReturned={(returnId) => { setOpen(''); navigation.navigate('ReturnDetail', { id: returnId }); }} /> : null}
+      <DataTable testID="usage-table" columns={columns} rows={data.rows} keyOf={(r) => `${r.entry.id}${r.workOrderItemId}`} rowTestID={(r) => `usage-entry-${r.entry.id}`} onRowPress={(r) => row.show(r.entry.id)} empty="Nothing is written yet." />
+      {uncounted ? <ExecutionSources projectId={id} title="Not Counted Yet" onClose={() => setUncounted(false)} onOpen={(u) => { setUncounted(false); row.show(u); }} /> : null}
     </ActionPage>
   );
 }

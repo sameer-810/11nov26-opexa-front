@@ -4,6 +4,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { ApiError } from '../../../shared/api/apiClient';
+import { useRowPage } from '../../../shared/hooks/useRowPage';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { Button } from '../../../shared/ui/Button';
 import { ErrorBanner } from '../../../shared/ui/Banner';
@@ -28,13 +29,13 @@ const COLS: Column<Employee>[] = [
   { key: 'advance', label: 'Advance Left', width: 120, align: 'right', render: (e) => (e.advanceOutstanding ? rupees(e.advanceOutstanding) : 'None'), csv: (e) => e.advanceOutstanding, sort: (e) => e.advanceOutstanding },
 ];
 
-export function PayrollPeopleScreen({ navigation }: Props) {
+export function PayrollPeopleScreen({ navigation, route }: Props) {
   const phone = !useWide(700);
   const [rows, setRows] = useState<Employee[] | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
   const [runs, setRuns] = useState<RunSummary[]>([]);
   const [last, setLast] = useState<Run | null>(null); // the newest month: its lines are the payslips
-  const [slipOf, setSlipOf] = useState('');
+  const page = useRowPage(navigation, route); // one person's pay and payslip
   const [edit, setEdit] = useState<Employee | null>(null);
   const [q, setQ] = useState('');
   const [loadError, setLoadError] = useState('');
@@ -54,7 +55,8 @@ export function PayrollPeopleScreen({ navigation }: Props) {
   }, []);
   useFocusEffect(useCallback(() => void load(), [load]));
 
-  const line = last?.lines.find((l) => l.userId === slipOf) ?? last?.lines[0];
+  const person = rows?.find((e) => e.user.id === page.open);
+  const line = last?.lines.find((l) => l.userId === person?.user.id);
   const done = last?.status === 'finalized';
   const print = async () => {
     setPrintError('');
@@ -62,6 +64,33 @@ export function PayrollPeopleScreen({ navigation }: Props) {
   };
   const month = monthToPay(runs);
   const make = <Button title={`${runs.some((r) => r.month === month) ? 'Open' : 'Make'} ${monthLabel(month, false)} Pay`} onPress={() => void pay.make(month)} loading={pay.busy} style={phone ? styles.grow : undefined} testID="pp-make" />;
+  const change = (e: Employee) => <Button title={e.profile ? 'Change' : 'Set Pay'} variant="outline" onPress={() => { setMessage(''); setEdit(e); }} testID={`pp-open-${e.user.name}`} />;
+  const dialog = edit ? <PayDialog person={edit} projects={projects} onClose={() => setEdit(null)} onSaved={(m) => { setEdit(null); setMessage(m); void load(); }} /> : null;
+  if (person) {
+    return (
+      <AppScreen title={person.user.name} onBack={page.hide} testID="payroll-person-page">
+        {message ? <Text style={styles.ok} testID="pp-message">{message}</Text> : null}
+        <Split
+          main={(
+            <Panel title="Pay" right={change(person)}>
+              <Lines items={[
+                { label: 'Month pay', value: person.profile ? `${rupees(person.profile.rate)}${PER[person.profile.payType]}` : 'Not Set' },
+                { label: 'Extra hour', value: person.profile?.otRatePerHour ? rupees(person.profile.otRatePerHour) : 'None' },
+                { label: 'Advance left', value: person.advanceOutstanding ? rupees(person.advanceOutstanding) : 'None' },
+              ]} />
+            </Panel>
+          )}
+          side={line && last ? (
+            <Panel title={`Payslip, ${line.name}`} testID="pp-payslip" footer={done ? <Button title="Print" variant="outline" onPress={() => void print()} testID="pp-print" /> : <Text style={styles.muted}>It can be printed after the month is finished.</Text>}>
+              <Lines items={[{ label: 'Month', value: monthLabel(last.month) }, ...payslipLines(line), { label: done ? 'Paid' : 'To pay', value: rupees(line.net) }]} />
+              {printError ? <ErrorBanner message={printError} /> : null}
+            </Panel>
+          ) : last ? <Text style={styles.muted}>{person.user.name} has no pay in {monthLabel(last.month)}.</Text> : null}
+        />
+        {dialog}
+      </AppScreen>
+    );
+  }
   return (
     <AppScreen title="Pay Rates" onBack={() => navigation.navigate('Payroll')} right={phone ? undefined : make} footer={phone ? make : undefined} testID="payroll-people-screen">
       {loadError ? <ErrorState message={loadError} onRetry={load} /> : null}
@@ -70,32 +99,20 @@ export function PayrollPeopleScreen({ navigation }: Props) {
       {!rows && !loadError ? <ActivityIndicator /> : null}
       {(rows?.length ?? 0) > 8 ? <Bar><SearchBox label="Search A Name" value={q} onChange={setQ} testID="pp-search" /></Bar> : null}
       {rows ? (
-        <Split
-          main={(
-            <DataTable
-              columns={[...COLS, { key: 'act', label: '', width: 120, align: 'right', noExport: true, render: (e) => <Button title={e.profile ? 'Change' : 'Set Pay'} variant="outline" onPress={() => { setMessage(''); setEdit(e); }} testID={`pp-open-${e.user.name}`} /> }]}
-              phoneRow={(e) => ({ title: e.user.name, sub: e.profile ? [`${rupees(e.profile.rate)}${PER[e.profile.payType] || ' a month'}`, e.advanceOutstanding ? `advance left ${rupees(e.advanceOutstanding)}` : ''].filter(Boolean).join(', ') : 'Pay is not set', right: <Button title={e.profile ? 'Change' : 'Set Pay'} variant="outline" onPress={() => { setMessage(''); setEdit(e); }} /> })}
-              rows={rows} keyOf={(e) => e.user.id} testID="pp-table" rowTestID={(e) => `pp-${e.user.name}`} search={q} onRowPress={(e) => setSlipOf(e.user.id)}
-              rowStyle={(e) => (line && e.user.id === line.userId ? styles.on : undefined)} empty="People will show here once they join the team, so you can set their pay." exportName="Pay Rates"
-            />
-          )}
-          side={line && last ? (
-            <Panel title={`Payslip, ${line.name}`} testID="pp-payslip" footer={done ? <Button title="Print" variant="outline" onPress={() => void print()} testID="pp-print" /> : <Text style={styles.muted}>It can be printed after the month is finished.</Text>}>
-              <Lines items={[{ label: 'Month', value: monthLabel(last.month) }, ...payslipLines(line), { label: done ? 'Paid' : 'To pay', value: rupees(line.net) }]} />
-              {slipOf && line.userId !== slipOf ? <Text style={styles.muted}>{rows.find((r) => r.user.id === slipOf)?.user.name} has no pay in {monthLabel(last.month)}.</Text> : null}
-              {printError ? <ErrorBanner message={printError} /> : null}
-            </Panel>
-          ) : null}
+        <DataTable
+          columns={[...COLS, { key: 'act', label: '', width: 120, align: 'right', noExport: true, render: change }]}
+          phoneRow={(e) => ({ title: e.user.name, sub: e.profile ? [`${rupees(e.profile.rate)}${PER[e.profile.payType] || ' a month'}`, e.advanceOutstanding ? `advance left ${rupees(e.advanceOutstanding)}` : ''].filter(Boolean).join(', ') : 'Pay is not set', right: change(e) })}
+          rows={rows} keyOf={(e) => e.user.id} testID="pp-table" rowTestID={(e) => `pp-${e.user.name}`} search={q} onRowPress={(e) => page.show(e.user.id)}
+          empty="People will show here once they join the team, so you can set their pay." exportName="Pay Rates"
         />
       ) : null}
-      {edit ? <PayDialog person={edit} projects={projects} onClose={() => setEdit(null)} onSaved={(m) => { setEdit(null); setMessage(m); void load(); }} /> : null}
+      {dialog}
     </AppScreen>
   );
 }
 
 const styles = StyleSheet.create({
   grow: { flex: 1 },
-  on: { backgroundColor: colors.primarySoft },
   muted: { fontSize: 14, lineHeight: 19, color: colors.textMuted },
   ok: { fontSize: 15, color: colors.success, fontWeight: '600' },
 });

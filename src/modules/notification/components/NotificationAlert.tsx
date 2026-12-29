@@ -2,11 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, spacing } from '../../../shared/designSystem';
 import { useAuth } from '../../../shared/store/useAuthStore';
-import { claimForSound, playSound, soundFor, soundForBatch, stopSound } from '../../../shared/sound/alertSounds';
+import { claimForSound, playSound, soundForBatch, stopSound } from '../../../shared/sound/alertSounds';
 import { MODULE_LABEL, reminderApi, type ReminderModule } from '../../reminder/reminderApi';
 import { notificationApi, type AppNotification } from '../api/notificationApi';
 
 const POLL_MS = 30000;
+const isReminder = (n: AppNotification) => n.type.startsWith('reminder.');
+// A reminder someone set rings for as long as this person chose on the Reminders page; every other sound plays once.
+const ring = (items: AppNotification[], seconds: number) => playSound(soundForBatch(items.map((n) => n.type)), items.some((n) => n.type === 'reminder.user') ? seconds : undefined);
 const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
 
 // A pop-up for each new alert with its actions and Dismiss. The first load only learns what is already there, so old
@@ -20,6 +23,7 @@ export function NotificationAlert({ onOpen }: { onOpen: (link: string | null) =>
   const [blocked, setBlocked] = useState(false);
   const [error, setError] = useState('');
   const soundOn = user?.notificationSound !== false;
+  const ringSeconds = user?.reminderRingSeconds ?? 30;
 
   const poll = useCallback(async () => {
     try {
@@ -29,13 +33,14 @@ export function NotificationAlert({ onOpen }: { onOpen: (link: string | null) =>
       const fresh = unread.filter((n) => !seen.current?.has(n.id));
       fresh.forEach((n) => seen.current?.add(n.id));
       if (!fresh.length) return;
-      setQueue((q) => [...q, ...fresh]);
+      // An alarm is shown before the messages that were already waiting.
+      setQueue((q) => [...fresh.filter(isReminder), ...q, ...fresh.filter((n) => !isReminder(n))]);
       if (!soundOn || !claimForSound(fresh.map((n) => n.id))) return;
-      const result = await playSound(soundForBatch(fresh.map((n) => n.type)));
+      const result = await ring(fresh, ringSeconds);
       if (result === 'played') { sounding.current = new Set(fresh.map((n) => n.id)); setBlocked(false); }
       if (result === 'blocked') setBlocked(true);
     } catch { /* offline: try again next time */ }
-  }, [soundOn]);
+  }, [soundOn, ringSeconds]);
   useEffect(() => { void poll(); const t = setInterval(() => void poll(), POLL_MS); return () => clearInterval(t); }, [poll]);
   useEffect(() => stopSound, []);
 
@@ -53,10 +58,11 @@ export function NotificationAlert({ onOpen }: { onOpen: (link: string | null) =>
     try { await reminderApi.complete(reminderId); close(); } catch { setError('Could not mark it completed. Open the reminder and try there.'); }
   };
   // A click is what browsers wait for before they allow sound.
-  const enableSound = async () => setBlocked((await playSound(soundFor(top.type))) === 'blocked');
+  const enableSound = async () => setBlocked((await ring([top], ringSeconds)) === 'blocked');
 
   const m = top.meta;
-  const reminder = top.type.startsWith('reminder.');
+  const reminder = isReminder(top);
+  const approval = reminder && m?.module === 'approval'; // it stops by itself, so there is nothing to tick off
   const moduleName = m?.module ? MODULE_LABEL[m.module as ReminderModule] ?? '' : '';
   return (
     <View style={styles.wrap} pointerEvents="box-none">
@@ -67,7 +73,7 @@ export function NotificationAlert({ onOpen }: { onOpen: (link: string | null) =>
             {m?.note ? <Text style={styles.note}>{m.note}</Text> : !m?.reminderTitle && top.body ? <Text style={styles.line}>{top.body}</Text> : null}
             {moduleName || m?.recordLabel ? <Text style={styles.line}>{[moduleName, m?.recordLabel].filter(Boolean).join(' · ')}</Text> : null}
             {m?.dueAt ? <Text style={styles.line}>Scheduled for {when(m.dueAt)}</Text> : null}
-            <Text style={styles.action}>Action required: complete the task or respond.</Text>
+            <Text style={styles.action}>{approval ? 'It waits for your approval.' : 'Action required: complete the task or respond.'}</Text>
           </>
         ) : (
           <>
@@ -90,8 +96,8 @@ export function NotificationAlert({ onOpen }: { onOpen: (link: string | null) =>
           {reminder ? (
             <>
               {m?.recordLink ? <Pressable onPress={() => open(m.recordLink)} style={styles.primary} accessibilityRole="button" testID="alert-open-record"><Text style={styles.primaryText}>Open {moduleName || 'record'}</Text></Pressable> : null}
-              <Pressable onPress={() => open(top.link)} style={m?.recordLink ? styles.outline : styles.primary} accessibilityRole="button" testID="alert-open"><Text style={m?.recordLink ? styles.outlineText : styles.primaryText}>View reminder</Text></Pressable>
-              {m?.reminderId ? <Pressable onPress={() => void complete(m.reminderId as string)} style={styles.outline} accessibilityRole="button" testID="alert-complete"><Text style={styles.outlineText}>Mark completed</Text></Pressable> : null}
+              {approval && m?.recordLink ? null : <Pressable onPress={() => open(top.link)} style={m?.recordLink ? styles.outline : styles.primary} accessibilityRole="button" testID="alert-open"><Text style={m?.recordLink ? styles.outlineText : styles.primaryText}>View reminder</Text></Pressable>}
+              {m?.reminderId && !approval ? <Pressable onPress={() => void complete(m.reminderId as string)} style={styles.outline} accessibilityRole="button" testID="alert-complete"><Text style={styles.outlineText}>Mark completed</Text></Pressable> : null}
             </>
           ) : (
             <Pressable onPress={() => open(top.link)} style={styles.primary} accessibilityRole="button" testID="alert-open"><Text style={styles.primaryText}>{top.needsAction ? 'Review' : 'View'}</Text></Pressable>

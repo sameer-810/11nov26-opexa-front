@@ -18,10 +18,10 @@ import { lpChip, PAYMENT_METHOD, PAYMENT_STATUS, type LocalPurchase } from '../t
 export const myLpApprovals = async (): Promise<Record<string, string>> =>
   Object.fromEntries((await approvalApi.pending().catch(() => [])).filter((a) => a.transactionType === 'local_purchase').map((a) => [a.transactionNumber, a.id]));
 
-type Props = { lp: LocalPurchase; approvalId?: string; onDone: () => void; onOpen?: () => void };
+type Props = { lp: LocalPurchase; approvalId?: string; onDone: () => void };
 
-// One purchase beside the list: the bill figures, and approve or send back for the person who may decide.
-export function LpPanel({ lp, approvalId, onDone, onOpen }: Props) {
+// The bill figures of one purchase on its page: the bill figures, and approve or send back for the person who may decide.
+export function LpPanel({ lp, approvalId, onDone }: Props) {
   const [asking, setAsking] = useState<'send_back' | 'reject' | null>(null);
   const [comment, setComment] = useState('');
   const [busy, setBusy] = useState('');
@@ -50,7 +50,6 @@ export function LpPanel({ lp, approvalId, onDone, onOpen }: Props) {
       {lp.overBy ? <Text style={styles.warn}>{formatNumber(lp.overBy)} {lp.unit} more than the BOQ</Text> : null}
       {lp.decisionNote ? <Text style={styles.warn}>Reply: {lp.decisionNote}</Text> : null}
       {bill ? <Button title="See Bill Photo" variant="outline" onPress={() => void seeBill()} testID="lp-see-bill" /> : <Text style={styles.muted}>No bill photo yet.</Text>}
-      {onOpen ? <Button title="Open" variant="outline" onPress={onOpen} testID="lp-open" /> : null}
       {approvalId ? (
         <>
           <Button title="Send Back" variant="outline" onPress={() => setAsking('send_back')} testID="lp-send-back" />

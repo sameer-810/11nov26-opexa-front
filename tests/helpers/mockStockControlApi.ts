@@ -51,7 +51,7 @@ export function installStockControlMock(api: BaseApi, { payments = [] as Supplie
     const wm = p.match(/^\/inventory\/warehouses\/([^/]+)$/);
     if (p === '/inventory/warehouses/manager-options') return ok([{ id: 'u2', name: 'Store', role: 'store_incharge' }]);
     if (wm && method === 'PATCH') { record(); const w = warehouses.find((x) => x.id === wm[1]); return w ? ok(Object.assign(w, b, { managers: ((b as { managerIds?: string[] }).managerIds ?? w.managerIds).map((id) => ({ id, name: 'Store' })) })) : fail(404, 'NOT_FOUND', 'Warehouse not found'); }
-    if (p === '/inventory/warehouses') return ok(warehouses);
+    if (p === '/inventory/warehouses') return ok(warehouses.map((w) => ({ ...w }))); // a fresh answer each time, like a server
     const att = p.match(/^\/supplier-payments\/([^/]+)\/attachments$/);
     if (att && method === 'POST') {
       record();

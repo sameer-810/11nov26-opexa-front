@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { colors } from '../../../shared/designSystem';
 import { DataTable, type Column } from '../../../shared/ui/DataTable';
-import { Bar, List, Panel, Two, useWide } from '../../../shared/ui/page';
+import { Bar, Panel, Two, useWide } from '../../../shared/ui/page';
 import { SelectField } from '../../../shared/ui/SelectField';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { Fill } from '../../invoice/components/Fill';
@@ -49,7 +49,13 @@ export function VoucherTable({ entries, inProject, exportName, onOpen }: Props) 
   return (
     <View style={styles.gap} testID="my-voucher">
       {out.length ? (
-        <List title="Not In The Voucher" testID="voucher-out" items={out.map((e) => ({ key: e.id, title: `${e.text}, ${rupees(e.amount)}`, sub: e.status === 'sent_back' ? `Sent back: ${e.comment}` : dayMonth(e.date), right: <StatusChip label={STATUS_LABEL[e.status]} tone={statusTone(e.status)} />, onPress: () => onOpen(e.id), testID: `vl-out-${e.number ?? e.id}` }))} />
+        <DataTable testID="voucher-out" rows={out} keyOf={(e) => e.id} rowTestID={(e) => `vl-out-${e.number ?? e.id}`} onRowPress={(e) => onOpen(e.id)} columns={[
+          { key: 'text', label: 'Not In The Voucher', width: 220, render: (e) => e.text },
+          { key: 'date', label: 'Date', width: 90, render: (e) => dayMonth(e.date) },
+          { key: 'amount', label: 'Amount', width: 110, align: 'right', render: (e) => rupees(e.amount) },
+          { key: 'why', label: 'Why', width: 220, render: (e) => (e.status === 'sent_back' ? `Sent back: ${e.comment}` : '') },
+          { key: 'status', label: 'Status', width: 130, render: (e) => <StatusChip label={STATUS_LABEL[e.status]} tone={statusTone(e.status)} /> },
+        ]} />
       ) : null}
       {months.length > 1 ? <Bar><View style={styles.month}><SelectField label="Month" compact value={month} onChange={setMonth} options={[...months.map((m) => ({ value: m, label: monthName(m, true) })), { value: ALL, label: 'All Months' }]} testID="vl-month" /></View></Bar> : null}
       {before ? <Text style={styles.text} testID="vl-before">To receive from earlier months: {rupees(before)}</Text> : null}

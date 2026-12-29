@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { inventoryApi } from '../src/modules/inventory/api/inventoryApi';
@@ -7,6 +8,7 @@ import { PeopleTree } from '../src/modules/project/components/PeopleTree';
 import { ResponsibleScreen } from '../src/modules/settings/screens/ResponsibleScreen';
 import { settingsApi, type Responsible } from '../src/modules/settings/settingsApi';
 
+jest.mock('../src/shared/store/useAuthStore', () => ({ useAuth: () => ({ user: { id: 'e1', permissions: [] } }) }));
 afterEach(() => jest.restoreAllMocks());
 const navigation = { navigate: jest.fn() } as never;
 const tool = (code: string, name: string, returningAt: string | null = null): Tool => ({ id: code, code, name, serialNo: '', category: '', condition: 'good', status: 'issued', holder: { kind: 'employee', name: 'Sunil Patil', projectId: 'p1', issuedAt: '2026-12-01T00:00:00Z', expectedReturn: null, returningAt, overdue: false } });
@@ -33,12 +35,18 @@ test('tools in one project: counts, return tells the main store, ask needs a few
 });
 
 const people = Array.from({ length: 11 }, (_, i) => ({ id: `u${i}`, name: `Person ${i}`, role: 'engineer' }));
+// A row opens the same screen with `open` set: stand in for the navigator.
+function ResponsiblePage() {
+  const [open, setOpen] = useState<string>();
+  const nav = { navigate: jest.fn(), push: (_: string, p: { open: string }) => setOpen(p.open), goBack: () => setOpen(undefined), canGoBack: () => true } as never;
+  return <ResponsibleScreen navigation={nav} route={{ key: 'k', name: 'Responsible', params: { open } }} />;
+}
 const list = (canEdit: boolean): Responsible => ({ canEdit, parts: [{ part: 'material_request', people: people.slice(0, 1) }, { part: 'expense', people: [] }], people: canEdit ? people : [] });
 
 test('who is responsible: 1 to 10 people a part', async () => {
   jest.spyOn(settingsApi, 'responsible').mockResolvedValue(list(true));
   const save = jest.spyOn(settingsApi, 'setResponsible').mockResolvedValue(list(true));
-  await render(<NavigationContainer><ResponsibleScreen navigation={navigation} route={{ key: 'k', name: 'Responsible', params: undefined }} /></NavigationContainer>);
+  await render(<NavigationContainer><ResponsiblePage /></NavigationContainer>);
   await fireEvent.press(await screen.findByTestId('choose-material_request'));
   await fireEvent.press(screen.getByTestId('responsible-u0'));
   await fireEvent.press(screen.getByTestId('responsible-save'));

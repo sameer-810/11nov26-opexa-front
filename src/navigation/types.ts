@@ -20,9 +20,9 @@ export type RootStackParamList = {
   // One project = one site: the project's site page (engineer, workflow, BOQ use, stock).
   SiteDetail: { projectId: string };
   // The material lying at the project, and who took it.
-  ProjectStore: { projectId: string };
-  ProjectTools: { projectId: string };
-  Responsible: undefined;
+  ProjectStore: { projectId: string; open?: string };
+  ProjectTools: { projectId: string; open?: string };
+  Responsible: { open?: string } | undefined;
   Boqs: { projectId?: string } | undefined;
   BoqImport: { id: string; boqId?: string; format?: 'sitc' | 'supply_installation'; mode?: 'upsert' };
   Requisitions: { projectId?: string; overBoq?: string } | undefined;
@@ -36,27 +36,28 @@ export type RootStackParamList = {
   Challans: { projectId?: string } | undefined;
   ChallanDetail: { id: string; justCreated?: boolean; attachFailed?: number };
   Notifications: undefined;
-  Approvals: { projectId?: string } | undefined;
+  // open: the one request shown on its own page (useRowPage).
+  Approvals: { projectId?: string; open?: string } | undefined;
   ApprovalSettings: undefined;
   Delegations: undefined;
   Vendors: undefined;
   PurchaseOrders: { projectId?: string } | undefined;
   NewPurchaseOrder: { requisitionId: string };
   PurchaseOrderDetail: { id: string };
-  ProjectLots: { id: string };
+  ProjectLots: { id: string; open?: string };
   LotDetail: { projectId: string; lotId: string };
   MaterialStatus: { id: string; usage?: string };
   LocalPurchases: { id: string };
   LocalPurchaseDetail: { id: string; failedUploads?: number };
   AllLocalPurchases: undefined;
-  Usage: { id: string };
+  Usage: { id: string; open?: string };
   Returns: undefined;
   ProjectReturns: { id: string };
   // type: opened from the closing check (return to store, or transfer to another project).
   NewReturn: { id: string; type?: 'store' | 'transfer' };
   ProjectClosing: { id: string };
-  ProjectVariations: { id: string };
-  SiteVerification: { id: string };
+  ProjectVariations: { id: string; open?: string };
+  SiteVerification: { id: string; open?: string };
   ReturnDetail: { id: string; attachFailed?: number };
   StockCount: { id: string; countId?: string };
   Overview: undefined;
@@ -65,7 +66,7 @@ export type RootStackParamList = {
   TeamAttendance: { date?: string; projectId?: string } | undefined;
   Payroll: undefined;
   PayrollRun: { id: string };
-  PayrollPeople: undefined;
+  PayrollPeople: { open?: string } | undefined;
   Payslips: undefined;
   Invoices: undefined;
   InvoiceForm: { projectId: string; invoiceId?: string };
@@ -76,8 +77,8 @@ export type RootStackParamList = {
   Service: undefined;
   NewTicket: { projectId?: string } | undefined;
   TicketDetail: { id: string };
-  ServiceAssets: undefined;
-  Customers: undefined;
+  ServiceAssets: { open?: string } | undefined;
+  Customers: { open?: string } | undefined;
   Sales: undefined;
   NewLead: undefined;
   LeadDetail: { id: string };
@@ -92,7 +93,7 @@ export type RootStackParamList = {
   FollowUps: undefined;
   SupplierInvoices: undefined;
   SupplierInvoiceDetail: { id: string };
-  Store: { tab?: string } | undefined;
+  Store: { tab?: string; open?: string } | undefined;
   MaterialHistory: { id: string };
   MaterialTrace: { id: string };
   ProjectFinance: { id: string };
@@ -101,14 +102,14 @@ export type RootStackParamList = {
   SubcontractWorkOrder: { id: string };
   SubcontractCertificate: { id: string };
   ProjectBilling: { id: string };
-  Commitments: undefined;
-  Reminders: { projectId?: string } | undefined;
-  ProjectDocuments: { id: string };
+  Commitments: { open?: string } | undefined;
+  Reminders: { projectId?: string; open?: string } | undefined;
+  ProjectDocuments: { id: string; open?: string };
   ProjectQuantities: { id: string };
   HandoverAmc: { id: string };
   Tally: undefined;
-  Notes: { invoiceId?: string } | undefined;
-  ClientReceipts: undefined;
+  Notes: { invoiceId?: string; open?: string } | undefined;
+  ClientReceipts: { open?: string } | undefined;
   ClientLedger: undefined;
   MyExpenses: undefined;
   NewExpense: { projectId?: string } | undefined;
@@ -118,11 +119,11 @@ export type RootStackParamList = {
   ExpenseCategories: undefined;
   Vouchers: { scope?: string; view?: 'office' | 'project' | 'all' | 'mine'; tab?: 'general' | 'project' | 'lp' } | undefined;
   Settings: undefined;
-  Units: undefined;
+  Units: { open?: string } | undefined;
   SupplierPrices: { requisitionId?: string; tab?: string } | undefined;
   PurchasePlan: { id: string };
   ProjectMilestones: { id: string };
-  ProjectCommissioning: { id: string };
+  ProjectCommissioning: { id: string; open?: string };
   ProjectActivity: { id: string };
   ActivityLog: undefined;
   AttendanceReport: undefined;

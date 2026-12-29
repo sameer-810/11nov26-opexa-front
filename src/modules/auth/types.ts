@@ -14,6 +14,7 @@ export type User = {
   employee?: { designation: string; joiningDate: string | null; address: string; reportingManagerId: string | null };
   emailNotifications?: boolean;
   notificationSound?: boolean;
+  reminderRingSeconds?: number; // how long this person's reminders and alarms ring
   lastLoginAt?: string | null;
   createdAt?: string | null;
 };

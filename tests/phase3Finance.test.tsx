@@ -138,6 +138,7 @@ test('3G - retention release request and payment register', async () => {
   expect(await screen.findByTestId('reg-list')).toHaveTextContent(/Bill PC-0001/);
   for (const v of [/₹24,000/, /₹1,200/, /₹22,800/]) expect(screen.getByTestId('reg-list')).toHaveTextContent(v);
   expect(screen.getByTestId('reg-list')).toHaveTextContent(/Total₹22,800₹20,000₹2,800/);
+  await fireEvent.press(screen.getByTestId('ret-new'));
   await fireEvent.press(screen.getByTestId('ret-agreement'));
   await fireEvent.press(await screen.findByTestId('ret-agreement-a1'));
   expect(await screen.findByTestId('ret-position')).toHaveTextContent(/Kept back₹1,200Given back₹0Can be given₹1,200/);

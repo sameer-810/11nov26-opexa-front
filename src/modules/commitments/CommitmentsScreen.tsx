@@ -1,15 +1,17 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../navigation/types';
 import { brandFile } from '../../shared/brand';
 import { colors } from '../../shared/designSystem';
 import { saveBlob } from '../../shared/download';
+import { useRowPage } from '../../shared/hooks/useRowPage';
 import { brandName, formatDate, parseNumber } from '../../shared/format';
 import { AppScreen } from '../../shared/ui/AppScreen';
 import { ErrorBanner } from '../../shared/ui/Banner';
 import { Button } from '../../shared/ui/Button';
 import { DataTable, type Column } from '../../shared/ui/DataTable';
+import { EmptyState } from '../../shared/ui/EmptyState';
 import { ErrorState } from '../../shared/ui/ErrorState';
 import { HubTabs } from '../../shared/ui/HubTabs';
 import { Panel, Row, Two, useWide } from '../../shared/ui/page';
@@ -19,8 +21,8 @@ import { useAction, useData } from '../inventory/ui';
 import { openPrint } from '../invoice/invoiceApi';
 import { rupees } from '../invoice/money';
 import { commitmentsApi, type Guarantee, type Kept } from './commitmentsApi';
-import { AddGuarantee, GuaranteeDialog } from './components/GuaranteeDialogs';
-import { KeptMoneyDialog } from './components/KeptMoneyDialog';
+import { AddGuarantee, GuaranteeDetails } from './components/GuaranteeDialogs';
+import { KeptMoneyDetails } from './components/KeptMoneyDialog';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Commitments'>;
 
@@ -29,21 +31,33 @@ const Status = ({ row: r }: { row: Kept }) => (r.due && r.claimedOpen < r.outsta
 const GuaranteeStatus = ({ row: b }: { row: Guarantee }) => (b.status !== 'active' ? <StatusChip label={b.status === 'released' ? 'Given Back' : b.status} />
   : b.expiredNotClosed ? <StatusChip label="Ended" tone="danger" /> : b.expiringSoon ? <StatusChip label={`Ends In ${b.daysToExpiry} Days`} tone="danger" /> : <StatusChip label="Good" tone="success" />);
 
-export function CommitmentsScreen({ navigation }: Props) {
+export function CommitmentsScreen({ navigation, route }: Props) {
   const phone = !useWide(600);
   const { data, error, reload } = useData(useCallback(async () => ({ kept: await commitmentsApi.kept(), bgs: await commitmentsApi.guarantees() }), []));
   const { busy, problem, run } = useAction(() => void reload());
-  const [one, setOne] = useState<Kept | null>(null);
-  const [bg, setBg] = useState<Guarantee | null>(null);
+  const { open, show, hide } = useRowPage(navigation, route);
   const [adding, setAdding] = useState(false);
   const [days, setDays] = useState('');
+  // Money asked or a guarantee renewed on its own page shows here on coming back.
+  useEffect(() => navigation.addListener?.('focus', () => { void reload(); }), [navigation, reload]);
   const back = () => navigation.navigate('Dashboard');
   const title = 'Money Clients Keep Back';
   if (error) return <AppScreen title={title} onBack={back}><ErrorState message={error} onRetry={reload} /></AppScreen>;
 
+  if (open) {
+    const one = open.startsWith('ret:') ? data?.kept.rows.find((r) => `ret:${r.projectId}` === open) : undefined;
+    const bg = open.startsWith('bg:') ? data?.bgs.rows.find((b) => `bg:${b.id}` === open) : undefined;
+    return (
+      <AppScreen title={one?.projectName ?? bg?.beneficiary ?? title} subtitle={one ? `Money kept back by ${one.client}` : bg ? `${bg.bank}, ${bg.number}` : undefined} onBack={hide} testID="commitments-screen">
+        {one ? <KeptMoneyDetails row={one} onDone={() => void reload()} /> : bg ? <GuaranteeDetails row={bg} onClose={hide} onDone={() => void reload()} />
+          : data ? <EmptyState title="Not Found" body="It is not on this list any more." /> : <ActivityIndicator />}
+      </AppScreen>
+    );
+  }
+
   const file = (key: string, get: () => Promise<Blob>, name: string) => run(key, async () => { saveBlob(await get(), name); });
-  const act = (r: Kept) => { const ask = r.due && r.claimedOpen < r.outstanding; return <Button title={ask ? 'Ask Client' : 'Open'} variant={ask ? 'primary' : 'outline'} onPress={() => setOne(r)} testID={`ret-open-${r.projectCode}`} />; };
-  const actBg = (b: Guarantee) => <Button title={b.expiringSoon || b.expiredNotClosed ? 'Renew' : 'Open'} variant="outline" onPress={() => setBg(b)} testID={`bg-open-${b.number}`} />;
+  const act = (r: Kept) => { const ask = r.due && r.claimedOpen < r.outstanding; return <Button title={ask ? 'Ask Client' : 'Open'} variant={ask ? 'primary' : 'outline'} onPress={() => show(`ret:${r.projectId}`)} testID={`ret-open-${r.projectCode}`} />; };
+  const actBg = (b: Guarantee) => <Button title={b.expiringSoon || b.expiredNotClosed ? 'Renew' : 'Open'} variant="outline" onPress={() => show(`bg:${b.id}`)} testID={`bg-open-${b.number}`} />;
   const askFrom = (r: Kept) => (r.releaseDueDate ? formatDate(r.releaseDueDate) : 'Handover not done');
   const kept: Column<Kept>[] = [
     { key: 'project', label: 'Project', width: 240, render: (r) => <Two title={r.projectName} sub={brandName(r.client)} />, sort: (r) => r.projectName },
@@ -68,9 +82,9 @@ export function CommitmentsScreen({ navigation }: Props) {
       {problem ? <ErrorBanner message={problem} testID="cm-problem" /> : null}
       {!data ? <ActivityIndicator /> : (
         <>
-          <DataTable columns={kept} rows={data.kept.rows} keyOf={(r) => r.projectId} testID="ret-table" rowTestID={(r) => `ret-${r.projectCode}`} footLabel="All Projects" empty="No money is kept back yet. It adds up from bills of projects where the client keeps a part."
+          <DataTable columns={kept} rows={data.kept.rows} keyOf={(r) => r.projectId} testID="ret-table" onRowPress={(r) => show(`ret:${r.projectId}`)} rowTestID={(r) => `ret-${r.projectCode}`} footLabel="All Projects" empty="No money is kept back yet. It adds up from bills of projects where the client keeps a part."
             phoneRow={(r) => ({ title: r.projectName, sub: `Kept back ${rupees(r.outstanding)}, ask from ${askFrom(r)}`, right: act(r), extra: <View style={styles.row}><Status row={r} /></View> })} />
-          <DataTable columns={guarantees} rows={data.bgs.rows} keyOf={(b) => b.id} testID="bg-table" rowTestID={(b) => `bg-${b.number}`} empty="No bank guarantee yet. Use Add Bank Guarantee to write the first one."
+          <DataTable columns={guarantees} rows={data.bgs.rows} keyOf={(b) => b.id} testID="bg-table" onRowPress={(b) => show(`bg:${b.id}`)} rowTestID={(b) => `bg-${b.number}`} empty="No bank guarantee yet. Use Add Bank Guarantee to write the first one."
             phoneRow={(b) => ({ title: b.beneficiary, sub: `${b.bank}, ${rupees(b.amount)}, ends ${formatDate(b.expiryDate)}`, right: actBg(b), extra: <View style={styles.row}><GuaranteeStatus row={b} /></View> })} />
           <Panel title="More" testID="cm-more">
             <Row style={styles.row}>
@@ -86,8 +100,6 @@ export function CommitmentsScreen({ navigation }: Props) {
           </Panel>
         </>
       )}
-      {one ? <KeptMoneyDialog row={data?.kept.rows.find((r) => r.projectId === one.projectId) ?? one} onClose={() => setOne(null)} onDone={() => void reload()} /> : null}
-      {bg ? <GuaranteeDialog row={bg} onClose={() => setBg(null)} onDone={() => void reload()} /> : null}
       {adding ? <AddGuarantee onClose={() => setAdding(false)} onDone={() => void reload()} /> : null}
     </AppScreen>
   );

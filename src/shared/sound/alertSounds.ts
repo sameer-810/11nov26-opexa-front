@@ -21,7 +21,7 @@ export const soundForBatch = (types: string[]): SoundName => (types.some((t) => 
 // unsupported: not played here (on a phone the sound comes with the notification itself).
 export type PlayResult = 'played' | 'blocked' | 'busy' | 'unsupported';
 
-type Player = { play: () => Promise<void>; pause: () => void; onended: (() => void) | null };
+type Player = { loop?: boolean; play: () => Promise<void>; pause: () => void; onended: (() => void) | null };
 let active: { name: SoundName; player: Player; timer: ReturnType<typeof setTimeout> } | null = null;
 
 export function stopSound(): void {
@@ -33,15 +33,17 @@ export function stopSound(): void {
 
 export const soundingNow = (): SoundName | null => active?.name ?? null;
 
-export async function playSound(name: SoundName): Promise<PlayResult> {
+// seconds: ring for this long, repeating the file, instead of playing it once.
+export async function playSound(name: SoundName, seconds = SOUNDS[name].seconds): Promise<PlayResult> {
   const Ctor = (globalThis as { Audio?: new (src: string) => Player }).Audio;
   if (Platform.OS !== 'web' || !Ctor) return 'unsupported';
   if (active && SOUNDS[active.name].rank >= SOUNDS[name].rank) return 'busy';
   stopSound();
   try {
     const player = new Ctor(`/sounds/${SOUNDS[name].file}`);
+    player.loop = seconds > SOUNDS[name].seconds;
     await player.play(); // rejects when the browser blocks sound
-    const mine = { name, player, timer: setTimeout(() => { if (active === mine) stopSound(); }, SOUNDS[name].seconds * 1000 + 500) };
+    const mine = { name, player, timer: setTimeout(() => { if (active === mine) stopSound(); }, seconds * 1000 + (player.loop ? 0 : 500)) };
     player.onended = () => { if (active === mine) stopSound(); };
     active = mine;
     return 'played';

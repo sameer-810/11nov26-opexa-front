@@ -24,6 +24,7 @@ export type LineDecision = { lineId: string; qtyApproved?: number; reject?: bool
 export type BoqChangeSide = { serialNo: string; description: string; unit: string; quantity: number; rate?: number };
 export type ApprovalDetail = PendingApproval & {
   history: HistoryEntry[];
+  canDecide?: boolean; // it waits for the person who opened it
   // The roles working on its project: who asked and who was told. Never names.
   roles?: { role: string; asked: boolean; told: boolean }[];
   details: null | {

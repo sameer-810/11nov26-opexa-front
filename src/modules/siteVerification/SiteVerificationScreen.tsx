@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Text } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../navigation/types';
 import { formatDate, formatNumber, parseNumber } from '../../shared/format';
@@ -9,7 +10,8 @@ import { Button } from '../../shared/ui/Button';
 import { ChoiceChips } from '../../shared/ui/ChoiceChips';
 import { DataTable, type Column } from '../../shared/ui/DataTable';
 import { ErrorState } from '../../shared/ui/ErrorState';
-import { Lines, Panel, Split, Two, useWide } from '../../shared/ui/page';
+import { useRowPage } from '../../shared/hooks/useRowPage';
+import { Lines, Panel, Two } from '../../shared/ui/page';
 import { SelectField } from '../../shared/ui/SelectField';
 import { StatusChip } from '../../shared/ui/StatusChip';
 import { TextField } from '../../shared/ui/TextField';
@@ -35,40 +37,42 @@ const next = (v: SiteVerification) => (!v.variation ? { label: v.outcome === 'ex
 // The site compared with the BOQ. Nothing here changes the BOQ: a difference is sent as a change to approve.
 export function SiteVerificationScreen({ navigation, route }: Props) {
   const { id } = route.params;
-  const wide = useWide(1000);
   const { data, error, reload } = useData(useCallback(async () => {
     const [items, rows] = await Promise.all([projectApi.boq(id), siteVerificationApi.list(id)]);
     return { items, rows };
   }, [id]));
+  useFocusEffect(useCallback(() => void reload(), [reload]));
   const [adding, setAdding] = useState(false);
-  const [openId, setOpenId] = useState('');
+  const row = useRowPage(navigation, route);
   const [message, setMessage] = useState('');
   const back = () => navigation.navigate('ProjectDetail', { id });
   if (!data) return <AppScreen title="Site Check" onBack={back}>{error ? <ErrorState message={error} onRetry={reload} /> : <ActivityIndicator />}</AppScreen>;
 
-  const chosen = data.rows.find((v) => v.id === openId) ?? (wide ? data.rows[0] : undefined);
+  const chosen = data.rows.find((v) => v.id === row.open);
   const done = (m: string) => { setMessage(m); setAdding(false); void reload(); };
-  const close = () => { setAdding(false); setOpenId(''); };
-  const form = adding ? <CheckForm page={!wide} projectId={id} items={data.items} rows={data.rows} onSaved={done} onCancel={close} /> : null;
-  if (form && !wide) return form;
-  const side = form ?? (chosen ? <CheckDetail projectId={id} v={chosen} onDone={done} onChange={() => navigation.navigate('ProjectVariations', { id })} /> : null);
-  const sideOnly = !wide && Boolean(side);
+  if (adding) return <CheckForm projectId={id} items={data.items} rows={data.rows} onSaved={done} onCancel={() => setAdding(false)} />;
+  const said = message ? <Text style={b.good} accessibilityLiveRegion="polite" testID="sv-message">{message}</Text> : null;
+  if (chosen) {
+    const close = () => { setMessage(''); row.hide(); };
+    return (
+      <ActionPage title="Site Check" onBack={close} testID="site-verification-screen" actions={[]}>
+        {said}
+        <CheckDetail key={chosen.id} projectId={id} v={chosen} onDone={done} onChange={() => navigation.navigate('ProjectVariations', { id })} />
+      </ActionPage>
+    );
+  }
   const columns: Column<SiteVerification>[] = [
     { key: 'found', label: 'What Was Found', width: 300, render: (v) => <Two title={found(v)} sub={nameOf(v)} />, sort: found, csv: (v) => `${found(v)}, ${nameOf(v)}` },
     { key: 'by', label: 'By', width: 130, render: (v) => v.inspectedBy?.name ?? '-', sort: (v) => v.inspectedBy?.name ?? '' },
     { key: 'date', label: 'Date', width: 110, render: (v) => formatDate(v.inspectedAt), sort: (v) => v.inspectedAt },
     { key: 'next', label: 'Next', width: 150, render: (v) => <StatusChip {...next(v)} />, sort: (v) => next(v).label, csv: (v) => next(v).label },
   ];
-  const actions: Act[] = adding || sideOnly ? [] : [{ title: 'Add Check', icon: 'plus', primary: true, onPress: () => { setAdding(true); setMessage(''); }, testID: 'sv-add' }];
+  const actions: Act[] = [{ title: 'Add Check', icon: 'plus', primary: true, onPress: () => { setAdding(true); setMessage(''); }, testID: 'sv-add' }];
   return (
-    <ActionPage title="Site Check" onBack={sideOnly ? close : back} testID="site-verification-screen" actions={actions}>
-      {message ? <Text style={b.good} accessibilityLiveRegion="polite" testID="sv-message">{message}</Text> : null}
-      {sideOnly ? side : (
-        <Split side={side} main={(
-          <DataTable testID="sv-table" columns={columns} rows={data.rows} keyOf={(v) => v.id} rowTestID={(v) => `sv-${v.number}`} onRowPress={(v) => { setOpenId(v.id); setAdding(false); }} rowStyle={(v) => (wide && !adding && v.id === chosen?.id ? b.on : undefined)}
-            empty="Nothing is written yet. Add a check when the site is different from the BOQ." phoneRow={(v) => ({ title: found(v), sub: `${nameOf(v)}, ${formatDate(v.inspectedAt)}`, right: <StatusChip {...next(v)} /> })} />
-        )} />
-      )}
+    <ActionPage title="Site Check" onBack={back} testID="site-verification-screen" actions={actions}>
+      {said}
+      <DataTable testID="sv-table" columns={columns} rows={data.rows} keyOf={(v) => v.id} rowTestID={(v) => `sv-${v.number}`} onRowPress={(v) => { setMessage(''); row.show(v.id); }}
+        empty="Nothing is written yet. Add a check when the site is different from the BOQ." />
     </ActionPage>
   );
 }
@@ -95,7 +99,7 @@ function CheckDetail({ projectId, v, onDone, onChange }: { projectId: string; v:
   );
 }
 
-function CheckForm({ page, projectId, items, rows, onSaved, onCancel }: { page: boolean; projectId: string; items: BoqItem[]; rows: SiteVerification[]; onSaved: (message: string) => void; onCancel: () => void }) {
+function CheckForm({ projectId, items, rows, onSaved, onCancel }: { projectId: string; items: BoqItem[]; rows: SiteVerification[]; onSaved: (message: string) => void; onCancel: () => void }) {
   const [itemId, setItemId] = useState('');
   const [kind, setKind] = useState<Kind>('quantity');
   const [f, setF] = useState({ reason: '', needs: '', qty: '', rate: '', spec: '', remarks: '', material: '', unit: '' });
@@ -134,7 +138,7 @@ function CheckForm({ page, projectId, items, rows, onSaved, onCancel }: { page: 
   };
   const asks = kind === 'changed' || (kind === 'quantity' && over !== 0);
   return (
-    <SideForm page={page} title={page ? 'Site Check' : 'Add Check'} onBack={onCancel} testID="site-verification-screen" formID="sv-form" actions={[
+    <SideForm page title="Site Check" onBack={onCancel} testID="site-verification-screen" formID="sv-form" actions={[
       { title: 'Cancel', onPress: onCancel, testID: 'sv-cancel' }, { title: asks ? 'Ask For Change' : 'Save', primary: true, onPress: () => void save(), loading: busy, testID: 'sv-save' },
     ]}>
       {kind === 'extra' ? null : <SelectField label="BOQ Item" value={itemId} onChange={setItemId} placeholder="Choose the item" testID="sv-item" options={items.map((i) => ({ value: i.id, label: `${i.serialNo} ${i.description}`, hint: `${formatNumber(i.quantity)} ${i.unit}` }))} />}

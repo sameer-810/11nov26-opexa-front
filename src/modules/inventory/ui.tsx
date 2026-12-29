@@ -2,6 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { ApiError, cached } from '../../shared/api/apiClient';
 import { colors, radius, spacing } from '../../shared/designSystem';
+import type { useRowPage } from '../../shared/hooks/useRowPage';
+
+// The row of a sheet that has its own page (see useRowPage).
+export type RowPage = ReturnType<typeof useRowPage>;
 
 export const errText = (e: unknown) => (e instanceof ApiError ? (e.details.length ? `${e.message.replace(/[.:]\s*$/, '')}: ${e.details.map((d) => d.message).join('; ')}` : e.message) : 'Something went wrong');
 

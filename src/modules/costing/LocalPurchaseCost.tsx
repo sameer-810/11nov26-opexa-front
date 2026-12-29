@@ -1,6 +1,7 @@
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import { formatDate, formatNumber } from '../../shared/format';
-import { Lines, List, Panel } from '../../shared/ui/page';
+import { Lines, Panel } from '../../shared/ui/page';
+import { DataTable } from '../../shared/ui/DataTable';
 import { StatusChip } from '../../shared/ui/StatusChip';
 import { s } from '../inventory/ui';
 import { LP_STATUS, PAYMENT_STATUS, type LpStatus, type PaymentStatus } from '../localPurchase/types';
@@ -20,12 +21,14 @@ export function LocalPurchaseCost({ lp, onOpen }: { lp: LpCosting; onOpen: (id: 
           { label: 'Still to pay', value: rupees(lp.unpaid), testID: 'pc-lp-unpaid' },
         ]} />
       </Panel>
-      <List items={(lp.rows ?? []).map((r) => ({
-        key: r.id, testID: `pc-lp-${r.number}`, onPress: () => onOpen(r.id),
-        title: `${r.description}, ${formatNumber(r.qty)} ${r.unit}${r.inBoq ? '' : ' (outside BOQ)'}`,
-        sub: `${r.number}, ${r.vendorName}${r.billNo ? `, bill ${r.billNo}` : ''}, ${formatDate(r.purchaseDate)}, ${PAYMENT_STATUS[r.paymentStatus as PaymentStatus] ?? r.paymentStatus}, ${r.documents ? `${r.documents} document${r.documents === 1 ? '' : 's'}` : 'no bill attached'}`,
-        right: <View style={s.row}><StatusChip label={LP_STATUS[r.status as LpStatus]?.label ?? r.status} tone={LP_STATUS[r.status as LpStatus]?.tone ?? 'neutral'} /><Text style={s.title}>{rupees(r.amount)}</Text></View>,
-      }))} />
+      <DataTable testID="pc-lp-rows" rows={lp.rows ?? []} keyOf={(r) => r.id} rowTestID={(r) => `pc-lp-${r.number}`} onRowPress={(r) => onOpen(r.id)} columns={[
+        { key: 'item', label: 'Item', width: 240, render: (r) => `${r.description}${r.inBoq ? '' : ' (outside BOQ)'}` },
+        { key: 'qty', label: 'Quantity', width: 100, align: 'right', render: (r) => `${formatNumber(r.qty)} ${r.unit}` },
+        { key: 'number', label: 'Purchase', width: 220, render: (r) => [r.number, r.vendorName, r.billNo ? `bill ${r.billNo}` : '', formatDate(r.purchaseDate)].filter(Boolean).join(', ') },
+        { key: 'paid', label: 'Payment And Bill', width: 220, render: (r) => `${PAYMENT_STATUS[r.paymentStatus as PaymentStatus] ?? r.paymentStatus}, ${r.documents ? `${r.documents} document${r.documents === 1 ? '' : 's'}` : 'no bill attached'}` },
+        { key: 'status', label: 'Status', width: 170, render: (r) => <StatusChip label={LP_STATUS[r.status as LpStatus]?.label ?? r.status} tone={LP_STATUS[r.status as LpStatus]?.tone ?? 'neutral'} /> },
+        { key: 'amount', label: 'Amount', width: 110, align: 'right', render: (r) => rupees(r.amount) },
+      ]} />
     </View>
   );
 }

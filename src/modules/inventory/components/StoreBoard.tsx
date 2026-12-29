@@ -7,13 +7,13 @@ import { useAuth } from '../../../shared/store/useAuthStore';
 import { Button } from '../../../shared/ui/Button';
 import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { ErrorState } from '../../../shared/ui/ErrorState';
-import { Board, BoardCard, List, Panel, QuickLinks, SearchBox, useWide } from '../../../shared/ui/page';
+import { Board, BoardCard, List, Panel, QuickLinks, SearchBox, Two, useWide } from '../../../shared/ui/page';
 import { Skeleton } from '../../../shared/ui/Skeleton';
 import { materialApi } from '../../material/api/materialApi';
 import type { MaterialReturn } from '../../material/types';
 import { projectApi } from '../../project/api/projectApi';
 import { inventoryApi } from '../api/inventoryApi';
-import { ActionPage } from '../blocks';
+import { ActionPage, b } from '../blocks';
 import type { StockRow } from '../types';
 import { useData } from '../ui';
 import { ReceiptSettings } from './ReceiptSettings';
@@ -41,6 +41,7 @@ export function StoreBoard({ go, more }: Props) {
   const { user } = useAuth();
   const wide = useWide(900);
   const [q, setQ] = useState('');
+  const [list, setList] = useState(false); // coming and going as one sheet
   const fetcher = useCallback(async () => {
     const [stock, returns, transfers, tools, projects] = await Promise.all([
       inventoryApi.stock({ kind: 'warehouse' }), materialApi.returns().catch(() => []), inventoryApi.transfers({ status: 'approved' }).catch(() => []), inventoryApi.tools().catch(() => []), projectApi.list().catch(() => []),
@@ -70,6 +71,15 @@ export function StoreBoard({ go, more }: Props) {
   const cards = (list: Card[], id: string) => list.map((c, n) => <BoardCard key={c.key} title={c.title} line={c.line} sub={c.items.join(', ')} action={mayWork ? c.action : 'Open'} primary={mayWork && n === 0} onAction={c.open} testID={`${id}-${c.key}`} />);
   const rows = (list: Card[], id: string, primary: boolean) => list.map((c) => ({ key: c.key, title: c.title, sub: [c.items.join(', '), c.line].filter(Boolean).join(', '), testID: `${id}-${c.key}`, right: <Button title={mayWork ? c.action : 'Open'} variant={primary && mayWork ? 'primary' : 'outline'} onPress={c.open} testID={`${id}-${c.key}-action`} /> }));
   const search = (data?.items.length ?? 0) > 8 ? <SearchBox label="Search an item" value={q} onChange={setQ} testID="main-search" /> : null;
+  const itemSheet = <DataTable columns={columns} rows={items} keyOf={(i) => i.id} onRowPress={history} rowTestID={(i) => `main-item-${i.code}`} testID="main-items" empty="Nothing in the main store." toolbar={search} />;
+  type Move = Card & { side: string };
+  const moves: Move[] = [...coming.map((c) => ({ ...c, side: 'Coming Back' })), ...going.map((c) => ({ ...c, side: 'Going Out' }))];
+  const moveCols: Column<Move>[] = [
+    { key: 'side', label: 'Where It Is', width: 130, render: (c) => c.side, sort: (c) => c.side },
+    { key: 'title', label: 'What', width: 220, render: (c) => <Two title={c.title} sub={c.line} />, csv: (c) => [c.title, c.line].filter(Boolean).join(', '), sort: (c) => c.title },
+    { key: 'items', label: 'Material', width: 300, render: (c) => c.items.join(', ') },
+    { key: 'act', label: '', width: 110, align: 'right', noExport: true, render: (c) => <Button title={mayWork ? c.action : 'Open'} variant="outline" onPress={c.open} testID={`move-${c.key}-action`} /> },
+  ];
 
   return (
     <ActionPage title="Main Store" onBack={() => navigation.navigate('Dashboard')} testID="store-screen" actions={[
@@ -78,21 +88,28 @@ export function StoreBoard({ go, more }: Props) {
     ]}>
       {error ? <ErrorState message={error} onRetry={reload} /> : null}
       {!data && !error ? <Skeleton kind="board" /> : null}
-      {data && wide ? (
+      {data && list ? (
+        <>
+          <Button title="Back To The Board" variant="outline" onPress={() => setList(false)} testID="store-board-back" />
+          <DataTable columns={moveCols} rows={moves} keyOf={(c) => c.key} testID="store-moves" onRowPress={(c) => c.open()} empty="Nothing is coming back or going out now." exportName="Coming and going" />
+          {itemSheet}
+        </>
+      ) : null}
+      {data && !list && wide ? (
         <Board testID="store-board" columns={[
           { key: 'coming', title: 'Coming Back', note: 'Returned by project stores', count: coming.length, children: cards(coming, 'coming') },
-          { key: 'in', title: 'In Main Store', note: 'What we have. Press an item to see its history', count: data.items.length, flex: 1.55, children: <DataTable columns={columns} rows={items} keyOf={(i) => i.id} onRowPress={history} rowTestID={(i) => `main-item-${i.code}`} testID="main-items" empty="Nothing in the main store." toolbar={search} compactBelow={0} /> },
+          { key: 'in', title: 'In Main Store', note: 'What we have. Press an item to see its history', count: data.items.length, flex: 1.55, children: itemSheet },
           { key: 'going', title: 'Going Out', note: 'Asked by projects, to be sent', count: going.length, children: cards(going, 'going') },
         ]} />
       ) : null}
-      {data && !wide ? (
+      {data && !list && !wide ? (
         <>
           <List title="Coming Back" items={rows(coming, 'coming', false)} empty="Nothing is coming back now." />
           <List title="Going Out" items={rows(going, 'going', true)} empty="Nothing to send now." />
-          {search}
-          <List title="In Main Store" items={items.map((i) => ({ key: i.id, title: i.name, right: qty(i.inStore, i.unit), onPress: () => history(i), testID: `main-item-${i.code}` }))} empty="Nothing in the main store." />
+          {itemSheet}
         </>
       ) : null}
+      {data && !list ? <Button title="See All As A List" variant="ghost" onPress={() => setList(true)} style={b.self} testID="store-list" /> : null}
       {data || error ? <Panel title="More" testID="store-more">
         <QuickLinks items={[{ label: 'Tools', onPress: () => go('tools'), testID: 'store-tab-tools' }, ...more, { label: 'Challans', onPress: () => navigation.navigate('Challans'), testID: 'store-receive' }]} label="More about the store" />
         {can(user, PERMS.SETTINGS_MANAGE) ? <ReceiptSettings /> : null}

@@ -12,10 +12,11 @@ import { useIsSimple } from '../../../shared/uiMode';
 import { colors, radius } from '../../../shared/designSystem';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { ErrorBanner } from '../../../shared/ui/Banner';
+import { DataTable } from '../../../shared/ui/DataTable';
 import { Button } from '../../../shared/ui/Button';
 import { Dialog } from '../../../shared/ui/Dialog';
 import { ErrorState } from '../../../shared/ui/ErrorState';
-import { List, Panel, Split, useWide } from '../../../shared/ui/page';
+import { Panel, Split, useWide } from '../../../shared/ui/page';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { TextField } from '../../../shared/ui/TextField';
 import { Skeleton } from '../../../shared/ui/Skeleton';
@@ -245,7 +246,6 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
         ]} />
       ) : null}
       {waiting ? null : simple ? <SimpleRequestLines req={req} />
-        : !wide && isNew ? <List items={req.lines.map((l) => ({ key: l.id, title: l.description, right: `${formatNumber(l.qtyRequested)} ${l.unit}`, testID: `req-line-${l.serialNo}` }))} />
           : <RequestLines req={req} lotsOf={lotsOf} canCorrect={canResubmit} images={(l) => (
             <>
               {l.attachments?.length ? <AttachmentList items={l.attachments} onError={setError} fetchFile={(a) => requisitionApi.downloadLineImage(req.id, l.id, a.id)} /> : null}
@@ -264,10 +264,18 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
         main={
           <>
             {seesStock ? <StockAvailabilityPanel requisitionId={req.id} onChanged={load} /> : null}
-            {challans.length ? <List title="Challans" testID="req-challans" items={challans.map((dc) => ({
-              key: dc.id, title: dc.number, sub: [dayMonth(dc.date), dc.supplierName, dc.lines.map((l) => `${l.serialNo} × ${formatNumber(l.qty)} ${l.unit}`).join(', ')].filter(Boolean).join(', '),
-              right: <StatusChip label={CHALLAN_STATUS[dc.status].label} tone={CHALLAN_STATUS[dc.status].tone} testID={`dc-status-${dc.number}`} />, onPress: () => navigation.navigate('ChallanDetail', { id: dc.id }), testID: `dc-${dc.number}`,
-            }))} /> : null}
+            {challans.length ? (
+              <>
+                <Text style={styles.b} accessibilityRole="header">Challans</Text>
+                <DataTable testID="req-challans" rows={challans} keyOf={(dc) => dc.id} rowTestID={(dc) => `dc-${dc.number}`} onRowPress={(dc) => navigation.navigate('ChallanDetail', { id: dc.id })} columns={[
+                  { key: 'no', label: 'Challan', width: 120, render: (dc) => dc.number },
+                  { key: 'date', label: 'Date', width: 100, render: (dc) => dayMonth(dc.date) },
+                  { key: 'from', label: 'Supplier', width: 160, render: (dc) => dc.supplierName || '-' },
+                  { key: 'lines', label: 'Material', width: 220, render: (dc) => dc.lines.map((l) => `${l.serialNo} × ${formatNumber(l.qty)} ${l.unit}`).join(', ') },
+                  { key: 'status', label: 'Status', width: 190, render: (dc) => <StatusChip label={CHALLAN_STATUS[dc.status].label} tone={CHALLAN_STATUS[dc.status].tone} testID={`dc-status-${dc.number}`} /> },
+                ]} />
+              </>
+            ) : null}
             <RequestHistory {...time} />
           </>
         }
@@ -282,7 +290,17 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
               {req.parent ? <Text style={styles.text} testID="req-parent">Additional material for <Text style={styles.link} accessibilityRole="link" onPress={() => navigation.push('RequisitionDetail', { id: req.parent?.id ?? '' })}>{req.parent.number}</Text>{req.additionalReason ? `. Why: ${req.additionalReason}` : ''}</Text> : null}
               <AttachmentList items={req.attachments ?? []} onError={setError} fetchFile={(a) => requisitionApi.downloadAttachment(req.id, a)} />
             </Panel>
-            {req.additional?.length ? <List title="More Material Asked Later" testID="req-additional-list" items={req.additional.map((a) => ({ key: a.id, title: a.number, sub: [dayMonth(a.createdAt), a.reason].filter(Boolean).join(', '), right: STATUS_WORD[a.status as keyof typeof STATUS_WORD] ?? a.status, onPress: () => navigation.push('RequisitionDetail', { id: a.id }), testID: `req-additional-${a.number}` }))} /> : null}
+            {req.additional?.length ? (
+              <>
+                <Text style={styles.b} accessibilityRole="header">More Material Asked Later</Text>
+                <DataTable testID="req-additional-list" rows={req.additional} keyOf={(a) => a.id} rowTestID={(a) => `req-additional-${a.number}`} onRowPress={(a) => navigation.push('RequisitionDetail', { id: a.id })} columns={[
+                  { key: 'no', label: 'Request', width: 100, render: (a) => a.number },
+                  { key: 'date', label: 'Date', width: 90, render: (a) => dayMonth(a.createdAt) },
+                  { key: 'why', label: 'Why', width: 120, render: (a) => a.reason || '-' },
+                  { key: 'status', label: 'Status', width: 110, render: (a) => STATUS_WORD[a.status as keyof typeof STATUS_WORD] ?? a.status },
+                ]} />
+              </>
+            ) : null}
             {more.length || sent ? (
               <Panel title="More">
                 {more}

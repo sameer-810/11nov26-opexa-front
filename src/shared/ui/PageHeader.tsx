@@ -6,12 +6,13 @@ import { lit } from './Glass';
 import { Icon } from './Icon';
 import { usePhoneFrame } from './shell';
 
-type Props = { title: string; help?: string; note?: string; onBack?: () => void; right?: ReactNode; links?: ReactNode };
+type Props = { title: string; help?: string; note?: string; onBack?: () => void; right?: ReactNode; links?: ReactNode; record?: boolean };
 
 // The top of every page: its name, one line that says what it is for, and its buttons. On a phone it is the navy bar
 // with the open project and the bell; on a computer it is one row (name, links, buttons) with the
-// line under it; there the side menu leads back, so the arrow is only for a tablet.
-export function PageHeader({ title, help, note, onBack, right, links }: Props) {
+// line under it; there the side menu leads back, so the arrow is only for a tablet and for
+// the page of one record (record), which goes back to its list.
+export function PageHeader({ title, help, note, onBack, right, links, record }: Props) {
   const frame = usePhoneFrame();
   const top = useContext(SafeAreaInsetsContext)?.top ?? 0;
   const { width } = useWindowDimensions();
@@ -20,7 +21,7 @@ export function PageHeader({ title, help, note, onBack, right, links }: Props) {
     return (
       <View>
       <View style={styles.wide}>
-        {onBack && width < breakpoints.desktop ? (
+        {onBack && (record || width < breakpoints.desktop) ? (
           <Pressable onPress={onBack} accessibilityRole="link" accessibilityLabel="Back" hitSlop={8} style={(s) => [styles.backWide, lit(s) && styles.backLit]} testID="back">
             <Icon name="chevronLeft" size={20} color={colors.text} />
           </Pressable>

@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
@@ -13,7 +13,7 @@ import { StatusChip } from '../../../shared/ui/StatusChip';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { DataTable, type Column } from '../../../shared/ui/DataTable';
-import { Panel, Split, Two, useWide } from '../../../shared/ui/page';
+import { Panel, Row, Two, useWide } from '../../../shared/ui/page';
 import { colors } from '../../../shared/designSystem';
 import { DateBox } from '../../team/components/DateBox';
 import { monthToPay, useMakePay } from '../makePay';
@@ -72,8 +72,7 @@ export function PayrollScreen({ navigation }: Props) {
       {saved ? <Text style={styles.ok}>{saved}</Text> : null}
       {!runs && !loadError ? <ActivityIndicator /> : null}
       {runs ? (
-        <Split width={300}
-          main={(
+        <>
             <DataTable
               columns={[
                 { key: 'month', label: 'Month', width: 160, render: (r) => <Two title={monthLabel(r.month)} />, csv: (r) => r.month, sort: (r) => r.month },
@@ -85,18 +84,15 @@ export function PayrollScreen({ navigation }: Props) {
               phoneRow={(r) => ({ title: monthLabel(r.month), sub: `${r.people} people, ${rupees(r.totals.net)}`, right: status(r) })}
               rows={runs} keyOf={(r) => r.id} testID="payroll-runs" rowTestID={(r) => `payroll-run-${r.month}`} onRowPress={open} empty="Each month of pay will show here. Choose a month and press the orange button." exportName="Payroll"
             />
-          )}
-          side={(
-            <>
-              <Panel title="Another Month" note="Choose the month, then press the orange button.">
+            <Row>
+              <View style={styles.half}><Panel title="Another Month" note="Choose the month, then press the orange button.">
                 <DateBox type="month" label="Month" value={chosen} onChange={setMonth} testID="payroll-month" />
-              </Panel>
-              <Panel title="Names In Tally" note="The names used when a finished month goes to Tally.">
+              </Panel></View>
+              <View style={styles.half}><Panel title="Names In Tally" note="The names used when a finished month goes to Tally.">
                 <Button title="Change" variant="outline" onPress={() => { setSaved(''); setShowTally(true); }} testID="payroll-settings" />
-              </Panel>
-            </>
-          )}
-        />
+              </Panel></View>
+            </Row>
+        </>
       ) : null}
       {showTally && settings ? (
         <Dialog title="Names In Tally" help="Write each name exactly as it is in Tally. The name of each person is set in Pay Rates." onClose={() => setShowTally(false)}
@@ -109,4 +105,4 @@ export function PayrollScreen({ navigation }: Props) {
   );
 }
 
-const styles = StyleSheet.create({ grow: { flex: 1 }, ok: { fontSize: 15, color: colors.success, fontWeight: '600' } });
+const styles = StyleSheet.create({ grow: { flex: 1 }, half: { flexGrow: 1, flexBasis: 280 }, ok: { fontSize: 15, color: colors.success, fontWeight: '600' } });

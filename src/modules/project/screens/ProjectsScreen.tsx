@@ -11,10 +11,11 @@ import { useUiMode } from '../../../shared/uiMode';
 import { AllProjects } from '../../dashboard/screens/DashboardScreen';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { Button } from '../../../shared/ui/Button';
+import { DataTable } from '../../../shared/ui/DataTable';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { EmptyState } from '../../../shared/ui/EmptyState';
-import { List, useWide } from '../../../shared/ui/page';
+import { useWide } from '../../../shared/ui/page';
 import { Skeleton } from '../../../shared/ui/Skeleton';
 import { projectApi } from '../api/projectApi';
 import { STATUS_LABEL, type Project } from '../types';
@@ -58,11 +59,14 @@ function MyProjects({ navigation }: Props) {
       {!projects && !error ? <Skeleton /> : null}
       {projects?.length === 0 ? <EmptyState title="No Projects Yet" body={manage ? 'Make the first project, then add its BOQ.' : 'You are not added to a project yet.'} /> : null}
       {projects?.length ? (
-        <List items={projects.map((p) => ({
-          key: p.id, title: brandName(p.name), testID: `project-${p.code}`, onPress: () => navigation.navigate('ProjectWorkspace', { id: p.id }),
-          sub: [brandName(p.clientName), p.siteAddress, `${p.boqItemCount} BOQ ${p.boqItemCount === 1 ? 'item' : 'items'}`, money(p)].filter(Boolean).join(', '),
-          right: <StatusChip label={STATUS_LABEL[p.status]} tone={tone(p)} />,
-        }))} />
+        <DataTable testID="projects-table" rows={projects} keyOf={(p) => p.id} rowTestID={(p) => `project-${p.code}`} onRowPress={(p) => navigation.navigate('ProjectWorkspace', { id: p.id })} columns={[
+          { key: 'name', label: 'Project', width: 220, render: (p) => brandName(p.name), sort: (p) => p.name },
+          { key: 'client', label: 'Client', width: 180, render: (p) => brandName(p.clientName), sort: (p) => p.clientName },
+          { key: 'site', label: 'Site', width: 220, render: (p) => p.siteAddress },
+          { key: 'items', label: 'BOQ Items', width: 100, align: 'right', render: (p) => p.boqItemCount, sort: (p) => p.boqItemCount },
+          { key: 'value', label: 'BOQ Value', width: 130, align: 'right', hidden: !projects.some((p) => p.boqValue !== undefined), render: money, sort: (p) => p.boqValue ?? 0 },
+          { key: 'status', label: 'Status', width: 130, render: (p) => <StatusChip label={STATUS_LABEL[p.status]} tone={tone(p)} />, csv: (p) => STATUS_LABEL[p.status] },
+        ]} />
       ) : null}
     </AppScreen>
   );

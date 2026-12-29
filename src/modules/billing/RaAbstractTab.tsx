@@ -4,7 +4,7 @@ import { colors } from '../../shared/designSystem';
 import { formatDate, formatNumber } from '../../shared/format';
 import { DataTable, type Column } from '../../shared/ui/DataTable';
 import { ErrorState } from '../../shared/ui/ErrorState';
-import { List, Two } from '../../shared/ui/page';
+import { Two } from '../../shared/ui/page';
 import { StatusChip } from '../../shared/ui/StatusChip';
 import { useData } from '../inventory/ui';
 import { Fill } from '../invoice/components/Fill';
@@ -45,10 +45,13 @@ export function RaAbstractTab({ projectId, onInvoice }: { projectId: string; onI
         phoneRow={(l) => ({ title: `${l.serialNo} ${l.description}`, sub: `BOQ ${formatNumber(l.revisedQty)} ${l.unit}, billed ${formatNumber(l.cumulativeQty)}, left ${formatNumber(l.remainingQty)}`, right: rupees(l.cumulativeAmount) })} />
       {data.milestones.length ? <DataTable columns={TERMS} rows={data.milestones} keyOf={(m) => m.milestoneId} testID="ra-slabs" rowTestID={(m) => `ra-slab-${m.name}`}
         phoneRow={(m) => ({ title: m.name, sub: `Billed ${rupees(m.cumulativeAmount)} of ${rupees(m.planAmount)}`, right: rupees(m.remainingAmount) })} /> : null}
-      <List title="Bills Sent" empty="No bill is sent yet." items={data.bills.map((b) => ({
-        key: b.id, title: `${b.label}, ${rupees(b.total)}`, sub: `${formatDate(b.invoiceDate)}${b.outstanding ? `, ${rupees(b.outstanding)} to come` : ''}`,
-        right: <StatusChip label={PAYMENT_BADGE[b.paymentStatus].label} tone={PAYMENT_BADGE[b.paymentStatus].tone} testID={`ra-pay-${b.label}`} />, onPress: () => onInvoice(b.id), testID: `ra-bill-${b.label}`,
-      }))} />
+      <DataTable testID="ra-bills" rows={data.bills} keyOf={(b) => b.id} rowTestID={(b) => `ra-bill-${b.label}`} onRowPress={(b) => onInvoice(b.id)} empty="No bill is sent yet." columns={[
+        { key: 'bill', label: 'Bills Sent', width: 180, render: (b) => b.label },
+        { key: 'date', label: 'Date', width: 130, render: (b) => formatDate(b.invoiceDate), sort: (b) => b.invoiceDate },
+        { key: 'total', label: 'Amount', width: 140, align: 'right', render: (b) => rupees(b.total), sort: (b) => b.total },
+        { key: 'due', label: 'To Come', width: 140, align: 'right', render: (b) => (b.outstanding ? rupees(b.outstanding) : '') },
+        { key: 'status', label: 'Status', width: 130, render: (b) => <StatusChip label={PAYMENT_BADGE[b.paymentStatus].label} tone={PAYMENT_BADGE[b.paymentStatus].tone} testID={`ra-pay-${b.label}`} /> },
+      ]} />
     </View>
   );
 }

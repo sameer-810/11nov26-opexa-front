@@ -3,13 +3,14 @@ import { ActivityIndicator, Text } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../navigation/types';
 import { formatDate, todayLocal } from '../../shared/format';
+import { useRowPage } from '../../shared/hooks/useRowPage';
 import { AppScreen } from '../../shared/ui/AppScreen';
 import { ErrorBanner } from '../../shared/ui/Banner';
 import { Button } from '../../shared/ui/Button';
 import { ChoiceChips } from '../../shared/ui/ChoiceChips';
 import { DataTable, type Column } from '../../shared/ui/DataTable';
 import { ErrorState } from '../../shared/ui/ErrorState';
-import { Panel, Split, Steps, useWide, type Step } from '../../shared/ui/page';
+import { Panel, Steps, useWide, type Step } from '../../shared/ui/page';
 import { SelectField } from '../../shared/ui/SelectField';
 import { StatusChip } from '../../shared/ui/StatusChip';
 import { TextField } from '../../shared/ui/TextField';
@@ -22,6 +23,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'ProjectCommissioning'>;
 const RESULT: Record<TestResult, { label: string; tone: 'info' | 'success' | 'danger' }> = { pending: { label: 'Not Started', tone: 'info' }, passed: { label: 'Passed', tone: 'success' }, failed: { label: 'Test Again', tone: 'danger' } };
 const same = (a: CommissioningTest, x: CommissioningTest) => a.testType === x.testType && a.system.trim().toLowerCase() === x.system.trim().toLowerCase();
 type Editing = { test?: CommissioningTest; again?: boolean };
+const NEW = 'new';
 
 // Every test of this system, oldest first, then the client's signature.
 function stepsOf(t: CommissioningTest, tests: CommissioningTest[]): Step[] {
@@ -37,24 +39,24 @@ export function CommissioningScreen({ navigation, route }: Props) {
   const wide = useWide(1000);
   const { data, error, reload } = useData(useCallback(() => commissioningApi.list(id), [id]));
   const [list, setList] = useState<TestList | null>(null);
-  const [editing, setEditing] = useState<Editing | null>(null);
+  const [again, setAgain] = useState(false);
+  const page = useRowPage(navigation, route); // one test, or a new one, is a page of its own
   useEffect(() => { if (data) setList(data); }, [data]);
+  useEffect(() => navigation.addListener?.('focus', () => { void reload(); }), [navigation, reload]);
 
   const back = () => navigation.navigate('ProjectWorkspace', { id });
   if (!list) return <AppScreen title="Testing" onBack={back}>{error ? <ErrorState message={error} onRetry={reload} /> : <ActivityIndicator />}</AppScreen>;
 
   const { tests, canEdit } = list;
-  // On a computer one test is always open: the one to repeat first.
-  const open: Editing | null = editing ?? (wide && tests.length ? { test: tests.find((t) => t.result === 'failed') ?? tests[0] } : null);
-  const t = open?.test;
-  const saved = (next: TestList) => { setList(next); setEditing(null); };
-  const close = () => setEditing(null);
-  const steps = t ? <Steps items={stepsOf(t, tests)} testID="tc-steps" /> : null;
-  const side = !open ? null : canEdit
-    ? <TestForm key={`${t?.id ?? 'new'}${open.again ? 'again' : ''}`} page={!wide} projectId={id} editing={open} steps={steps} onSaved={saved} onAgain={() => setEditing({ test: t, again: true })} onClose={close} canCancel={Boolean(editing)} />
-    : <Panel title={t?.system} testID="tc-side">{steps}{t?.remarks ? <Text style={b.text}>{t.remarks}</Text> : null}</Panel>;
-  if (side && canEdit && !wide) return side;
-  const sideOnly = !wide && Boolean(side);
+  const t = tests.find((x) => x.id === page.open);
+  const close = () => { setAgain(false); page.hide(); };
+  const saved = (next: TestList) => { setList(next); close(); };
+  if (t || (canEdit && page.open === NEW)) {
+    const steps = t ? <Steps items={stepsOf(t, tests)} testID="tc-steps" /> : null;
+    return canEdit
+      ? <TestForm key={`${t?.id ?? NEW}${again ? 'again' : ''}`} projectId={id} editing={{ test: t, again }} steps={steps} onSaved={saved} onAgain={() => setAgain(true)} onClose={close} />
+      : <AppScreen title={t!.system} onBack={close}><Panel title={t!.system} testID="tc-side">{steps}{t!.remarks ? <Text style={b.text}>{t!.remarks}</Text> : null}</Panel></AppScreen>;
+  }
   const columns: Column<CommissioningTest>[] = [
     { key: 'system', label: 'System', width: 230, render: (x) => x.system, sort: (x) => x.system },
     { key: 'test', label: 'Test', width: 160, render: (x) => TEST_LABEL[x.testType], sort: (x) => TEST_LABEL[x.testType] },
@@ -62,18 +64,14 @@ export function CommissioningScreen({ navigation, route }: Props) {
     { key: 'result', label: 'Result', width: 120, render: (x) => <StatusChip {...RESULT[x.result]} />, sort: (x) => x.result, csv: (x) => RESULT[x.result].label },
   ];
   return (
-    <ActionPage title="Testing" onBack={sideOnly ? close : back} testID="commissioning-screen" actions={canEdit && !sideOnly ? [{ title: 'Add Test', icon: 'plus', primary: !wide, onPress: () => setEditing({}), testID: 'tc-add' }] : []}>
-      {sideOnly ? side : (
-        <Split side={side} main={(
-          <DataTable testID="tc-table" columns={columns} rows={tests} keyOf={(x) => x.id} rowTestID={(x) => `tc-row-${x.id}`} onRowPress={(x) => setEditing({ test: x })} rowStyle={(x) => (wide && x.id === t?.id ? b.on : undefined)} empty={canEdit ? 'No test is written yet. Use Add Test to write the first one.' : 'No test is written yet.'}
-            phoneRow={(x) => ({ title: x.system, sub: `${TEST_LABEL[x.testType]}, ${x.readings || formatDate(x.testDate)}`, right: <StatusChip {...RESULT[x.result]} /> })} />
-        )} />
-      )}
+    <ActionPage title="Testing" onBack={back} testID="commissioning-screen" actions={canEdit ? [{ title: 'Add Test', icon: 'plus', primary: !wide, onPress: () => page.show(NEW), testID: 'tc-add' }] : []}>
+      <DataTable testID="tc-table" columns={columns} rows={tests} keyOf={(x) => x.id} rowTestID={(x) => `tc-row-${x.id}`} onRowPress={(x) => page.show(x.id)} empty={canEdit ? 'No test is written yet. Use Add Test to write the first one.' : 'No test is written yet.'}
+        phoneRow={(x) => ({ title: x.system, sub: `${TEST_LABEL[x.testType]}, ${x.readings || formatDate(x.testDate)}`, right: <StatusChip {...RESULT[x.result]} /> })} />
     </ActionPage>
   );
 }
 
-function TestForm({ page, projectId, editing: { test, again }, steps, onSaved, onAgain, onClose, canCancel }: { page: boolean; projectId: string; editing: Editing; steps: ReactNode; onSaved: (l: TestList) => void; onAgain: () => void; onClose: () => void; canCancel: boolean }) {
+function TestForm({ projectId, editing: { test, again }, steps, onSaved, onAgain, onClose }: { projectId: string; editing: Editing; steps: ReactNode; onSaved: (l: TestList) => void; onAgain: () => void; onClose: () => void }) {
   const was = again ? undefined : test;
   const [f, setF] = useState<TestInput>({ system: test?.system ?? '', testType: test?.testType ?? 'pressure', testDate: was?.testDate ?? todayLocal(), result: was?.result ?? (again ? 'passed' : 'pending'), readings: was?.readings ?? '', witnessedBy: was?.witnessedBy ?? '', remarks: was?.remarks ?? '' });
   const { busy, problem, run, setProblem } = useAction(() => undefined);
@@ -85,9 +83,7 @@ function TestForm({ page, projectId, editing: { test, again }, steps, onSaved, o
     return run('save', async () => onSaved(was ? await commissioningApi.update(projectId, was.id, body) : await commissioningApi.add(projectId, body)));
   };
   return (
-    <SideForm page={page} title={page ? 'Testing' : 'Add Test'} panelTitle={test?.system ?? 'Add Test'} onBack={onClose} testID="commissioning-screen" formID="tc-side" actions={[
-      ...(canCancel ? [{ title: 'Cancel', onPress: onClose, testID: 'tc-cancel' }] : []), { title: 'Save Result', primary: true, onPress: () => void save(), loading: busy === 'save', testID: 'tc-save' },
-    ]}>
+    <SideForm page title="Testing" panelTitle={test?.system ?? 'Add Test'} onBack={onClose} testID="commissioning-screen" formID="tc-side" actions={[{ title: 'Save Result', primary: true, onPress: () => void save(), loading: busy === 'save', testID: 'tc-save' }]}>
       {steps}
       {test ? null : <TextField label="Pipe Or Machine" value={f.system} onChangeText={set('system')} placeholder="Example: Copper Line, First Floor" testID="tc-system" />}
       {test ? null : <SelectField label="Test" value={f.testType} onChange={set('testType')} options={TEST_TYPES.map((x) => ({ value: x, label: TEST_LABEL[x] }))} testID="tc-type" />}

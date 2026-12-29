@@ -5,7 +5,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { ApiError } from '../../../shared/api/apiClient';
-import { formatNumber, todayLocal } from '../../../shared/format';
+import { formatNumber } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { HubTabs } from '../../../shared/ui/HubTabs';
 import { Button } from '../../../shared/ui/Button';
@@ -13,7 +13,7 @@ import { DataTable } from '../../../shared/ui/DataTable';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { Icon } from '../../../shared/ui/Icon';
-import { Lines, List, Panel, Progress, Split, useWide } from '../../../shared/ui/page';
+import { Lines, Panel, Progress, useWide } from '../../../shared/ui/page';
 import { SelectField } from '../../../shared/ui/SelectField';
 import { colors, radius } from '../../../shared/designSystem';
 import { attendanceApi } from '../api/attendanceApi';
@@ -26,7 +26,6 @@ type Selfie = Awaited<ReturnType<typeof takeSelfie>>;
 const minutesSince = (iso: string) => Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
 const keyOf = (p: Place) => p.projectId ?? 'office';
 const was = (h: NonNullable<AttendanceRecord['history']>[number]) => `Was ${time12(h.checkIn)} to ${h.checkOut ? time12(h.checkOut) : 'not checked out'}. ${h.reason}`;
-const day = (date: string) => { const d = new Date(); d.setDate(d.getDate() - 1); return date === todayLocal() ? 'Today' : date === todayLocal(d) ? 'Yesterday' : dayName(date); };
 
 export function AttendanceScreen({ navigation }: Props) {
   const { user } = useAuth();
@@ -167,35 +166,21 @@ export function AttendanceScreen({ navigation }: Props) {
       {message ? <Text style={styles.ok} testID="att-message" accessibilityLiveRegion="polite">{message}</Text> : null}
       {step ? <Text style={styles.muted} testID="att-step">{step}</Text> : null}
       {error ? <ErrorBanner message={error} testID="att-error" /> : null}
-      {phone ? (
-        <>
-          {card}
-          {mine ? <List empty="No attendance this month yet." items={records.slice(0, 5).map((r) => ({ key: r.id, testID: `att-rec-${r.id}`, title: day(r.date), sub: `${time12(r.checkIn.time)} to ${r.checkOut ? time12(r.checkOut.time) : 'now'}${r.flags.length ? `. ${flags(r)}` : ''}`, right: <><Text style={styles.text}>{clock(r.workedMinutes)}</Text>{fixButton(r)}</> }))} /> : null}
-          <Button title="See My Month" variant="outline" onPress={() => navigation.navigate('AttendanceCalendar')} style={styles.tall} testID="att-open-calendar" />
-          {waiting}
-        </>
-      ) : (
-        <Split
-          main={(
-            <>
-              {card}
-              <DataTable
-                columns={[
-                  { key: 'date', label: 'Date', width: 110, render: (r) => dayName(r.date), csv: (r) => r.date, sort: (r) => r.date },
-                  { key: 'place', label: 'Place', width: 190, render: where, sort: where },
-                  { key: 'in', label: 'In', width: 70, align: 'right', render: (r) => r.checkIn.time },
-                  { key: 'out', label: 'Out', width: 80, align: 'right', render: (r) => r.checkOut?.time ?? 'Working' },
-                  { key: 'hours', label: 'Hours', width: 70, align: 'right', render: (r) => clock(r.workedMinutes), sort: (r) => r.workedMinutes },
-                  { key: 'note', label: 'Note', width: 220, render: (r) => [flags(r), ...(r.history ?? []).map(was)].filter(Boolean).join('\n') },
-                  { key: 'act', label: '', width: 110, align: 'right', noExport: true, render: (r) => fixButton(r) ?? '' },
-                ]}
-                rows={records} keyOf={(r) => r.id} testID="att-records" rowTestID={(r) => `att-rec-${r.id}`} empty="No attendance this month yet." exportName={mine ? `Attendance ${mine.month}` : undefined}
-              />
-            </>
-          )}
-          side={<>{month}{waiting}</>}
-        />
-      )}
+      {card}
+      <DataTable
+        columns={[
+          { key: 'date', label: 'Date', width: 110, render: (r) => dayName(r.date), csv: (r) => r.date, sort: (r) => r.date },
+          { key: 'place', label: 'Place', width: 190, render: where, sort: where },
+          { key: 'in', label: 'In', width: 70, align: 'right', render: (r) => r.checkIn.time },
+          { key: 'out', label: 'Out', width: 80, align: 'right', render: (r) => r.checkOut?.time ?? 'Working' },
+          { key: 'hours', label: 'Hours', width: 70, align: 'right', render: (r) => clock(r.workedMinutes), sort: (r) => r.workedMinutes },
+          { key: 'note', label: 'Note', width: 220, render: (r) => [flags(r), ...(r.history ?? []).map(was)].filter(Boolean).join('\n') },
+          { key: 'act', label: '', width: 110, align: 'right', noExport: true, render: (r) => fixButton(r) ?? '' },
+        ]}
+        rows={records} keyOf={(r) => r.id} testID="att-records" rowTestID={(r) => `att-rec-${r.id}`} empty="No attendance this month yet." exportName={mine ? `Attendance ${mine.month}` : undefined}
+      />
+      {month}
+      {waiting}
       {fix ? <CorrectionDialog record={fix.record} records={records} places={today.places} onClose={() => setFix(null)} onSent={() => { setFix(null); setMessage('Your correction is sent. All levels above get the message, one of them approves.'); void load(); }} /> : null}
     </AppScreen>
   );

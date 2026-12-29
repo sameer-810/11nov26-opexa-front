@@ -17,14 +17,13 @@ import { ApprovalHistory } from './ApprovalHistory';
 import { ForwardApproval } from './ForwardApproval';
 import { RequisitionLineDecisions } from './RequisitionLineDecisions';
 
-type Props = { item: PendingApproval; x: Decision; phone: boolean; onGoesUp: () => void; onOpenMr: (id: string) => void; onOpenLp: (id: string) => void; onForwarded: () => void };
+type Props = { item: PendingApproval; x: Decision; canDecide: boolean; phone: boolean; onGoesUp: () => void; onOpenMr: (id: string) => void; onOpenLp: (id: string) => void; onForwarded: () => void };
 
 // What the opened request asks for, line by line, and below it the rarely used parts.
-export function ApprovalBody({ item, x, phone, onGoesUp, onOpenMr, onOpenLp, onForwarded }: Props) {
+export function ApprovalBody({ item, x, canDecide: waiting, phone, onGoesUp, onOpenMr, onOpenLp, onForwarded }: Props) {
   const [more, setMore] = useState(false);
   const { detail, problem } = x;
   const d = detail?.details ?? null;
-  const waiting = item.status === 'pending';
   const [status, tone] = statusOf(item.status);
   const requisitionId = d?.kind === 'requisition' ? d.requisitionId : undefined;
   const history = <ApprovalHistory items={detail?.history ?? item.history ?? []} testID={`history-${item.id}`} />;
@@ -33,7 +32,7 @@ export function ApprovalBody({ item, x, phone, onGoesUp, onOpenMr, onOpenLp, onF
       {!detail && !problem ? <ActivityIndicator /> : null}
       {waiting ? null : <View style={styles.row}><StatusChip label={status} tone={tone} /></View>}
       {d?.parent ? <Text style={styles.text} testID="approval-additional">More material for {d.parent.number}{d.additionalReason ? `. Why: ${d.additionalReason}` : ''}</Text> : null}
-      {d?.lines ? <RequisitionLineDecisions lines={d.lines} drafts={x.drafts} onChange={x.setDraft} plan={x.plan} readOnly={!waiting} limit={phone ? 5 : 8} /> : null}
+      {d?.lines ? <RequisitionLineDecisions lines={d.lines} drafts={x.drafts} onChange={x.setDraft} plan={x.plan} readOnly={!waiting} limit={phone ? 5 : undefined} /> : null}
       <ApprovalDetails d={d} onOpenLp={onOpenLp} />
       {waiting && (d?.lines?.length ?? 0) > 1 && !phone ? <Text style={styles.text}>Press Approve or Reject on one line, or use the button below for all lines together. A rejected line needs a reason.</Text> : null}
       {d?.requisitionId && d.attachments?.length ? <AttachmentList items={d.attachments} onError={x.setProblem} fetchFile={(a) => requisitionApi.downloadAttachment(d.requisitionId ?? '', a)} /> : null}

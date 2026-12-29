@@ -7,10 +7,13 @@ export type ReminderState = 'upcoming' | 'due' | 'completed';
 export type ReminderEvent = { at: string; byName: string; action: string; detail: string };
 export type Reminder = {
   id: string; title: string; note: string; module: ReminderModule; recordId: string | null; recordLabel: string; projectId: string | null; link: string | null;
-  dueAt: string; repeat?: Repeat; status: 'pending' | 'completed'; state: ReminderState; overdue: boolean; completedAt: string | null; notifiedAt: string | null;
+  dueAt: string; repeat?: Repeat; days?: number[]; status: 'pending' | 'completed'; state: ReminderState; overdue: boolean; completedAt: string | null; notifiedAt: string | null;
   createdBy: string; createdByName: string; createdAt: string; updatedAt: string; canManage: boolean; history: ReminderEvent[];
 };
-export type ReminderInput = { title: string; note?: string; module: ReminderModule; recordId?: string; dueAt: string; repeat?: Repeat };
+export type ReminderInput = { title: string; note?: string; module: ReminderModule; recordId?: string; dueAt: string; repeat?: Repeat; days?: number[]; };
+// Weekdays of a daily reminder: 0 is Sunday. None chosen means every day.
+export const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+export const repeatText = (r: Pick<Reminder, 'repeat' | 'days'>) => (!r.repeat || r.repeat === 'once' ? '' : r.repeat === 'daily' && r.days?.length && r.days.length < 7 ? `every ${r.days.map((d) => DAYS[d]).join(', ')}` : r.repeat === 'daily' ? 'every day' : 'till it is done');
 
 export const MODULE_LABEL: Record<ReminderModule, string> = { boq: 'BOQ', requisition: 'MR', purchase_order: 'Order', delivery_challan: 'Challan', invoice: 'Bill', approval: 'Approval', project: 'Other', general: 'Other' };
 export const STATE_LABEL: Record<ReminderState, string> = { upcoming: 'Coming Up', due: 'Due Now', completed: 'Done' };
@@ -22,8 +25,9 @@ const query = (q: Record<string, string | undefined>) => {
 
 export const reminderApi = {
   list: (q: { state?: string; module?: string; recordId?: string; projectId?: string; q?: string } = {}) => api<{ items: Reminder[]; due: number }>(`/reminders${query(q)}`),
+  get: (id: string) => api<Reminder>(`/reminders/${id}`),
   create: (body: ReminderInput) => api<Reminder>('/reminders', { method: 'POST', body }),
-  update: (id: string, body: Partial<Pick<ReminderInput, 'title' | 'note' | 'dueAt' | 'repeat'>>) => api<Reminder>(`/reminders/${id}`, { method: 'PATCH', body }),
+  update: (id: string, body: Partial<Pick<ReminderInput, 'title' | 'note' | 'dueAt' | 'repeat' | 'days'>>) => api<Reminder>(`/reminders/${id}`, { method: 'PATCH', body }),
   complete: (id: string) => api<Reminder>(`/reminders/${id}/complete`, { method: 'POST' }),
   reopen: (id: string) => api<Reminder>(`/reminders/${id}/reopen`, { method: 'POST' }),
   remove: (id: string) => api<{ deleted: boolean }>(`/reminders/${id}`, { method: 'DELETE' }),

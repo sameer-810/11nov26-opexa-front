@@ -35,6 +35,8 @@ export function installApprovalMock(api: BaseApi) {
     if (wf) { const w = workflows.find((x) => x.id === wf[1])!; Object.assign(w, body, { version: w.version + 1 }); return ok(w); }
     if (p === '/approvals/people') return ok(people);
     if (p === '/approvals/completed') return ok(completed);
+    const decided = method === 'GET' && completed.find((x) => p === `/approvals/${x.id}`);
+    if (decided) return ok({ ...decided, canDecide: false, details: null });
     if (p === '/approvals/delegations' && method === 'GET') return ok({ given: delegations.filter((d) => !('ended' in d)), received: [] });
     if (p === '/approvals/delegations') {
       const to = people.find((x) => x.id === body.delegateId)!;

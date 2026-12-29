@@ -1,19 +1,20 @@
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { formatDate } from '../../../shared/format';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { Button } from '../../../shared/ui/Button';
 import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { Dialog } from '../../../shared/ui/Dialog';
 import { ErrorState } from '../../../shared/ui/ErrorState';
-import { SearchBox, Tabs, Two } from '../../../shared/ui/page';
+import { Lines, Panel, SearchBox, Tabs, Two } from '../../../shared/ui/page';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { TextField } from '../../../shared/ui/TextField';
 import { projectApi } from '../../project/api/projectApi';
 import { inventoryApi } from '../api/inventoryApi';
 import { ActionPage, b } from '../blocks';
 import type { Tool } from '../types';
-import { useAction, useData } from '../ui';
+import { useAction, useData, type RowPage } from '../ui';
 import { ToolActionForm, type ToolMode } from './ToolActionForm';
 import { ToolHistoryPanel } from './ToolHistoryPanel';
 
@@ -41,7 +42,7 @@ const Status = ({ t }: { t: Tool }) => {
 };
 
 // Every company tool: where it is, who has it, and when it needs service.
-export function ToolsTab({ onBack }: { onBack: () => void }) {
+export function ToolsTab({ onBack, row }: { onBack: () => void; row: RowPage }) {
   const [view, setView] = useState('');
   const [q, setQ] = useState('');
   const fetcher = useCallback(async () => {
@@ -49,11 +50,13 @@ export function ToolsTab({ onBack }: { onBack: () => void }) {
     return { tools, projects };
   }, [view]);
   const { data, error, reload } = useData(fetcher);
+  useFocusEffect(useCallback(() => void reload(), [reload]));
   const { busy, problem, run, setProblem } = useAction(() => void reload());
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
   const [serial, setSerial] = useState('');
-  const [open, setOpen] = useState<{ id: string; mode?: ToolMode } | null>(null);
+  const [open, setOpen] = useState<{ id: string; mode: ToolMode } | null>(null); // the form being filled
+  const page = data?.tools.find((t) => t.id === row.open);
   const tool = data?.tools.find((t) => t.id === open?.id);
 
   const show = (next: typeof open) => { setProblem(''); setOpen(next); };
@@ -77,6 +80,27 @@ export function ToolsTab({ onBack }: { onBack: () => void }) {
     { key: 'act', label: '', width: 150, align: 'right', noExport: true, render: main },
   ];
 
+  const form = tool && open ? <ToolActionForm tool={tool} mode={open.mode} projects={(data?.projects ?? []).filter((p) => p.status !== 'closed').map((p) => ({ value: p.id, label: p.name }))} busy={busy} problem={problem} run={run} setProblem={setProblem} onClose={() => show(null)} /> : null;
+
+  // One tool's own page: where it is, what can be done with it, and its history.
+  if (row.open && page) {
+    return (
+      <ActionPage title={page.name} help={code(page)} onBack={row.hide} testID="store-screen" actions={[]}>
+        {problem && !open ? <ErrorBanner message={problem} testID="tools-problem" /> : null}
+        <Panel testID="tool-page">
+          <Lines items={[
+            { label: 'Status', value: <Status t={page} /> },
+            { label: 'Where', value: where(page) },
+            ...(page.holder ? [{ label: 'With', value: `With ${page.holder.name}, since ${formatDate(page.holder.issuedAt)}${page.holder.conditionAtIssue ? `, given ${(CONDITION[page.holder.conditionAtIssue] ?? 'Good').toLowerCase()}` : ''}` }] : []),
+          ]} />
+          <View style={b.wrap}>{page.status === 'missing' ? found(page) : actionsOf(page).map((a) => <Button key={a.mode} title={a.title} variant="outline" onPress={() => show({ id: page.id, mode: a.mode })} testID={`tool-do-${a.mode}`} />)}</View>
+        </Panel>
+        <ToolHistoryPanel key={`${page.status}-${page.condition}`} id={page.id} />
+        {form}
+      </ActionPage>
+    );
+  }
+
   return (
     <ActionPage title="Tools" help="Every company tool: which project has it, who has it, and when it needs service." onBack={onBack} testID="store-screen"
       links={<Tabs label="Which tools" options={VIEWS} value={view} onChange={setView} testID="tools-view" />}
@@ -86,7 +110,7 @@ export function ToolsTab({ onBack }: { onBack: () => void }) {
       {problem && !adding && !open ? <ErrorBanner message={problem} testID="tools-problem" /> : null}
       {(data?.tools.length ?? 0) > 8 ? <SearchBox label="Search a tool" value={q} onChange={setQ} testID="tools-search" /> : null}
       {data ? (
-        <DataTable testID="tools-tab" columns={columns} rows={data.tools} keyOf={(t) => t.id} search={q} onRowPress={(t) => show({ id: t.id })} rowTestID={(t) => `tool-${t.code}`} exportName="Tools"
+        <DataTable testID="tools-tab" columns={columns} rows={data.tools} keyOf={(t) => t.id} search={q} onRowPress={(t) => row.show(t.id)} rowTestID={(t) => `tool-${t.code}`} exportName="Tools"
           empty={view ? 'No tool needs service now.' : 'No tools yet. Press Add Tool.'}
           phoneRow={(t) => ({ title: t.name, sub: [where(t), t.holder?.name, t.serviceDue ? 'service due' : ''].filter(Boolean).join(', '), right: <Status t={t} />, extra: main(t) })} />
       ) : null}
@@ -97,14 +121,7 @@ export function ToolsTab({ onBack }: { onBack: () => void }) {
           {problem ? <ErrorBanner message={problem} testID="tools-problem" /> : null}
         </Dialog>
       ) : null}
-      {tool && open?.mode ? <ToolActionForm tool={tool} mode={open.mode} projects={(data?.projects ?? []).filter((p) => p.status !== 'closed').map((p) => ({ value: p.id, label: p.name }))} busy={busy} problem={problem} run={run} setProblem={setProblem} onClose={() => show(null)} /> : null}
-      {tool && open && !open.mode ? (
-        <Dialog title={tool.name} help={code(tool)} width={640} onClose={() => show(null)} testID="tool-dialog" footer={<Button title="Close" variant="outline" onPress={() => show(null)} testID="tool-close" />}>
-          {tool.holder ? <Text style={b.text}>With {tool.holder.name}, {where(tool)}, since {formatDate(tool.holder.issuedAt)}{tool.holder.conditionAtIssue ? `, given ${(CONDITION[tool.holder.conditionAtIssue] ?? 'Good').toLowerCase()}` : ''}</Text> : null}
-          <View style={b.wrap}>{actionsOf(tool).map((a) => <Button key={a.mode} title={a.title} variant="outline" onPress={() => show({ id: tool.id, mode: a.mode })} testID={`tool-do-${a.mode}`} />)}</View>
-          <ToolHistoryPanel id={tool.id} />
-        </Dialog>
-      ) : null}
+      {form}
     </ActionPage>
   );
 }

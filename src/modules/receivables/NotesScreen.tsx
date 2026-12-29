@@ -1,9 +1,10 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../navigation/types';
 import { colors, radius } from '../../shared/designSystem';
 import { brandName, formatDate, parseNumber, todayLocal } from '../../shared/format';
+import { useRowPage } from '../../shared/hooks/useRowPage';
 import { can, PERMS } from '../../shared/permissions';
 import { useAuth } from '../../shared/store/useAuthStore';
 import { AppScreen } from '../../shared/ui/AppScreen';
@@ -12,8 +13,9 @@ import { Button } from '../../shared/ui/Button';
 import { ChoiceChips } from '../../shared/ui/ChoiceChips';
 import { DataTable, type Column } from '../../shared/ui/DataTable';
 import { Dialog } from '../../shared/ui/Dialog';
+import { EmptyState } from '../../shared/ui/EmptyState';
 import { ErrorState } from '../../shared/ui/ErrorState';
-import { Bar, FormGrid, List, SearchBox, Two, useWide, WideField } from '../../shared/ui/page';
+import { Bar, FormGrid, Lines, Panel, SearchBox, Two, useWide, WideField } from '../../shared/ui/page';
 import { SelectField } from '../../shared/ui/SelectField';
 import { StatusChip } from '../../shared/ui/StatusChip';
 import { TextField } from '../../shared/ui/TextField';
@@ -57,7 +59,7 @@ export function NotesScreen({ navigation, route }: Props) {
     supplierInvoices: supplier ? await procurementApi.invoices({ status: 'approved' }) : [],
   }), [client, supplier]));
   const { busy, problem, run } = useAction(() => void reload());
-  const [adding, setAdding] = useState(Boolean(route.params?.invoiceId));
+  const [adding, setAdding] = useState(Boolean(route.params?.invoiceId && !route.params.open));
   const [side, setSide] = useState<'client' | 'supplier'>(client ? 'client' : 'supplier');
   const [kind, setKind] = useState<'credit' | 'debit'>('credit');
   const [target, setTarget] = useState(route.params?.invoiceId ?? '');
@@ -68,6 +70,9 @@ export function NotesScreen({ navigation, route }: Props) {
   const [cancelling, setCancelling] = useState<Note | null>(null);
   const [why, setWhy] = useState('');
   const [q, setQ] = useState('');
+  const { open, show, hide } = useRowPage(navigation, route);
+  // A note cancelled on its own page shows so here on coming back.
+  useEffect(() => navigation.addListener?.('focus', () => { void reload(); }), [navigation, reload]);
   const back = () => navigation.navigate('ClientReceipts');
   const title = 'Credit And Debit Notes';
   if (error) return <AppScreen title={title} onBack={back}><ErrorState message={error} onRetry={reload} /></AppScreen>;
@@ -97,17 +102,66 @@ export function NotesScreen({ navigation, route }: Props) {
   );
   const add = client || supplier ? <Button title="Make A Note" icon="plus" onPress={() => setAdding(true)} testID="note-new" style={phone ? styles.flex : undefined} /> : null;
 
+  const cancelWindow = (
+    <>
+      {cancelling ? (
+        <Dialog title={`Cancel ${cancelling.label}`} help={`${rupees(cancelling.total)}. It stays on record as cancelled.`} onClose={() => setCancelling(null)} testID="note-cancel"
+          footer={<><Button title="Close" variant="outline" onPress={() => setCancelling(null)} /><Button title="Cancel Note" onPress={() => run('cancel', async () => { await notesApi.cancel(cancelling.id, why.trim()); setCancelling(null); })} loading={busy === 'cancel'} testID="note-cancel-save" /></>}>
+          <TextField label="Why?" value={why} onChangeText={setWhy} testID="note-cancel-reason" />
+          {problem ? <ErrorBanner message={problem} /> : null}
+        </Dialog>
+      ) : null}
+    </>
+  );
+
+  if (open) {
+    const n = data?.notes.find((x) => x.id === open);
+    return (
+      <AppScreen title={n ? `${kindOf(n)} ${n.label}` : title} subtitle={n ? brandName(n.party?.name) : undefined} onBack={hide} testID="notes-screen">
+        {problem && !cancelling ? <ErrorBanner message={problem} testID="notes-problem" /> : null}
+        {n ? (
+          <>
+            <Panel testID="note-page">
+              <Lines items={[
+                { label: 'For Bill', value: against(n) },
+                { label: 'Date', value: formatDate(n.noteDate) },
+                { label: n.side === 'client' ? 'Client' : 'Supplier', value: brandName(n.party?.name), sub: n.party?.gstin ? `GSTIN ${n.party.gstin}` : undefined },
+                ...(n.project?.name ? [{ label: 'Project', value: n.project.name }] : []),
+                { label: 'Reason', value: n.reason },
+                { label: 'Status', value: <StatusChip {...STATUS[n.status]} /> },
+                ...(n.cancelled ? [{ label: 'Why Cancelled', value: n.cancelled.reason }] : []),
+              ]} />
+              {actions(n)}
+            </Panel>
+            <Panel title="Items">
+              <Lines items={[
+                ...(n.lines ?? []).map((l) => ({ label: l.description, value: rupees(l.amount ?? l.qty * l.rate), sub: [`${l.qty} ${l.unit ?? ''}`.trim() + ` x ${rupees(l.rate)}`, l.gstRate != null && `GST ${l.gstRate}%`, l.hsnSac && `HSN / SAC ${l.hsnSac}`].filter(Boolean).join(', ') })),
+                { label: 'Before GST', value: rupees(n.taxable) },
+                { label: 'GST', value: rupees(n.cgst + n.sgst + n.igst) },
+                { label: 'Total', value: rupees(n.total) },
+              ]} />
+            </Panel>
+          </>
+        ) : data ? <EmptyState title="Not Found" body="It is not on this list any more." /> : <ActivityIndicator />}
+        {cancelWindow}
+      </AppScreen>
+    );
+  }
+
   return (
     <AppScreen title={title} onBack={back} right={phone ? undefined : add} footer={phone ? add : undefined} testID="notes-screen">
       {problem && !adding && !cancelling ? <ErrorBanner message={problem} testID="notes-problem" /> : null}
       {data?.requests.length ? (
-        <List title="Credit Notes To Make" testID="note-requests" items={data.requests.map((r) => ({
-          key: r.id, title: r.invoice?.client ?? r.sourceNumber, sub: `Yearly service stopped, bill ${r.invoice?.number}, ${rupees(r.suggestedAmount)} and GST. ${r.reason}`, testID: `note-request-${r.sourceNumber}`,
-          right: <Button title="Make Note" variant="outline" onPress={() => fromRequest(r)} testID={`note-request-raise-${r.sourceNumber}`} />,
-        }))} />
+        <DataTable testID="note-requests" rows={data.requests} keyOf={(r) => r.id} rowTestID={(r) => `note-request-${r.sourceNumber}`} onRowPress={fromRequest} columns={[
+          { key: 'client', label: 'Credit Notes To Make', width: 220, render: (r) => r.invoice?.client ?? r.sourceNumber },
+          { key: 'bill', label: 'Bill', width: 140, render: (r) => r.invoice?.number ?? '' },
+          { key: 'why', label: 'Why', width: 300, render: (r) => `Yearly service stopped. ${r.reason}` },
+          { key: 'amount', label: 'Amount Before GST', width: 160, align: 'right', render: (r) => rupees(r.suggestedAmount) },
+          { key: 'act', label: '', width: 140, align: 'right', noExport: true, render: (r) => <Button title="Make Note" variant="outline" onPress={() => fromRequest(r)} testID={`note-request-raise-${r.sourceNumber}`} /> },
+        ]} />
       ) : null}
       {data ? (
-        <DataTable columns={[...COLS, { key: 'act', label: '', width: 180, noExport: true, render: actions }]} rows={data.notes} keyOf={(n) => n.id} testID="notes-table" rowTestID={(n) => `note-${n.label}`}
+        <DataTable columns={[...COLS, { key: 'act', label: '', width: 180, noExport: true, render: actions }]} rows={data.notes} keyOf={(n) => n.id} testID="notes-table" onRowPress={(n) => show(n.id)} rowTestID={(n) => `note-${n.label}`}
           search={q} toolbar={data.notes.length > 8 ? <Bar><SearchBox value={q} onChange={setQ} placeholder="Note, client or supplier" testID="notes-search" /></Bar> : undefined}
           phoneRow={(n) => ({ title: `${kindOf(n)}, ${rupees(n.total)}`, sub: `${brandName(n.party?.name)}, for ${against(n)}`, right: <StatusChip {...STATUS[n.status]} />, extra: actions(n) })}
           empty={add ? 'No credit or debit notes yet. Use Make A Note to add one.' : 'Credit and debit notes will appear here.'} exportName="Credit and debit notes" footLabel="Total Sent" />
@@ -137,13 +191,7 @@ export function NotesScreen({ navigation, route }: Props) {
           {problem ? <ErrorBanner message={problem} testID="notes-problem" /> : null}
         </Dialog>
       ) : null}
-      {cancelling ? (
-        <Dialog title={`Cancel ${cancelling.label}`} help={`${rupees(cancelling.total)}. It stays on record as cancelled.`} onClose={() => setCancelling(null)} testID="note-cancel"
-          footer={<><Button title="Close" variant="outline" onPress={() => setCancelling(null)} /><Button title="Cancel Note" onPress={() => run('cancel', async () => { await notesApi.cancel(cancelling.id, why.trim()); setCancelling(null); })} loading={busy === 'cancel'} testID="note-cancel-save" /></>}>
-          <TextField label="Why?" value={why} onChangeText={setWhy} testID="note-cancel-reason" />
-          {problem ? <ErrorBanner message={problem} /> : null}
-        </Dialog>
-      ) : null}
+      {cancelWindow}
     </AppScreen>
   );
 }

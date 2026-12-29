@@ -3,20 +3,21 @@ import { useFocusEffect } from '@react-navigation/native';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
-import { colors, glass, palette, radius } from '../../../shared/designSystem';
+import { useRowPage } from '../../../shared/hooks/useRowPage';
+import { colors, palette, radius } from '../../../shared/designSystem';
 import { formatNumber } from '../../../shared/format';
 import { downloadCsv, printGrid } from '../../../shared/tableExport';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { Button } from '../../../shared/ui/Button';
+import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { ErrorState } from '../../../shared/ui/ErrorState';
-import { QuickLinks } from '../../../shared/ui/page';
+import { Lines, Panel, QuickLinks } from '../../../shared/ui/page';
 import { Skeleton } from '../../../shared/ui/Skeleton';
 import { errText } from '../../inventory/ui';
 import { materialApi } from '../api/materialApi';
 import { ExecutionSources } from '../components/ExecutionSources';
 import { GiveMaterial } from '../components/GiveMaterial';
-import { IssueActions } from '../components/IssueActions';
 import type { ProjectStore, StoreItem } from '../types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ProjectStore'>;
@@ -42,10 +43,10 @@ export function ProjectStoreScreen({ navigation, route }: Props) {
   const [giving, setGiving] = useState<{ itemId?: string } | null>(null);
   const [done, setDone] = useState('');
   const [uncounted, setUncounted] = useState(false);
-  const [open, setOpen] = useState('');
+  const row = useRowPage(navigation, route); // a row opens the item's own page
   const [stamp, setStamp] = useState(0);
   const load = useCallback(async () => { try { setStore(await materialApi.store(projectId)); setError(''); } catch (e) { setError(errText(e)); } }, [projectId]);
-  useFocusEffect(useCallback(() => void load(), [load]));
+  useFocusEffect(useCallback(() => { setStamp((n) => n + 1); void load(); }, [load])); // also after a change on an entry's page
 
   const items = store?.items ?? [];
   const can = Boolean(store?.canGive);
@@ -53,6 +54,41 @@ export function ProjectStoreScreen({ navigation, route }: Props) {
   const give = can ? <Button title="Give Material" onPress={() => setGiving({})} disabled={!items.some((i) => i.inStore > 0)} style={wide ? undefined : styles.flex} testID="store-give" /> : null;
   const back = can ? <Button title={wide ? 'Return To Main Store' : 'Return'} icon={wide ? 'undo' : undefined} variant="outline" onPress={() => navigation.navigate('NewReturn', { id: projectId, type: 'store' })} style={wide ? undefined : styles.flex} testID="store-return" /> : null;
   const giveOne = (i: StoreItem) => (can && i.inStore > 0 ? <Button title="Give" variant="outline" onPress={() => setGiving({ itemId: i.workOrderItemId })} testID={`store-give-${i.serialNo}`} /> : null);
+
+  const item = items.find((i) => i.workOrderItemId === row.open);
+  const openEntry = (usageId: string) => navigation.navigate('Usage', { id: projectId, open: usageId });
+  const gift = giving ? <GiveMaterial projectId={projectId} itemId={giving.itemId} onClose={() => setGiving(null)} onGiven={(m) => { setGiving(null); setDone(m); setStamp((n) => n + 1); void load(); }} /> : null;
+  if (row.open) {
+    return (
+      <ExecutionSources page projectId={projectId} workOrderItemId={row.open} title={item ? `${item.serialNo} ${item.description}` : 'Store Item'} stamp={stamp} onClose={row.hide} onOpen={openEntry}>
+        {done ? <View style={styles.done} accessibilityLiveRegion="polite"><Text style={styles.doneText} testID="store-done">{done}</Text></View> : null}
+        {error ? <ErrorState message={error} onRetry={() => void load()} /> : null}
+        {item ? (
+          <Panel>
+            <Lines items={[
+              { label: 'Came', value: `${formatNumber(item.came)} ${item.unit}` },
+              { label: 'Given', value: formatNumber(item.given) },
+              { label: 'Returned', value: formatNumber(item.returned) },
+              { label: 'In Store', value: formatNumber(item.inStore) },
+              { label: 'In BOQ', value: formatNumber(item.boqQty) },
+              { label: 'Last Given To', value: [item.lastGiven?.person, item.lastGiven?.contractor].filter(Boolean).join(', ') || '-' },
+            ]} />
+            {giveOne(item)}
+          </Panel>
+        ) : null}
+        {gift}
+      </ExecutionSources>
+    );
+  }
+  const columns: Column<StoreItem>[] = [
+    { key: 'item', label: 'Item', width: 240, render: (i) => `${i.serialNo} ${i.description}`, sort: (i) => i.serialNo },
+    { key: 'came', label: 'Came', width: 100, align: 'right', render: (i) => `${formatNumber(i.came)} ${i.unit}`, sort: (i) => i.came },
+    { key: 'given', label: 'Given', width: 90, align: 'right', render: (i) => formatNumber(i.given), sort: (i) => i.given },
+    { key: 'left', label: 'In Store', width: 90, align: 'right', render: (i) => formatNumber(i.inStore), sort: (i) => i.inStore, textStyle: () => ({ fontWeight: '700' }) },
+    { key: 'share', label: 'Given And In Store', width: 150, noExport: true, render: (i) => <Share i={i} /> },
+    { key: 'who', label: 'Last Given To', width: 160, render: (i) => <Who i={i} />, csv: (i) => i.lastGiven?.person ?? '' },
+    { key: 'act', label: '', width: 100, align: 'right', noExport: true, render: giveOne },
+  ];
 
   return (
     <AppScreen title="Project Store" onBack={() => navigation.navigate('ProjectWorkspace', { id: projectId })} testID="project-store-screen"
@@ -63,33 +99,10 @@ export function ProjectStoreScreen({ navigation, route }: Props) {
       {!store && !error ? <Skeleton /> : null}
       {store && !items.length ? <EmptyState title="Nothing in this store yet" body="Material shows here after a delivery is counted at site." /> : null}
       {items.length ? (
-        <View style={wide ? styles.table : styles.cards}>
-          <View style={[styles.head, !wide && styles.headPhone]}>
-            {wide ? <Text style={styles.title}>Only This Project’s Material</Text> : null}
-            <View style={styles.legend}><View style={[styles.key, { backgroundColor: palette.blue }]} /><Text style={styles.small}>Given</Text><View style={[styles.key, { backgroundColor: palette.sky }]} /><Text style={styles.small}>In Project Store</Text></View>
-          </View>
-          {wide ? <View style={styles.row}>{[['Item', styles.item], ['Came', styles.num], ['Given', styles.num], ['In Store', styles.num], ['Given And In Store', styles.bar], ['Last Given To', styles.who], ['', styles.act]].map(([t, st], n) => <Text key={n} style={[styles.th, st as object]}>{t as string}</Text>)}</View> : null}
-          {items.map((i) => (wide ? (
-            <View key={i.workOrderItemId} style={styles.row} testID={`store-item-${i.serialNo}`}>
-              <Text style={[styles.td, styles.item]}>{i.serialNo} {i.description}</Text>
-              <Text style={[styles.td, styles.num]}>{formatNumber(i.came)} {i.unit}</Text>
-              <Text style={[styles.td, styles.num]}>{formatNumber(i.given)}</Text>
-              <Text style={[styles.td, styles.num, styles.bold]}>{formatNumber(i.inStore)}</Text>
-              <View style={styles.bar}><Share i={i} /></View>
-              <View style={styles.who}><Who i={i} /></View>
-              <View style={styles.act}>{giveOne(i)}</View>
-            </View>
-          ) : (
-            <View key={i.workOrderItemId} style={styles.card} testID={`store-item-${i.serialNo}`}>
-              <View style={styles.between}><Text style={[styles.person, styles.flex]}>{i.serialNo} {i.description}</Text><Text style={styles.person}>{formatNumber(i.inStore)} In Store</Text></View>
-              <Share i={i} />
-              <View style={styles.between}>
-                <Text style={[styles.small, styles.flex]}>{formatNumber(i.came)} {i.unit} came, {formatNumber(i.given)} given{i.lastGiven?.person ? `, last to ${i.lastGiven.person}${i.lastGiven.contractor ? `, ${i.lastGiven.contractor}` : ''}` : ''}</Text>
-                {giveOne(i)}
-              </View>
-            </View>
-          )))}
-        </View>
+        <>
+          <View style={styles.legend}><View style={[styles.key, { backgroundColor: palette.blue }]} /><Text style={styles.small}>Given</Text><View style={[styles.key, { backgroundColor: palette.sky }]} /><Text style={styles.small}>In Project Store</Text></View>
+          <DataTable testID="store-items" columns={columns} rows={items} keyOf={(i) => i.workOrderItemId} rowTestID={(i) => `store-item-${i.serialNo}`} onRowPress={(i) => row.show(i.workOrderItemId)} />
+        </>
       ) : null}
       {store ? (
         <QuickLinks label="More for this store" items={[
@@ -99,38 +112,21 @@ export function ProjectStoreScreen({ navigation, route }: Props) {
           ...(items.length ? [{ label: 'Download Excel', onPress: () => { downloadCsv('project-store.csv', grid()); }, testID: 'store-excel' }, { label: 'Print PDF', onPress: () => { printGrid(grid()); }, testID: 'store-pdf' }] : []),
         ]} />
       ) : null}
-      {uncounted ? <ExecutionSources projectId={projectId} title="Not Counted Yet" stamp={stamp} onClose={() => setUncounted(false)} onOpen={(u) => { setUncounted(false); setOpen(u); }} /> : null}
-      {open ? <IssueActions projectId={projectId} usageId={open} onClose={() => setOpen('')} onChanged={() => { setStamp((n) => n + 1); void load(); }} onReturned={(returnId) => { setOpen(''); navigation.navigate('ReturnDetail', { id: returnId }); }} /> : null}
-      {giving ? <GiveMaterial projectId={projectId} itemId={giving.itemId} onClose={() => setGiving(null)} onGiven={(m) => { setGiving(null); setDone(m); void load(); }} /> : null}
+      {uncounted ? <ExecutionSources projectId={projectId} title="Not Counted Yet" stamp={stamp} onClose={() => setUncounted(false)} onOpen={(u) => { setUncounted(false); openEntry(u); }} /> : null}
+      {gift}
     </AppScreen>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  table: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, overflow: 'hidden' },
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, paddingHorizontal: 16 },
-  headPhone: { minHeight: 0, paddingHorizontal: 0 },
-  title: { fontSize: 16, fontWeight: '600', color: colors.text },
   legend: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   key: { width: 11, height: 11, borderRadius: 2, marginLeft: 6 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 56, paddingHorizontal: 16, paddingVertical: 8, borderTopWidth: 1, borderColor: glass.line },
-  th: { fontSize: 14, color: colors.textMuted },
-  td: { fontSize: 15, color: colors.text },
-  bold: { fontWeight: '700' },
-  item: { flex: 1.6, minWidth: 160 },
-  num: { width: 86, textAlign: 'right' },
-  bar: { flex: 1, minWidth: 100 },
-  who: { flex: 1, minWidth: 110 },
-  act: { width: 78 },
   share: { flexDirection: 'row', gap: 2, height: 10, borderRadius: 2, overflow: 'hidden', backgroundColor: '#E6EBF1' },
   given: { backgroundColor: palette.blue },
   left: { backgroundColor: palette.sky },
   person: { fontSize: 15, fontWeight: '600', color: colors.text },
   small: { fontSize: 13.5, color: colors.textMuted },
-  cards: { gap: 10 },
-  card: { gap: 9, padding: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg },
-  between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   done: { padding: 12, borderRadius: radius.md, backgroundColor: '#E3F1E8' },
   doneText: { fontSize: 15, fontWeight: '600', color: colors.success },
 });

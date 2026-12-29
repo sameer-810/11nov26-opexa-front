@@ -27,5 +27,8 @@ test('Phase 8 - retention due for release is flagged and claimed; expiring BG is
   const terms = () => api.commitments.posts.find((x) => x.path === '/commitments/retention/p1/terms');
   await waitFor(() => expect(terms()).toMatchObject({ body: { dlpMonths: 24, retentionPct: 3, retentionBase: 'taxable' } }));
   expect(terms().body.handoverDate).toBeUndefined();
+  await fireEvent.press(screen.getByTestId('back'));
   expect(await screen.findByTestId('bg-BG/0042')).toHaveTextContent(/Ends In 20 Days/);
+  await fireEvent.press(screen.getByTestId('bg-open-BG/0042'));
+  expect(await screen.findByTestId('bg-one')).toHaveTextContent(/Renew/);
 });

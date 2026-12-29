@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { VariationsScreen } from '../src/modules/variation/screens/VariationsScreen';
@@ -26,7 +27,13 @@ const show = async (list: Variation[], boqLine: Record<string, unknown> = line, 
   jest.spyOn(projectFinanceApi, 'revisions').mockResolvedValue(revisions);
   jest.spyOn(approvalApi, 'pending').mockResolvedValue(waiting.map((id) => ({ id })) as never);
   const navigation = { navigate: jest.fn() };
-  await render(<NavigationContainer><VariationsScreen navigation={navigation as never} route={{ key: 'k', name: 'ProjectVariations', params: { id: 'p1' } } as never} /></NavigationContainer>);
+  // push / goBack stand in for the stack: a row opens the same screen with `open`.
+  function Stack() {
+    const [params, setParams] = useState<{ id: string; open?: string }>({ id: 'p1' });
+    const stack = { ...navigation, push: (_: string, p: typeof params) => setParams(p), canGoBack: () => true, goBack: () => setParams({ id: 'p1' }) };
+    return <VariationsScreen navigation={stack as never} route={{ key: 'k', name: 'ProjectVariations', params } as never} />;
+  }
+  await render(<NavigationContainer><Stack /></NavigationContainer>);
   await screen.findByTestId('variations-screen');
   return navigation;
 };
@@ -68,11 +75,14 @@ test('BOQ changes: amounts for commercial users; the requester cancels a waiting
   expect(screen.getByTestId('variation-VAR-0003')).toHaveTextContent(/10 Nos9 Nos/); // less work
   expect(screen.getByTestId('variation-list-total-amount')).toHaveTextContent('-₹52,000.00'); // only the approved ones
   const cancel = jest.spyOn(variationApi, 'cancel').mockResolvedValue(variation({ status: 'cancelled' }));
+  await fireEvent.press(screen.getByTestId('variation-VAR-0001')); // the row opens the change's own page
+  expect(screen.queryByTestId('variation-list')).toBeNull();
   await fireEvent.press(screen.getByTestId('variation-cancel-VAR-0001'));
   await fireEvent.changeText(screen.getByTestId('variation-cancel-reason-VAR-0001'), 'Client dropped it');
   await fireEvent.press(screen.getByTestId('variation-cancel-save-VAR-0001'));
   await waitFor(() => expect(cancel).toHaveBeenCalledWith('p1', 'v1', 'Client dropped it'));
   const again = jest.spyOn(variationApi, 'resubmit').mockResolvedValue(variation({ id: 'v2', number: 'VAR-0002' }));
+  await fireEvent.press(await screen.findByTestId('back'));
   expect(screen.getByTestId('variation-asked')).toBeTruthy(); // nobody is picked by name
   await fireEvent.press(screen.getByTestId('variation-VAR-0002'));
   expect(screen.getByTestId('variation-note-VAR-0002')).toHaveTextContent(/Attach the client mail/);
@@ -85,6 +95,7 @@ test('BOQ changes: amounts for commercial users; the requester cancels a waiting
 test('only a person whose approval is waited for can approve or send back, with a reason', async () => {
   await show([variation({ requestedBy: { id: 'other', name: 'Sunil' }, approvalRequestId: 'a1', revision: 2 })], line, { waiting: ['a1'] });
   const act = jest.spyOn(approvalApi, 'act').mockResolvedValue({} as never);
+  await fireEvent.press(screen.getByTestId('variation-VAR-0001'));
   await fireEvent.press(screen.getByTestId('variation-back-VAR-0001'));
   await fireEvent.changeText(screen.getByTestId('variation-back-reason-VAR-0001'), 'Send the drawing');
   await fireEvent.press(screen.getByTestId('variation-back-save-VAR-0001'));
@@ -94,6 +105,7 @@ test('only a person whose approval is waited for can approve or send back, with 
   await waitFor(() => expect(act).toHaveBeenLastCalledWith('a1', 'approve', undefined, undefined, 2));
   await screen.unmount();
   await show([variation({ requestedBy: { id: 'other', name: 'Sunil' }, approvalRequestId: 'a1' })]);
+  await fireEvent.press(screen.getByTestId('variation-VAR-0001'));
   expect(screen.queryByTestId('variation-approve-VAR-0001')).toBeNull();
 });
 

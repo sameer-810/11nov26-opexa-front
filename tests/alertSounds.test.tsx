@@ -6,7 +6,8 @@ import { reminderApi } from '../src/modules/reminder/reminderApi';
 import { SOUNDS, claimForSound, playSound, soundFor, soundForBatch, soundingNow, stopSound } from '../src/shared/sound/alertSounds';
 
 let mockSoundSwitch = true;
-jest.mock('../src/shared/store/useAuthStore', () => ({ useAuth: () => ({ user: { id: 'u1', notificationSound: mockSoundSwitch } }) }));
+let mockRing: number | undefined;
+jest.mock('../src/shared/store/useAuthStore', () => ({ useAuth: () => ({ user: { id: 'u1', notificationSound: mockSoundSwitch, reminderRingSeconds: mockRing } }) }));
 
 // A stand-in for the browser's audio player: records what was started and stopped, and can refuse like a browser does.
 type Fake = { src: string; paused: boolean; onended: (() => void) | null };
@@ -42,7 +43,7 @@ beforeEach(() => {
   jest.replaceProperty(Platform, 'OS', 'web');
   (globalThis as { Audio?: unknown }).Audio = FakeAudio;
   (globalThis as { localStorage?: unknown }).localStorage = undefined;
-  players = []; browserBlocks = false; mockSoundSwitch = true; onOpen.mockClear(); stopSound();
+  players = []; browserBlocks = false; mockSoundSwitch = true; mockRing = undefined; onOpen.mockClear(); stopSound();
   jest.spyOn(notificationApi, 'list').mockImplementation(async () => ({ items: inbox, unread: inbox.length }));
   jest.spyOn(notificationApi, 'read').mockImplementation(async (id) => { inbox = inbox.filter((n) => n.id !== id); return { updated: 1 }; });
   jest.spyOn(reminderApi, 'complete').mockResolvedValue({} as never);
@@ -136,7 +137,7 @@ describe('the alert pop-up', () => {
     expect(screen.getByTestId('alert-open')).toHaveTextContent('View reminder');
 
     // The sound running out changes nothing: the alert is still there and the reminder was not touched.
-    await act(async () => { await jest.advanceTimersByTimeAsync(9000); });
+    await act(async () => { await jest.advanceTimersByTimeAsync(31000); });
     expect(soundingNow()).toBeNull();
     expect(screen.getByTestId('notification-alert')).toBeTruthy();
 
@@ -183,4 +184,26 @@ describe('the alert pop-up', () => {
     expect(players).toHaveLength(0);
     expect(screen.getByTestId('notification-alert')).toBeTruthy();
   });
+});
+
+test('an alarm comes before waiting messages, rings for the time chosen, and stops by itself', async () => {
+  mockRing = 60;
+  await show();
+  await arrive(note('n1', 'approval.request'));
+  await arrive(due('n2'));
+  expect(screen.getByTestId('alert-title')).toHaveTextContent(/Review the BOQ/);
+  expect(soundingNow()).toBe('reminder-alert');
+  await act(async () => { await jest.advanceTimersByTimeAsync(59000); });
+  expect(soundingNow()).toBe('reminder-alert');
+  await act(async () => { await jest.advanceTimersByTimeAsync(1500); });
+  expect(soundingNow()).toBeNull();
+});
+
+test('an alarm rings for 30 seconds when the person has chosen nothing', async () => {
+  await show();
+  await arrive(due('n3'));
+  await act(async () => { await jest.advanceTimersByTimeAsync(29000); });
+  expect(soundingNow()).toBe('reminder-alert');
+  await act(async () => { await jest.advanceTimersByTimeAsync(1500); });
+  expect(soundingNow()).toBeNull();
 });

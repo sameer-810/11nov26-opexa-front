@@ -7,10 +7,11 @@ import { AppScreen } from '../../../shared/ui/AppScreen';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { canEditBoq } from '../../../shared/permissions';
 import { Button } from '../../../shared/ui/Button';
+import { DataTable } from '../../../shared/ui/DataTable';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { ErrorState } from '../../../shared/ui/ErrorState';
-import { Bar, List, SearchBox, useWide } from '../../../shared/ui/page';
+import { Bar, SearchBox, useWide } from '../../../shared/ui/page';
 import { pageHelp } from '../../../shared/pageHelp';
 import { rupees } from '../../approval/words';
 import { useData, errText } from '../../inventory/ui';
@@ -63,9 +64,12 @@ export function BoqsScreen({ navigation, route }: Props) {
       {(data?.length ?? 0) > 8 ? <SearchBox label="Search a project" value={search} onChange={setSearch} testID="boqs-search" /> : null}
       {data && !data.length ? <EmptyState title="No Projects Yet" body="Make a project first, then add its BOQ." /> : null}
       {data?.length ? (
-        <List testID="boqs-projects" empty="No project with this name." items={shown.map((p) => ({
-          key: p.id, title: brandName(p.name), sub: `${brandName(p.clientName)}, ${p.boqItemCount} item${p.boqItemCount === 1 ? '' : 's'}`, right: p.boqValue !== undefined ? rupees(p.boqValue) : undefined, onPress: () => setProjectId(p.id), testID: `boqs-project-${p.code}`,
-        }))} />
+        <DataTable testID="boqs-projects" empty="No project with this name." rows={shown} keyOf={(p) => p.id} rowTestID={(p) => `boqs-project-${p.code}`} onRowPress={(p) => setProjectId(p.id)} columns={[
+          { key: 'name', label: 'Project', width: 240, render: (p) => brandName(p.name), sort: (p) => p.name },
+          { key: 'client', label: 'Client', width: 200, render: (p) => brandName(p.clientName), sort: (p) => p.clientName },
+          { key: 'items', label: 'BOQ Items', width: 110, align: 'right', render: (p) => p.boqItemCount, sort: (p) => p.boqItemCount },
+          { key: 'value', label: 'BOQ Value', width: 140, align: 'right', hidden: !shown.some((p) => p.boqValue !== undefined), render: (p) => (p.boqValue !== undefined ? rupees(p.boqValue) : ''), sort: (p) => p.boqValue ?? 0 },
+        ]} />
       ) : null}
     </AppScreen>
   );

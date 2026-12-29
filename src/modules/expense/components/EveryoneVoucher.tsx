@@ -3,7 +3,7 @@ import { colors, radius } from '../../../shared/designSystem';
 import { Button } from '../../../shared/ui/Button';
 import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { Icon } from '../../../shared/ui/Icon';
-import { Lines, List, Panel, Split, Two, useWide } from '../../../shared/ui/page';
+import { Panel, Two } from '../../../shared/ui/page';
 import { Fill } from '../../invoice/components/Fill';
 import { dayMonth, rupees } from '../../invoice/money';
 import { byPerson, inProjectCost, voucherLines, type Entry, type Line, type PersonTotal } from '../voucherLines';
@@ -20,17 +20,9 @@ const LATEST: Column<Line>[] = [
 
 // What every person spent on this project, what the office gave back, and how much of it is in the project cost.
 export function EveryoneVoucher({ entries, onPerson, onOpen }: { entries: Entry[]; onPerson: (p: { id: string; name: string }) => void; onOpen: (id: string) => void }) {
-  const phone = !useWide(600);
   const people = byPerson(entries);
   const cost = entries.filter(inProjectCost).reduce((n, e) => n + e.amount, 0);
   const open = (p: PersonTotal) => (p.id ? <Button title="Open" variant="outline" onPress={() => onPerson(p)} testID={`vl-person-${p.name}`} /> : null);
-  if (phone) return (
-    <>
-      <List empty="Nobody has added to this voucher yet." testID="vl-people" items={people.map((p) => ({ key: p.id || 'office', title: p.name, sub: `Debit ${rupees(p.debit)}${p.credit ? `, credit ${rupees(p.credit)}` : ''}`, right: <Text style={styles.b}>{orNone(p.left)}</Text>, onPress: p.id ? () => onPerson(p) : undefined, testID: `vl-person-${p.name}` }))} />
-      <Panel><Lines items={[{ label: 'Total debit', value: rupees(add(people, 'debit')) }, { label: 'Total credit', value: rupees(add(people, 'credit')) }, { label: 'To give back', value: rupees(add(people, 'left')) }, { label: 'Goes to project cost', value: rupees(cost) }]} /></Panel>
-      <Text style={styles.text}>Approved debit goes to the project cost once it is paid. Credit is not counted.</Text>
-    </>
-  );
   const cols: Column<PersonTotal>[] = [
     { key: 'person', label: 'Person', width: 170, render: (p) => <Two title={p.name} />, csv: (p) => p.name, sort: (p) => p.name },
     { key: 'lines', label: 'Lines', width: 60, align: 'right', render: (p) => String(p.lines), total: (rs) => String(add(rs, 'lines')) },
@@ -40,7 +32,9 @@ export function EveryoneVoucher({ entries, onPerson, onOpen }: { entries: Entry[
     { key: 'open', label: '', width: 90, noExport: true, render: open },
   ];
   return (
-    <Split width={300} side={(
+    <>
+      <DataTable columns={cols} rows={people} keyOf={(p) => p.id || 'office'} rowTestID={(p) => `vl-person-row-${p.name}`} onRowPress={(p) => { if (p.id) onPerson(p); }} testID="vl-people" exportName="Project voucher" footLabel="All People" empty="Nobody has added to this voucher yet." />
+      {people.length ? <DataTable columns={LATEST} rows={voucherLines(entries).slice(-5).reverse()} keyOf={(l) => l.key} testID="vl-latest" onRowPress={(l) => onOpen(l.entry.id)} /> : null}
       <Panel title="Who Can See This">
         {['Owner', 'Project Manager', 'Purchaser', 'Accountant'].map((w) => <View key={w} style={styles.who}><Text style={styles.text}>{w}</Text><Icon name="check" size={18} color={colors.primary} /></View>)}
         <Text style={styles.text}>Anyone else with the right to see reports sees it too. Other people see only their own voucher.</Text>
@@ -48,12 +42,7 @@ export function EveryoneVoucher({ entries, onPerson, onOpen }: { entries: Entry[
         <Text style={styles.big} testID="vl-cost">{rupees(cost)}</Text>
         <Text style={styles.muted}>Approved debit, counted once it is paid. Credit is not counted.</Text>
       </Panel>
-    )} main={(
-      <>
-        <DataTable columns={cols} rows={people} keyOf={(p) => p.id || 'office'} testID="vl-people" exportName="Project voucher" footLabel="All People" empty="Nobody has added to this voucher yet." />
-        {people.length ? <DataTable columns={LATEST} rows={voucherLines(entries).slice(-5).reverse()} keyOf={(l) => l.key} testID="vl-latest" onRowPress={(l) => onOpen(l.entry.id)} /> : null}
-      </>
-    )} />
+    </>
   );
 }
 

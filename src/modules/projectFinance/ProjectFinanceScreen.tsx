@@ -3,10 +3,11 @@ import { Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../navigation/types';
 import { formatMoney, formatNumber, parseNumber } from '../../shared/format';
+import { DataTable } from '../../shared/ui/DataTable';
 import { AppScreen } from '../../shared/ui/AppScreen';
 import { AskedAbove } from '../../shared/ui/AskedAbove';
 import { Button } from '../../shared/ui/Button';
-import { FormGrid, Lines, List, Panel, Split, Tabs, useWide } from '../../shared/ui/page';
+import { FormGrid, Lines, Panel, Tabs, useWide } from '../../shared/ui/page';
 import { SelectField } from '../../shared/ui/SelectField';
 import { ErrorBanner } from '../../shared/ui/Banner';
 import { ErrorState } from '../../shared/ui/ErrorState';
@@ -84,32 +85,29 @@ function BoqChanges({ id }: { id: string }) {
         {!data.est.boqLocked ? <Button title={owner ? 'Approve BOQ' : 'Send BOQ For Approval'} onPress={() => run('lock', () => projectFinanceApi.lock(id))} testID="boq-lock" /> : null}
       </View>
       {!owner && !data.est.boqLocked ? <AskedAbove testID="pf-boq-asked" /> : null}
-      <Split
-        main={(
-          <>
-            <List title="Work More Than The BOQ" empty="No work is more than the BOQ." items={data.reg.rows.filter((r) => !r.tendered || r.excess > 0).map((r) => ({
-              key: r.workOrderItemId, title: `${r.serialNo} ${r.description}`, sub: [`BOQ ${formatNumber(r.boqQty)}, done ${formatNumber(r.executed)}, billed ${formatNumber(r.billed)} ${r.unit}`, r.status, r.clientApprovalRef].filter(Boolean).join(', '),
-              extra: r.status.endsWith('awaiting client confirmation') ? (
-                <View style={s.row}>
-                  <View style={s.cell}><TextField label="Client Approval Number" value={refs[r.workOrderItemId] ?? ''} onChangeText={(t) => setRefs((x) => ({ ...x, [r.workOrderItemId]: t }))} /></View>
-                  <Button title="Client Agreed" variant="outline" onPress={() => run(`r-${r.workOrderItemId}`, () => projectFinanceApi.regularise(id, r.workOrderItemId, refs[r.workOrderItemId] ?? ''))} />
-                </View>
-              ) : undefined,
-            }))} />
-            <AdditionalWorkForm projectId={id} showRate changeRequests={data.crs.filter((c) => c.status === 'raised' || c.status === 'client_approved')} onDone={() => void reload()} />
-          </>
-        )}
-        side={(
-          <>
-            <Panel title="Total" testID="reg-summary"><Lines items={[
-              { label: 'More than the BOQ', sub: `${data.reg.summary.excessLines} items`, value: formatMoney(data.reg.summary.excessValue) },
-              { label: 'Additional work', sub: `${data.reg.summary.additionalLines} items`, value: formatMoney(data.reg.summary.additionalValue) },
-              { label: 'Waiting for the client', value: `${data.reg.summary.unconfirmedAdditional} items` },
-            ]} /></Panel>
-            <List title="Changes To The BOQ" empty="No changes yet." items={data.revs.map((r) => ({ key: r.id, title: `Change ${r.revisionNo}`, sub: `${r.reason}, ${r.changes.length} item${r.changes.length === 1 ? '' : 's'}`, right: name(r.status.replace(/_/g, ' ')) }))} />
-          </>
-        )}
-      />
+      <DataTable testID="pf-over-boq" rows={data.reg.rows.filter((r) => !r.tendered || r.excess > 0)} keyOf={(r) => r.workOrderItemId} empty="No work is more than the BOQ." columns={[
+        { key: 'item', label: 'Work More Than The BOQ', width: 260, render: (r) => `${r.serialNo} ${r.description}` },
+        { key: 'qty', label: 'Quantity', width: 260, render: (r) => `BOQ ${formatNumber(r.boqQty)}, done ${formatNumber(r.executed)}, billed ${formatNumber(r.billed)} ${r.unit}` },
+        { key: 'status', label: 'Status', width: 220, render: (r) => [r.status, r.clientApprovalRef].filter(Boolean).join(', ') },
+        { key: 'act', label: '', width: 330, noExport: true, render: (r) => (r.status.endsWith('awaiting client confirmation') ? (
+          <View style={s.row}>
+            <View style={s.cell}><TextField label="Client Approval Number" value={refs[r.workOrderItemId] ?? ''} onChangeText={(t) => setRefs((x) => ({ ...x, [r.workOrderItemId]: t }))} /></View>
+            <Button title="Client Agreed" variant="outline" onPress={() => run(`r-${r.workOrderItemId}`, () => projectFinanceApi.regularise(id, r.workOrderItemId, refs[r.workOrderItemId] ?? ''))} />
+          </View>
+        ) : null) },
+      ]} />
+      <AdditionalWorkForm projectId={id} showRate changeRequests={data.crs.filter((c) => c.status === 'raised' || c.status === 'client_approved')} onDone={() => void reload()} />
+      <Panel title="Total" testID="reg-summary"><Lines items={[
+        { label: 'More than the BOQ', sub: `${data.reg.summary.excessLines} items`, value: formatMoney(data.reg.summary.excessValue) },
+        { label: 'Additional work', sub: `${data.reg.summary.additionalLines} items`, value: formatMoney(data.reg.summary.additionalValue) },
+        { label: 'Waiting for the client', value: `${data.reg.summary.unconfirmedAdditional} items` },
+      ]} /></Panel>
+      <DataTable testID="pf-revisions" rows={data.revs} keyOf={(r) => r.id} empty="No changes yet." columns={[
+        { key: 'no', label: 'Changes To The BOQ', width: 200, render: (r) => `Change ${r.revisionNo}` },
+        { key: 'why', label: 'Reason', width: 320, render: (r) => r.reason },
+        { key: 'items', label: 'Items', width: 90, align: 'right', render: (r) => r.changes.length },
+        { key: 'status', label: 'Status', width: 180, render: (r) => name(r.status.replace(/_/g, ' ')) },
+      ]} />
     </View>
   );
 }

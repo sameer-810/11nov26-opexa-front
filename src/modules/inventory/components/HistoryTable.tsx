@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Text } from 'react-native';
 import { formatDate, formatMoney, formatNumber } from '../../../shared/format';
 import { DataTable, type Column } from '../../../shared/ui/DataTable';
-import { FormGrid, List, Panel, QuickLinks, Row, Tabs, Two, useWide } from '../../../shared/ui/page';
+import { FormGrid, Panel, QuickLinks, Row, Tabs, Two } from '../../../shared/ui/page';
 import { SelectField } from '../../../shared/ui/SelectField';
 import { TextField } from '../../../shared/ui/TextField';
 import { b, noCode, plain } from '../blocks';
@@ -32,7 +32,6 @@ export function moves(ledger: Entry[]): Move[] {
 
 // The dated movements of one product: in, out, and what was left. "Find" opens the filters.
 export function HistoryTable({ rows, unit, name }: { rows: Move[]; unit: string; name: string }) {
-  const table = useWide(700);
   const main = rows.filter((r) => r.location.kind === 'warehouse');
   const [view, setView] = useState(main.length || !rows.length ? 'main' : 'all');
   const [finding, setFinding] = useState(false);
@@ -53,23 +52,9 @@ export function HistoryTable({ rows, unit, name }: { rows: Move[]; unit: string;
     view === 'main' ? { key: 'left', label: 'Left', width: 75, align: 'right', render: (r) => qty(r.left ?? 0), textStyle: () => ({ fontWeight: '600' }) }
       : { key: 'value', label: 'Value', width: 95, align: 'right', render: (r) => (typeof r.value === 'number' ? formatMoney(r.value) : '-') },
   ];
-  const group = (title: string, list: Move[]) => (list.length ? <List title={title} items={list.map((r) => ({ key: r.id, title: r.place, sub: [formatDate(r.date), r.refNo || r.why].join(', '), right: <Text style={b.bold}>{r.qty > 0 ? '+' : ''}{qty(r.qty)}</Text>, testID: `mh-entry-${r.id}` }))} /> : null);
-  const isBack = (r: Move) => r.refType === 'material_return';
-  const isBought = (r: Move) => ['lot', 'local_purchase', 'delivery_challan'].includes(r.refType);
-
   return (
     <>
-      {table || view === 'all' ? (
-        <DataTable testID="mh-table" columns={columns} rows={shown} keyOf={(r) => r.id} rowTestID={(r) => `mh-entry-${r.id}`} exportName={name} empty="No movement yet."
-          phoneRow={(r) => ({ title: r.place, sub: `${formatDate(r.date)}, ${r.why}`, right: `${r.qty > 0 ? '+' : ''}${qty(r.qty)}` })} />
-      ) : (
-        <>
-          {group('Came From Project Stores', shown.filter((r) => isBack(r) && r.qty > 0))}
-          {group('Bought', shown.filter((r) => isBought(r) && r.qty > 0))}
-          {group('Went To Project Stores', shown.filter((r) => r.refType === 'transfer'))}
-          {group('Counted Or Corrected', shown.filter((r) => !(isBack(r) && r.qty > 0) && !(isBought(r) && r.qty > 0) && r.refType !== 'transfer'))}
-        </>
-      )}
+      <DataTable testID="mh-table" columns={columns} rows={shown} keyOf={(r) => r.id} rowTestID={(r) => `mh-entry-${r.id}`} exportName={name} empty="No movement yet." />
       <Row>
         <Tabs label="Which place" options={[{ value: 'main', label: 'Main Store' }, { value: 'all', label: 'All Places' }]} value={view} onChange={(v) => { setView(v); setWhere(''); }} testID="mh-view" />
         <QuickLinks items={[{ label: finding ? 'Hide Search' : 'Find A Movement', onPress: () => setFinding(!finding), testID: 'mh-find' }]} label="Find" />

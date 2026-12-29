@@ -16,6 +16,9 @@ export type Crumb = { label: string; onPress?: () => void };
 // links: small links or tabs beside the title. subtitle: facts about this record (project, date, person), shown under it. footer: buttons kept at the bottom.
 type Props = { title: string; subtitle?: string; help?: string; onBack?: () => void; right?: ReactNode; links?: ReactNode; footer?: ReactNode; children: ReactNode; testID?: string; hideOfflineBar?: boolean; crumbs?: Crumb[]; scrollRef?: RefObject<ComponentRef<typeof ScrollView> | null> };
 
+// The page of one record or one form, opened from a list: it has a way back to that list on a computer too.
+const RECORD = /Detail$|^New|Form$|Certificate$|WorkOrder$|^PayrollRun$|Comparison$/;
+
 // Standard page inside the signed-in app: name, what it is for, content.
 export function AppScreen({ title, subtitle, help, onBack, right: buttons, links, footer, children, testID, hideOfflineBar, crumbs, scrollRef }: Props) {
   const navigation = useNavigation();
@@ -25,6 +28,7 @@ export function AppScreen({ title, subtitle, help, onBack, right: buttons, links
   const phone = width < breakpoints.tablet;
   const { tools, context } = useHeaderToolsHost();
   const line = help ?? (route ? pageHelp(route.name, Boolean((route.params as { projectId?: string } | undefined)?.projectId)) : undefined);
+  const record = Boolean(route && (RECORD.test(route.name) && route.name !== 'ProjectDetail' || (route.params as { open?: string } | undefined)?.open));
   const remind = route ? remindAbout(route.name, route.params) : null;
   const tool = tools.length === 1 && !phone ? tools[0] : null; // files are for the computer; a phone keeps the page clear
   const files = tool ? (
@@ -50,7 +54,7 @@ export function AppScreen({ title, subtitle, help, onBack, right: buttons, links
       ) : null}
       {hideOfflineBar ? null : <OfflineBar onOpenOutbox={() => (navigation.navigate as (n: string) => void)('Outbox')} />}
       {frame ? (subtitle || right || links ? <View style={styles.under}>{links}{subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}{right ? <View style={styles.right}>{right}</View> : null}</View> : null)
-        : <PageHeader title={title} help={line} note={subtitle} onBack={onBack} right={right} links={links} />}
+        : <PageHeader title={title} help={line} note={subtitle} onBack={onBack} right={right} links={links} record={record} />}
       <HeaderToolsContext.Provider value={context}>{children}</HeaderToolsContext.Provider>
     </ScrollView>
   );

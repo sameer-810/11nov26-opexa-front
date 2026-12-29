@@ -9,7 +9,8 @@ import { ErrorBanner } from '../../../shared/ui/Banner';
 import { Dialog } from '../../../shared/ui/Dialog';
 import { HubTabs } from '../../../shared/ui/HubTabs';
 import { Button } from '../../../shared/ui/Button';
-import { Board, BoardCard, List, useWide, type BoardColumn } from '../../../shared/ui/page';
+import { DataTable, type Column } from '../../../shared/ui/DataTable';
+import { Board, BoardCard, useWide, type BoardColumn } from '../../../shared/ui/page';
 import { OlderRows } from '../../../shared/ui/OlderRows';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { purchaseOrderApi } from '../../purchaseOrder/api/purchaseOrderApi';
@@ -42,6 +43,7 @@ export function SupplierInvoicesScreen({ navigation }: Props) {
   const [po, setPo] = useState<ProcurementPo | null>(null);
   const [all, setAll] = useState<string[]>([]); // columns shown in full
   const [problem, setProblem] = useState('');
+  const [list, setList] = useState(false);
   const seesMoney = canSeePayables(user);
   const [pages, more] = useMorePages();
   const fetcher = useCallback(async () => {
@@ -78,6 +80,14 @@ export function SupplierInvoicesScreen({ navigation }: Props) {
   const stopped = bills.filter((b) => b.status === 'rejected' || b.status === 'cancelled');
 
   const grow = wide ? undefined : { flex: 1 };
+  const cols: Column<SupplierInvoice>[] = [
+    { key: 'no', label: 'Bill', width: 150, render: (b) => b.number, sort: (b) => b.number, search: (b) => b.number },
+    { key: 'vendor', label: 'Supplier', width: 180, render: (b) => b.vendor?.name ?? '', sort: (b) => b.vendor?.name, search: (b) => b.vendor?.name },
+    { key: 'order', label: 'Order', width: 170, render: items, sort: (b) => b.purchaseOrderNumber },
+    { key: 'total', label: 'Total', width: 130, align: 'right', render: (b) => rupees(b.total), csv: (b) => b.total, sort: (b) => b.total },
+    { key: 'status', label: 'Status', width: 160, csv: (b) => (paid(b) ? 'Paid' : BILL_LABEL[b.status]), render: (b) => <StatusChip label={paid(b) ? 'Paid' : BILL_LABEL[b.status]} tone={paid(b) ? 'success' : INVOICE_TONE[b.status]} /> },
+  ];
+  const sheet = (rows: SupplierInvoice[], testID: string) => <DataTable columns={cols} rows={rows} keyOf={(b) => b.id} testID={testID} rowTestID={(b) => `sinv-${b.number}`} onRowPress={(b) => open(b)()} empty="No bills yet." exportName="Supplier bills" />;
   const buttons = (
     <>
       {seesMoney ? <Button title="Pay Suppliers" variant="outline" onPress={() => navigation.navigate('Payables')} style={grow} testID="sinv-pay" /> : null}
@@ -90,7 +100,13 @@ export function SupplierInvoicesScreen({ navigation }: Props) {
       <HubTabs hub="finance" />
       {problem ? <ErrorBanner message={problem} /> : null}
       <Loading kind="board" error={error} onRetry={reload} loaded={Boolean(data)} />
-      {data ? (
+      {data && list ? (
+        <>
+          <Button title="Back To The Board" variant="outline" onPress={() => setList(false)} testID="bills-board-back" />
+          {sheet(bills, 'bills-list')}
+        </>
+      ) : null}
+      {data && !list ? (
         <Board part={data?.bills.more} testID="bills-board" columns={[
           column('check', 'Bill To Check', bills.filter((b) => ['draft', 'submitted', 'under_verification', 'matched'].includes(b.status)), checkCard, 'No bill to check.'),
           column('wrong', 'Does Not Match', bills.filter((b) => b.status === 'mismatch'), wrongCard, 'Every bill matches.'),
@@ -98,7 +114,8 @@ export function SupplierInvoicesScreen({ navigation }: Props) {
           column('paid', 'Paid', bills.filter(paid), paidCard, 'No bill paid yet.'),
         ]} />
       ) : null}
-      {stopped.length ? <List title="Rejected And Cancelled" items={stopped.map((b) => ({ key: b.id, title: `${b.number}, ${b.vendor?.name ?? ''}`, sub: [b.purchaseOrderNumber, rupees(b.total)].filter(Boolean).join(', '), right: <StatusChip label={BILL_LABEL[b.status]} tone={INVOICE_TONE[b.status]} />, onPress: open(b), testID: `sinv-${b.number}` }))} /> : null}
+      {data && !list ? <Button title="See All As A List" variant="ghost" onPress={() => setList(true)} testID="bills-list-open" /> : null}
+      {!list && stopped.length ? <><Text style={styles.sectionTitle} accessibilityRole="header">Rejected And Cancelled</Text>{sheet(stopped, 'bills-stopped')}</> : null}
       {data ? <OlderRows of={data.bills} pages={pages} onMore={more} testID="sinv-older" /> : null}
       {po ? <Dialog title={`Supplier Bill For ${po.number}`} width={860} onClose={() => setPo(null)}><SupplierInvoiceForm po={po} onSaved={(b) => { setPo(null); navigation.navigate('SupplierInvoiceDetail', { id: b.id }); }} onCancel={() => setPo(null)} /></Dialog> : null}
     </AppScreen>

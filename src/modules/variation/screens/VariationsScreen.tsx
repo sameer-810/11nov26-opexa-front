@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Text } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { useAuth } from '../../../shared/store/useAuthStore';
@@ -12,7 +13,8 @@ import { Button } from '../../../shared/ui/Button';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { ErrorState } from '../../../shared/ui/ErrorState';
-import { List, Split, Two, useWide } from '../../../shared/ui/page';
+import { Two, useWide } from '../../../shared/ui/page';
+import { useRowPage } from '../../../shared/hooks/useRowPage';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { approvalApi } from '../../approval/api/approvalApi';
 import { projectApi } from '../../project/api/projectApi';
@@ -49,8 +51,10 @@ export function VariationsScreen({ navigation, route }: Props) {
     return { project, boq, variations, revisions: revisions.filter((r) => r.revisionNo > 0), mine: new Set(mine.map((a) => a.id)) };
   }, [id]);
   const { data, error, reload } = useData(fetcher);
+  useFocusEffect(useCallback(() => void reload(), [reload]));
   const [form, setForm] = useState<ChangeDraft | null>(null);
-  const [openId, setOpenId] = useState('');
+  const row = useRowPage(navigation, route);
+  const [made, setMade] = useState(''); // the change just written opens in place, with what was said about it
   const [sheetId, setSheetId] = useState('');
   const [busy, setBusy] = useState('');
   const [problem, setProblem] = useState('');
@@ -81,7 +85,7 @@ export function VariationsScreen({ navigation, route }: Props) {
     const save = (send: boolean) => run(send ? 'send' : 'save', async () => {
       const v = await variationApi.create(id, { ...input!, ...(send ? { draft: false } : {}) });
       if (form.photo) await variationApi.addAttachment(id, v.id, form.photo);
-      setForm(null); setOpenId(v.id);
+      setForm(null); setMade(v.id);
     }, send ? 'The change is sent for approval.' : 'The change is saved as a draft. Send it for approval when it is ready.');
     const grow = wide ? undefined : { flex: 1 };
     const buttons = (
@@ -112,12 +116,12 @@ export function VariationsScreen({ navigation, route }: Props) {
     );
   }
 
-  const chosen = data.variations.find((v) => v.id === openId) ?? (wide ? data.variations[0] : undefined);
-  const side = (v: Variation, heading?: string) => {
+  const chosen = data.variations.find((v) => v.id === (row.open || made));
+  const detail = (v: Variation) => {
     const own = v.requestedBy?.id === user?.id;
     const decides = v.status === 'pending_approval' && Boolean(v.approvalRequestId && data.mine.has(v.approvalRequestId));
     return (
-      <ChangeSide key={v.id} v={v} busy={busy === v.id} title={heading}
+      <ChangeSide key={v.id} v={v} busy={busy === v.id} title={`Was ${was(v)}, Now ${now(v)}`}
         onOpenRequest={(reqId) => navigation.navigate('RequisitionDetail', { id: reqId })}
         fetchFile={(a) => variationApi.downloadAttachment(id, v.id, a.id)}
         onDecide={decides ? (action, note) => { void run(v.id, () => approvalApi.act(v.approvalRequestId!, action, note || undefined, undefined, v.revision), action === 'approve' ? 'The change is approved.' : 'The change is sent back.'); } : undefined}
@@ -131,12 +135,13 @@ export function VariationsScreen({ navigation, route }: Props) {
     );
   };
 
-  // Phone: the chosen change has its own page.
-  if (!wide && chosen) {
+  if (chosen) {
+    const close = () => { setMessage(''); setProblem(''); if (made) setMade(''); else row.hide(); };
     return (
-      <AppScreen key={chosen.id} title={`Change ${changeNo(chosen.number)}`} help={`${chosen.serialNo} ${chosen.description}`} onBack={() => setOpenId('')} testID="variations-screen">
+      <AppScreen key={chosen.id} title={`Change ${changeNo(chosen.number)}`} help={`${chosen.serialNo} ${chosen.description}`} onBack={close} testID="variations-screen"
+        right={wide && made ? <Button title="All Changes" variant="outline" onPress={close} testID="variation-all" /> : undefined}>
         {notes}
-        {side(chosen, `Was ${was(chosen)}, Now ${now(chosen)}`)}
+        {detail(chosen)}
       </AppScreen>
     );
   }
@@ -150,26 +155,32 @@ export function VariationsScreen({ navigation, route }: Props) {
     { key: 'status', label: 'Status', width: 120, csv: (v) => VARIATION_STATUS[v.status].label, render: (v) => <StatusChip label={VARIATION_STATUS[v.status].label} tone={VARIATION_STATUS[v.status].tone} /> },
   ];
   const add = mayRaise ? <Button title="New Change" icon={wide ? 'plus' : undefined} variant={wide ? 'outline' : 'primary'} onPress={() => { setMessage(''); setProblem(''); setForm(emptyChange); }} style={wide ? undefined : { flex: 1 }} testID="variation-new" /> : null;
+  const sheetCols: Column<(typeof data.revisions)[number]>[] = [
+    { key: 'change', label: 'Change', width: 180, render: sheetChangeTitle },
+    { key: 'lines', label: 'Lines', width: 80, align: 'right', render: (r) => String(r.changes.length), sort: (r) => r.changes.length },
+    { key: 'date', label: 'Date', width: 120, render: (r) => formatDate(r.createdAt), sort: (r) => r.createdAt },
+    { key: 'why', label: 'Why', width: 320, render: (r) => r.reason },
+    { key: 'status', label: 'Status', width: 120, csv: (r) => SHEET_STATUS[r.status]?.label ?? r.status, render: (r) => <StatusChip label={SHEET_STATUS[r.status]?.label ?? r.status} tone={SHEET_STATUS[r.status]?.tone} /> },
+  ];
   const main = (
     <>
       <DataTable
         columns={cols} rows={data.variations} keyOf={(v) => v.id} exportName={title} testID="variation-list" footLabel="Approved Changes" empty="No change is asked in this BOQ yet."
-        rowTestID={(v) => `variation-${v.number}`} onRowPress={(v) => setOpenId(v.id)} rowStyle={(v) => (v.id === chosen?.id ? { backgroundColor: '#EAF1FC' } : undefined)}
-        phoneRow={(v) => ({ title: `${changeNo(v.number)}, ${v.description}`, sub: `Was ${was(v)}, now ${now(v)}`, right: <StatusChip label={VARIATION_STATUS[v.status].label} tone={VARIATION_STATUS[v.status].tone} /> })}
+        rowTestID={(v) => `variation-${v.number}`} onRowPress={(v) => { setMessage(''); setProblem(''); row.show(v.id); }}
       />
       {data.variations.some((v) => v.requestedBy?.id === user?.id && ['draft', 'sent_back'].includes(v.status)) ? <AskedAbove testID="variation-asked" /> : null}
       {data.revisions.length ? (
-        <List title="Changes Typed In The BOQ Sheet" testID="boq-changes" items={data.revisions.map((r) => ({
-          key: r.id, title: sheetChangeTitle(r), sub: `${r.changes.length} line${r.changes.length === 1 ? '' : 's'}, ${formatDate(r.createdAt)}. ${r.reason}`, onPress: () => setSheetId(r.id), testID: `boq-change-${r.revisionNo}`,
-          right: <StatusChip label={SHEET_STATUS[r.status]?.label ?? r.status} tone={SHEET_STATUS[r.status]?.tone} />,
-        }))} />
+        <>
+          <Text style={{ fontSize: 16, fontWeight: '600', color: colors.text }} accessibilityRole="header">Changes Typed In The BOQ Sheet</Text>
+          <DataTable columns={sheetCols} rows={data.revisions} keyOf={(r) => r.id} testID="boq-changes" rowTestID={(r) => `boq-change-${r.revisionNo}`} onRowPress={(r) => setSheetId(r.id)} />
+        </>
       ) : null}
     </>
   );
   return (
     <AppScreen title={title} onBack={back} testID="variations-screen" right={wide ? add : undefined} footer={wide ? undefined : add}>
       {notes}
-      <Split main={main} side={chosen ? side(chosen) : null} />
+      {main}
     </AppScreen>
   );
 }

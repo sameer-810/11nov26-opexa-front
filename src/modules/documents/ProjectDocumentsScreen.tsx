@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -6,6 +6,7 @@ import type { RootStackParamList } from '../../navigation/types';
 import { routeForLink } from '../../navigation/routeForLink';
 import { useAuth } from '../../shared/store/useAuthStore';
 import { saveBlob } from '../../shared/download';
+import { useRowPage } from '../../shared/hooks/useRowPage';
 import { colors, glass } from '../../shared/designSystem';
 import { todayLocal } from '../../shared/format';
 import { AppScreen } from '../../shared/ui/AppScreen';
@@ -15,7 +16,7 @@ import { Dialog } from '../../shared/ui/Dialog';
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { ErrorBanner } from '../../shared/ui/Banner';
 import { ErrorState } from '../../shared/ui/ErrorState';
-import { FormGrid, Panel, Split, Tabs, Two, useWide } from '../../shared/ui/page';
+import { FormGrid, Panel, Tabs, Two, useWide } from '../../shared/ui/page';
 import { SelectField } from '../../shared/ui/SelectField';
 import { StatusChip } from '../../shared/ui/StatusChip';
 import { TextField } from '../../shared/ui/TextField';
@@ -51,14 +52,17 @@ export function ProjectDocumentsScreen({ navigation, route }: Props) {
   const name = useProjectName(id);
   const [chosen, setChosen] = useState('');
   const [allFolders, setAllFolders] = useState(false);
-  const [archived, setArchived] = useState(false);
+  // `open` is the key of one file; 'old:' in front means it is one of the old files.
+  const { open, show, hide } = useRowPage(navigation, route);
+  const [archived, setArchived] = useState(open.startsWith('old:'));
   const { data, error, reload } = useData(useCallback(() => driveApi.get(id, '', archived), [id, archived]));
   const { busy, problem, run } = useAction(() => void reload());
   const [adding, setAdding] = useState<'' | 'file' | 'note'>('');
-  const [openKey, setOpenKey] = useState('');
   const [form, setForm] = useState({ folder: 'Drawings', title: '', note: '' });
   const [meeting, setMeeting] = useState({ title: '', date: todayLocal(), attendees: '', text: '' });
   const back = () => navigation.navigate('ProjectWorkspace', { id });
+  // A file moved or a new version added on its own page shows here on coming back.
+  useEffect(() => navigation.addListener?.('focus', () => { void reload(); }), [navigation, reload]);
   if (error) return <AppScreen title="Documents" onBack={back}><ErrorState message={error} onRetry={reload} /></AppScreen>;
 
   const upload = (forTitle: string, forFolder: string, note = '') => run(`up-${forTitle}`, async () => {
@@ -89,16 +93,17 @@ export function ProjectDocumentsScreen({ navigation, route }: Props) {
   const folders = [...(data?.folders ?? [])].sort((x, y) => place(x.name) - place(y.name));
   const shown = folders.filter((f) => allFolders || total(f) || MAIN.includes(f.name));
   const folder = chosen || (phone ? 'Drawings' : (folders.find(total)?.name ?? 'Drawings'));
-  const files: File[] = [
-    ...(data?.documents ?? []).filter((d) => d.folder === folder).map((d) => {
+  const all: (File & { folder: string })[] = [
+    ...(data?.documents ?? []).map((d) => {
       const last = d.versions[d.versions.length - 1];
-      return { key: d.id, title: d.title, kind: d.kind === 'note' ? 'Meeting Note' : typeOf(last?.name ?? ''), version: d.kind === 'note' ? '' : `R${d.currentVersion}`, by: d.addedBy ?? '', at: last?.at ?? d.meeting?.date ?? '', doc: d };
+      return { key: d.id, title: d.title, kind: d.kind === 'note' ? 'Meeting Note' : typeOf(last?.name ?? ''), version: d.kind === 'note' ? '' : `R${d.currentVersion}`, by: d.addedBy ?? '', at: last?.at ?? d.meeting?.date ?? '', doc: d, folder: d.folder };
     }),
-    ...(data?.attachments ?? []).filter((x) => x.folder === folder).map((x) => ({ key: x.id, title: x.name, kind: [x.source.label, x.source.number].filter(Boolean).join(' '), version: 'R1', by: x.addedBy ?? '', at: x.uploadedAt, att: x })),
+    ...(data?.attachments ?? []).map((x) => ({ folder: x.folder, key: x.id, title: x.name, kind: [x.source.label, x.source.number].filter(Boolean).join(' '), version: 'R1', by: x.addedBy ?? '', at: x.uploadedAt, att: x })),
   ];
-  const open = files.find((f) => f.key === openKey);
+  const files: File[] = all.filter((f) => f.folder === folder);
+  const see = (f: File) => show(archived ? `old:${f.key}` : f.key);
   const rowId = (f: File) => (f.doc ? `doc-${f.title}` : `att-${f.title}`);
-  const openButton = (f: File) => <Button title="Open" variant="outline" onPress={() => setOpenKey(f.key)} testID={`${rowId(f)}-see`} />;
+  const openButton = (f: File) => <Button title="Open" variant="outline" onPress={() => see(f)} testID={`${rowId(f)}-see`} />;
   const columns: Column<File>[] = [
     { key: 'title', label: nameOf(folder), width: 280, render: (f) => <Two title={f.title} sub={f.kind} />, sort: (f) => f.title, csv: (f) => f.title },
     { key: 'version', label: 'Version', width: 90, render: (f) => f.version },
@@ -110,26 +115,50 @@ export function ProjectDocumentsScreen({ navigation, route }: Props) {
   const wide = phone ? styles.fill : undefined;
   const noteButton = <Button title="Meeting Note" icon="plus" variant="outline" onPress={() => setAdding('note')} testID="note-new" />;
   const uploadButton = <Button title={phone ? 'Add Photo Or File' : 'Upload'} icon={phone ? 'camera' : 'upload'} onPress={() => { setForm((x) => ({ ...x, folder: folder === NOTES ? 'Drawings' : folder })); setAdding('file'); }} style={wide} testID="doc-upload" />;
-  const oldFiles = <Button title={archived ? 'See Files In Use' : 'See Old Files'} variant="ghost" onPress={() => { setArchived(!archived); setOpenKey(''); }} testID={archived ? 'doc-show-live' : 'doc-show-archived'} />;
+  const oldFiles = <Button title={archived ? 'See Files In Use' : 'See Old Files'} variant="ghost" onPress={() => setArchived(!archived)} testID={archived ? 'doc-show-live' : 'doc-show-archived'} />;
 
   const folderList = (
     <Panel title="Folders">
-      <View>
+      <View style={phone ? undefined : styles.folders}>
         {shown.map((f, i) => (
-          <Pressable key={f.name} onPress={() => setChosen(f.name)} accessibilityRole="radio" accessibilityState={{ selected: f.name === folder }} aria-checked={f.name === folder} style={[styles.folder, i > 0 && styles.line, f.name === folder && !phone && styles.on]} testID={`doc-folder-${f.name}`}>
+          <Pressable key={f.name} onPress={() => setChosen(f.name)} accessibilityRole="radio" accessibilityState={{ selected: f.name === folder }} aria-checked={f.name === folder} style={[styles.folder, phone ? i > 0 && styles.line : styles.folderBox, f.name === folder && !phone && styles.on]} testID={`doc-folder-${f.name}`}>
             <Text style={[styles.text, f.name === folder && !phone && styles.b]}>{nameOf(f.name)}</Text><Text style={styles.b}>{total(f)}</Text>
           </Pressable>
         ))}
       </View>
-      {folders.length > shown.length || allFolders ? <Button title={allFolders ? 'Fewer Folders' : 'All Folders'} variant="ghost" onPress={() => setAllFolders((x) => !x)} testID="doc-all-folders" /> : null}
-      {oldFiles}
+      <View style={styles.more}>
+        {folders.length > shown.length || allFolders ? <Button title={allFolders ? 'Fewer Folders' : 'All Folders'} variant="ghost" onPress={() => setAllFolders((x) => !x)} testID="doc-all-folders" /> : null}
+        {oldFiles}
+      </View>
     </Panel>
   );
   const list = !data ? <ActivityIndicator /> : files.length ? (
-    <DataTable columns={columns} rows={files} keyOf={(f) => f.key} testID="documents" rowTestID={rowId} onRowPress={(f) => setOpenKey(f.key)}
+    <DataTable columns={columns} rows={files} keyOf={(f) => f.key} testID="documents" rowTestID={rowId} onRowPress={see}
       phoneRow={(f) => ({ title: f.title, sub: [f.doc ? f.version : f.kind, dayText(f.at)].filter(Boolean).join(', '), right: openButton(f) })} />
   ) : <EmptyState title={archived ? 'No Old Files Here' : 'Nothing In This Folder Yet'} body={canAdd ? `Add the first file with ${phone ? 'Add Photo Or File' : 'Upload'}.` : undefined} testID="drive-empty" />;
   const onTab = PHONE_TABS.some(([f]) => f === folder);
+
+  if (open) {
+    const f = all.find((x) => x.key === open.replace('old:', ''));
+    const gone = async (key: string, change: () => Promise<unknown>) => { if (await run(key, change)) hide(); };
+    return (
+      <AppScreen title={f?.title ?? 'Documents'} subtitle={f ? [f.kind, f.version, f.by && `added by ${f.by}`].filter(Boolean).join(', ') : undefined} onBack={hide} testID="documents-screen">
+        {problem ? <ErrorBanner message={problem} testID="doc-problem" /> : null}
+        {f && data ? (
+          <Panel testID="doc-window">
+            {f.doc ? (
+              <DocDetails key={f.key} d={f.doc} canWrite={data.canWrite} canManage={data.canManage} busy={busy}
+                onDownload={download} onNewVersion={(x) => upload(x.title, x.folder)}
+                onComment={(x, text) => run(`c-${x.id}`, () => driveApi.comment(id, x.id, text))}
+                onArchive={(x, reason) => void gone(`a-${x.id}`, () => driveApi.archive(id, x.id, reason))}
+                onRestore={(x) => void gone(`r-${x.id}`, () => driveApi.restore(id, x.id))} />
+            ) : null}
+            {f.att ? <AttachmentDetails a={f.att} busy={busy} onOpen={openSource} onDownload={downloadAttachment} /> : null}
+          </Panel>
+        ) : data ? <EmptyState title="Not Found" body="This file is not here any more." /> : <ActivityIndicator />}
+      </AppScreen>
+    );
+  }
 
   return (
     <AppScreen title={phone || !name ? 'Documents' : `${name} Documents`} onBack={back} testID="documents-screen"
@@ -141,20 +170,8 @@ export function ProjectDocumentsScreen({ navigation, route }: Props) {
           <Tabs label="Folder" value={chosen === MORE || !onTab ? MORE : folder} onChange={setChosen} options={[...PHONE_TABS.map(([value, label]) => ({ value, label })), { value: MORE, label: 'More' }]} testID="doc-tab" />
           {chosen === MORE ? <>{folderList}{canAdd ? noteButton : null}</> : <>{onTab ? null : <Text style={styles.h2}>{nameOf(folder)}</Text>}{list}</>}
         </>
-      ) : <Split sideFirst width={260} from={900} side={data ? folderList : undefined} main={list} />}
+      ) : <>{data ? folderList : null}{list}</>}
 
-      {open ? (
-        <Dialog title={open.title} help={[open.kind, open.version, open.by && `added by ${open.by}`].filter(Boolean).join(', ')} onClose={() => setOpenKey('')} width={620} footer={<Button title="Close" variant="outline" onPress={() => setOpenKey('')} testID="doc-close" />} testID="doc-window">
-          {open.doc && data ? (
-            <DocDetails key={open.key} d={open.doc} canWrite={data.canWrite} canManage={data.canManage} busy={busy}
-              onDownload={download} onNewVersion={(x) => upload(x.title, x.folder)}
-              onComment={(x, text) => run(`c-${x.id}`, () => driveApi.comment(id, x.id, text))}
-              onArchive={(x, reason) => { setOpenKey(''); void run(`a-${x.id}`, () => driveApi.archive(id, x.id, reason)); }}
-              onRestore={(x) => { setOpenKey(''); void run(`r-${x.id}`, () => driveApi.restore(id, x.id)); }} />
-          ) : null}
-          {open.att ? <AttachmentDetails a={open.att} busy={busy} onOpen={(x) => { setOpenKey(''); openSource(x); }} onDownload={downloadAttachment} /> : null}
-        </Dialog>
-      ) : null}
       {adding === 'file' ? (
         <Dialog title={phone ? 'Add Photo Or File' : 'Upload A File'} help="PDF, photo, Excel, Word or drawing, up to 10 MB. The same name in the same folder becomes a new version." onClose={() => setAdding('')} testID="doc-upload-window"
           footer={<><Button title="Cancel" variant="outline" onPress={() => setAdding('')} style={wide} /><Button title="Choose File" icon={phone ? 'camera' : 'upload'} onPress={() => void upload(form.title.trim(), form.folder, form.note.trim())} disabled={form.title.trim().length < 2} loading={busy === `up-${form.title.trim()}`} style={wide} testID="doc-choose" /></>}>
@@ -182,8 +199,11 @@ export function ProjectDocumentsScreen({ navigation, route }: Props) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  more: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   folder: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 44, paddingHorizontal: 8 },
   line: { borderTopWidth: 1, borderColor: glass.line },
+  folders: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  folderBox: { borderWidth: 1, borderColor: glass.line, borderRadius: 8, paddingHorizontal: 12 },
   on: { backgroundColor: colors.primarySoft },
   text: { flexShrink: 1, fontSize: 15, color: colors.text },
   b: { fontSize: 15, fontWeight: '600', color: colors.text },

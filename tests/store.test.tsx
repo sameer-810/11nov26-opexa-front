@@ -34,7 +34,7 @@ describe('Phase 4 - Store (store in-charge)', () => {
     await fireEvent.press(await screen.findByTestId('tool-do-issue'));
     await fireEvent.changeText(screen.getByTestId('tool-holder'), 'Cool Fitters');
     await fireEvent.press(screen.getByTestId('tool-issue-save'));
-    expect(await screen.findByTestId('tool-TL-0001')).toHaveTextContent(/Cool Fitters/);
+    expect(await screen.findByText(/With Cool Fitters/)).toBeTruthy(); // the tool's own page
     expect(api.inventory.tools[0]).toMatchObject({ status: 'issued' });
   });
 });

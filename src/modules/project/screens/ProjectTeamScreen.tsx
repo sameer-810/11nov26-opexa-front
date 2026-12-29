@@ -7,7 +7,7 @@ import { AppScreen } from '../../../shared/ui/AppScreen';
 import { Button } from '../../../shared/ui/Button';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { Icon } from '../../../shared/ui/Icon';
-import { List, SearchBox, Two, useWide } from '../../../shared/ui/page';
+import { SearchBox, Two, useWide } from '../../../shared/ui/page';
 import { colors, radius } from '../../../shared/designSystem';
 import { brandName } from '../../../shared/format';
 import { ROLE_LABEL } from '../../team/types';
@@ -18,6 +18,7 @@ import { useAuth } from '../../../shared/store/useAuthStore';
 import { projectApi } from '../api/projectApi';
 import type { AssignableUser } from '../types';
 import { PeopleTree } from '../components/PeopleTree';
+import { DataTable } from '../../../shared/ui/DataTable';
 
 const roleOf = (u: AssignableUser) => ROLE_LABEL[u.role as Role] ?? u.role;
 
@@ -85,7 +86,12 @@ export function ProjectTeamScreen({ navigation, route }: Props) {
       {!users && !error ? <ActivityIndicator /> : null}
       {users && view === 'tree' ? <PeopleTree people={onProject} onOpen={manageUsers ? openPerson : undefined} onAdd={canAdd ? () => setView('add') : undefined} /> : null}
       {users && view === 'list' ? (
-        <List testID="people-list" items={onProject.map((u) => ({ key: u.id, title: u.name, sub: `${roleOf(u)}, ${u.email}`, right: <UserActions target={u} onEdit={() => openPerson(u.id)} onDeleted={load} /> }))} />
+        <DataTable testID="people-list" rows={onProject} keyOf={(u) => u.id} rowTestID={(u) => `person-${u.email}`} onRowPress={manageUsers ? (u) => openPerson(u.id) : undefined} columns={[
+          { key: 'name', label: 'Name', width: 200, render: (u) => u.name, sort: (u) => u.name },
+          { key: 'work', label: 'Work', width: 180, render: roleOf, sort: roleOf },
+          { key: 'email', label: 'Email', width: 240, render: (u) => u.email },
+          { key: 'act', label: '', width: 190, align: 'right', noExport: true, render: (u) => <UserActions target={u} onEdit={() => openPerson(u.id)} onDeleted={load} /> },
+        ]} />
       ) : null}
       {users && adding ? (
         <>
