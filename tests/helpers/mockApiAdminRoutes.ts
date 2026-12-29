@@ -33,7 +33,7 @@ export function adminRoutes(st: AdminState, path: string, method: string, body: 
       projects.push(p);
       return ok(withTotals(p), 201);
     }
-    const pm = path.match(/^\/projects\/([^/]+)(\/boq)?$/);
+    const pm = path.match(/^\/projects\/([^/]+)(\/boq(?:\?boqId=[^&]*)?)?$/);
     const proj = pm ? projects.find((p) => p.id === pm[1]) : undefined;
     if (!proj || !visible(proj)) return fail(404, 'NOT_FOUND', 'Project not found');
     if (pm?.[2] && method === 'GET') return ok(boq.filter((i) => i.projectId === proj.id));

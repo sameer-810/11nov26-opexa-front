@@ -13,6 +13,9 @@ import { pickImage } from './Attachments';
 export type MrGridRow = { key: string; boqId: string; workOrderItemId: string; make: string; qty: string; remark: string; specification: string; images: PickedFile[] };
 export const newMrGridRow = (): MrGridRow => ({ key: `row-${Date.now()}-${Math.random().toString(36).slice(2)}`, boqId: '', workOrderItemId: '', make: '', qty: '', remark: '', specification: '', images: [] });
 
+// The first other row holding the same BOQ item, as its row number (0: none). The server refuses duplicates.
+export const sameItemRow = (rows: MrGridRow[], index: number) => (rows[index].workOrderItemId ? rows.findIndex((r, i) => i !== index && r.workOrderItemId === rows[index].workOrderItemId) + 1 : 0);
+
 type Props = { items: BalanceRow[]; value: MrGridRow[]; onChange: (rows: MrGridRow[]) => void };
 const COLS = ['boq', 'material', 'specification', 'make', 'qty', 'remark'] as const;
 type Col = typeof COLS[number];
@@ -36,6 +39,7 @@ export function MrSpreadsheet({ items, value, onChange }: Props) {
       const materialOptions = items.filter((i) => i.boqId === boqOf(r)).map((i) => ({ id: i.workOrderItemId, label: `${i.serialNo} · ${i.description}` }));
       const item = items.find((i) => i.workOrderItemId === r.workOrderItemId); const excess = Boolean(item) && (parseNumber(r.qty) ?? 0) > Math.max(0, item?.balance ?? 0);
       const at = (c: Col) => COLS.indexOf(c);
+      const twin = sameItemRow(rows, index);
       // Tab moves between the cells as before and never adds a row.
       const tab = (c: Col) => (back: boolean) => { nav.move(index, at(c), back, false); };
       const cell = (c: Col) => ({ ref: nav.ref(index, at(c)), onKeyPress: (e: unknown) => { const k = e as NavKeyEvent; if (k.nativeEvent.key === 'Tab') tab(c)(Boolean(k.shiftKey ?? k.nativeEvent.shiftKey)); else nav.onEnter(index, at(c), k); } });
@@ -45,6 +49,7 @@ export function MrSpreadsheet({ items, value, onChange }: Props) {
         <View style={styles.boq}><CellPicker {...picker('boq')} value={boqs.find((b) => b.id === boqOf(r))?.label ?? ''} placeholder="Search BOQ" options={boqs} onPick={(id) => { if (id !== boqOf(r)) put(r.key, { boqId: id, workOrderItemId: '' }); else if (id !== r.boqId) put(r.key, { boqId: id }); }} style={styles.full} inputStyle={styles.pick} testID={`mr-boq-${index + 1}`} /><Chevron /></View>
         <View style={[styles.material, styles.stack]}>
           <View><CellPicker {...picker('material')} value={item ? `${item.serialNo} · ${item.description}` : ''} placeholder={boqOf(r) ? 'Search material' : 'Select BOQ first'} options={materialOptions} onPick={(id) => put(r.key, { boqId: boqOf(r), workOrderItemId: id })} style={styles.full} inputStyle={styles.pick} testID={`mr-material-${index + 1}`} /><Chevron /></View>
+          {twin ? <Text style={styles.over} accessibilityLiveRegion="polite" testID={`mr-duplicate-${index + 1}`}>Already chosen in row {twin}. Change the quantity there instead.</Text> : null}
           <TextInput {...cell('specification')} value={r.specification} onChangeText={(specification) => put(r.key, { specification })} placeholder="Specification" accessibilityLabel={`Specification for row ${index + 1}`} placeholderTextColor={colors.textMuted} style={styles.input} testID={`mr-spec-${index + 1}`} />
         </View>
         <TextInput {...cell('make')} value={r.make} onChangeText={(make) => put(r.key, { make })} style={[styles.input, styles.make]} placeholder="Make" placeholderTextColor={colors.textMuted} accessibilityLabel={`Make for row ${index + 1}`} testID={`mr-make-${index + 1}`} />

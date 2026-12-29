@@ -8,6 +8,8 @@ import type { IssueLine, IssueSheet as Sheet, RequestIssue } from '../types';
 
 const n = (v: number | null) => (v === null ? '—' : formatNumber(v));
 const zero = (v: number) => (v ? formatNumber(v) : '—');
+// What happened to an issue after it was given.
+const after = (x: RequestIssue) => (x.cancelled ? 'Cancelled' : [x.acceptance === 'pending' ? 'Not accepted yet' : '', x.qtyReturned ? `${formatNumber(x.qtyReturned)} returned` : ''].filter(Boolean).join(', '));
 const giving = (l: IssueLine) => l.canGive && l.leftInStore > 0;
 
 // The sheet as plain rows, for Excel and PDF.
@@ -68,6 +70,7 @@ export function IssueSheet({ sheet, onGive }: Props) {
                       <Text style={[styles.text, styles.semi]} numberOfLines={1}>{x.person}</Text>
                       <Text style={styles.text} numberOfLines={1}>{x.contractor}</Text>
                       <Text style={styles.small} numberOfLines={1}>{formatDateTime(x.at)}</Text>
+                      {after(x) ? <Text style={styles.small} numberOfLines={1}>{after(x)}</Text> : null}
                     </Pressable></View>
                   );
                   if (k === l.issues.length && giving(l)) return (
@@ -87,7 +90,7 @@ export function IssueSheet({ sheet, onGive }: Props) {
           <View style={styles.lr}>{[line.description, 'Who Took It', 'Date And Time', 'Given', 'Left In Store', 'Left In BOQ'].map((t, i) => <Text key={i} style={[styles.lth, i > 2 ? styles.lnum : styles.lcol]} numberOfLines={1}>{t}</Text>)}</View>
           {line.issues.map((x, i) => (
             <View key={x.id + i} style={[styles.lr, styles.lrow]}>
-              <Text style={[styles.ltd, styles.lcol]}>Issue {i + 1}</Text><Text style={[styles.ltd, styles.lcol]}>{x.person}, {x.contractor}</Text><Text style={[styles.ltd, styles.lcol]}>{formatDateTime(x.at)}</Text>
+              <Text style={[styles.ltd, styles.lcol]}>Issue {i + 1}{after(x) ? `, ${after(x)}` : ''}</Text><Text style={[styles.ltd, styles.lcol]}>{x.person}, {x.contractor}</Text><Text style={[styles.ltd, styles.lcol]}>{formatDateTime(x.at)}</Text>
               <Text style={[styles.ltd, styles.lnum]}>{formatNumber(x.qty)} {line.unit}</Text><Text style={[styles.ltd, styles.lnum]}>{formatNumber(x.leftInStore)} {line.unit}</Text><Text style={[styles.ltd, styles.lnum, styles.bold]}>{n(x.leftInBoq)} {x.leftInBoq === null ? '' : line.unit}</Text>
             </View>
           ))}
@@ -106,6 +109,7 @@ function PhoneIssues({ sheet, line, onPick, onGive }: { sheet: Sheet; line: Issu
     <View key={x.id + i} style={styles.card} testID={`issue-${line.serialNo}-${i + 1}`}>
       <View style={styles.between}><Text style={[styles.ltd, styles.bold]}>Issue {i + 1}</Text><Text style={[styles.ltd, styles.bold]}>{formatNumber(x.qty)} {line.unit}</Text></View>
       <Text style={styles.ltd}>{x.person}, {x.contractor}</Text><Text style={styles.small}>{formatDateTime(x.at)}</Text>
+      {after(x) ? <Text style={styles.small}>{after(x)}</Text> : null}
       {x.leftInBoq === null ? null : <View style={styles.rule}>{row('Left in BOQ after this', `${formatNumber(x.leftInBoq)} ${line.unit}`)}</View>}
     </View>
   );

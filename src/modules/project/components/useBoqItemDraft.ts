@@ -6,11 +6,11 @@ import type { BoqFormat, BoqItemInput } from '../types';
 import { convertsTo, useUnits } from '../../../shared/units';
 import type { BoqLine } from './BoqTable';
 
-type Options = { initial?: BoqLine; format?: BoqFormat; suggestedSerial?: string; onSave: (input: BoqItemInput) => Promise<void> };
+type Options = { money?: boolean; initial?: BoqLine; format?: BoqFormat; suggestedSerial?: string; onSave: (input: BoqItemInput) => Promise<void> };
 
 // The editable state of one BOQ line, shared by the add / edit panel and the inline row editor: validation and the
 // payload sent to the server live here once.
-export function useBoqItemDraft({ initial, format = 'sitc', suggestedSerial, onSave }: Options) {
+export function useBoqItemDraft({ initial, format = 'sitc', suggestedSerial, onSave, money = true }: Options) {
   const split = format === 'supply_installation';
   const [form, setForm] = useState<ItemForm>({
     serialNo: initial?.serialNo ?? suggestedSerial ?? '',
@@ -50,7 +50,8 @@ export function useBoqItemDraft({ initial, format = 'sitc', suggestedSerial, onS
         unit: form.unit.trim(),
         quantity: parseNumber(form.quantity) ?? 0,
         // Q18: split projects send supply + installation; the server keeps rate = their sum.
-        ...(split
+        // Without price access no rate is sent, so a saved rate stays as it is.
+        ...(!money ? {} : split
           ? { supplyRate: parseNumber(form.supplyRate) ?? 0, installationRate: parseNumber(form.installationRate) ?? 0 }
           : { rate: parseNumber(form.rate) ?? 0 }),
         remarks: form.remarks.trim(),

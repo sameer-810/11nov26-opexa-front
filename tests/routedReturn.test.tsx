@@ -55,7 +55,7 @@ test('returnable challan: the store confirms receipt, but not a dispatch it reco
   expect(screen.getByTestId('return-match-1')).toHaveTextContent('1 Short');
   expect(screen.getByTestId('return-short')).toHaveTextContent(/1 Nos Split AC 2 TR is short.*Salman gets a message/);
   await fireEvent.press(screen.getByTestId('return-receive-save'));
-  await waitFor(() => expect(got).toHaveBeenCalledWith('r1', { note: undefined, lines: [{ lineId: 'l1', qtyReceived: 2 }] }));
+  await waitFor(() => expect(got).toHaveBeenCalledWith('r1', { note: undefined, lines: [{ lineId: 'l1', qtyReceived: 2 }] }, expect.any(String)));
 
   as('pm', 'project_manager', ['project.manage']);
   const settle = jest.spyOn(materialApi, 'resolveReturn').mockResolvedValue(rtn({ status: 'received' }));
@@ -64,5 +64,5 @@ test('returnable challan: the store confirms receipt, but not a dispatch it reco
   await fireEvent.press(screen.getByTestId('return-resolve-1-back_to_site'));
   await fireEvent.changeText(screen.getByTestId('return-note'), 'Was never loaded');
   await fireEvent.press(screen.getByTestId('return-resolve-save'));
-  await waitFor(() => expect(settle).toHaveBeenCalledWith('r1', { remarks: 'Was never loaded', lines: [{ lineId: 'l1', action: 'back_to_site' }] }));
+  await waitFor(() => expect(settle).toHaveBeenCalledWith('r1', { remarks: 'Was never loaded', lines: [{ lineId: 'l1', action: 'back_to_site' }] }, expect.any(String)));
 });

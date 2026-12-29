@@ -12,9 +12,10 @@ export type Variation = {
   name?: string; type?: 'additional' | 'reduced' | 'changed'; boqNumber?: string; originalQty?: number; additionalQty?: number; reducedQty?: number; revisedQty?: number;
   changedQty?: number | null; originalRate?: number; revisedRate?: number | null; changeKind?: string | null; changeNote?: string; engineerRemarks?: string; submittedAt?: string;
 };
-export type VariationRevision = { extraQty?: number; reason?: string; engineerRemarks?: string };
+export type VariationRevision = { extraQty?: number; revisedQty?: number; reason?: string; engineerRemarks?: string };
 export type VariationType = 'additional' | 'reduced' | 'changed';
-export type VariationInput = { workOrderItemId: string; extraQty?: number; reason: string; type?: VariationType; name?: string; engineerRemarks?: string; changedQty?: number; revisedRate?: number; changeKind?: string; changeNote?: string; draft?: boolean };
+// revisedQty: the line's new TOTAL quantity; the server works out the plus or minus.
+export type VariationInput = { workOrderItemId: string; revisedQty?: number; reason: string; type?: VariationType; name?: string; engineerRemarks?: string; changedQty?: number; revisedRate?: number; changeKind?: string; changeNote?: string; draft?: boolean };
 
 export const VARIATION_STATUS: Record<VariationStatus, { label: string; tone: 'warning' | 'success' | 'danger' | 'neutral' }> = {
   draft: { label: 'Draft', tone: 'neutral' },

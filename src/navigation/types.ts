@@ -45,7 +45,7 @@ export type RootStackParamList = {
   PurchaseOrderDetail: { id: string };
   ProjectLots: { id: string };
   LotDetail: { projectId: string; lotId: string };
-  MaterialStatus: { id: string };
+  MaterialStatus: { id: string; usage?: string };
   LocalPurchases: { id: string };
   LocalPurchaseDetail: { id: string; failedUploads?: number };
   AllLocalPurchases: undefined;

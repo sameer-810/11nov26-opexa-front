@@ -8,8 +8,9 @@ import { CellPicker, type CellOption } from '../../../shared/ui/CellPicker';
 import { useUnits } from '../../../shared/units';
 import type { BoqViewLine } from '../types';
 import { isDraftRow } from './useBoqSheetEdit';
+import { pendingMoney } from './boqSheetRows';
 
-export type SheetKey = 'serialNo' | 'description' | 'unit' | 'quantity' | 'rate' | 'itemCode' | 'remarks' | 'variationQty';
+export type SheetKey = 'serialNo' | 'description' | 'specification' | 'unit' | 'quantity' | 'rate' | 'supplyRate' | 'installationRate' | 'itemCode' | 'remarks' | 'variationQty';
 export type SheetCol = { key: keyof BoqViewLine; label: string; width: number; kind: 'text' | 'qty' | 'money' };
 export type SheetGroup = { key: string; label: string; tone: string; cols: SheetCol[] };
 // How the sheet is edited. `commit` saves one cell (or keeps it for a revision); when it throws, the cell keeps what
@@ -28,37 +29,34 @@ export type SheetEdit = {
 };
 // onCell: the cell that is chosen now. note: a hint on the right of the bar above the sheet, in place of the row count.
 // maxHeight: how tall the sheet may be before it scrolls inside (web).
-type Props = { lines: BoqViewLine[]; groups: SheetGroup[]; edit?: SheetEdit; onStatus?: (s: { saving: number; failed: number }) => void; onCell?: (line: BoqViewLine, key: SheetCol['key']) => void; note?: string; maxHeight?: string };
+// onExecution: the Execution Qty cell was pressed (to see where the quantity came from).
+type Props = { onExecution?: (line: BoqViewLine) => void; lines: BoqViewLine[]; groups: SheetGroup[]; edit?: SheetEdit; onStatus?: (s: { saving: number; failed: number }) => void; onCell?: (line: BoqViewLine, key: SheetCol['key']) => void; note?: string; maxHeight?: string };
 type CellState = { value: string; saving?: boolean; error?: string };
 type Editing = { row: number; col: number; value: string; select?: boolean } | null;
 
-const EDITABLE: SheetKey[] = ['serialNo', 'description', 'unit', 'quantity', 'rate', 'itemCode', 'remarks', 'variationQty'];
+const EDITABLE: SheetKey[] = ['serialNo', 'description', 'specification', 'unit', 'quantity', 'rate', 'supplyRate', 'installationRate', 'itemCode', 'remarks', 'variationQty'];
 const isKey = (k: string): k is SheetKey => (EDITABLE as string[]).includes(k);
 const ROW_H = 34;
 const WINDOW_FROM = 150; // more lines than this: only the rows on screen are drawn (web)
 const web = Platform.OS === 'web';
-const signed = (n: number) => `${n > 0 ? '+' : ''}${formatNumber(n)}`;
 const raw = (l: BoqViewLine, k: keyof BoqViewLine) => { const v = l[k]; return v === null || v === undefined ? '' : String(v); };
 
 export function sheetText(l: BoqViewLine, c: SheetCol, typed?: string): string {
   // A variation-only item has nothing under Tendering but its price.
   if (l.tendered === false && (c.key === 'quantity' || c.key === 'amount')) return '—';
+  if (c.key === 'variationAmount' && typed === undefined && l.pendingStatus && typeof l.variationAmount === 'number') return pendingMoney(l.variationAmount, l.revisedAmount ?? 0);
   const v = typed ?? l[c.key];
   if (v === null || v === undefined || v === '') return '—';
   if (c.kind === 'text') return String(v);
   const n = typeof v === 'number' ? v : parseNumber(String(v));
   if (n === null || n === undefined || Number.isNaN(n)) return String(v);
-  if (c.key === 'variationQty') return n === 0 ? '—' : signed(n);
   return c.kind === 'qty' ? formatNumber(n) : formatMoney(n);
 }
-
-// An existing line's Variation Qty cell shows the approved total; typing in it starts a new quantity, not that total.
-const startValue = (l: BoqViewLine, key: SheetKey) => (key === 'variationQty' && !(isDraftRow(l) && l.variationQty) ? '' : raw(l, key));
 
 // What is wrong with a typed value, in words; '' when it can be saved.
 function problemWith(key: SheetKey, value: string): string {
   const v = value.trim();
-  if (key === 'quantity' || key === 'rate') {
+  if (key === 'quantity' || key === 'rate' || key === 'supplyRate' || key === 'installationRate') {
     const n = parseNumber(v);
     return v === '' || n === null || n === undefined || Number.isNaN(n) || n < 0 ? 'Enter a number, 0 or more' : '';
   }
@@ -79,14 +77,27 @@ type KeyEvent = { nativeEvent: { key: string; shiftKey?: boolean }; preventDefau
 // One line of the sheet. Drawn again only when this line, its selection or one of its cells changes.
 const Row = memo(function Row({ line, index, cols, selCol, editing, cells, staged, units, editable, onPress, onDouble, onType, onKey, onBlur }: RowProps) {
   const typed = (k: keyof BoqViewLine) => (isKey(k) ? cells?.[k]?.value ?? staged?.[k] : undefined);
-  const num = (k: 'quantity' | 'rate') => parseNumber(typed(k) ?? raw(line, k)) ?? 0;
+  // Calculated cells follow the cell being typed in right away, not only once it is left.
+  const openKey = editing ? cols[editing.col]?.key : undefined;
+  const now = (k: keyof BoqViewLine) => (editing && openKey === k && editing.value !== raw(line, k) ? editing.value : typed(k));
+  const num = (k: keyof BoqViewLine) => parseNumber(now(k) ?? raw(line, k)) ?? 0;
+  const rate = () => (now('supplyRate') !== undefined || now('installationRate') !== undefined ? num('supplyRate') + num('installationRate') : num('rate'));
+  // The revised amount of a total that is typed (or of a new variation row): nothing until approved.
+  const revised = (): string | null => {
+    const draft = isDraftRow(line);
+    const qty = parseNumber(now('variationQty') ?? (draft ? raw(line, 'variationQty') : ''));
+    if (line.rate === undefined || qty === null || qty === undefined || Number.isNaN(qty)) return null;
+    if (draft) return `${formatMoney(qty * rate())} Pending`;
+    const base = line.revisedAmount ?? 0;
+    return pendingMoney(base + (qty - (line.revisedQty ?? line.quantity)) * (line.rate ?? 0), base);
+  };
   return (
     <View style={[styles.row, selCol >= 0 && styles.rowSelected]} testID={`boqg-row-${line.serialNo}`}>
       {cols.map((c, ci) => {
         const state = isKey(c.key) ? cells?.[c.key] : undefined;
         const can = editable(line, c.key);
         const selected = selCol === ci;
-        const base = [styles.cell, { width: c.width }, !can && styles.calc, selected && styles.cellSelected, state?.error && styles.cellError, (isKey(c.key) ? staged?.[c.key] !== undefined : c.key === 'amount' && (staged?.quantity !== undefined || staged?.rate !== undefined)) && styles.cellStaged] as ViewStyle[];
+        const base = [styles.cell, { width: c.width }, !can && styles.calc, selected && styles.cellSelected, state?.error && styles.cellError, (isKey(c.key) ? staged?.[c.key] !== undefined : (c.key === 'amount' && (staged?.quantity !== undefined || staged?.rate !== undefined || staged?.supplyRate !== undefined || staged?.installationRate !== undefined)) || (c.key === 'variationAmount' && staged?.variationQty !== undefined)) && styles.cellStaged] as ViewStyle[];
         if (editing && selected && c.key === 'unit' && units.length) {
           // The company's unit list opens with the cell: Up / Down choose, Enter takes the unit and moves on.
           return (
@@ -119,12 +130,12 @@ const Row = memo(function Row({ line, index, cols, selCol, editing, cells, stage
         }
         // Amount follows Quantity x Unit Price as soon as either is typed. Until then it is the saved amount: the figures
         // shown are rounded (a converted unit keeps more decimals), so multiplying them could show another total.
-        const live = line.tendered !== false && line.rate !== undefined && (line.amount === undefined || isDraftRow(line) || typed('quantity') !== undefined || typed('rate') !== undefined);
-        const text = c.key === 'amount' && live ? formatMoney(num('quantity') * num('rate')) : sheetText(line, c, typed(c.key));
+        const live = line.tendered !== false && line.rate !== undefined && (line.amount === undefined || isDraftRow(line) || (['quantity', 'rate', 'supplyRate', 'installationRate'] as const).some((k) => now(k) !== undefined));
+        const text = c.key === 'amount' && live ? formatMoney(num('quantity') * rate()) : (c.key === 'variationAmount' ? revised() : null) ?? sheetText(line, c, typed(c.key));
         const web2 = web ? ({ onDoubleClick: () => onDouble(index, ci) } as object) : {};
         return (
           <Pressable key={c.key} onPress={() => onPress(index, ci)} {...web2} style={base} testID={`boqg-cell-${line.serialNo}-${c.key}`} accessibilityLabel={`${c.label}: ${text}${state?.error ? `. Not saved: ${state.error}` : ''}`}>
-            <Text numberOfLines={1} style={[styles.text, c.kind !== 'text' && styles.right, !can && styles.calcText, c.key === 'variationQty' && Number(line.variationQty) < 0 && styles.minus]}>{text}</Text>
+            <Text numberOfLines={1} style={[styles.text, c.kind !== 'text' && styles.right, !can && styles.calcText]}>{text}</Text>
             {state?.saving ? <View style={styles.dot} /> : null}
           </Pressable>
         );
@@ -135,7 +146,7 @@ const Row = memo(function Row({ line, index, cols, selCol, editing, cells, stage
 
 // The BOQ as a spreadsheet: click a cell to type in it, Enter saves and moves down, Tab moves right, Escape cancels,
 // arrows move between cells. Only the cells `edit.canEdit` allows take input; totals are always calculated.
-export function BoqSheet({ lines, groups, edit, onStatus, onCell, note, maxHeight }: Props) {
+export function BoqSheet({ lines, groups, edit, onStatus, onCell, onExecution, note, maxHeight }: Props) {
   const cols = useMemo(() => groups.flatMap((g) => g.cols), [groups]);
   const units = useUnits();
   const unitOptions = useMemo(() => units.map((u) => ({ id: u.code, label: u.code, hint: u.name })), [units]);
@@ -146,8 +157,8 @@ export function BoqSheet({ lines, groups, edit, onStatus, onCell, note, maxHeigh
   const [viewH, setViewH] = useState(600);
   const box = useRef<React.ComponentRef<typeof View>>(null);
   const skipBlur = useRef(false);
-  const live = useRef({ lines, cols, sel, editing, cells, edit, onCell });
-  live.current = { lines, cols, sel, editing, cells, edit, onCell };
+  const live = useRef({ lines, cols, sel, editing, cells, edit, onCell, onExecution });
+  live.current = { lines, cols, sel, editing, cells, edit, onCell, onExecution };
   const dom = () => box.current as unknown as (HTMLElement & { focus: () => void }) | null;
 
   const editable = useCallback((line: BoqViewLine, key: keyof BoqViewLine) => {
@@ -202,7 +213,7 @@ export function BoqSheet({ lines, groups, edit, onStatus, onCell, note, maxHeigh
     setSel({ row, col });
     e.onSelect?.(line);
     live.current.onCell?.(line, key);
-    setEditing({ row, col, select, value: typed ?? cl[line.id]?.[key]?.value ?? e.staged?.[line.id]?.[key] ?? startValue(line, key) });
+    setEditing({ row, col, select, value: typed ?? cl[line.id]?.[key]?.value ?? e.staged?.[line.id]?.[key] ?? raw(line, key) });
     return true;
   }, []);
 
@@ -224,7 +235,7 @@ export function BoqSheet({ lines, groups, edit, onStatus, onCell, note, maxHeigh
     setEditing(null);
     if (!save || !line || !e) return true;
     const value = ed.value.trim();
-    const before = e.staged?.[line.id]?.[key] ?? startValue(line, key);
+    const before = e.staged?.[line.id]?.[key] ?? raw(line, key);
     const failed = cl[line.id]?.[key]?.error;
     if (value === before.trim() && !failed) { setCell(line.id, key, null); return true; }
     const problem = problemWith(key, value) || e.check?.(line, key, value) || '';
@@ -296,7 +307,7 @@ export function BoqSheet({ lines, groups, edit, onStatus, onCell, note, maxHeigh
   const onType = useCallback((v: string) => { if (live.current.editing) live.current.editing = { ...live.current.editing, value: v }; setEditing((ed) => (ed ? { ...ed, value: v } : ed)); }, []);
   // A click types over the cell's value (it is selected); a double click or F2 puts the cursor at its end.
   // A cell still open elsewhere is closed first (its blur normally does that): one cell is typed in at a time.
-  const onPress = useCallback((row: number, col: number) => { if (live.current.editing) finish(true); if (!start(row, col, undefined, true)) select(row, col); }, [start, select, finish]);
+  const onPress = useCallback((row: number, col: number) => { if (live.current.editing) finish(true); if (!start(row, col, undefined, true)) { select(row, col); const l = live.current; if (l.cols[col]?.key === 'executionQty' && l.lines[row]) l.onExecution?.(l.lines[row]); } }, [start, select, finish]);
   const onDouble = useCallback((row: number, col: number) => { start(row, col); }, [start]);
 
   // Keys on the sheet itself (no cell being typed in): arrows move, Enter / F2 edit, typing starts a new value.
@@ -423,7 +434,6 @@ const styles = StyleSheet.create({
   text: { fontSize: 13, color: colors.text },
   calcText: { color: '#475569' },
   right: { textAlign: 'right' },
-  minus: { color: colors.danger, fontWeight: '700' },
   input: { flex: 1, fontSize: 13, color: colors.text, paddingHorizontal: 6, paddingVertical: 0, ...(web ? ({ outlineStyle: 'none' } as object) : {}) },
   dot: { position: 'absolute', top: 4, right: 4, width: 6, height: 6, borderRadius: 3, backgroundColor: colors.warning },
 });

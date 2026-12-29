@@ -45,7 +45,7 @@ export function PurchaseOrdersScreen({ navigation, route }: Props) {
     { key: 'number', label: 'Order', width: 110, render: (po) => po.number, sort: (po) => po.number, search: (po) => po.number, textStyle: () => ({ fontWeight: '600' }) },
     { key: 'vendor', label: 'Supplier', width: 200, render: (po) => po.vendor?.name ?? '', sort: (po) => po.vendor?.name ?? '', search: (po) => po.vendor?.name },
     { key: 'project', label: 'Project', width: 220, hidden: Boolean(projectId), render: (po) => po.projectName ?? '', sort: (po) => po.projectName ?? '', search: (po) => po.projectName },
-    { key: 'total', label: 'Amount', width: 130, align: 'right', render: (po) => (po.total === undefined ? '' : rupees(po.total)), sort: (po) => po.total ?? 0 },
+    { key: 'total', label: 'Amount', width: 130, align: 'right', hidden: !rows?.some((po) => po.total !== undefined), render: (po) => (po.total === undefined ? '' : rupees(po.total)), sort: (po) => po.total ?? 0 },
     { key: 'where', label: 'Where It Is', width: 220, render: (po) => whereIsIt(po).text, search: (po) => whereIsIt(po).text, textStyle: badText },
     { key: 'open', label: '', width: 110, align: 'right', noExport: true, render: (po) => <Button title="Open" variant="outline" onPress={() => open(po)} /> },
   ];

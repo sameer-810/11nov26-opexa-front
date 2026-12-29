@@ -12,6 +12,7 @@ import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { Lines, Panel, Row, Stat, useWide } from '../../../shared/ui/page';
 import { downloadCsv, printGrid, type Grid } from '../../../shared/tableExport';
 import { colors } from '../../../shared/designSystem';
+import { AwaitingMe } from '../../material/components/AwaitingMe';
 import { receivingApi } from '../api/receivingApi';
 import type { MaterialStatus } from '../types';
 
@@ -22,7 +23,7 @@ const num = (key: string, label: string, get: (r: Item) => number, tone?: (r: It
   key, label, width: 74, align: 'right', sort: get, noExport: true, render: (r) => { const t = tone?.(r); return t ? <Text style={[styles.num, t]}>{formatNumber(get(r))}</Text> : formatNumber(get(r)); },
 });
 // What happens less often is written under the item instead of in a column of its own.
-const others = (r: Item) => ([['Bought locally', r.localPurchased], ['from another store', r.transferredIn], ['returned', r.returned], ['broken', r.damaged]] as const).filter(([, q]) => q > 0).map(([t, q]) => `${t} ${formatNumber(q)}`).join(', ');
+const others = (r: Item) => ([['Bought locally', r.localPurchased], ['from another store', r.transferredIn], ['returned', r.returned], ['broken', r.damaged], ['waiting to be accepted', r.awaitingAcceptance ?? 0]] as const).filter(([, q]) => q > 0).map(([t, q]) => `${t} ${formatNumber(q)}`).join(', ');
 const COLS: Column<Item>[] = [
   {
     key: 'item', label: 'Item', width: 210, sort: (r) => r.description, noExport: true,
@@ -61,6 +62,7 @@ export function MaterialStatusScreen({ navigation, route }: Props) {
       right={pc ? <>{data?.items.length ? <><Button title="Excel" icon="download" variant="outline" onPress={() => { downloadCsv('material-status.csv', grid(data)); }} testID="ms-excel" /><Button title="PDF" icon="download" variant="outline" onPress={() => { printGrid(grid(data)); }} testID="ms-pdf" /></> : null}{lots}</> : undefined} footer={pc ? undefined : lots}>
       {error ? <ErrorState message={error} onRetry={load} /> : null}
       {!data && !error ? <ActivityIndicator /> : null}
+      <AwaitingMe projectId={id} usage={route.params.usage} onChanged={() => void load()} onReturned={(returnId) => navigation.navigate('ReturnDetail', { id: returnId })} />
       {s && !pc ? (
         <Panel><Lines items={[
           { label: 'Still to come', value: `${s.itemsPending} items`, testID: 'ms-pending' }, { label: 'On the way', value: `${s.lotsInTransit} lot${s.lotsInTransit === 1 ? '' : 's'}`, testID: 'ms-transit' },

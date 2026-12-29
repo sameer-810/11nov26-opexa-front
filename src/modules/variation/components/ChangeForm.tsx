@@ -21,10 +21,11 @@ export const emptyChange: ChangeDraft = { lineId: '', type: 'additional', qty: '
 export function changeInput(d: ChangeDraft): VariationInput | null {
   const qty = parseNumber(d.qty);
   const rate = parseNumber(d.rate);
-  if (!d.lineId || !qty || d.reason.trim().length < 5 || (d.type === 'changed' && rate === null)) return null;
+  // A new total may be 0; the quantity of a price change may not.
+  if (!d.lineId || qty === null || qty < 0 || (d.type === 'changed' && (!qty || rate === null)) || d.reason.trim().length < 5) return null;
   return {
-    workOrderItemId: d.lineId, type: d.type, reason: d.reason.trim(),
-    ...(d.type === 'changed' ? { changedQty: qty, revisedRate: rate ?? 0 } : { extraQty: d.type === 'reduced' ? -Math.abs(qty) : qty }),
+    workOrderItemId: d.lineId, reason: d.reason.trim(),
+    ...(d.type === 'changed' ? { type: d.type, changedQty: qty, revisedRate: rate ?? 0 } : { revisedQty: qty }),
     ...(d.name.trim() ? { name: d.name.trim() } : {}), ...(d.remarks.trim() ? { engineerRemarks: d.remarks.trim() } : {}),
   };
 }
@@ -37,8 +38,9 @@ export function ChangeForm({ value: d, onChange, lines }: { value: ChangeDraft; 
   const [more, setMore] = useState(false);
   const set = (x: Partial<ChangeDraft>) => onChange({ ...d, ...x });
   const line = lines.find((l) => l.id === d.lineId);
-  const qty = parseNumber(d.qty) ?? 0;
-  const less = d.type === 'reduced' && qty && line ? (line.allowedQty ?? line.quantity) - Math.abs(qty) : null;
+  const total = parseNumber(d.qty);
+  const now = line ? line.allowedQty ?? line.quantity : 0;
+  const by = d.type !== 'changed' && line && total !== null ? total - now : null;
   const facts = line ? (
     <Panel title={line.description} testID={`vq-${line.serialNo}`}>
       <Lines items={[
@@ -55,11 +57,11 @@ export function ChangeForm({ value: d, onChange, lines }: { value: ChangeDraft; 
   ) : null;
   const form = (
     <FormGrid>
-      <ChoiceChips label="What Kind Of Change" options={[{ value: 'additional', label: 'More Work' }, { value: 'reduced', label: 'Less Work' }, { value: 'changed', label: 'Other Price' }]} value={d.type} onChange={(type) => set({ type: type as VariationType })} testID="variation-type" />
+      <ChoiceChips label="What Kind Of Change" options={[{ value: 'additional', label: 'Quantity Changes' }, { value: 'changed', label: 'Other Price' }]} value={d.type} onChange={(type) => set({ type: type as VariationType })} testID="variation-type" />
       <SelectField label="BOQ Item" value={d.lineId} onChange={(lineId) => set({ lineId })} placeholder="Choose the item" options={lines.map((l) => ({ value: l.id, label: `${l.serialNo} ${l.description}`, hint: `${formatNumber(l.allowedQty ?? l.quantity)} ${l.unit} in BOQ` }))} testID="variation-line" />
       <View style={styles.gap}>
-        <WideStepper label={d.type === 'additional' ? 'How Much More' : d.type === 'reduced' ? 'How Much Less' : 'Quantity At The New Price'} value={d.qty} onChange={(q) => set({ qty: q })} unit={line?.unit ?? ''} testID="variation-qty" />
-        {less !== null && line ? <Text style={styles.small} testID="variation-minus-note">The item becomes {formatNumber(less)} {line.unit}. It cannot go below what is already asked, measured or billed.</Text> : null}
+        <WideStepper label={d.type === 'changed' ? 'Quantity At The New Price' : 'New Total Quantity'} value={d.qty} onChange={(q) => set({ qty: q })} unit={line?.unit ?? ''} testID="variation-qty" />
+        {by !== null && line ? <Text style={styles.small} testID="variation-total-note">Now {formatNumber(now)} {line.unit}, so {formatNumber(Math.abs(by))} {line.unit} {by < 0 ? 'less. It cannot go below what is already asked, measured or billed.' : 'more.'}</Text> : null}
       </View>
       {d.type === 'changed' ? <TextField label="New Unit Price" value={d.rate} onChangeText={(rate) => set({ rate })} keyboardType="decimal-pad" testID="variation-new-rate" /> : null}
       <WideField><TextField label="Why" value={d.reason} onChangeText={(reason) => set({ reason })} placeholder="e.g. A beam blocks the old route" multiline testID="variation-reason" /></WideField>

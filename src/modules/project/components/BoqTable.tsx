@@ -26,7 +26,9 @@ const overCell = (line: BoqLine, k: BoqColumnKey) => Boolean(line.overBoq) && (k
 
 // 3B: renders the project's configured columns on the shared DataTable (P10); over-BOQ lines are highlighted.
 export function BoqTable({ columns, lines, onPressItem }: Props) {
-  const cols: Column<BoqLine>[] = [...columns].filter((c) => c.visible).sort((a, b) => a.order - b.order).map((c) => ({
+  // No price access: the server sends no rates, so there are no money columns or totals.
+  const money = !lines.length || lines.some((l) => l.rate !== undefined);
+  const cols: Column<BoqLine>[] = [...columns].filter((c) => c.visible && (money || !MONEY.includes(c.key))).sort((a, b) => a.order - b.order).map((c) => ({
     key: c.key,
     label: c.label,
     width: widthOf(c.key),

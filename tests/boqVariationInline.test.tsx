@@ -1,20 +1,20 @@
-// Variations are entered in the BOQ sheet itself: a quantity in Variation Qty for an existing line, and a new row for an
-// item that is not in the tender. There is no separate form below the sheet.
+// Every BOQ is the same sheet, and variations are typed in it: the line's NEW TOTAL quantity in Variation Qty, and a new
+// row for an item that is not in the BOQ. There is no separate form below the sheet.
 import * as RN from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { ProjectBoqPanel } from '../src/modules/project/components/ProjectBoqPanel';
 import { projectApi } from '../src/modules/project/api/projectApi';
 import { projectFinanceApi } from '../src/modules/projectFinance/projectFinanceApi';
 import { variationApi } from '../src/modules/variation/variationApi';
-import { underVariation } from '../src/modules/project/components/boqVariationRows';
+import { ApiError } from '../src/shared/api/apiClient';
 import type { BoqView, BoqViewLine, Project } from '../src/modules/project/types';
 
 jest.mock('../src/shared/store/useAuthStore', () => ({ useAuth: () => ({ user: { id: 'md', role: 'owner', permissions: ['project.manage', 'boq.edit'] } }) }));
 afterEach(() => jest.restoreAllMocks());
 
 const base = { projectId: 'p', billedQty: 0, overBoq: false, overBoqQty: 0, executedQty: 0, approvedQty: 0, itemCode: '', remarks: '' };
-const tender: BoqViewLine = { ...base, id: 'a', serialNo: '1', description: 'AC Unit 2 TR', unit: 'Nos', quantity: 10, rate: 50000, amount: 500000, variationQty: 0, variationAmount: 0, tendered: true, approvalStatus: 'approved' };
-const extra: BoqViewLine = { ...base, id: 'x', serialNo: '2', description: 'Extra FCU', unit: 'Nos', quantity: 3, rate: 100, amount: 300, variationQty: 0, variationAmount: 0, tendered: false, approvalStatus: 'submitted' };
+const tender: BoqViewLine = { ...base, id: 'a', serialNo: '1', description: 'AC Unit 2 TR', unit: 'Nos', quantity: 10, rate: 50000, amount: 500000, variationQty: 0, variationAmount: 0, netVariationQty: 0, netVariationAmount: 0, pendingStatus: null, revisedQty: 10, revisedAmount: 500000, tendered: true, approvalStatus: 'approved' };
+const extra: BoqViewLine = { ...base, id: 'x', serialNo: '2', description: 'Extra FCU', unit: 'Nos', quantity: 3, rate: 100, amount: 300, variationQty: 0, variationAmount: 0, netVariationQty: 0, netVariationAmount: 0, pendingStatus: 'pending_approval', pendingRevisedQty: 3, pendingRevisedAmount: 300, revisedQty: 0, revisedAmount: 0, tendered: false, approvalStatus: 'submitted' };
 const zero = { qty: 0, amount: 0 };
 const view = { projectId: 'p', code: 'P', boqFormat: 'sitc', boqLocked: true, boqStatus: 'approved', columns: [], lines: [tender, extra], summary: { tender: { qty: 10, amount: 500000 }, variation: zero, revised: zero, execution: zero, remaining: zero }, totals: {} } as unknown as BoqView;
 const project = { id: 'p', code: 'P', name: 'Plant', boqLocked: true } as Project;
@@ -25,50 +25,118 @@ const type = async (value: string) => {
 };
 const at = () => screen.getByTestId('boqg-input').props.accessibilityLabel as string;
 
-async function open() {
+type Opts = { view?: BoqView; addendum?: boolean; format?: 'sitc' | 'supply_installation' };
+async function open({ view: shown = view, addendum = false, format = 'sitc' }: Opts = {}) {
   const d = { width: 1366, height: 900, scale: 2, fontScale: 1 };
   RN.Dimensions.set({ window: d, screen: d });
-  jest.spyOn(projectApi, 'boqView').mockResolvedValue(view);
-  jest.spyOn(projectApi, 'boq').mockResolvedValue([tender, extra]);
+  const boqView = jest.spyOn(projectApi, 'boqView').mockResolvedValue(shown);
+  const boq = jest.spyOn(projectApi, 'boq').mockResolvedValue(shown.lines);
   jest.spyOn(projectFinanceApi, 'revisions').mockResolvedValue([]);
+  jest.spyOn(projectFinanceApi, 'boq').mockResolvedValue({ status: 'approved', comments: [], items: [], discountPct: 0, taxPct: 18, subtotal: 100, tax: 18, finalValue: 118 } as never);
   jest.spyOn(variationApi, 'list').mockResolvedValue([]);
   const spies = {
-    create: jest.spyOn(variationApi, 'create').mockResolvedValue({} as never),
+    boqView, boq,
+    create: jest.spyOn(variationApi, 'create').mockResolvedValue({ id: 'v1', status: 'draft' } as never),
+    submit: jest.spyOn(variationApi, 'submit').mockResolvedValue({} as never),
+    patch: jest.spyOn(variationApi, 'revise').mockResolvedValue({} as never),
+    resubmit: jest.spyOn(projectApi, 'resubmitVariation').mockResolvedValue({}),
     addWork: jest.spyOn(projectFinanceApi, 'addWork').mockResolvedValue({}),
     revise: jest.spyOn(projectFinanceApi, 'revise').mockResolvedValue({} as never),
+    reviseBoq: jest.spyOn(projectFinanceApi, 'reviseBoq').mockResolvedValue({} as never),
     addItem: jest.spyOn(projectApi, 'addItem'),
     updateItem: jest.spyOn(projectApi, 'updateItem'),
   };
-  await render(<ProjectBoqPanel project={project} format="sitc" boqId="b" navigation={{ navigate: jest.fn() } as never} onChanged={jest.fn()} />);
-  await waitFor(() => expect(screen.getByTestId('boqg-row-1')).toBeTruthy());
-  return spies;
+  const navigate = jest.fn();
+  await render(<ProjectBoqPanel project={project} format={format} boqId="b" addendum={addendum} navigation={{ navigate } as never} onChanged={jest.fn()} />);
+  await waitFor(() => expect(screen.getByTestId(`boqg-row-${shown.lines[0].serialNo}`)).toBeTruthy());
+  return { ...spies, navigate };
 }
+const typeTotal = async (serial: string, total: string) => {
+  await fireEvent.press(screen.getByTestId(`boqg-cell-${serial}-variationQty`));
+  await fireEvent.changeText(screen.getByTestId('boqg-input'), total);
+  await fireEvent(screen.getByTestId('boqg-input'), 'blur');
+};
+const send = async () => {
+  await fireEvent.changeText(screen.getByTestId('boq-revise-reason'), 'Client asked on site');
+  await fireEvent.press(screen.getByTestId('boq-revise-submit'));
+};
 
 test('a variation item sits in the sheet with nothing under Tendering; there is no separate form', async () => {
-  await open();
+  const api = await open();
+  expect(api.boqView).toHaveBeenCalledWith('p', 'b');
+  expect(api.boq).toHaveBeenCalledWith('p', 'b');
   expect(screen.getByTestId('boqg-cell-2-quantity')).toHaveTextContent('—');
   expect(screen.getByTestId('boqg-cell-2-amount')).toHaveTextContent('—');
-  expect(screen.getByTestId('boqg-cell-2-variationQty')).toHaveTextContent('+3');
+  expect(screen.getByTestId('boqg-cell-2-variationQty')).toHaveTextContent('3');
   expect(screen.getByTestId('boqg-cell-2-variationRemark')).toHaveTextContent(/pending approval/);
+  expect(screen.getByTestId('boqg-cell-2-variationAmount')).toHaveTextContent(/\+₹300.*Pending/);
   expect(screen.queryByTestId('boq-additional')).toBeNull();
   expect(screen.queryByTestId('aw-form')).toBeNull();
   await fireEvent.press(screen.getByTestId('boqg-cell-2-variationQty'));
   expect(screen.queryByTestId('boqg-input')).toBeNull();
 });
 
-test('an approved variation item is totalled under Variation, not Tendering; the revised total is unchanged', () => {
-  const approved: BoqViewLine = { ...extra, approvalStatus: 'approved' };
-  const summary = { tender: { qty: 13, amount: 500300 }, variation: zero, revised: { qty: 13, amount: 500300 }, execution: zero, remaining: zero };
-  expect(underVariation(summary, [tender, approved])).toEqual({ ...summary, tender: { qty: 10, amount: 500000 }, variation: { qty: 3, amount: 300 } });
+test('typing a new total shows the revised amount and the difference at once, then sends it for approval', async () => {
+  const api = await open();
+  await fireEvent.press(screen.getByTestId('boqg-cell-1-variationQty'));
+  await fireEvent.changeText(screen.getByTestId('boqg-input'), '13');
+  expect(screen.getByTestId('boqg-cell-1-variationAmount')).toHaveTextContent(/6,50,000\.00 \(\+₹\s?1,50,000\.00\) Pending/); // still typing
+  await fireEvent(screen.getByTestId('boqg-input'), 'blur');
+  expect(screen.getByTestId('boqg-cell-1-quantity')).toHaveTextContent('10');
+  await send();
+  await waitFor(() => expect(api.submit).toHaveBeenCalledWith('p', 'v1'));
+  expect(api.create).toHaveBeenCalledWith('p', { workOrderItemId: 'a', revisedQty: 13, reason: 'Client asked on site' });
+});
+
+test('a total already waiting for approval, or sent back, is changed through its own endpoint', async () => {
+  const waiting = (pendingStatus: 'pending_approval' | 'sent_back'): BoqView => ({ ...view, lines: [{ ...tender, pendingStatus, pendingRevisedQty: 12, pendingRevisedAmount: 600000 }] });
+  for (const status of ['pending_approval', 'sent_back'] as const) {
+    const api = await open({ view: waiting(status) });
+    expect(screen.getByTestId('boqg-cell-1-variationQty')).toHaveTextContent('12');
+    api.create.mockRejectedValue(new ApiError('open', 409, 'VARIATION_OPEN', [{ field: 'revisedQty', message: 'VAR-1', variationId: 'v9', status } as never]));
+    await typeTotal('1', '14');
+    await send();
+    await waitFor(() => expect(status === 'sent_back' ? api.resubmit : api.patch).toHaveBeenCalledWith('p', 'v9', { revisedQty: 14, reason: 'Client asked on site' }));
+    expect(api.submit).not.toHaveBeenCalled();
+    await screen.unmount();
+    jest.restoreAllMocks();
+  }
+});
+
+test('an addendum BOQ is the same sheet: split rates, its own revision, new items and totals', async () => {
+  const line: BoqViewLine = { ...tender, serialNo: '002.1', supplyRate: 40000, installationRate: 10000 };
+  const api = await open({ addendum: true, format: 'supply_installation', view: { ...view, boqNumber: 'BOQ-002', boqName: 'VRF', boqFormat: 'supply_installation', lines: [line] } });
+  expect(screen.getByTestId('boqg-col-supplyRate')).toBeTruthy();
+  expect(screen.queryByTestId('boqg-col-rate')).toBeNull();
+  expect(await screen.findByTestId('boq-detail-totals')).toHaveTextContent(/118/);
+  await fireEvent.press(screen.getByTestId('boqg-cell-002.1-supplyRate'));
+  await type('41000');
+  await fireEvent.press(screen.getByTestId('add-boq-revision-row'));
+  expect(at()).toBe('Description, Sr. No. 002.2');
+  await type('Duct');
+  await type('Nos');
+  await type('200');
+  await type('50');
+  await type('2');
+  await send();
+  await waitFor(() => expect(api.reviseBoq).toHaveBeenCalledWith('p', 'b', { reason: 'Client asked on site', changes: [{ action: 'update', workOrderItemId: 'a', supplyRate: 41000 }] }));
+  expect(api.addWork).toHaveBeenCalledWith('p', { boqId: 'b', serialNo: '002.2', description: 'Duct', unit: 'Nos', quantity: 2, supplyRate: 200, installationRate: 50, reason: 'Client asked on site' });
+  expect(api.revise).not.toHaveBeenCalled();
+});
+
+test('without price access there are no money columns, and the total can still be typed', async () => {
+  const strip = ({ rate: _r, amount: _a, variationAmount: _v, netVariationAmount: _n, revisedAmount: _x, pendingRevisedAmount: _p, ...l }: BoqViewLine & { rate?: number; amount?: number }) => l as BoqViewLine;
+  await open({ view: { ...view, lines: [strip(tender), strip(extra)], summary: undefined } });
+  for (const k of ['rate', 'amount', 'variationAmount', 'executionAmount']) expect(screen.queryByTestId(`boqg-col-${k}`)).toBeNull();
+  await typeTotal('1', '13');
+  expect(screen.getByTestId('boqg-cell-1-variationQty')).toHaveTextContent('13');
+  expect(screen.queryByText(/₹/)).toBeNull();
 });
 
 test('new variation items are typed row after row with Enter, can be removed, and are saved with the variation quantities', async () => {
   const api = await open();
-  // An existing line: the quantity goes into Variation Qty; the tender figures stay.
-  await fireEvent.press(screen.getByTestId('boqg-cell-1-variationQty'));
-  expect(screen.getByTestId('boqg-input').props.value).toBe('');
-  await fireEvent.changeText(screen.getByTestId('boqg-input'), '-2');
-  await fireEvent(screen.getByTestId('boqg-input'), 'blur');
+  // An existing line: its new total goes into Variation Qty; the tender figures stay.
+  await typeTotal('1', '8');
   expect(screen.getByTestId('boqg-cell-1-quantity')).toHaveTextContent('10');
 
   await fireEvent.press(screen.getByTestId('add-boq-revision-row'));
@@ -81,7 +149,7 @@ test('new variation items are typed row after row with Enter, can be removed, an
   await type('4'); // Enter on the last cell starts the next row
   expect(at()).toMatch(/Sr\. No\. 4/);
   expect(screen.getByTestId('boqg-cell-3-quantity')).toHaveTextContent('—');
-  expect(screen.getByTestId('boqg-cell-3-variationQty')).toHaveTextContent('+4');
+  expect(screen.getByTestId('boqg-cell-3-variationQty')).toHaveTextContent('4');
   expect(screen.getByTestId('boqg-cell-3-variationAmount')).toHaveTextContent(/1,000/);
 
   // A row started but not finished holds the save back; removing it releases it.
@@ -94,8 +162,8 @@ test('new variation items are typed row after row with Enter, can be removed, an
 
   await fireEvent.press(screen.getByTestId('boq-revise-submit'));
   await waitFor(() => expect(api.addWork).toHaveBeenCalledTimes(1));
-  expect(api.create).toHaveBeenCalledWith('p', { workOrderItemId: 'a', extraQty: -2, reason: 'Client asked on site' });
-  expect(api.addWork).toHaveBeenCalledWith('p', { serialNo: '3', description: 'Cable tray', unit: 'Nos', quantity: 4, rate: 250, reason: 'Client asked on site' });
+  expect(api.create).toHaveBeenCalledWith('p', { workOrderItemId: 'a', revisedQty: 8, reason: 'Client asked on site' });
+  expect(api.addWork).toHaveBeenCalledWith('p', { boqId: 'b', serialNo: '3', description: 'Cable tray', unit: 'Nos', quantity: 4, rate: 250, reason: 'Client asked on site' });
   expect(api.revise).not.toHaveBeenCalled();
   expect(api.addItem).not.toHaveBeenCalled();
   expect(api.updateItem).not.toHaveBeenCalled();

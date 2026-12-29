@@ -33,7 +33,7 @@ export type NewLocalPurchase = { workOrderItemId: string; qty: number; rate: num
 export type MaterialRow = {
   workOrderItemId: string; serialNo: string; description: string; unit: string; boqQty: number;
   requested: number; ordered: number; inTransit: number; received: number; damaged: number; localPurchased: number;
-  transferredIn: number; returned: number; netSupplied: number; installed: number; rate?: number;
+  transferredIn: number; returned: number; netSupplied: number; installed: number; rate?: number; awaitingAcceptance?: number;
   atSite: number; pending: number; notOrdered: number; awaitingDispatch: number; boqBalance: number;
 };
 

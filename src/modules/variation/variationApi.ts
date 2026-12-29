@@ -10,7 +10,7 @@ export const variationApi = {
   submit: (projectId: string, id: string) => api<Variation>(`${base(projectId)}/${id}/submit`, { method: 'POST', body: {} }),
   // A material change while it waits for approval, or after approval, makes a new revision and asks the approver again.
   revise: (projectId: string, id: string, body: VariationRevision) => api<Variation>(`${base(projectId)}/${id}`, { method: 'PATCH', body }),
-  resubmit: (projectId: string, id: string, body: { extraQty: number; reason: string }) => api<Variation>(`${base(projectId)}/${id}/resubmit`, { method: 'POST', body }),
+  resubmit: (projectId: string, id: string, body: { revisedQty?: number; extraQty?: number; reason: string }) => api<Variation>(`${base(projectId)}/${id}/resubmit`, { method: 'POST', body }),
   addAttachment: (projectId: string, id: string, picked: PickedFile) => api<Variation>(`${base(projectId)}/${id}/attachments`, { method: 'POST', body: attachmentForm(picked) }),
   downloadAttachment: (projectId: string, id: string, docId: string) => apiBlob(`${base(projectId)}/${id}/attachments/${docId}`),
   cancel: (projectId: string, id: string, reason: string) => api<Variation>(`${base(projectId)}/${id}/cancel`, { method: 'POST', body: { reason } }),

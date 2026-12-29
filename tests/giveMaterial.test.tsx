@@ -34,9 +34,10 @@ test('giving material names the next issue, shows what changes, and is sent agai
   await fireEvent.changeText(screen.getByTestId('give-qty'), '4');
   for (const t of ['5 to 1 Nos', '3 to 7 Nos', '7 to 3 Nos']) expect(screen.getByText(t)).toBeTruthy();
   await fireEvent.changeText(screen.getByTestId('give-person'), 'Ajay More');
+  await fireEvent.changeText(screen.getByTestId('give-ack'), 'Ajay More');
   await fireEvent.press(screen.getByTestId('give-save'));
   await waitFor(() => expect(onGiven).toHaveBeenCalledWith('4 Nos given to Ajay More, Own Team. Saved as Issue 2 in MR-011.'));
-  expect(send.mock.calls[0].slice(1, 4)).toEqual(['POST', '/projects/p1/usage', expect.objectContaining({ requisitionId: 'r1', contractorName: 'Own Team', issuedToName: 'Ajay More', lines: [{ workOrderItemId: 'w1', qty: 4 }] })]);
+  expect(send.mock.calls[0].slice(1, 4)).toEqual(['POST', '/projects/p1/usage', expect.objectContaining({ requisitionId: 'r1', contractorName: 'Own Team', issuedToName: 'Ajay More', acknowledgedBy: 'Ajay More', lines: [{ workOrderItemId: 'w1', qty: 4 }] })]);
 });
 
 test('a missing name or more than what is left is stopped before anything is sent', async () => {
@@ -56,6 +57,7 @@ test('trying again after a failure uses the same key, so one issue is saved', as
   const { send } = await open();
   await fireEvent.changeText(screen.getByTestId('give-qty'), '1');
   await fireEvent.changeText(screen.getByTestId('give-person'), 'Ajay More');
+  await fireEvent.changeText(screen.getByTestId('give-ack'), 'Ajay More');
   send.mockRejectedValueOnce(new Error('timeout'));
   await fireEvent.press(screen.getByTestId('give-save'));
   await screen.findByTestId('give-problem');

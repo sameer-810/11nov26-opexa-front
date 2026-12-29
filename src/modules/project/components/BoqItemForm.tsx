@@ -15,6 +15,7 @@ import { useBoqItemDraft } from './useBoqItemDraft';
 type Props = {
   initial?: BoqLine;
   format?: BoqFormat;
+  money?: boolean; // false: this person may not see or set rates
   suggestedSerial?: string;
   onSave: (input: BoqItemInput) => Promise<void>;
   onCancel: () => void;
@@ -22,8 +23,8 @@ type Props = {
   onDuplicate?: () => Promise<void>;
 };
 
-export function BoqItemForm({ initial, format = 'sitc', suggestedSerial, onSave, onCancel, onDelete, onDuplicate }: Props) {
-  const { form, set, errors, error, setError, busy, setBusy, save, split, converts } = useBoqItemDraft({ initial, format, suggestedSerial, onSave });
+export function BoqItemForm({ initial, format = 'sitc', suggestedSerial, onSave, onCancel, onDelete, onDuplicate, money = true }: Props) {
+  const { form, set, errors, error, setError, busy, setBusy, save, split, converts } = useBoqItemDraft({ initial, format, suggestedSerial, onSave, money });
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [unitOpen, setUnitOpen] = useState(false);
   // Where the Unit cell sits (inside the sideways-scrolling table), so its list opens right under it.
@@ -56,7 +57,7 @@ export function BoqItemForm({ initial, format = 'sitc', suggestedSerial, onSave,
     input('specification', 'Specification', 'bi-spec', 240),
     input('quantity', 'Qty', 'bi-qty', 90, true),
     input('unit', 'Unit', 'bi-unit', 80),
-    ...(split
+    ...(!money ? [] : split
       ? [
           input('supplyRate', 'Unit supply rate (₹)', 'bi-supply-rate', 130, true),
           input('installationRate', 'Unit install. rate (₹)', 'bi-installation-rate', 130, true),

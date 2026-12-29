@@ -91,7 +91,7 @@ export type NewRequisition = {
 };
 
 // The request as a sheet: what was ordered, what each lot brought, and every issue to a contractor.
-export type RequestIssue = { id: string; qty: number; person: string; contractor: string; mobile: string; at: string; note: string; givenBy: string; leftInStore: number; leftInBoq: number | null };
+export type RequestIssue = { lineId?: string; qtyReturned?: number; acceptance?: 'pending' | 'accepted' | null; cancelled?: boolean | { reason: string } | null; id: string; qty: number; person: string; contractor: string; mobile: string; at: string; note: string; givenBy: string; leftInStore: number; leftInBoq: number | null };
 export type IssueLine = {
   lineId: string; workOrderItemId: string | null; serialNo: string; description: string; unit: string; ordered: number; lots: number[]; received: number;
   issues: RequestIssue[]; given: number; leftInStore: number; boqQty: number | null; executionQty: number | null; leftInBoq: number | null; canGive: boolean;

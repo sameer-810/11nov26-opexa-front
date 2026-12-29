@@ -51,9 +51,9 @@ test('approved shows Approved; editing during approval warns, saves a revision a
   const revised = variation({ status: 'pending_approval', approver: owner, extraQty: 3, revision: 2, reapprovalRequired: true, history: [...pending.history, { action: 'revised', by: { id: 'eng', name: 'Salman' }, at: '2026-12-02T10:00:00Z', from: 'pending_approval', to: 'pending_approval', note: 'extraQty 2 to 3', revision: 2 }] });
   const revise = jest.spyOn(variationApi, 'revise').mockResolvedValue(revised);
   listed.mockResolvedValue([revised]);
-  await fireEvent.changeText(screen.getByTestId('boq-variation-qty-VAR-0001'), '3');
+  await fireEvent.changeText(screen.getByTestId('boq-variation-qty-VAR-0001'), '13');
   await fireEvent.press(screen.getByTestId('boq-variation-save-VAR-0001'));
-  await waitFor(() => expect(revise).toHaveBeenCalledWith('p1', 'v1', { extraQty: 3, reason: 'Two more rooms', engineerRemarks: '' }));
+  await waitFor(() => expect(revise).toHaveBeenCalledWith('p1', 'v1', { revisedQty: 13, reason: 'Two more rooms', engineerRemarks: '' }));
   await waitFor(() => expect(screen.getByTestId('boq-variation-VAR-0001')).toHaveTextContent(/VAR-0001 · Rev 2.*Updated – Reapproval Required/));
   expect(screen.getByTestId('boq-variation-status')).toHaveTextContent(/Updated – Reapproval Required/);
   await fireEvent.press(screen.getByTestId('boq-variation-history-VAR-0001'));

@@ -16,11 +16,11 @@ import type { BoqItemInput, Project } from '../src/modules/project/types';
 jest.mock('../src/shared/store/useAuthStore', () => ({ useAuth: () => ({ user: { id: 'md', role: 'owner', permissions: ['project.manage', 'boq.edit'] } }) }));
 jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn(async () => ({ canceled: false, assets: [{ uri: 'file:///boq.xlsx', name: 'client boq.xlsx', mimeType: 'x' }] })) }));
 jest.mock('../src/shared/ui/AppScreen', () => ({ AppScreen: ({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) => <>{right}{children}</> }));
-// The tender BOQ's own table is not part of this change: only what it is given is checked here.
+// The BOQ sheet itself is not part of this change: only what it is given is checked here.
 jest.mock('../src/modules/project/components/ProjectBoqPanel', () => ({
-  ProjectBoqPanel: (p: { format: string; boqId: string; frame: (x: { children: unknown }) => unknown }) => {
+  ProjectBoqPanel: (p: { format: string; boqId: string; addendum?: boolean; frame: (x: { children: unknown }) => unknown }) => {
     const { Text: T } = jest.requireActual('react-native');
-    return p.frame({ children: <T testID="tender-panel">{`${p.boqId}:${p.format}`}</T> });
+    return p.frame({ children: <T testID={p.addendum ? 'addendum-panel' : 'tender-panel'}>{`${p.boqId}:${p.format}`}</T> });
   },
 }));
 afterEach(() => jest.restoreAllMocks());
@@ -159,12 +159,10 @@ describe('creating a BOQ', () => {
     expect(await screen.findByTestId('boq-list-row-BOQ-001')).toHaveTextContent(/SITC/);
     expect(screen.getByTestId('boq-list-row-BOQ-002')).toHaveTextContent(/Supply \+ Installation/);
 
-    // An existing BOQ with items opens on its normal screen (no multi-row entry), in its own format.
+    // An existing BOQ with items opens on the same sheet as the tender (no multi-row entry), in its own format.
     await fireEvent.press(screen.getByTestId('boq-open-BOQ-002'));
-    expect(await screen.findByTestId('boq-detail-format')).toHaveTextContent(/Supply \+ Installation/);
+    expect(await screen.findByTestId('addendum-panel')).toHaveTextContent('b2:supply_installation');
     expect(screen.queryByTestId('boq-items-entry')).toBeNull();
-    await fireEvent.press(screen.getByTestId('boq-detail-import'));
-    expect(navigate).toHaveBeenCalledWith('BoqImport', { id: 'p1', boqId: 'b2' });
 
     await fireEvent.press(screen.getByTestId('boq-create-toggle'));
     await fireEvent.changeText(screen.getByTestId('boq-create-name'), 'Extra ducting');

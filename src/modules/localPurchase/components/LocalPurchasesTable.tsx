@@ -23,7 +23,7 @@ const COLS: Column<LocalPurchase>[] = [
   { key: 'item', label: 'What Was Bought', width: 230, render: (r) => <Two title={what(r)} sub={r.vendorName} />, csv: what, sort: (r) => r.description, search: (r) => `${r.description} ${r.vendorName} ${r.number} ${r.billNo}` },
   { key: 'project', label: 'Project', width: 170, render: (r) => r.projectName ?? '', sort: (r) => r.projectName, search: (r) => r.projectName },
   { key: 'by', label: 'By', width: 140, render: (r) => r.purchasedBy?.name ?? 'Not known', sort: (r) => r.purchasedBy?.name, search: (r) => r.purchasedBy?.name },
-  { key: 'amount', label: 'Amount', width: 110, align: 'right', render: (r) => rupees(r.amount ?? 0), csv: (r) => r.amount, sort: (r) => r.amount },
+  { key: 'amount', label: 'Amount', width: 110, align: 'right', render: (r) => (r.amount === undefined ? '' : rupees(r.amount)), csv: (r) => r.amount, sort: (r) => r.amount },
   { key: 'status', label: 'Status', width: 120, render: (r) => <StatusChip label={lpChip(r).label} tone={lpChip(r).tone} />, csv: (r) => lpChip(r).label, sort: (r) => lpChip(r).label },
 ];
 

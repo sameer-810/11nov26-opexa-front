@@ -48,6 +48,10 @@ describe('Phase 7 - Site side', () => {
     await fireEvent.changeText(screen.getByTestId('usage-qty-1'), '4');
     await fireEvent.changeText(screen.getByTestId('usage-area'), 'Floor 3');
     await fireEvent.press(screen.getByTestId('usage-save'));
+    expect(screen.getByTestId('usage-error')).toHaveTextContent(/Write who received/);
+    await fireEvent.changeText(screen.getByTestId('usage-issued-to'), 'Ramesh');
+    await fireEvent.changeText(screen.getByTestId('usage-ack-by'), 'Ramesh');
+    await fireEvent.press(screen.getByTestId('usage-save'));
     expect(await screen.findByTestId('usage-message')).toHaveTextContent('Work saved.');
     expect(api.usage[0]).toMatchObject({ area: 'Floor 3', lines: [{ workOrderItemId: 'i1', qty: 4 }] });
   });
