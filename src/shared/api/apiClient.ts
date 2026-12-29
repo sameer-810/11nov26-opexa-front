@@ -55,35 +55,46 @@ export const setTokenHandlers = (h: TokenHandlers) => {
 
 type Options = { method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'; body?: unknown; auth?: boolean; headers?: Record<string, string> };
 
-// A read that gets no answer in this time fails with a message and a way to retry, instead of leaving its screen on
-// "Loading" for good. Writes and uploads are not cut off: they may take longer and must not be sent twice.
+// Nothing waits for good. A read that gets no answer fails with a message and a way to retry. A change and a file get
+// far longer, as a slow site network needs; nothing is ever sent a second time from here.
 const READ_TIMEOUT_MS = 30000;
+const WRITE_TIMEOUT_MS = 2 * 60 * 1000;
+const FILE_TIMEOUT_MS = 5 * 60 * 1000 + 10000; // uploads and downloads: just past the server's own 5 minutes
+const slowRead = () => new ApiError('The server is taking too long to answer. Please try again.', 0, 'TIMEOUT');
+// A change that got no answer may have reached the server. It carries the code of a lost connection, so an action kept
+// by the outbox is sent again later with the same Idempotency-Key and is never saved twice.
+const slowWrite = () => new ApiError('The server did not answer in time. This may already be saved, so check before you try again.', 0, 'NETWORK_ERROR');
 
 async function send<T>(path: string, { method = 'GET', body, auth = true, headers = {} }: Options, token: string | null): Promise<T> {
   let res: Response;
-  const stop = method === 'GET' ? new AbortController() : null;
-  const timer = stop ? setTimeout(() => stop.abort(), READ_TIMEOUT_MS) : null;
+  let json;
+  const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
+  const read = method === 'GET';
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), isForm ? FILE_TIMEOUT_MS : read ? READ_TIMEOUT_MS : WRITE_TIMEOUT_MS);
   try {
-    const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
-    res = await fetch(`${env.apiUrl}${path}`, {
-      method,
-      headers: {
-        ...(isForm ? {} : { 'Content-Type': 'application/json' }),
-        ...(auth && token ? { Authorization: `Bearer ${token}` } : {}),
-        ...headers,
-      },
-      body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
-      signal: stop?.signal,
-    });
-  } catch {
-    if (timer) clearTimeout(timer);
-    if (stop?.signal.aborted) throw new ApiError('The server is taking too long to answer. Please try again.', 0, 'TIMEOUT');
-    netStore.set({ online: false });
-    throw new ApiError('Cannot reach the server. Check your internet connection.', 0, 'NETWORK_ERROR');
+    try {
+      res = await fetch(`${env.apiUrl}${path}`, {
+        method,
+        headers: {
+          ...(isForm ? {} : { 'Content-Type': 'application/json' }),
+          ...(auth && token ? { Authorization: `Bearer ${token}` } : {}),
+          ...headers,
+        },
+        body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
+        signal: stop.signal,
+      });
+    } catch {
+      if (stop.signal.aborted) throw read ? slowRead() : slowWrite();
+      netStore.set({ online: false });
+      throw new ApiError('Cannot reach the server. Check your internet connection.', 0, 'NETWORK_ERROR');
+    }
+    netStore.set({ online: true });
+    json = await res.json().catch(() => null);
+    if (json === null && stop.signal.aborted) throw read ? slowRead() : slowWrite();
+  } finally {
+    clearTimeout(timer);
   }
-  netStore.set({ online: true });
-  const json = await res.json().catch(() => null);
-  if (timer) clearTimeout(timer);
   if (!res.ok || !json?.success) {
     const err = json?.error ?? {};
     throw new ApiError(err.message ?? 'Something went wrong', res.status, err.code ?? 'UNKNOWN', err.details ?? []);
@@ -189,17 +200,28 @@ async function load<T>(path: string, options: Options): Promise<T> {
 export async function apiBlob(path: string): Promise<Blob> {
   const go = async (token: string | null) => {
     let res: Response;
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), FILE_TIMEOUT_MS);
     try {
-      res = await fetch(`${env.apiUrl}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      res = await fetch(`${env.apiUrl}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, signal: stop.signal });
     } catch {
+      clearTimeout(timer);
+      if (stop.signal.aborted) throw slowRead();
       throw new ApiError('Cannot reach the server. Check your internet connection.', 0, 'NETWORK_ERROR');
     }
     if (res.status === 401 || res.status === 403) {
+      clearTimeout(timer);
       const err = (await res.json().catch(() => null))?.error ?? {};
       throw new ApiError(err.message ?? 'Download failed', res.status, err.code ?? 'DOWNLOAD_FAILED');
     }
-    if (!res.ok) throw new ApiError('Download failed', res.status, 'DOWNLOAD_FAILED');
-    return res.blob();
+    try {
+      if (!res.ok) throw new ApiError('Download failed', res.status, 'DOWNLOAD_FAILED');
+      return await res.blob();
+    } catch (e) {
+      throw stop.signal.aborted ? slowRead() : e;
+    } finally {
+      clearTimeout(timer);
+    }
   };
   return withSession(go);
 }

@@ -71,7 +71,7 @@ export function flushOutbox(): Promise<void> {
             await api(item.path, { method: item.method, body: item.body, headers: { 'Idempotency-Key': item.id } });
             await save((await load()).filter((i) => i.id !== item.id));
           } catch (e) {
-            if (e instanceof ApiError && (e.code === 'NETWORK_ERROR' || e.status >= 500 || e.code === 'IN_PROGRESS')) break;
+            if (e instanceof ApiError && (e.code === 'NETWORK_ERROR' || e.status >= 500 || e.status === 429 || e.code === 'IN_PROGRESS')) break;
             const msg = e instanceof ApiError ? [e.message, ...e.details.map((d) => d.message)].join(' - ') : 'Could not send';
             await save((await load()).map((i) => (i.id === item.id ? { ...i, status: 'failed', error: msg } : i)));
           }
