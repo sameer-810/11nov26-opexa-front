@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { useAuth } from '../../../shared/store/useAuthStore';
@@ -13,6 +13,7 @@ import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { Bar, List, Panel, SearchBox, Split, Tabs, Two, useWide } from '../../../shared/ui/page';
 import { StatusChip } from '../../../shared/ui/StatusChip';
+import { Skeleton } from '../../../shared/ui/Skeleton';
 import { useData } from '../../inventory/ui';
 import { procurementApi } from '../../procurement/api/procurementApi';
 import { styles } from '../../procurement/ui';
@@ -101,7 +102,7 @@ export function PayablesScreen({ navigation }: Props) {
     <AppScreen title="Pay Suppliers" onBack={() => navigation.navigate('Dashboard')} footer={wide ? null : start} testID="payables-screen">
       <HubTabs hub="finance" />
       {billError ? <ErrorState message={billError} onRetry={reloadBills} /> : null}
-      {(!data || !bills) && !billError ? <ActivityIndicator /> : null}
+      {(!data || !bills) && !billError ? <Skeleton /> : null}
       {bills ? <Split main={table} side={wide && paying ? <PayPanel key={`${paying.vendorId}-${paying.billId ?? ''}`} {...paying} onSaved={done} /> : null} /> : null}
 
       <Text style={styles.sectionTitle} accessibilityRole="header">More</Text>

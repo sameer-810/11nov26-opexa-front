@@ -1,6 +1,6 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useLayoutEffect, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
-import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { api, cached } from '../../../shared/api/apiClient';
 import { colors, glass, palette, radius } from '../../../shared/designSystem';
 import { brandName, formatShortMoney } from '../../../shared/format';
@@ -9,6 +9,7 @@ import { StatusChip } from '../../../shared/ui/StatusChip';
 import { Button } from '../../../shared/ui/Button';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { ErrorState } from '../../../shared/ui/ErrorState';
+import { Skeleton } from '../../../shared/ui/Skeleton';
 import { projectApi } from '../../project/api/projectApi';
 import type { Project } from '../../project/types';
 
@@ -51,7 +52,8 @@ type Row = Omit<ProjectStep, 'step' | 'fixedPct' | 'items'> & { step?: StepKey; 
 
 // Every project with the step it is on and its latest approval. Press one to open it. The projects come from the project
 // list, so a project is never missing here; closed ones are shown when asked for.
-export function ProjectProgress({ onOpen, manage }: { onOpen: (id: string) => void; manage?: boolean }) {
+// onReady: the block has its size, so what stands under it can be shown without being pushed down.
+export function ProjectProgress({ onOpen, manage, onReady }: { onOpen: (id: string) => void; manage?: boolean; onReady?: () => void }) {
   const [projects, setProjects] = useState<Project[] | null>(null);
   const [steps, setSteps] = useState<ProjectStep[]>([]);
   const [error, setError] = useState(false);
@@ -63,8 +65,10 @@ export function ProjectProgress({ onOpen, manage }: { onOpen: (id: string) => vo
     cached(() => progressApi.list(), (r) => setSteps(Array.isArray(r) ? r : [])).catch(() => undefined);
   }, []);
   useFocusEffect(load);
+  const ready = Boolean(projects) || error;
+  useLayoutEffect(() => { if (ready) onReady?.(); }, [ready, onReady]);
   if (error && !projects) return <ErrorState message="Could not load projects" onRetry={load} />;
-  if (!projects) return <ActivityIndicator />;
+  if (!projects) return <Skeleton kind="cards" />;
   if (!projects.length) return <EmptyState title="No projects yet" body={manage ? 'Create a project and load its client work order (BOQ).' : 'You have not been assigned to a project yet.'} />;
   const all: Row[] = projects.map((p) => {
     const now = steps.find((x) => x.id === p.id);

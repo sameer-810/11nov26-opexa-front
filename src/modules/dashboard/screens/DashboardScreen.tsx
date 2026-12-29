@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
-import { Platform, useWindowDimensions } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { NavigationProp } from '@react-navigation/native';
 import { requisitionApi } from '../../requisition/api/requisitionApi';
@@ -41,6 +41,8 @@ export function AllProjects({ navigation }: { navigation: NavigationProp<RootSta
   const [toReceive, setToReceive] = useState<LotToReceive[] | null>(null);
   const [returns, setReturns] = useState<MaterialReturn[] | null>(null);
   const [ov, setOv] = useState<Overview | null>(null);
+  const [ready, setReady] = useState(false);
+  const projectsIn = useCallback(() => setReady(true), []);
   const buyer = can(user, PERMS.PURCHASE_MANAGE);
   const manager = can(user, PERMS.PROJECT_MANAGE);
   // The company overview is commercial: only for managers the owner allows to see BOQ values.
@@ -52,7 +54,7 @@ export function AllProjects({ navigation }: { navigation: NavigationProp<RootSta
   // Refresh each time the page is shown.
   useFocusEffect(
     useCallback(() => {
-      if (buyer) requisitionApi.list().then((r) => setOpenRequests(r.filter((x) => x.status === 'open').length)).catch(() => undefined);
+      if (buyer) requisitionApi.countOpen().then(setOpenRequests).catch(() => undefined);
       if (site) receivingApi.toReceive().then(setToReceive).catch(() => undefined);
       if (store) materialApi.returns(undefined, 'open').then(setReturns).catch(() => undefined);
       if (commercial) cached(() => overviewApi.get(), (o) => setOv(o?.billing && o.totals ? o : null)).catch(() => undefined);
@@ -74,7 +76,9 @@ export function AllProjects({ navigation }: { navigation: NavigationProp<RootSta
   return (
     <AppScreen title="Dashboard" testID="dashboard-screen" links={<QuickActions user={user} organization={organization} go={go} />}
       right={manager ? <Button title="New Project" icon="plus" variant="outline" onPress={() => go('NewProject')} testID="new-project" /> : undefined}>
-      <ProjectProgress manage={manager} onOpen={(id) => go('ProjectWorkspace', { id })} />
+      <ProjectProgress manage={manager} onOpen={(id) => go('ProjectWorkspace', { id })} onReady={projectsIn} />
+      {/* Loads from the start, and shows once the projects above it have their size: nothing is pushed down. */}
+      <View style={[styles.rest, !ready && styles.wait]}>
       <Row testID="hero-card">
         {lateCount !== undefined ? (
           <Stat label="Late Material" value={first ? [`Lot ${first.lotNo}`, item?.description].filter(Boolean).join(', ') : lateCount ? `${lateCount} Deliveries` : 'None'}
@@ -89,6 +93,9 @@ export function AllProjects({ navigation }: { navigation: NavigationProp<RootSta
       <IssuesAwaitingMe />
       {manager ? null : <RoleDashboard onDrill={(t) => { if (navigation.getState()?.routeNames.includes(t.screen as keyof RootStackParamList)) go(t.screen, t.params); }} />}
       {wide ? null : <Button title="Sign Out" icon="logout" variant="ghost" onPress={() => void signOut()} testID="signout" />}
+      </View>
     </AppScreen>
   );
 }
+
+const styles = StyleSheet.create({ rest: { gap: 14 }, wait: { display: 'none' } });

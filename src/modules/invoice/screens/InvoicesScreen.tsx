@@ -1,8 +1,9 @@
-import { useCallback, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
+import { useMorePages, type Pages } from '../../../shared/api/pages';
 import { colors } from '../../../shared/designSystem';
 import { formatDate } from '../../../shared/format';
 import { can, PERMS } from '../../../shared/permissions';
@@ -12,10 +13,12 @@ import { Button } from '../../../shared/ui/Button';
 import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { Dialog } from '../../../shared/ui/Dialog';
 import { ErrorState } from '../../../shared/ui/ErrorState';
+import { OlderRows } from '../../../shared/ui/OlderRows';
 import { HubTabs } from '../../../shared/ui/HubTabs';
 import { Bar, Board, BoardCard, List, Panel, Row, SearchBox, Two, useWide } from '../../../shared/ui/page';
 import { SelectField } from '../../../shared/ui/SelectField';
 import { StatusChip } from '../../../shared/ui/StatusChip';
+import { Skeleton } from '../../../shared/ui/Skeleton';
 import { errText } from '../../inventory/ui';
 import { projectApi } from '../../project/api/projectApi';
 import type { Project } from '../../project/types';
@@ -52,7 +55,10 @@ async function readyToBill(projects: Project[]): Promise<Ready[]> {
 export function InvoicesScreen({ navigation }: Props) {
   const { user } = useAuth();
   const phone = !useWide(600);
-  const [rows, setRows] = useState<Invoice[] | null>(null);
+  const [data, setData] = useState<Pages<Invoice> | null>(null);
+  const rows = data?.items;
+  const [pages, more] = useMorePages();
+  const newest = useRef(0); // a late answer to an earlier request is dropped
   const [projects, setProjects] = useState<Project[]>([]);
   const [ready, setReady] = useState<Ready[]>([]);
   const [billing, setBilling] = useState<Billing | null>(null);
@@ -64,16 +70,18 @@ export function InvoicesScreen({ navigation }: Props) {
   const makes = can(user, PERMS.INVOICE_CREATE);
 
   const load = useCallback(async () => {
+    const now = ++newest.current;
     setLoadError('');
     try {
-      const [i, p, b] = await Promise.all([invoiceApi.list(), projectApi.list(), invoiceApi.billing()]);
+      const [i, p, b] = await Promise.all([invoiceApi.pages(pages), projectApi.list(), invoiceApi.billing()]);
+      if (now !== newest.current) return;
       const running = p.filter((x) => x.status !== 'closed');
-      setRows(i);
+      setData(i);
       setProjects(running);
       setBilling(b);
       if (makes) setReady(await readyToBill(running));
-    } catch (e) { setLoadError(errText(e)); }
-  }, [makes]);
+    } catch (e) { if (now === newest.current) setLoadError(errText(e)); }
+  }, [makes, pages]);
   useFocusEffect(useCallback(() => void load(), [load]));
 
   const show = (i: Invoice) => navigation.navigate('InvoiceDetail', { id: i.id });
@@ -92,7 +100,7 @@ export function InvoicesScreen({ navigation }: Props) {
     <AppScreen title="Client bills" help={phone ? 'Bills to check, send and collect' : undefined} onBack={() => navigation.navigate('Dashboard')} right={phone ? undefined : makeButton} footer={phone ? makeButton : undefined} testID="invoices-screen">
       <HubTabs hub="finance" />
       {loadError ? <ErrorState message={loadError} onRetry={load} /> : null}
-      {!rows && !loadError ? <ActivityIndicator /> : null}
+      {!rows && !loadError ? <Skeleton kind="board" /> : null}
       {rows && phone ? (
         <>
           {check.length + send.length + making.length + ready.length ? <Text style={styles.h2} accessibilityRole="header">Your Turn</Text> : null}
@@ -100,12 +108,12 @@ export function InvoicesScreen({ navigation }: Props) {
           {send.map((i) => card(i, 'Send', !check.length))}
           {making.map((i) => card(i, 'Open'))}
           {ready.map(readyCard)}
-          <List title={`Waiting For Money, ${shortRupees(waiting.reduce((n, i) => n + (i.outstanding ?? 0), 0))}`} empty="No money is waiting." testID="inv-waiting"
+          <List title={data?.more ? 'Waiting For Money' /* not all bills are here: no sum of a part */ : `Waiting For Money, ${shortRupees(waiting.reduce((n, i) => n + (i.outstanding ?? 0), 0))}`} empty="No money is waiting." testID="inv-waiting"
             items={waiting.map((i) => ({ key: i.id, title: title(i), sub: i.project.name, right: <Text style={lateDays(i) > 0 ? styles.bad : styles.text}>{lateDays(i) > 0 ? daysWord(lateDays(i)) : dayMonth(dueOf(i))}</Text>, onPress: () => show(i), testID: `inv-row-${i.label}` }))} />
         </>
       ) : null}
       {rows && !phone ? (
-        <Board testID="inv-board" columns={[
+        <Board part={data?.more} testID="inv-board" columns={[
           { key: 'making', title: 'Making', count: making.length + ready.length, children: making.length + ready.length ? <>{making.map((i) => card(i, 'Open'))}{ready.map(readyCard)}</> : none('Nothing new to bill.') },
           { key: 'check', title: 'To Check', count: check.length, children: check.length ? check.map((i) => card(i, 'Check', true)) : none('Nothing to check.') },
           { key: 'send', title: 'To Send', count: send.length, children: send.length ? send.map((i) => card(i, 'Send', true)) : none('Nothing to send.') },
@@ -115,15 +123,16 @@ export function InvoicesScreen({ navigation }: Props) {
       {rows ? (
         <Panel title="More" testID="inv-more">
           <Row style={styles.buttons}>
-            <Button title={all ? 'Hide All Bills' : `All Bills (${rows.length})`} icon="table" variant="outline" onPress={() => setAll((x) => !x)} testID="inv-all" />
+            <Button title={all ? 'Hide All Bills' : `All Bills (${data?.total ?? rows.length})`} icon="table" variant="outline" onPress={() => setAll((x) => !x)} testID="inv-all" />
             {billing ? <Button title="Company Details On Bills" icon="edit" variant="outline" onPress={() => setOpen('company')} testID="inv-billing-toggle" /> : null}
           </Row>
         </Panel>
       ) : null}
       {rows && all ? (
         <DataTable columns={COLS} rows={rows} keyOf={(i) => i.id} search={q} toolbar={rows.length > 8 ? <Bar><SearchBox value={q} onChange={setQ} placeholder="Bill, project or client" testID="inv-search" /></Bar> : undefined} testID="inv-table" rowTestID={(i) => `inv-all-${i.label}`} onRowPress={show}
-          phoneRow={(i) => ({ title: `${billName(i)}, ${shortRupees(i.total)}`, sub: `${i.project.name}, ${formatDate(i.invoiceDate)}`, right: <StatusChip {...STAGE[stageOf(i)]} /> })} empty="No bills yet" exportName="Client bills" footLabel="Total" />
+          phoneRow={(i) => ({ title: `${billName(i)}, ${shortRupees(i.total)}`, sub: `${i.project.name}, ${formatDate(i.invoiceDate)}`, right: <StatusChip {...STAGE[stageOf(i)]} /> })} empty="No bills yet" exportName="Client bills" footLabel={data?.more ? 'Total Of These' : 'Total'} />
       ) : null}
+      {data ? <OlderRows of={data} pages={pages} onMore={more} testID="inv-older" /> : null}
 
       {open === 'new' ? (
         <Dialog title="Make A Bill" help="Choose the project to bill." onClose={() => setOpen('')} testID="inv-new-dialog"

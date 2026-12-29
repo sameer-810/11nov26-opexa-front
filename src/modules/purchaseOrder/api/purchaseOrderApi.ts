@@ -1,8 +1,11 @@
 import { api } from '../../../shared/api/apiClient';
+import { listPages } from '../../../shared/api/pages';
 import type { NewDispatch, NewPo, ProjectLot, PurchaseOrder } from '../types';
 
 export const purchaseOrderApi = {
-  list: (q: { requisitionId?: string; projectId?: string } = {}) => {
+  pages: (projectId: string | undefined, pages: number) => listPages<PurchaseOrder>(`/purchase-orders${projectId ? `?projectId=${projectId}` : ''}`, pages),
+  // q: a part of the order number.
+  list: (q: { requisitionId?: string; projectId?: string; q?: string } = {}) => {
     const p = new URLSearchParams(Object.entries(q).filter(([, v]) => v) as [string, string][]).toString();
     return api<PurchaseOrder[]>(`/purchase-orders${p ? `?${p}` : ''}`);
   },

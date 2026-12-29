@@ -41,7 +41,7 @@ export function ExpensesToPayScreen({ navigation }: Props) {
     <AppScreen title="Pay Expenses" subtitle={data?.rows.length ? `${data.total.count} approved, ${rupees(data.total.amount)}` : undefined} onBack={back} testID="expenses-to-pay-screen">
       {problem ? <ErrorBanner message={problem} testID="pay-problem" /> : null}
       {!data ? <ActivityIndicator /> : null}
-      {data?.rows.length === 0 ? <EmptyState title="Nothing waiting for payment" /> : null}
+      {data?.rows.length === 0 ? <EmptyState title="Nothing waiting for payment" body="Approved expenses will show here for you to pay." /> : null}
       {data?.rows.map((e) => {
         const d = draftOf(e.id);
         return (

@@ -116,7 +116,7 @@ export function TeamAttendanceScreen({ navigation, route }: Props) {
             { key: 'act', label: '', width: 110, align: 'right', noExport: true, render: action },
           ]}
           phoneRow={(r) => ({ title: r.person.name, sub: [r.place, r.record ? `${hour(r.record.checkIn.time)} to ${hour(r.record.checkOut?.time) || 'now'}` : ''].filter(Boolean).join(', '), right: <StatusChip {...r.check} /> })}
-          rows={rows} keyOf={(r) => r.key} search={q} onRowPress={setOpen} testID="att-team-table" rowTestID={(r) => `att-${r.record ? 'team' : 'absent'}-${r.person.name}`} empty="Nobody to show." exportName={`Attendance ${date}`}
+          rows={rows} keyOf={(r) => r.key} search={q} onRowPress={setOpen} testID="att-team-table" rowTestID={(r) => `att-${r.record ? 'team' : 'absent'}-${r.person.name}`} empty="People and their attendance will show here." exportName={`Attendance ${date}`}
         />
       ) : null}
       {canSettings && office && !projectId ? (

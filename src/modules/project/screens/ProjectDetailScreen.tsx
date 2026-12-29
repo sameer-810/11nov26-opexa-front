@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
@@ -12,6 +12,7 @@ import { Button } from '../../../shared/ui/Button';
 import { Bar, Lines, Tabs } from '../../../shared/ui/page';
 import { colors } from '../../../shared/designSystem';
 import { ErrorState } from '../../../shared/ui/ErrorState';
+import { Skeleton } from '../../../shared/ui/Skeleton';
 import { projectApi } from '../api/projectApi';
 import { BoqListPanel } from '../components/BoqListPanel';
 import type { BoqFrame } from '../components/BoqFrame';
@@ -44,7 +45,7 @@ export function ProjectDetailScreen({ navigation, route }: Props) {
 
   const back = () => navigation.navigate('ProjectWorkspace', { id });
   if (error) return <AppScreen title="BOQ" onBack={back}><ErrorState message={error} onRetry={load} /></AppScreen>;
-  if (!project) return <AppScreen title="BOQ" onBack={back}><ActivityIndicator /></AppScreen>;
+  if (!project) return <AppScreen title="BOQ" onBack={back}><Skeleton kind="record" /></AppScreen>;
 
   const costing = canSeeCosting(user);
   const part = costing ? <Tabs label="BOQ or project cost" value={tab} onChange={setTab} options={[{ value: 'overview', label: 'BOQ' }, { value: 'costing', label: 'Project Costing' }]} testID="project-tab" /> : null;

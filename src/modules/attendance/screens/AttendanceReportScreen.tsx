@@ -106,7 +106,7 @@ export function AttendanceReportScreen({ navigation }: Props) {
             <Stat label="To Look At" value={String(data.totals.outsideAttempts)} sub={`not at the site, ${data.totals.corrections} corrected`} />
           </Row>
           {data.rows.length > 8 ? <Bar><SearchBox label="Search A Name Or Department" value={q} onChange={setQ} testID="ar-search" /></Bar> : null}
-          <DataTable columns={ROW_COLS} rows={data.rows} keyOf={(r) => r.user.id} testID="ar-rows" search={q} rowTestID={(r) => `ar-row-${r.user.id}`} footLabel="Total"
+          <DataTable columns={ROW_COLS} rows={data.rows} keyOf={(r) => r.user.id} testID="ar-rows" empty="People and their days worked will show here." search={q} rowTestID={(r) => `ar-row-${r.user.id}`} footLabel="Total"
             phoneRow={(r) => ({ title: r.user.name, sub: `${r.daysPresent} days worked, ${r.leaveDays ?? 0} leave, ${r.daysAbsent} absent, ${r.lateDays} late`, right: <Text style={styles.hours}>{clock(r.totalMinutes)}</Text> })} />
           <Panel title="Day By Day" note={(['P', 'L', 'A', 'W', 'H', 'LV'] as MusterCode[]).map((c) => `${c} ${CODE_LABEL[c]}`).join(', ')}>
             <ScrollView horizontal testID="ar-muster">

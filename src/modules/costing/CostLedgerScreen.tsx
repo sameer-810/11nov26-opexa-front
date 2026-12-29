@@ -7,6 +7,7 @@ import { can, PERMS } from '../../shared/permissions';
 import { brandFile } from '../../shared/brand';
 import { saveBlob } from '../../shared/download';
 import { formatDate, formatNumber } from '../../shared/format';
+import { useSearchText } from '../../shared/hooks/useDebouncedValue';
 import { AppScreen } from '../../shared/ui/AppScreen';
 import { Button } from '../../shared/ui/Button';
 import { DataTable, type Column } from '../../shared/ui/DataTable';
@@ -32,8 +33,9 @@ export function CostLedgerScreen({ navigation, route }: Props) {
   const mayEdit = can(user, PERMS.PROJECT_MANAGE) || can(user, PERMS.INVOICE_EDIT);
   const [category, setCategory] = useState('');
   const [q, setQ] = useState('');
-  const query = useCallback(() => ({ category: category || undefined, q: q.trim() || undefined }), [category, q]);
-  const fetcher = useCallback(() => ledgerApi.statement(id, query()), [id, query]);
+  const search = useSearchText(q);
+  const fetcher = useCallback(() => ledgerApi.statement(id, { category: category || undefined, q: search || undefined }), [id, category, search]);
+  const query = () => ({ category: category || undefined, q: q.trim() || undefined }); // Excel and print: what the boxes say now
   const { data, error, reload } = useData(fetcher);
   const { busy, problem, run } = useAction(reload);
   const manual = useCostRows(id, mayEdit, reload, 'cl');

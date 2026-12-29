@@ -6,6 +6,8 @@ import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { TextField } from '../../../shared/ui/TextField';
+import { Skeleton } from '../../../shared/ui/Skeleton';
+import { EmptyState } from '../../../shared/ui/EmptyState';
 import { inventoryApi } from '../api/inventoryApi';
 import type { Warehouse } from '../types';
 import { TickRow } from '../blocks';
@@ -20,10 +22,11 @@ export function WarehousesTab() {
   const [editing, setEditing] = useState(''); // '' none, 'new', or a store id
   const done = () => { setEditing(''); void reload(); };
   if (error) return <ErrorState message={error} onRetry={reload} />;
-  if (!data) return null;
+  if (!data) return <Skeleton />;
   return (
     <View style={s.list} testID="warehouses-tab">
       {editing === 'new' ? <WarehouseForm onDone={done} onCancel={() => setEditing('')} /> : <Button title="New Main Store" icon="plus" onPress={() => setEditing('new')} testID="warehouse-add" style={s.self} />}
+      {data.length || editing ? null : <EmptyState title="No Main Store Yet" body="Add the store where the company keeps its material." />}
       {data.map((w) => (
         <View key={w.id} style={s.card} testID={`warehouse-${w.code}`}>
           <View style={s.row}>

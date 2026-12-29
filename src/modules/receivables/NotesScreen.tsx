@@ -110,7 +110,7 @@ export function NotesScreen({ navigation, route }: Props) {
         <DataTable columns={[...COLS, { key: 'act', label: '', width: 180, noExport: true, render: actions }]} rows={data.notes} keyOf={(n) => n.id} testID="notes-table" rowTestID={(n) => `note-${n.label}`}
           search={q} toolbar={data.notes.length > 8 ? <Bar><SearchBox value={q} onChange={setQ} placeholder="Note, client or supplier" testID="notes-search" /></Bar> : undefined}
           phoneRow={(n) => ({ title: `${kindOf(n)}, ${rupees(n.total)}`, sub: `${brandName(n.party?.name)}, for ${against(n)}`, right: <StatusChip {...STATUS[n.status]} />, extra: actions(n) })}
-          empty="No credit or debit notes yet." exportName="Credit and debit notes" footLabel="Total Sent" />
+          empty={add ? 'No credit or debit notes yet. Use Make A Note to add one.' : 'Credit and debit notes will appear here.'} exportName="Credit and debit notes" footLabel="Total Sent" />
       ) : <ActivityIndicator />}
       {adding ? (
         <Dialog title="Make A Note" help="It goes for approval. All levels above get the message, and one of them approves." onClose={() => { setAdding(false); setRequestId(''); }} width={760} testID="note-form"

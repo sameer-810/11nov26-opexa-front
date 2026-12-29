@@ -55,10 +55,12 @@ export function installStockControlMock(api: BaseApi, { payments = [] as Supplie
     const att = p.match(/^\/supplier-payments\/([^/]+)\/attachments$/);
     if (att && method === 'POST') {
       record();
-      const pay = payments.find((x) => x.id === att[1]);
-      if (!pay) return fail(404, 'NOT_FOUND', 'Supplier payment not found');
-      pay.attachments.push({ id: `doc${pay.attachments.length + 1}`, name: 'bank-advice.pdf', contentType: 'application/pdf', size: 2048, uploadedAt: new Date().toISOString() });
-      return ok(pay, 201);
+      const at = payments.findIndex((x) => x.id === att[1]);
+      if (at < 0) return fail(404, 'NOT_FOUND', 'Supplier payment not found');
+      // A new object, as a real answer is: changing the one the page already holds would not be drawn again.
+      const pay = payments[at];
+      payments[at] = { ...pay, attachments: [...pay.attachments, { id: `doc${pay.attachments.length + 1}`, name: 'bank-advice.pdf', contentType: 'application/pdf', size: 2048, uploadedAt: new Date().toISOString() }] };
+      return ok(payments[at], 201);
     }
     if (/^\/inventory\/damaged\/(mark|write-off|return)$/.test(p)) { record(); return ok({ id: 'd1', number: 'DMG-0001', status: 'pending' }, 201); }
     if (p === '/inventory/stock-levels' && method === 'PUT') {

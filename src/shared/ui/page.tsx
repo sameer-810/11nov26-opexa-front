@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
-import { colors, glass, palette, radius } from '../designSystem';
+import { colors, glass, palette, radius, touch } from '../designSystem';
 import type { IconName } from './Icon';
 import { Button } from './Button';
 import { lit } from './Glass';
@@ -18,7 +18,7 @@ export function QuickLinks({ items, label = 'Quick links', testID }: { items: { 
   const row = (
     <View style={[s.links, phone && s.linksPhone]} testID={testID} accessibilityLabel={label}>
       {items.map((i) => (
-        <Pressable key={i.label} onPress={i.onPress} accessibilityRole="link" testID={i.testID} hitSlop={{ top: 5, bottom: 5 }} style={(st) => [s.link, lit(st) && s.linkLit]}>
+        <Pressable key={i.label} onPress={i.onPress} accessibilityRole="link" testID={i.testID} hitSlop={{ top: 5, bottom: 5 }} style={(st) => [s.link, phone && s.finger, lit(st) && s.linkLit]}>
           <Text style={s.linkText}>{i.label}</Text>
         </Pressable>
       ))}
@@ -47,10 +47,11 @@ export function Tabs({ label, options, value, onChange, testID }: { label: strin
 
 // A one-line search box without a label above it (the label is read out).
 export function SearchBox({ label = 'Search', value, onChange, placeholder, testID }: { label?: string; value: string; onChange: (v: string) => void; placeholder?: string; testID?: string }) {
+  const phone = !useWide(600);
   return (
     <View style={s.search}>
       <Icon name="search" size={17} color={colors.textMuted} />
-      <TextInput value={value} onChangeText={onChange} placeholder={placeholder ?? label} placeholderTextColor={colors.textMuted} accessibilityLabel={label} style={s.searchInput} testID={testID} />
+      <TextInput value={value} onChangeText={onChange} placeholder={placeholder ?? label} placeholderTextColor={colors.textMuted} accessibilityLabel={label} style={[s.searchInput, phone && s.finger]} testID={testID} />
     </View>
   );
 }
@@ -59,11 +60,12 @@ export const Bar = ({ children, style }: Kids) => <View style={[s.toolbar, style
 
 // A white card. title: its heading; right: something small beside it. flush: no padding, for rows that reach the edge.
 export function Panel({ title, note, right, children, footer, flush, testID, style }: { title?: string; note?: string; right?: ReactNode; children?: ReactNode; footer?: ReactNode; flush?: boolean; testID?: string; style?: StyleProp<ViewStyle> }) {
+  const phone = !useWide(600);
   return (
     <View style={[s.card, !flush && s.pad, style]} testID={testID}>
       {title || right ? (
-        <View style={[s.head, flush && s.headFlush]}>
-          <View style={s.flex}>
+        <View style={[s.head, phone && s.headPhone, flush && s.headFlush]}>
+          <View style={[s.flex, phone && s.headText]}>
             {title ? <Text style={s.h2} accessibilityRole="header">{title}</Text> : null}
             {note ? <Text style={s.small}>{note}</Text> : null}
           </View>
@@ -102,6 +104,7 @@ export function Stat({ label, value, sub, onPress, testID }: { label: string; va
 // "Name ... value" lines with a thin line between them.
 export type Fact = { label: string; value: ReactNode; sub?: string; bad?: boolean; onPress?: () => void; testID?: string };
 export function Lines({ items, testID }: { items: Fact[]; testID?: string }) {
+  const phone = !useWide(600);
   return (
     <View testID={testID}>
       {items.map((i, n) => {
@@ -112,7 +115,7 @@ export function Lines({ items, testID }: { items: Fact[]; testID?: string }) {
           </>
         );
         return i.onPress
-          ? <Pressable key={`${i.label}${n}`} onPress={i.onPress} accessibilityRole="link" testID={i.testID} style={(st) => [s.line, n > 0 && s.lineTop, lit(st) && s.lit]}>{body}</Pressable>
+          ? <Pressable key={`${i.label}${n}`} onPress={i.onPress} accessibilityRole="link" testID={i.testID} style={(st) => [s.line, phone && s.finger, n > 0 && s.lineTop, lit(st) && s.lit]}>{body}</Pressable>
           : <View key={`${i.label}${n}`} testID={i.testID} style={[s.line, n > 0 && s.lineTop]}>{body}</View>;
       })}
     </View>
@@ -178,13 +181,14 @@ export function Steps({ items, testID }: { items: Step[]; testID?: string }) {
 
 // Columns a record moves through from left to right (Asked, To Buy, On The Way, At Site); one below the other on a phone.
 export type BoardColumn = { key: string; title: string; note?: string; count?: number; children: ReactNode; flex?: number };
-export function Board({ columns, testID }: { columns: BoardColumn[]; testID?: string }) {
+// part: older records are not loaded yet, so each count is "at least" (12+).
+export function Board({ columns, testID, part }: { columns: BoardColumn[]; testID?: string; part?: boolean }) {
   const wide = useWide(900);
   return (
     <View style={[s.board, wide && s.boardWide]} testID={testID}>
       {columns.map((c) => (
         <View key={c.key} style={[s.col, wide && { flex: c.flex ?? 1 }]} testID={testID ? `${testID}-${c.key}` : undefined}>
-          <View style={s.colHead}><Text style={s.h2} accessibilityRole="header">{c.title}</Text>{c.count === undefined ? null : <Text style={s.colCount}>{c.count}</Text>}</View>
+          <View style={s.colHead}><Text style={s.h2} accessibilityRole="header">{c.title}</Text>{c.count === undefined ? null : <Text style={s.colCount}>{c.count}{part ? '+' : ''}</Text>}</View>
           {c.note ? <Text style={[s.small, s.colNote]}>{c.note}</Text> : null}
           {c.children}
         </View>
@@ -228,6 +232,7 @@ export function FromTo({ from, to, text }: { from: string; to: string; text?: st
 
 const s = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
+  finger: { minHeight: touch }, // on a phone, anything tapped
   flexShrink: { minWidth: 60 },
   text: { fontSize: 15, lineHeight: 21, color: colors.text },
   b: { fontSize: 15, lineHeight: 21, fontWeight: '600', color: colors.text },
@@ -240,7 +245,7 @@ const s = StyleSheet.create({
   link: { minHeight: 36, paddingHorizontal: 11, borderRadius: radius.md, backgroundColor: '#E7EDF7', justifyContent: 'center' },
   linkLit: { backgroundColor: '#D5E0F2' },
   linkText: { fontSize: 15, fontWeight: '600', color: palette.navy },
-  tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
+  tabs: { maxWidth: '100%', flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
   tab: { minHeight: 40, paddingHorizontal: 15, borderRadius: radius.md, justifyContent: 'center' },
   tabOn: { backgroundColor: palette.navy },
   tabLit: { backgroundColor: '#E7EDF7' },
@@ -256,6 +261,8 @@ const s = StyleSheet.create({
   card: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, overflow: 'hidden' },
   pad: { padding: 18, gap: 12 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  headPhone: { flexWrap: 'wrap' }, // buttons that do not fit beside the heading go under it
+  headText: { minWidth: 130 },
   headFlush: { paddingHorizontal: 18, paddingVertical: 14 },
   foot: { gap: 10, marginTop: 6 },
   footFlush: { padding: 18, marginTop: 0, borderTopWidth: 1, borderColor: glass.line },

@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
@@ -17,6 +17,7 @@ import { ErrorState } from '../../../shared/ui/ErrorState';
 import { FormGrid, Panel, SearchBox, Split, Tabs, Two, useWide } from '../../../shared/ui/page';
 import { SelectField } from '../../../shared/ui/SelectField';
 import { StatusChip } from '../../../shared/ui/StatusChip';
+import { Skeleton } from '../../../shared/ui/Skeleton';
 import { DateBox } from '../../procurement/components/DateBox';
 import { dayText, whenText } from '../../reminder/when';
 import { approvalApi, type PendingApproval } from '../api/approvalApi';
@@ -146,7 +147,7 @@ export function ApprovalsScreen({ navigation, route }: Props) {
       ) : null}
       {notice ? <ErrorBanner message={notice} testID="approval-problem" /> : null}
       {error ? <ErrorState message={error} onRetry={load} /> : null}
-      {!items && !error ? <ActivityIndicator /> : null}
+      {!items && !error ? <Skeleton /> : null}
       {items?.length === 0 ? <EmptyState title={waiting ? 'No Approvals Waiting' : 'Nothing Here Yet'} body={waiting ? 'New requests will come here. You get a message for each one.' : 'What you decide is kept here.'} /> : null}
       {!items?.length ? null : side ? (
         <Split width={500} main={list} side={open ? (
@@ -156,7 +157,7 @@ export function ApprovalsScreen({ navigation, route }: Props) {
           </Panel>
         ) : null} />
       ) : cards}
-      {settings}
+      {items || error ? settings : null}
     </AppScreen>
   );
 }

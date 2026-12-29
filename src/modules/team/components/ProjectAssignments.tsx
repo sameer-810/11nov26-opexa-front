@@ -96,7 +96,7 @@ export function ProjectAssignments({ userId, canEdit }: Props) {
               </View>
             ) : null}
             <View style={styles.row}>
-              <Text style={styles.muted}>Sees rates and amounts</Text>
+              <Text onPress={canEdit ? () => change(p.id, { financeAccess: !a.financeAccess }) : undefined} style={[styles.muted, styles.press]}>Sees rates and amounts</Text>
               <Switch value={a.financeAccess} onValueChange={(on) => change(p.id, { financeAccess: on })} disabled={!canEdit} accessibilityLabel={`Sees rates and amounts of ${p.name}`} testID={`assign-${p.code}-finance`} />
             </View>
           </View>
@@ -110,6 +110,7 @@ export function ProjectAssignments({ userId, canEdit }: Props) {
 }
 
 const styles = StyleSheet.create({
+  press: { paddingVertical: 12 }, // the words can be pressed too: the switch alone is small for a finger
   wrap: { gap: 10 },
   muted: { fontSize: 14, lineHeight: 19, color: colors.textMuted, flexShrink: 1 },
   ok: { fontSize: 14, color: colors.success, fontWeight: '600' },

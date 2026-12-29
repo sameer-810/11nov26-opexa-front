@@ -97,7 +97,7 @@ export function CashBook({ scope: first, projects, cats, oneProject, onClose }: 
           <Text style={styles.muted}>Only a paid debit is counted in the project cost. Credit is not counted.</Text>
         </Panel>
       )} main={error ? <ErrorState message={error} onRetry={reload} /> : data ? (
-        <DataTable columns={cols} rows={data.rows} keyOf={(r) => r.id} testID="vl-book" rowTestID={(r) => `vl-row-${r.number ?? r.id}`} search={q} toolbar={data.rows.length > 8 ? <Bar><SearchBox value={q} onChange={setQ} placeholder="Particulars, person or number" testID="vl-search" /></Bar> : undefined} empty="Nothing in this book." footLabel="Total"
+        <DataTable columns={cols} rows={data.rows} keyOf={(r) => r.id} testID="vl-book" empty={mayAdd ? 'Money paid or taken back will show here. Press Add Entry to write it.' : 'Money paid or taken back will show here.'} rowTestID={(r) => `vl-row-${r.number ?? r.id}`} search={q} toolbar={data.rows.length > 8 ? <Bar><SearchBox value={q} onChange={setQ} placeholder="Particulars, person or number" testID="vl-search" /></Bar> : undefined} footLabel="Total"
           phoneRow={(r) => ({ title: r.note || r.particular, sub: `${formatDate(r.date)}, ${sub(r)}`, right: <Text style={[styles.b, r.cr != null && styles.credit]}>{money(r.dr ?? r.cr)}</Text>, extra: act(r) ?? undefined })} />
       ) : <ActivityIndicator />} />
       {entry ? (

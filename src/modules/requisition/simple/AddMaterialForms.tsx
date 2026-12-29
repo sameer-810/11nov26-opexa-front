@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ApiError } from '../../../shared/api/apiClient';
 import { colors, radius, spacing } from '../../../shared/designSystem';
 import { parseNumber } from '../../../shared/format';
+import { useSearchText } from '../../../shared/hooks/useDebouncedValue';
 import { useUnits } from '../../../shared/units';
 import { BigButton, ChoiceCard, Field, Notice, QtyStepper } from '../../../shared/ui/simple';
 import { inventoryApi } from '../../inventory/api/inventoryApi';
@@ -14,14 +15,13 @@ import { keyOf, type SimpleLine } from './simpleLines';
 // Searches the material list while the person types (2 letters or more). Active materials only.
 export function useMaterialSearch(q: string) {
   const [found, setFound] = useState<Material[]>([]);
+  const text = useSearchText(q);
   useEffect(() => {
-    const text = q.trim();
     if (text.length < 2) return setFound([]);
-    const t = setTimeout(() => {
-      inventoryApi.materials({ q: text }).then((m) => setFound(m.filter((x) => x.isActive && !x.mergedInto))).catch(() => setFound([]));
-    }, 250);
-    return () => clearTimeout(t);
-  }, [q]);
+    let live = true; // a late answer to an earlier search is dropped
+    inventoryApi.materials({ q: text }).then((m) => { if (live) setFound(m.filter((x) => x.isActive && !x.mergedInto)); }).catch(() => { if (live) setFound([]); });
+    return () => { live = false; };
+  }, [text]);
   return found;
 }
 

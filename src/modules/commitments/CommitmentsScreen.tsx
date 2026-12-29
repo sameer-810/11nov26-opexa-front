@@ -70,7 +70,7 @@ export function CommitmentsScreen({ navigation }: Props) {
         <>
           <DataTable columns={kept} rows={data.kept.rows} keyOf={(r) => r.projectId} testID="ret-table" rowTestID={(r) => `ret-${r.projectCode}`} footLabel="All Projects" empty="No money is kept back yet. It adds up from bills of projects where the client keeps a part."
             phoneRow={(r) => ({ title: r.projectName, sub: `Kept back ${rupees(r.outstanding)}, ask from ${askFrom(r)}`, right: act(r), extra: <View style={styles.row}><Status row={r} /></View> })} />
-          <DataTable columns={guarantees} rows={data.bgs.rows} keyOf={(b) => b.id} testID="bg-table" rowTestID={(b) => `bg-${b.number}`} empty="No bank guarantee yet."
+          <DataTable columns={guarantees} rows={data.bgs.rows} keyOf={(b) => b.id} testID="bg-table" rowTestID={(b) => `bg-${b.number}`} empty="No bank guarantee yet. Use Add Bank Guarantee to write the first one."
             phoneRow={(b) => ({ title: b.beneficiary, sub: `${b.bank}, ${rupees(b.amount)}, ends ${formatDate(b.expiryDate)}`, right: actBg(b), extra: <View style={styles.row}><GuaranteeStatus row={b} /></View> })} />
           <Panel title="More" testID="cm-more">
             <Row style={styles.row}>

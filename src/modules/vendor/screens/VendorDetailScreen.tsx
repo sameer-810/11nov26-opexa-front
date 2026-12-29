@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { can, PERMS } from '../../../shared/permissions';
@@ -13,6 +13,7 @@ import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { Dialog } from '../../../shared/ui/Dialog';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { Lines, Panel, Row, Split, Stat, useWide } from '../../../shared/ui/page';
+import { Skeleton } from '../../../shared/ui/Skeleton';
 import { useData } from '../../inventory/ui';
 import { PickFirst, requestsToBuy } from '../../procurement/components/PickFirst';
 import { errorText, styles } from '../../procurement/ui';
@@ -56,7 +57,7 @@ export function VendorDetailScreen({ navigation, route }: Props) {
 
   const back = () => navigation.navigate('Vendors');
   if (error) return <AppScreen title="Supplier" onBack={back}><ErrorState message={error} onRetry={reload} /></AppScreen>;
-  if (!data) return <AppScreen title="Supplier" onBack={back}><ActivityIndicator /></AppScreen>;
+  if (!data) return <AppScreen title="Supplier" onBack={back}><Skeleton kind="record" /></AppScreen>;
   const { detail: v, performance: p, bills } = data;
   const owed = bills?.reduce((t, b) => t + b.outstanding, 0) ?? 0;
 

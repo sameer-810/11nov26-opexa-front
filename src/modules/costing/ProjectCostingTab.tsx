@@ -83,7 +83,7 @@ export function ProjectCostingTab({ projectId, onOpenStatement }: Props) {
       </View>
       {S.pendingEntries ? <Text style={s.warn}>{S.pendingEntries} line{S.pendingEntries === 1 ? ' waits' : 's wait'} for approval and {S.pendingEntries === 1 ? 'is' : 'are'} not counted yet.</Text> : null}
       {problem ? <ErrorBanner message={problem} /> : null}
-      <DataTable testID="pcost" columns={columns} rows={data.rows} keyOf={(r) => r.id} search={q} empty="No cost yet." footLabel="Total Counted"
+      <DataTable testID="pcost" columns={columns} rows={data.rows} keyOf={(r) => r.id} search={q} empty="Costs of this project will appear here as money is spent." footLabel="Total Counted"
         toolbar={(
           <Bar>
             <SearchBox label="Search A Cost" value={q} onChange={setQ} testID="pcost-search" />

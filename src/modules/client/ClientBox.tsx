@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors, radius } from '../../shared/designSystem';
+import { useSearchText } from '../../shared/hooks/useDebouncedValue';
 import { Icon } from '../../shared/ui/Icon';
 import { TextField } from '../../shared/ui/TextField';
 import { clientApi, type Client } from './clientApi';
@@ -12,8 +13,12 @@ type Props = { client: Client | null; name: string; onChoose: (c: Client) => voi
 export function ClientBox({ client, name, onChoose, onType, error }: Props) {
   const [open, setOpen] = useState(false);
   const [clients, setClients] = useState<Client[]>([]);
-  const search = client ? '' : name;
-  useEffect(() => { clientApi.list(search).then(setClients).catch(() => setClients([])); }, [search]);
+  const search = useSearchText(client ? '' : name);
+  useEffect(() => {
+    let live = true; // a late answer to an earlier search is dropped
+    clientApi.list(search).then((c) => { if (live) setClients(c); }, () => { if (live) setClients([]); });
+    return () => { live = false; };
+  }, [search]);
   // Typing in the box of a chosen client starts a new search.
   const type = (text: string) => {
     const chosen = client ? clientLabel(client) : '';

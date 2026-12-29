@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
 // Excel and PDF sit with the page's other buttons beside its title. The list on the page knows the rows, so it hands
 // its two actions to the page; a page with several lists keeps the buttons at each list.
@@ -23,7 +23,8 @@ export function useHeaderTools(on: boolean, testID: string | undefined, excel: (
   useEffect(() => { now.current = { excel, print }; });
   const add = host?.add;
   const remove = host?.remove;
-  useEffect(() => {
+  // Before the page is drawn: the buttons never show at the list first and then jump beside the title.
+  useLayoutEffect(() => {
     if (!on || !add || !remove) return undefined;
     add({ id, testID, excel: () => now.current.excel(), print: () => now.current.print() });
     return () => remove(id);

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { parseNumber } from '../../../shared/format';
+import { useSearchText } from '../../../shared/hooks/useDebouncedValue';
 import { Button } from '../../../shared/ui/Button';
 import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { TextField } from '../../../shared/ui/TextField';
@@ -20,11 +21,14 @@ export function PackageMaterialLines({ boq, value, onChange }: { boq: BoqOption[
   const [parent, setParent] = useState('');
   const [search, setSearch] = useState('');
   const [materials, setMaterials] = useState<Material[]>([]);
+  const typed = useSearchText(search);
+  const text = typed.length > 1 ? typed : '';
   useEffect(() => {
-    if (!open) return;
-    const t = setTimeout(() => { inventoryApi.materials(search.trim().length > 1 ? { q: search.trim() } : {}).then(setMaterials).catch(() => setMaterials([])); }, 250);
-    return () => clearTimeout(t);
-  }, [open, search]);
+    if (!open) return undefined;
+    let live = true; // a late answer to an earlier search is dropped
+    inventoryApi.materials(text ? { q: text } : {}).then((m) => { if (live) setMaterials(m); }).catch(() => { if (live) setMaterials([]); });
+    return () => { live = false; };
+  }, [open, text]);
 
   // Approved extra-work (non-tendered) items: extra material linked to one is billed to the client through it.
   const extraWork = boq.filter((b) => b.tendered === false && ['approved', 'regularised'].includes(b.additionalStatus ?? ''));

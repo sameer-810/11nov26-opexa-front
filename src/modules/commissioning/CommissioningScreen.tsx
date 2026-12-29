@@ -65,7 +65,7 @@ export function CommissioningScreen({ navigation, route }: Props) {
     <ActionPage title="Testing" onBack={sideOnly ? close : back} testID="commissioning-screen" actions={canEdit && !sideOnly ? [{ title: 'Add Test', icon: 'plus', primary: !wide, onPress: () => setEditing({}), testID: 'tc-add' }] : []}>
       {sideOnly ? side : (
         <Split side={side} main={(
-          <DataTable testID="tc-table" columns={columns} rows={tests} keyOf={(x) => x.id} rowTestID={(x) => `tc-row-${x.id}`} onRowPress={(x) => setEditing({ test: x })} rowStyle={(x) => (wide && x.id === t?.id ? b.on : undefined)} empty="No test is written yet."
+          <DataTable testID="tc-table" columns={columns} rows={tests} keyOf={(x) => x.id} rowTestID={(x) => `tc-row-${x.id}`} onRowPress={(x) => setEditing({ test: x })} rowStyle={(x) => (wide && x.id === t?.id ? b.on : undefined)} empty={canEdit ? 'No test is written yet. Use Add Test to write the first one.' : 'No test is written yet.'}
             phoneRow={(x) => ({ title: x.system, sub: `${TEST_LABEL[x.testType]}, ${x.readings || formatDate(x.testDate)}`, right: <StatusChip {...RESULT[x.result]} /> })} />
         )} />
       )}

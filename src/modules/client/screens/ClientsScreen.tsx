@@ -1,5 +1,4 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { AppScreen } from '../../../shared/ui/AppScreen';
@@ -7,6 +6,7 @@ import { Button } from '../../../shared/ui/Button';
 import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { SearchBox, Two, useWide } from '../../../shared/ui/page';
+import { Skeleton } from '../../../shared/ui/Skeleton';
 import { useData } from '../../inventory/ui';
 import { clientApi, type Client } from '../clientApi';
 
@@ -25,8 +25,8 @@ export function ClientsScreen({ navigation }: NativeStackScreenProps<RootStackPa
   return (
     <AppScreen title="Clients" onBack={() => navigation.goBack()} right={phone ? undefined : add} footer={phone ? add : undefined} testID="clients-screen">
       {data && data.length > 8 ? <SearchBox label="Search clients" placeholder="Name, company or GST" value={q} onChange={setQ} testID="client-search" /> : null}
-      {error ? <ErrorState message={error} onRetry={reload} /> : !data ? <ActivityIndicator /> : (
-        <DataTable columns={columns} rows={data} keyOf={(c) => c.id} testID="clients" search={q} empty="No clients yet." onRowPress={open} exportName="Clients"
+      {error ? <ErrorState message={error} onRetry={reload} /> : !data ? <Skeleton /> : (
+        <DataTable columns={columns} rows={data} keyOf={(c) => c.id} testID="clients" search={q} empty="No clients yet. Choose Add Client." onRowPress={open} exportName="Clients"
           phoneRow={(c) => ({ title: c.name, sub: c.companyName, right: <Button title="Open" variant="outline" onPress={() => open(c)} testID={`client-${c.id}`} /> })} />
       )}
     </AppScreen>

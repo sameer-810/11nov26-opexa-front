@@ -1,5 +1,5 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, type ViewStyle } from 'react-native';
-import { colors, radius, spacing } from '../designSystem';
+import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, type ViewStyle } from 'react-native';
+import { breakpoints, colors, radius, spacing, touch } from '../designSystem';
 import { lit } from './Glass';
 import { Icon, type IconName } from './Icon';
 
@@ -16,6 +16,7 @@ type Props = {
 
 // Primary is orange: the one main action of a page. Everything else is outline or ghost.
 export function Button({ title, onPress, variant = 'primary', icon, style, testID, loading, disabled }: Props) {
+  const phone = useWindowDimensions().width < breakpoints.tablet;
   const inactive = loading || disabled;
   const ink = variant === 'primary' ? '#FFFFFF' : variant === 'ghost' ? colors.primary : colors.text;
   return (
@@ -25,7 +26,7 @@ export function Button({ title, onPress, variant = 'primary', icon, style, testI
       onPress={onPress}
       disabled={inactive}
       accessibilityState={{ disabled: !!inactive, busy: !!loading }}
-      style={(s) => [styles.base, styles[variant], variant !== 'primary' && lit(s) && styles.hover, (s.pressed || inactive) && styles.pressed, style]}
+      style={(s) => [styles.base, phone && styles.finger, styles[variant], variant !== 'primary' && lit(s) && styles.hover, (s.pressed || inactive) && styles.pressed, style]}
     >
       {loading ? <ActivityIndicator color={ink} /> : (
         <>
@@ -39,6 +40,7 @@ export function Button({ title, onPress, variant = 'primary', icon, style, testI
 
 const styles = StyleSheet.create({
   base: { flexDirection: 'row', justifyContent: 'center', gap: spacing.sm, minHeight: 42, paddingVertical: 9, paddingHorizontal: 16, borderRadius: radius.md, alignItems: 'center' },
+  finger: { minHeight: touch },
   primary: { backgroundColor: colors.action },
   outline: { borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.surface },
   ghost: { backgroundColor: 'transparent' },

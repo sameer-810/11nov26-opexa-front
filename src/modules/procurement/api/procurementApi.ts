@@ -1,4 +1,5 @@
 import { api } from '../../../shared/api/apiClient';
+import { listPages } from '../../../shared/api/pages';
 import type {
   BoardRow, Comparison, Dashboard, FollowUp, NewFollowUp, NewQuote, NewRfq, NewSupplierInvoice, PendingQuantities, ProcurementPo, Quotation, RevisionInput,
   Rfq, Selection, SupplierInvoice, SupplierLink,
@@ -39,6 +40,7 @@ export const procurementApi = {
   updateFollowUp: (id: string, body: Partial<NewFollowUp>) => api<FollowUp>(`/procurement/follow-ups/${id}`, { method: 'PATCH', body }),
   reminderAction: (id: string, action: 'acknowledge' | 'cancel') => api<FollowUp>(`/procurement/follow-ups/${id}/reminder/${action}`, { method: 'POST', body: {} }),
 
+  invoicePages: (pages: number) => listPages<SupplierInvoice>('/procurement/supplier-invoices', pages),
   invoices: (q: { status?: string; purchaseOrderId?: string } = {}) => api<SupplierInvoice[]>(`/procurement/supplier-invoices${qs(q)}`),
   invoice: (id: string) => api<SupplierInvoice>(`/procurement/supplier-invoices/${id}`),
   createInvoice: (body: NewSupplierInvoice) => api<SupplierInvoice>('/procurement/supplier-invoices', { method: 'POST', body }),

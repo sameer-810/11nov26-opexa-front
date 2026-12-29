@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ApiError } from '../../../shared/api/apiClient';
 import { parseNumber } from '../../../shared/format';
+import { useSearchText } from '../../../shared/hooks/useDebouncedValue';
 import { Button } from '../../../shared/ui/Button';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { StatusChip } from '../../../shared/ui/StatusChip';
@@ -26,11 +27,14 @@ export function ExtraMaterialLines({ value, onChange }: { value: ExtraLine[]; on
   const [draft, setDraft] = useState(EMPTY_NEW);
   const [problem, setProblem] = useState('');
   const [saving, setSaving] = useState(false);
+  const typed = useSearchText(search);
+  const text = typed.length > 1 ? typed : '';
   useEffect(() => {
-    if (!open) return;
-    const t = setTimeout(() => { inventoryApi.materials(search.trim().length > 1 ? { q: search.trim() } : {}).then((m) => setMaterials(m.filter((x) => x.isActive))).catch(() => setMaterials([])); }, 250);
-    return () => clearTimeout(t);
-  }, [open, search]);
+    if (!open) return undefined;
+    let live = true; // a late answer to an earlier search is dropped
+    inventoryApi.materials(text ? { q: text } : {}).then((m) => { if (live) setMaterials(m.filter((x) => x.isActive)); }).catch(() => { if (live) setMaterials([]); });
+    return () => { live = false; };
+  }, [open, text]);
 
   const add = (m: Material) => {
     if (value.some((v) => v.materialId === m.id)) return;

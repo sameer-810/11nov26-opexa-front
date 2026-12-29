@@ -1,4 +1,5 @@
 import { api, apiBlob } from '../../../shared/api/apiClient';
+import { listPages } from '../../../shared/api/pages';
 import type { Adjustment, AgeingRow, MaterialHistory, MaterialPrices, MaterialTrace, DamagedInput, Issue, LedgerRow, Material, MaterialInput, Party, Receiver, Resolution, StockCount, StockLevel, StockRow, Tool, ProjectTools, ToolHistory, ToolMaintenance, Transfer, Warehouse, WarehouseInput } from '../types';
 
 const qs = (q: Record<string, string | undefined>) => {
@@ -27,6 +28,7 @@ export const inventoryApi = {
   materialPrices: (id: string) => api<MaterialPrices>(`/inventory/materials/${id}/prices`),
   valuation: () => api<{ locations: { location: { kind: string; id: string; name: string }; items: number; value: number }[]; total: number }>('/inventory/reports/valuation'),
   reconciliation: () => api<{ ok: boolean; checked: number; mismatches: unknown[]; negatives: unknown[] }>('/inventory/reconciliation'),
+  transferPages: (projectId: string | undefined, pages: number) => listPages<Transfer>(`/inventory/transfers${qs({ projectId })}`, pages),
   transfers: (q: { status?: string; projectId?: string } = {}) => api<Transfer[]>(`/inventory/transfers${qs(q)}`),
   transfer: (id: string) => api<Transfer>(`/inventory/transfers/${id}`),
   createTransfer: (body: { fromWarehouseId: string; to: Loc; reason?: string; lines: LineIn[] }) => api<Transfer>('/inventory/transfers', { method: 'POST', body }),

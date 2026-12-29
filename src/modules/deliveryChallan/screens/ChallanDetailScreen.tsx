@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Text } from 'react-native';
+import { Text } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { ApiError } from '../../../shared/api/apiClient';
@@ -15,6 +15,7 @@ import { ErrorState } from '../../../shared/ui/ErrorState';
 import { FromTo, Lines, Panel, QuickLinks, Split, Steps, Two } from '../../../shared/ui/page';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { TextField } from '../../../shared/ui/TextField';
+import { Skeleton } from '../../../shared/ui/Skeleton';
 import { ActionPage, b, Note, type Act } from '../../inventory/blocks';
 import { openPrint } from '../../invoice/invoiceApi';
 import { AttachmentList } from '../../requisition/components/Attachments';
@@ -49,7 +50,7 @@ export function ChallanDetailScreen({ navigation, route }: Props) {
 
   const back = () => (dc ? navigation.navigate('RequisitionDetail', { id: dc.requisitionId }) : navigation.navigate('Challans'));
   if (loadError) return <AppScreen title="Challan" onBack={() => navigation.navigate('Challans')}><ErrorState message={loadError} onRetry={load} /></AppScreen>;
-  if (!dc) return <AppScreen title="Challan" onBack={() => navigation.navigate('Challans')}><ActivityIndicator /></AppScreen>;
+  if (!dc) return <AppScreen title="Challan" onBack={() => navigation.navigate('Challans')}><Skeleton kind="record" /></AppScreen>;
 
   const cancelled = dc.status === 'cancelled';
   const pending = dc.status === 'pending_confirmation';

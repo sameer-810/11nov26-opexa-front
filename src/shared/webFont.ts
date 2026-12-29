@@ -1,7 +1,9 @@
 import { Platform } from 'react-native';
+import { installReducedMotion } from './motion';
 
 // Albert Sans on the web, from our own server. The phone app keeps the phone's own font.
 export function installWebFont() {
+  installReducedMotion(); // the app's other page-wide style
   if (Platform.OS !== 'web' || typeof document === 'undefined' || document.getElementById('albert-sans')) return;
   const face = (file: string, range: string) => `@font-face{font-family:'Albert Sans';font-style:normal;font-display:swap;font-weight:100 900;src:url(/fonts/${file}) format('woff2');unicode-range:${range}}`;
   const el = document.createElement('style');

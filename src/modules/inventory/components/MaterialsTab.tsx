@@ -11,6 +11,8 @@ import { TextField } from '../../../shared/ui/TextField';
 import { UnitField } from '../../../shared/ui/UnitField';
 import { inventoryApi } from '../api/inventoryApi';
 import { FormGrid, SearchBox } from '../../../shared/ui/page';
+import { Skeleton } from '../../../shared/ui/Skeleton';
+import { EmptyState } from '../../../shared/ui/EmptyState';
 import { b } from '../blocks';
 import { s, useAction, useData } from '../ui';
 
@@ -30,7 +32,7 @@ export function MaterialsTab() {
   // The material whose own conversion is being set (1 of its unit = factor of another category's unit).
   const [conv, setConv] = useState<{ id: string; unit: string; factor: string } | null>(null);
   if (error) return <ErrorState message={error} onRetry={reload} />;
-  if (!data) return null;
+  if (!data) return <Skeleton />;
   const pending = data.adjustments.filter((a) => a.status === 'pending');
   const unverified = data.materials.filter((m) => m.verification === 'pending' && m.isActive);
   const saveConv = (id: string) => {
@@ -97,6 +99,7 @@ export function MaterialsTab() {
         <View style={s.row}><Button title="Save Material" onPress={() => run('add', async () => { await inventoryApi.createMaterial({ name, unit, category: category || undefined, minStock: parseNumber(min) ?? undefined }); setName(''); setUnit(''); setCategory(''); setMin(''); setAdding(false); })} loading={busy === 'add'} testID="mat-save" /><Button title="Cancel" variant="outline" onPress={() => setAdding(false)} /></View>
       </View>
       )}
+      {data.materials.length ? null : <EmptyState title="No Materials Yet" body="Add each material once, with its unit. Then it can be ordered, received and given." />}
       {shown.map((m) => (
         <View key={m.id} style={[s.card, conv?.id !== m.id && b.between]}>
           <Pressable style={b.shrink} onPress={() => navigation.navigate('MaterialHistory', { id: m.id })} accessibilityRole="link" accessibilityHint="Opens the product history" testID={`material-${m.code}`}>

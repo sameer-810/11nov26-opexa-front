@@ -1,9 +1,11 @@
 import { useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
+import { useMorePages } from '../../../shared/api/pages';
 import { formatDate, formatNumber, parseNumber } from '../../../shared/format';
 import { Button } from '../../../shared/ui/Button';
 import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { FormGrid, SearchBox, Two } from '../../../shared/ui/page';
+import { OlderRows } from '../../../shared/ui/OlderRows';
 import { SelectField } from '../../../shared/ui/SelectField';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { ErrorState } from '../../../shared/ui/ErrorState';
@@ -16,16 +18,18 @@ import { HandoverActions } from './HandoverActions';
 import { b, noCode } from '../blocks';
 import { s, useAction, useData } from '../ui';
 import { DataTable, type Column } from '../../../shared/ui/DataTable';
+import { Skeleton } from '../../../shared/ui/Skeleton';
 
 const STATUS: Record<string, string> = { pending_approval: 'Waiting For Approval', approved: 'To Send', dispatched: 'On The Way', partially_received: 'Partly Received', received: 'Received', discrepancy: 'Does Not Match', closed: 'Closed', cancelled: 'Cancelled', rejected: 'Rejected' };
 const TONE: Record<string, 'success' | 'warning' | 'info' | 'neutral' | 'danger'> = { pending_approval: 'warning', approved: 'info', dispatched: 'info', partially_received: 'warning', received: 'success', discrepancy: 'danger', closed: 'neutral', cancelled: 'neutral', rejected: 'danger' };
 
 // Store -> site and store -> store transfers: raise, dispatch with gate pass, receive (partly), close short.
 export function TransfersTab() {
+  const [pages, more] = useMorePages();
   const fetcher = useCallback(async () => {
-    const [transfers, warehouses, projects, stock] = await Promise.all([inventoryApi.transfers(), inventoryApi.warehouses(), projectApi.list().catch(() => []), inventoryApi.stock({ kind: 'warehouse' })]);
+    const [transfers, warehouses, projects, stock] = await Promise.all([inventoryApi.transferPages(undefined, pages), inventoryApi.warehouses(), projectApi.list().catch(() => []), inventoryApi.stock({ kind: 'warehouse' })]);
     return { transfers, warehouses, projects, stock };
-  }, []);
+  }, [pages]);
   const { data, error, reload } = useData(fetcher);
   const { busy, problem, run } = useAction(() => void reload());
   const [creating, setCreating] = useState(false);
@@ -38,7 +42,7 @@ export function TransfersTab() {
   const [open, setOpen] = useState('');
   const [q, setQ] = useState('');
   if (error) return <ErrorState message={error} onRetry={reload} />;
-  if (!data) return null;
+  if (!data) return <Skeleton />;
   const name = (t: Transfer) => (t.to.kind === 'warehouse' ? data.warehouses.find((w) => w.id === t.to.id)?.label : noCode(data.projects.find((p) => p.id === t.to.id)?.name)) || '';
   const available = data.stock.filter((r) => r.location.id === from && r.available > 0);
   const fromName = (t: Transfer) => data.warehouses.find((w) => w.id === t.fromWarehouseId)?.label ?? '';
@@ -52,7 +56,7 @@ export function TransfersTab() {
     { key: 'transit', label: 'On The Way', width: 100, align: 'right', render: (t) => formatNumber(sum(t, 'inTransit')), csv: (t) => sum(t, 'inTransit'), sort: (t) => sum(t, 'inTransit') },
     { key: 'status', label: 'Status', width: 150, render: (t) => <StatusChip label={STATUS[t.status] ?? t.status} tone={TONE[t.status] ?? 'neutral'} />, csv: (t) => STATUS[t.status] ?? t.status, sort: (t) => t.status, search: (t) => STATUS[t.status] ?? t.status },
   ];
-  const sel = data.transfers.find((t) => t.id === open);
+  const sel = data.transfers.items.find((t) => t.id === open);
 
   const create = () => run('create', async () => {
     const lines = available.map((r) => ({ materialId: r.materialId, qty: parseNumber(qtys[r.materialId] ?? '') ?? 0 })).filter((l) => l.qty > 0);
@@ -105,16 +109,17 @@ export function TransfersTab() {
       )) : null}
       <DataTable
         columns={cols}
-        rows={data.transfers}
+        rows={data.transfers.items}
         keyOf={(t) => t.id}
         testID="transfers"
         rowTestID={(t) => `transfer-${t.number}`}
         onRowPress={(t) => setOpen(t.id)}
         search={q}
-        toolbar={data.transfers.length > 8 ? <SearchBox label="Find A Transfer" value={q} onChange={setQ} placeholder="Transfer, store or material" testID="transfers-search" /> : undefined}
+        toolbar={data.transfers.items.length > 8 ? <SearchBox label="Find A Transfer" value={q} onChange={setQ} placeholder="Transfer, store or material" testID="transfers-search" /> : undefined}
         exportName="Store transfers"
         empty="No transfers yet."
       />
+      <OlderRows of={data.transfers} pages={pages} onMore={more} testID="transfers-older" />
     </View>
   );
 }

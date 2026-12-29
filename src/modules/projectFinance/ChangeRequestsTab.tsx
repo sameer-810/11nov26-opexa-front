@@ -19,7 +19,7 @@ type Run = (key: string, fn: () => Promise<unknown>) => Promise<boolean>;
 
 function ItemDocs({ id, itemId, count, run, onError }: { id: string; itemId: string; count: number; run: Run; onError: (m: string) => void }) {
   const [docs, setDocs] = useState<Attachment[] | null>(null);
-  const attach = () => run(`doc-${itemId}`, async () => { const f = await pickAttachment(); if (f) setDocs(await projectFinanceApi.addItemDocument(id, itemId, f)); });
+  const attach = () => run(`doc-${itemId}`, async () => { const f = await pickAttachment({ asChosen: true }); if (f) setDocs(await projectFinanceApi.addItemDocument(id, itemId, f)); });
   return (
     <View>
       <View style={s.row}>
@@ -43,7 +43,7 @@ function CrCard({ id, cr, pm, run, onError }: { id: string; cr: ChangeRequest; p
       <Text style={s.muted}>Asked by {cr.requestedBy} on {formatDate(cr.requestedOn)}{cr.clientReference ? `, client number ${cr.clientReference}` : ''}{cr.reason ? `, ${cr.reason}` : ''}</Text>
       {cr.items.map((i) => <Text key={i.id} style={s.muted}>{i.serialNo} {i.description}: {formatNumber(i.quantity)} {i.unit}, price {formatMoney(i.rate)}{i.status ? `, ${i.status}` : ''}</Text>)}
       <AttachmentList items={cr.documents} onError={onError} fetchFile={(a) => projectFinanceApi.changeRequestDocument(id, cr.id, a)} />
-      {open ? <Button title="Add Client Letter Or Drawing" variant="outline" onPress={() => void run(`cdoc-${cr.id}`, async () => { const f = await pickAttachment(); if (f) await projectFinanceApi.addChangeRequestDocument(id, cr.id, f); })} testID={`cr-attach-${cr.number}`} /> : null}
+      {open ? <Button title="Add Client Letter Or Drawing" variant="outline" onPress={() => void run(`cdoc-${cr.id}`, async () => { const f = await pickAttachment({ asChosen: true }); if (f) await projectFinanceApi.addChangeRequestDocument(id, cr.id, f); })} testID={`cr-attach-${cr.number}`} /> : null}
       {pm && open ? (
         <View style={s.row}>
           {cr.status === 'raised' ? <View style={s.cell}><TextField label="Client Approval Number" value={ref} onChangeText={setRef} testID={`cr-ref-${cr.number}`} /></View> : null}

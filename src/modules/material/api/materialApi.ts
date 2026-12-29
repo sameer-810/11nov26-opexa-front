@@ -1,4 +1,5 @@
 import { api, apiBlob } from '../../../shared/api/apiClient';
+import { listPages } from '../../../shared/api/pages';
 import { attachmentForm, type PickedFile } from '../../requisition/api/requisitionApi';
 import type { Attachment } from '../../requisition/types';
 import type { MaterialReturn, NewReturn, NewStockCount, NewUsage, ProjectStore, StockCount, Usage, WarehouseChoice } from '../types';
@@ -9,6 +10,7 @@ export type TargetItem = { id: string; serialNo: string; description: string; un
 export const materialApi = {
   transferTargets: () => api<TransferTarget[]>('/transfer-targets'),
   transferTargetItems: (projectId: string) => api<TargetItem[]>(`/transfer-targets/${projectId}/items`),
+  returnPages: (projectId: string | undefined, pages: number) => listPages<MaterialReturn>(projectId ? `/projects/${projectId}/returns` : '/returns', pages),
   returns: (projectId?: string, status?: string) =>
     api<MaterialReturn[]>(`${projectId ? `/projects/${projectId}/returns` : '/returns'}${status ? `?status=${status}` : ''}`),
   getReturn: (id: string) => api<MaterialReturn>(`/returns/${id}`),

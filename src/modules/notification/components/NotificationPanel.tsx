@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { routeForLink } from '../../../navigation/routeForLink';
 import { ApiError, cached } from '../../../shared/api/apiClient';
 import { colors, touch } from '../../../shared/designSystem';
+import { motion } from '../../../shared/motion';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { lit } from '../../../shared/ui/Glass';
@@ -46,10 +47,10 @@ export function NotificationPanel({ anchorRef, ...p }: PanelProps & { anchorRef?
     );
   }
   return (
-    <Modal transparent visible animationType="fade" onRequestClose={close} statusBarTranslucent>
-      <View style={styles.scrim}>
+    <Modal transparent visible animationType={Platform.OS === 'web' ? 'none' : 'fade'} onRequestClose={close} statusBarTranslucent>
+      <View style={[styles.scrim, motion.fade]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityRole="button" accessibilityLabel="Close" testID="notif-panel-backdrop" />
-        <View style={[styles.sheet, { paddingBottom: insets.bottom }]} role="dialog" accessibilityViewIsModal accessibilityLabel="Notifications" testID="notif-panel">
+        <View style={[styles.sheet, motion.rise, { paddingBottom: insets.bottom }]} role="dialog" accessibilityViewIsModal accessibilityLabel="Notifications" testID="notif-panel">
           <View style={styles.handle} />
           <Content {...p} onMenu={onMenu} maxList={height * 0.62} phone />
         </View>

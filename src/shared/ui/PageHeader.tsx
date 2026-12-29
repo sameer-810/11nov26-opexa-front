@@ -67,7 +67,7 @@ const styles = StyleSheet.create({
   note: { fontSize: 14, lineHeight: 19, color: colors.text, marginTop: 4 },
   bar: { backgroundColor: palette.navy, paddingHorizontal: spacing.md, paddingBottom: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  place: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: touch - 8, paddingRight: spacing.md },
+  place: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: touch, paddingRight: spacing.md },
   placeText: { flexShrink: 1, color: onNavy.muted, fontSize: 15 },
   bell: { width: touch, height: touch, marginRight: -10, alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: 3, right: 1, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: colors.action, alignItems: 'center', justifyContent: 'center' },

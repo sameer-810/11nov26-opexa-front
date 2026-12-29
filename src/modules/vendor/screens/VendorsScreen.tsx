@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react';
-import { ActivityIndicator, StyleSheet } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
@@ -10,9 +10,10 @@ import { Button } from '../../../shared/ui/Button';
 import { Dialog } from '../../../shared/ui/Dialog';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { Bar, Progress, QuickLinks, SearchBox, Two, useWide } from '../../../shared/ui/page';
-import { useDebouncedValue } from '../../../shared/hooks/useDebouncedValue';
+import { useSearchText } from '../../../shared/hooks/useDebouncedValue';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { DataTable, type Column } from '../../../shared/ui/DataTable';
+import { Skeleton } from '../../../shared/ui/Skeleton';
 import { useOnTime } from '../../procurement/onTime';
 import { purchaseOrderApi } from '../../purchaseOrder/api/purchaseOrderApi';
 import { rupees } from '../../purchaseOrder/where';
@@ -34,18 +35,22 @@ export function VendorsScreen({ navigation }: Props) {
   const [error, setError] = useState('');
   const [adding, setAdding] = useState(false);
   const [search, setSearch] = useState('');
-  const q = useDebouncedValue(search.trim(), 300);
+  const typed = useSearchText(search);
+  const q = typed.length > 1 ? typed : '';
+  const newest = useRef(0); // a late answer to an earlier search is dropped
   const onTime = useOnTime();
   const seesMoney = canSeePayables(user);
 
   const load = useCallback(async () => {
+    const mine = ++newest.current;
     setError('');
     try {
-      const rows = await vendorApi.list({ q: q.length > 1 ? q : undefined });
+      const rows = await vendorApi.list({ q: q || undefined });
+      if (mine !== newest.current) return;
       setVendors(rows);
-      if (q.length <= 1) setMany(rows.length > 8);
+      if (!q) setMany(rows.length > 8);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Could not load the suppliers');
+      if (mine === newest.current) setError(e instanceof ApiError ? e.message : 'Could not load the suppliers');
     }
   }, [q]);
   useFocusEffect(useCallback(() => void load(), [load]));
@@ -76,12 +81,12 @@ export function VendorsScreen({ navigation }: Props) {
     <AppScreen title="Suppliers" onBack={() => navigation.navigate('Dashboard')} right={wide ? add : null} footer={wide ? null : add} testID="vendors-screen">
       {many || q ? <Bar><SearchBox label="Search suppliers" value={search} onChange={setSearch} placeholder="Name, city or what they sell" testID="vendor-search" /></Bar> : null}
       {error ? <ErrorState message={error} onRetry={load} /> : null}
-      {!vendors && !error ? <ActivityIndicator /> : null}
+      {!vendors && !error ? <Skeleton /> : null}
       {vendors ? (
         <DataTable exportName="Suppliers" columns={cols} rows={vendors} keyOf={(v) => v.id} testID="vendors" empty={q ? 'No supplier matches.' : 'No suppliers yet. Choose Add Supplier.'} rowTestID={(v) => `vendor-${v.name}`} rowStyle={(v) => (!v.isActive ? styles.off : undefined)} onRowPress={open}
           phoneRow={(v) => ({ title: v.name, sub: [sells(v), timeText(v) && `on time ${timeText(v)}`, v.isActive ? '' : 'not used now'].filter(Boolean).join(', ') || v.contactPerson, right: toPay?.[v.id] ? payText(v) : undefined })} />
       ) : null}
-      <QuickLinks items={[{ label: 'Compare All Suppliers', onPress: () => navigation.navigate('VendorRanking'), testID: 'vendor-ranking' }]} />
+      {vendors || error ? <QuickLinks items={[{ label: 'Compare All Suppliers', onPress: () => navigation.navigate('VendorRanking'), testID: 'vendor-ranking' }]} /> : null}
       {adding ? <Dialog title="Add Supplier" width={860} onClose={() => setAdding(false)}><VendorForm onSaved={() => { setAdding(false); void load(); }} onCancel={() => setAdding(false)} /></Dialog> : null}
     </AppScreen>
   );

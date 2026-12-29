@@ -69,7 +69,7 @@ const s = StyleSheet.create({
   pick: { gap: 5, paddingHorizontal: 7, paddingTop: 8, paddingBottom: 14 },
   line: { borderLeftWidth: 1, borderColor: colors.border },
   small: { fontSize: 13, lineHeight: 17, color: colors.textMuted },
-  box: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 36, paddingHorizontal: 9, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radius.md, backgroundColor: colors.surface },
+  box: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, paddingHorizontal: 9, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radius.md, backgroundColor: colors.surface },
   boxOn: { borderWidth: 2, borderColor: palette.orange },
   cell: { paddingHorizontal: 7, paddingVertical: 8, fontSize: 13.5, lineHeight: 18, color: colors.text },
   right: { textAlign: 'right' },
@@ -77,6 +77,6 @@ const s = StyleSheet.create({
   b: { fontWeight: '600', color: colors.text },
   muted: { color: colors.textMuted },
   menu: { position: 'absolute', top: 72, width: 230, padding: 5, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radius.md, backgroundColor: colors.surface, boxShadow: '0px 8px 24px rgba(18,32,58,0.18)' },
-  option: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 11, borderRadius: radius.sm },
+  option: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 11, borderRadius: radius.sm },
   optionOn: { backgroundColor: colors.primarySoft },
 });

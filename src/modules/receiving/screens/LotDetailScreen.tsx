@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Text } from 'react-native';
+import { Text } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { api, ApiError } from '../../../shared/api/apiClient';
@@ -11,6 +11,7 @@ import { ErrorBanner } from '../../../shared/ui/Banner';
 import { Panel, QuickLinks, Steps } from '../../../shared/ui/page';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { TextField } from '../../../shared/ui/TextField';
+import { Skeleton } from '../../../shared/ui/Skeleton';
 import { b, type Act } from '../../inventory/blocks';
 import { CountPage, type CountPatch } from '../../inventory/components/CountPage';
 import { PhotoBox } from '../../documents/PhotoBox';
@@ -54,7 +55,7 @@ export function LotDetailScreen({ navigation, route }: Props) {
   }, [projectId, lotId, user]);
 
   const back = () => navigation.navigate('ProjectLots', { id: projectId });
-  if (!lot) return <AppScreen title="Receive Challan" onBack={back}>{error ? <ErrorBanner message={error} /> : <ActivityIndicator />}</AppScreen>;
+  if (!lot) return <AppScreen title="Receive Challan" onBack={back}>{error ? <ErrorBanner message={error} /> : <Skeleton kind="record" />}</AppScreen>;
 
   const open = lot.status === 'in-transit';
   const editing = open && canRecord;

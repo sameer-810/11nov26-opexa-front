@@ -1,5 +1,5 @@
-import { useCallback, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Linking, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { Linking, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { ApiError } from '../../shared/api/apiClient';
 import { ErrorState } from '../../shared/ui/ErrorState';
@@ -11,27 +11,30 @@ import { requisitionApi } from '../requisition/api/requisitionApi';
 import type { Requisition } from '../requisition/types';
 import { label, type HistoryEntry, type Rfq } from './types';
 import { formatDateTime } from '../../shared/format';
+import { Skeleton } from '../../shared/ui/Skeleton';
 
 export const errorText = (e: unknown, fallback = 'Something went wrong') => {
   if (!(e instanceof ApiError)) return fallback;
   return e.details.length ? `${e.message}: ${e.details.map((d) => d.message).join('; ')}` : e.message;
 };
 
-// Loads on focus and exposes reload; screens render <Loading/> until data or error arrives.
+// Loads on focus and exposes reload (a slow answer to an earlier search is dropped); screens render <Loading/> until data or error arrives.
 export function useLoad<T>(fn: () => Promise<T>) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState('');
+  const newest = useRef(0);
   const reload = useCallback(async () => {
+    const mine = ++newest.current;
     setError('');
-    try { setData(await fn()); } catch (e) { setError(errorText(e, 'Could not load')); }
+    try { const d = await fn(); if (mine === newest.current) setData(d); } catch (e) { if (mine === newest.current) setError(errorText(e, 'Could not load')); }
   }, [fn]);
   useFocusEffect(useCallback(() => { void reload(); }, [reload]));
   return { data, error, reload, setData };
 }
 
-export function Loading({ error, onRetry, loaded }: { error: string; onRetry: () => void; loaded: boolean }) {
+export function Loading({ error, onRetry, loaded, kind }: { error: string; onRetry: () => void; loaded: boolean; kind?: 'list' | 'board' | 'record' }) {
   if (error) return <ErrorState message={error} onRetry={onRetry} />;
-  return loaded ? null : <ActivityIndicator accessibilityLabel="Loading" />;
+  return loaded ? null : <Skeleton kind={kind} />;
 }
 
 // A green line that says what was just done.
@@ -74,7 +77,7 @@ export const styles = StyleSheet.create({
   pressed: { backgroundColor: colors.surfaceAlt },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' },
-  end: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'flex-end' },
+  end: { flexShrink: 1, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'flex-end' },
   card: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, gap: 4 },
   title: { fontSize: 15, lineHeight: 21, fontWeight: '600', color: colors.text },
   text: { fontSize: 15, lineHeight: 21, color: colors.text },

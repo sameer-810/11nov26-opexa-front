@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { ApiError } from '../../../shared/api/apiClient';
 import { colors, radius } from '../../../shared/designSystem';
 import { useAuth } from '../../../shared/store/useAuthStore';
@@ -26,6 +26,7 @@ export function BoqAssignCell({ project, boq, onAssigned }: Props) {
   const approved = boq.status === 'approved'; // only an approved BOQ takes a new assignee; removing is always open
   const anchor = useRef<ComponentRef<typeof View>>(null);
   const sending = useRef(false);
+  const phone = useWindowDimensions().width < 600;
   const [open, setOpen] = useState(false);
   const [people, setPeople] = useState<Person[] | null>(null);
   const [query, setQuery] = useState('');
@@ -65,7 +66,7 @@ export function BoqAssignCell({ project, boq, onAssigned }: Props) {
 
   return (
     <View style={[styles.wrap, open && styles.wrapOpen]}>
-      <Pressable ref={anchor} onPress={show} style={[styles.trigger, !boq.assignedTo && styles.add]} accessibilityRole="button" accessibilityState={{ expanded: open }}
+      <Pressable ref={anchor} onPress={show} style={[styles.trigger, phone && styles.finger, !boq.assignedTo && styles.add]} accessibilityRole="button" accessibilityState={{ expanded: open }}
         accessibilityLabel={boq.assignedTo ? `${boq.number} assigned to ${boq.assignedTo.name}. Change or remove` : `Assign ${boq.number}`} testID={`boq-assign-${boq.number}`}>
         <Text numberOfLines={1} style={boq.assignedTo ? styles.name : styles.addText}>{boq.assignedTo ? boq.assignedTo.name : '+ Assign'}</Text>
         {boq.assignedTo ? <Text style={styles.caret}>▾</Text> : null}
@@ -107,6 +108,7 @@ export function BoqAssignCell({ project, boq, onAssigned }: Props) {
 const styles = StyleSheet.create({
   wrap: { zIndex: 2, alignSelf: 'flex-start', maxWidth: '100%' },
   wrapOpen: { zIndex: 20 },
+  finger: { minHeight: 44 },
   trigger: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 32, paddingHorizontal: 8, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   add: { borderColor: colors.primary, borderStyle: 'dashed' },
   addText: { fontSize: 13, fontWeight: '600', color: colors.primary },

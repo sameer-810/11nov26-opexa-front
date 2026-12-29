@@ -64,7 +64,7 @@ export function RfqDetailScreen({ navigation, route }: Props) {
   return (
     <AppScreen title={rfq ? `Quotes For ${rfq.requisitionNumber ?? rfq.number}` : 'Quotes'} onBack={() => navigation.navigate('Rfqs')} testID="rfq-detail"
       right={wide && rfq ? <>{pdf}{cancel}{main}</> : null} footer={wide || !(live || rfq?.status === 'draft' || quotes.length) ? null : main}>
-      <Loading error={error} onRetry={reload} loaded={Boolean(rfq)} />
+      <Loading kind="record" error={error} onRetry={reload} loaded={Boolean(rfq)} />
       {problem ? <ErrorBanner message={problem} testID="rfq-problem" /> : null}
       {rfq ? (
         <>

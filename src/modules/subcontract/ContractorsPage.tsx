@@ -75,7 +75,7 @@ export function ContractorsPage({ subs, agreements, projects, projectId, pm, onB
   ];
   const lists = (
     <>
-      <DataTable exportName="Contractors" columns={columns} rows={rows} keyOf={(r) => r.id} onRowPress={(r) => onOpen(r.id)} rowTestID={(r) => `sc-open-${r.code}`} empty="No contractors yet." testID="sc-list" />
+      <DataTable exportName="Contractors" columns={columns} rows={rows} keyOf={(r) => r.id} onRowPress={(r) => onOpen(r.id)} rowTestID={(r) => `sc-open-${r.code}`} empty="No contractors yet. Use New Contractor to add the first one." testID="sc-list" />
       <Text style={b.bold} accessibilityRole="header">Terms Agreed</Text>
       <DataTable exportName="Contractor terms" columns={terms} rows={agreements} keyOf={(a) => a.id} empty="No terms yet. A work order needs the terms agreed with the contractor." testID="ag-list" />
     </>

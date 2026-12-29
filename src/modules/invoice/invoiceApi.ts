@@ -2,6 +2,7 @@ import { Linking, Platform } from 'react-native';
 import { env } from '../../config/env';
 import { attachmentForm, type PickedFile } from '../requisition/api/requisitionApi';
 import { api } from '../../shared/api/apiClient';
+import { listPages } from '../../shared/api/pages';
 
 export type Basis = 'lots' | 'installed' | 'manual' | 'measurement' | 'milestone';
 export type PreviewLine = { workOrderItemId: string; serialNo: string; description: string; unit: string; boqQty: number; rate: number; hsnSac?: string; gstRate?: number; billedBefore: number; suggestedQty: number; fixedQty?: number; overBoq: boolean };
@@ -34,6 +35,7 @@ export type InvoiceIn = { projectId: string; basis: Basis; lotIds?: string[]; in
 export type Billing = { legalName: string; address: string; gstin: string; state: string; email: string; bankName: string; bankAccount: string; ifsc: string; invoicePrefix: string; terms: string; hasLogo?: boolean };
 
 export const invoiceApi = {
+  pages: (pages: number) => listPages<Invoice>('/invoices', pages, 2),
   list: (projectId?: string) => api<Invoice[]>(`/invoices${projectId ? `?projectId=${projectId}` : ''}`),
   preview: (projectId: string, basis: Basis, lotIds: string[] = []) => api<Preview>(`/invoices/preview/${projectId}?basis=${basis}&lotIds=${lotIds.join(',')}`),
   create: (body: InvoiceIn) => api<Invoice>('/invoices', { method: 'POST', body }),

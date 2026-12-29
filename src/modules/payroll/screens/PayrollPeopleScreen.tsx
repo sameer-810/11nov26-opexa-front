@@ -76,7 +76,7 @@ export function PayrollPeopleScreen({ navigation }: Props) {
               columns={[...COLS, { key: 'act', label: '', width: 120, align: 'right', noExport: true, render: (e) => <Button title={e.profile ? 'Change' : 'Set Pay'} variant="outline" onPress={() => { setMessage(''); setEdit(e); }} testID={`pp-open-${e.user.name}`} /> }]}
               phoneRow={(e) => ({ title: e.user.name, sub: e.profile ? [`${rupees(e.profile.rate)}${PER[e.profile.payType] || ' a month'}`, e.advanceOutstanding ? `advance left ${rupees(e.advanceOutstanding)}` : ''].filter(Boolean).join(', ') : 'Pay is not set', right: <Button title={e.profile ? 'Change' : 'Set Pay'} variant="outline" onPress={() => { setMessage(''); setEdit(e); }} /> })}
               rows={rows} keyOf={(e) => e.user.id} testID="pp-table" rowTestID={(e) => `pp-${e.user.name}`} search={q} onRowPress={(e) => setSlipOf(e.user.id)}
-              rowStyle={(e) => (line && e.user.id === line.userId ? styles.on : undefined)} empty="Nobody to pay yet." exportName="Pay Rates"
+              rowStyle={(e) => (line && e.user.id === line.userId ? styles.on : undefined)} empty="People will show here once they join the team, so you can set their pay." exportName="Pay Rates"
             />
           )}
           side={line && last ? (

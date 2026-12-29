@@ -1,5 +1,4 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator } from 'react-native';
 import { useFocusEffect, useNavigation, type NavigationProp } from '@react-navigation/native';
 import type { RootStackParamList } from '../../../navigation/types';
 import { formatNumber } from '../../../shared/format';
@@ -9,6 +8,7 @@ import { Button } from '../../../shared/ui/Button';
 import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { Board, BoardCard, List, Panel, QuickLinks, SearchBox, useWide } from '../../../shared/ui/page';
+import { Skeleton } from '../../../shared/ui/Skeleton';
 import { materialApi } from '../../material/api/materialApi';
 import type { MaterialReturn } from '../../material/types';
 import { projectApi } from '../../project/api/projectApi';
@@ -77,7 +77,7 @@ export function StoreBoard({ go, more }: Props) {
       { title: 'Return Challans', icon: 'undo', onPress: () => navigation.navigate('Returns'), testID: 'store-return' },
     ]}>
       {error ? <ErrorState message={error} onRetry={reload} /> : null}
-      {!data && !error ? <ActivityIndicator /> : null}
+      {!data && !error ? <Skeleton kind="board" /> : null}
       {data && wide ? (
         <Board testID="store-board" columns={[
           { key: 'coming', title: 'Coming Back', note: 'Returned by project stores', count: coming.length, children: cards(coming, 'coming') },
@@ -93,10 +93,10 @@ export function StoreBoard({ go, more }: Props) {
           <List title="In Main Store" items={items.map((i) => ({ key: i.id, title: i.name, right: qty(i.inStore, i.unit), onPress: () => history(i), testID: `main-item-${i.code}` }))} empty="Nothing in the main store." />
         </>
       ) : null}
-      <Panel title="More" testID="store-more">
+      {data || error ? <Panel title="More" testID="store-more">
         <QuickLinks items={[{ label: 'Tools', onPress: () => go('tools'), testID: 'store-tab-tools' }, ...more, { label: 'Challans', onPress: () => navigation.navigate('Challans'), testID: 'store-receive' }]} label="More about the store" />
         {can(user, PERMS.SETTINGS_MANAGE) ? <ReceiptSettings /> : null}
-      </Panel>
+      </Panel> : null}
     </ActionPage>
   );
 }

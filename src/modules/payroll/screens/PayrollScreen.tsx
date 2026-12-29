@@ -83,7 +83,7 @@ export function PayrollScreen({ navigation }: Props) {
                 { key: 'act', label: '', width: 100, align: 'right', noExport: true, render: (r) => <Button title="Open" variant="outline" onPress={() => open(r)} testID={`payroll-open-${r.month}`} /> },
               ]}
               phoneRow={(r) => ({ title: monthLabel(r.month), sub: `${r.people} people, ${rupees(r.totals.net)}`, right: status(r) })}
-              rows={runs} keyOf={(r) => r.id} testID="payroll-runs" rowTestID={(r) => `payroll-run-${r.month}`} onRowPress={open} empty="No pay is made yet." exportName="Payroll"
+              rows={runs} keyOf={(r) => r.id} testID="payroll-runs" rowTestID={(r) => `payroll-run-${r.month}`} onRowPress={open} empty="Each month of pay will show here. Choose a month and press the orange button." exportName="Payroll"
             />
           )}
           side={(

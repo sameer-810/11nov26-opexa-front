@@ -1,6 +1,7 @@
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { saveBlob } from '../../../shared/download';
+import { shrinkPhoto } from '../../../shared/shrinkPhoto';
 import { Button } from '../../../shared/ui/Button';
 import { colors, radius, spacing } from '../../../shared/designSystem';
 import type { PickedFile } from '../api/requisitionApi';
@@ -9,12 +10,14 @@ import type { Attachment } from '../types';
 const TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
 const kb = (size: number) => `${Math.max(1, Math.ceil(size / 1024))} KB`;
 
-// Opens the file picker for one photo or PDF; null if the user cancels.
-export async function pickAttachment(): Promise<PickedFile | null> {
+// Opens the file picker for one photo or PDF; null if the user cancels. A big photo is made smaller first, except
+// with asChosen (a drawing or a client's letter, kept in full detail).
+export async function pickAttachment({ asChosen = false } = {}): Promise<PickedFile | null> {
   const res = await DocumentPicker.getDocumentAsync({ type: TYPES, copyToCacheDirectory: true });
   if (res.canceled || !res.assets?.[0]) return null;
   const a = res.assets[0];
-  return { name: a.name, file: Platform.OS === 'web' && a.file ? a.file : { uri: a.uri, name: a.name, type: a.mimeType ?? 'application/octet-stream' } };
+  const picked: PickedFile = { name: a.name, file: Platform.OS === 'web' && a.file ? a.file : { uri: a.uri, name: a.name, type: a.mimeType ?? 'application/octet-stream' } };
+  return asChosen ? picked : shrinkPhoto(picked);
 }
 
 // Per-line reference is intentionally image-only; the API independently enforces the same rule.
@@ -22,7 +25,7 @@ export async function pickImage(): Promise<PickedFile | null> {
   const res = await DocumentPicker.getDocumentAsync({ type: ['image/jpeg', 'image/png', 'image/webp'], copyToCacheDirectory: true });
   if (res.canceled || !res.assets?.[0]) return null;
   const a = res.assets[0];
-  return { name: a.name, file: Platform.OS === 'web' && a.file ? a.file : { uri: a.uri, name: a.name, type: a.mimeType ?? 'application/octet-stream' } };
+  return shrinkPhoto<PickedFile['file']>({ name: a.name, file: Platform.OS === 'web' && a.file ? a.file : { uri: a.uri, name: a.name, type: a.mimeType ?? 'application/octet-stream' } });
 }
 
 type FormProps = { picked: PickedFile[]; onPick: (v: PickedFile[]) => void; existing?: Attachment[]; onRemoveExisting?: (a: Attachment) => void };

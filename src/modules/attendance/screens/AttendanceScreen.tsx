@@ -170,7 +170,7 @@ export function AttendanceScreen({ navigation }: Props) {
       {phone ? (
         <>
           {card}
-          {records.length ? <List items={records.slice(0, 5).map((r) => ({ key: r.id, testID: `att-rec-${r.id}`, title: day(r.date), sub: `${time12(r.checkIn.time)} to ${r.checkOut ? time12(r.checkOut.time) : 'now'}${r.flags.length ? `. ${flags(r)}` : ''}`, right: <><Text style={styles.text}>{clock(r.workedMinutes)}</Text>{fixButton(r)}</> }))} /> : null}
+          {mine ? <List empty="No attendance this month yet." items={records.slice(0, 5).map((r) => ({ key: r.id, testID: `att-rec-${r.id}`, title: day(r.date), sub: `${time12(r.checkIn.time)} to ${r.checkOut ? time12(r.checkOut.time) : 'now'}${r.flags.length ? `. ${flags(r)}` : ''}`, right: <><Text style={styles.text}>{clock(r.workedMinutes)}</Text>{fixButton(r)}</> }))} /> : null}
           <Button title="See My Month" variant="outline" onPress={() => navigation.navigate('AttendanceCalendar')} style={styles.tall} testID="att-open-calendar" />
           {waiting}
         </>

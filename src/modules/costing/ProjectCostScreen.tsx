@@ -119,7 +119,7 @@ export function ProjectCostScreen({ navigation, route }: Props) {
         {ledger ? (
           <View style={wide ? styles.half : styles.stack}>
             {phone && watch.length ? <Panel title="To Watch" testID="pc-watch"><Lines items={watch} /></Panel> : null}
-            <DataTable testID="pc-latest" rows={latest} keyOf={(r) => r.id} empty="No cost yet." phoneRow={(r) => ({ title: costTitle(r), sub: `${costSource(r)}, ${formatDate(r.date)}`, right: <Text style={styles.b}>{rupees(r.amount)}</Text> })} columns={[
+            <DataTable testID="pc-latest" rows={latest} keyOf={(r) => r.id} empty="Costs of this project will appear here as money is spent." phoneRow={(r) => ({ title: costTitle(r), sub: `${costSource(r)}, ${formatDate(r.date)}`, right: <Text style={styles.b}>{rupees(r.amount)}</Text> })} columns={[
               { key: 'what', label: 'Latest Costs', width: 200, render: (r) => <Two title={costTitle(r)} sub={costSource(r)} /> },
               { key: 'date', label: 'Date', width: 100, render: (r) => formatDate(r.date) },
               { key: 'amount', label: 'Amount', width: 95, align: 'right', render: (r) => rupees(r.amount) },
@@ -131,7 +131,7 @@ export function ProjectCostScreen({ navigation, route }: Props) {
       {(!phone || !ledger) && watch.length ? <Panel title="To Watch" testID="pc-watch"><Lines items={watch} /></Panel> : null}
 
       <Text style={styles.h2} accessibilityRole="header">Material By Item</Text>
-      <DataTable testID="pc-items" rows={c.items ?? []} keyOf={(i) => i.workOrderItemId} rowTestID={(i) => `pc-item-${i.serialNo}`} empty="No BOQ item yet." compactBelow={700}
+      <DataTable testID="pc-items" rows={c.items ?? []} keyOf={(i) => i.workOrderItemId} rowTestID={(i) => `pc-item-${i.serialNo}`} empty="The material cost of each item will appear here once the BOQ is added." compactBelow={700}
         phoneRow={(i) => ({ title: i.description, sub: `BOQ rate ${rupees(i.boqRate)}, ${i.avgCost ? `bought at ${rupees(i.avgCost)}` : 'not bought yet'}`, right: <Text style={[styles.b, i.lossItem && styles.bad]}>{short(i.materialCost)}</Text> })}
         columns={[
           { key: 'item', label: 'Item', width: 260, render: (i) => <Two title={i.description} sub={i.serialNo} />, sort: (i) => i.description },

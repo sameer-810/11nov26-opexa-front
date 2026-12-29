@@ -1,4 +1,5 @@
 import { api, apiBlob } from '../../../shared/api/apiClient';
+import { countOf, listPages } from '../../../shared/api/pages';
 import type { ApproverOption, Attachment, BalanceRow, IssueSheet, NewRequisition, Requisition, TimelineEvent } from '../types';
 
 // A file picked on the phone ({ uri, name, type }) or in the browser (Blob).
@@ -14,18 +15,22 @@ export function attachmentForm(picked: PickedFile, label?: string): FormData {
   return f;
 }
 
+const listPath = (q: { projectId?: string; overBoq?: boolean }) => {
+  const params = new URLSearchParams();
+  if (q.projectId) params.set('projectId', q.projectId);
+  if (q.overBoq) params.set('overBoq', 'true');
+  const s = params.toString();
+  return `/requisitions${s ? `?${s}` : ''}`;
+};
+
 export const requisitionApi = {
   approvers: (projectId: string) => api<ApproverOption[]>(`/projects/${projectId}/requisition-approvers`),
   balance: (projectId: string) => api<BalanceRow[]>(`/projects/${projectId}/boq-balance`),
   create: (projectId: string, body: NewRequisition) => api<Requisition>(`/projects/${projectId}/requisitions`, { method: 'POST', body }),
   resubmit: (id: string, body: NewRequisition) => api<Requisition>(`/requisitions/${id}`, { method: 'PUT', body }),
-  list: (q: { projectId?: string; overBoq?: boolean } = {}) => {
-    const params = new URLSearchParams();
-    if (q.projectId) params.set('projectId', q.projectId);
-    if (q.overBoq) params.set('overBoq', 'true');
-    const s = params.toString();
-    return api<Requisition[]>(`/requisitions${s ? `?${s}` : ''}`);
-  },
+  list: (q: { projectId?: string; overBoq?: boolean } = {}) => api<Requisition[]>(listPath(q)),
+  pages: (q: { projectId?: string; overBoq?: boolean }, pages: number) => listPages<Requisition>(listPath(q), pages),
+  countOpen: () => countOf<Requisition>('/requisitions?status=open', (r) => r.status === 'open'),
   get: (id: string) => api<Requisition>(`/requisitions/${id}`),
   issues: (id: string) => api<IssueSheet>(`/requisitions/${id}/issues`),
   timeline: (id: string) => api<TimelineEvent[]>(`/requisitions/${id}/timeline`),

@@ -54,7 +54,7 @@ export function ProfitTab({ id }: { id: string }) {
         )}
       />
       <Text style={s.title}>Material Of Each BOQ Item</Text>
-      <DataTable columns={LINES} rows={f.lines} keyOf={(l) => l.workOrderItemId} testID="pf-material" />
+      <DataTable columns={LINES} rows={f.lines} keyOf={(l) => l.workOrderItemId} testID="pf-material" empty="The material of each BOQ item will appear here once the BOQ is added." />
       {f.notes.map((n) => <Text key={n} style={s.muted}>{n}</Text>)}
     </View>
   );

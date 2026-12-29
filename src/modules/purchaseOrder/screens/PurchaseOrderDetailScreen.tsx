@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View, type ScrollView } from 'react-native';
+import { StyleSheet, Text, View, type ScrollView } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { ApiError } from '../../../shared/api/apiClient';
@@ -16,6 +16,7 @@ import { ErrorBanner } from '../../../shared/ui/Banner';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { Lines, List, Panel, Split, Steps, Two, useWide, type Step } from '../../../shared/ui/page';
 import { colors } from '../../../shared/designSystem';
+import { Skeleton } from '../../../shared/ui/Skeleton';
 import { procurementApi } from '../../procurement/api/procurementApi';
 import { PoProcurementPanel } from '../../procurement/components/PoProcurementPanel';
 import type { FollowUp, ProcurementPo } from '../../procurement/types';
@@ -75,7 +76,7 @@ export function PurchaseOrderDetailScreen({ navigation, route }: Props) {
 
   const back = () => navigation.navigate('PurchaseOrders');
   if (loadError) return <AppScreen title="Order" onBack={back}><ErrorState message={loadError} onRetry={load} /></AppScreen>;
-  if (!po) return <AppScreen title="Order" onBack={back}><ActivityIndicator /></AppScreen>;
+  if (!po) return <AppScreen title="Order" onBack={back}><Skeleton kind="record" /></AppScreen>;
 
   const phone = po.vendor?.phone;
   const live = po.status === 'issued';

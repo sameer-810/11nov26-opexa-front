@@ -47,7 +47,7 @@ export function ExpenseCategoriesScreen({ navigation }: Props) {
   const add = <Button title="Add Type" icon="plus" onPress={() => open(blank)} testID="cat-add" style={phone ? { flex: 1 } : undefined} />;
   return (
     <AppScreen title="Expense Types" onBack={back} right={phone ? undefined : add} footer={phone ? add : undefined} testID="expense-categories-screen">
-      {data ? <DataTable columns={cols} rows={data} keyOf={(c) => c.id} testID="cat-table" rowTestID={(c) => `cat-${c.name}`} empty="No type yet."
+      {data ? <DataTable columns={cols} rows={data} keyOf={(c) => c.id} testID="cat-table" rowTestID={(c) => `cat-${c.name}`} empty="Expense types will show here. Press Add Type to make one."
         phoneRow={(c) => ({ title: c.name, sub: `Bill photo ${c.receiptRequired ? 'needed' : 'not needed'}${c.isActive ? '' : ', off'}`, right: change(c) })} /> : <ActivityIndicator />}
       {draft ? (
         <Dialog title={draft.id ? draft.name : 'Add Type'} help="Every expense gets one of these types." onClose={() => setDraft(null)} testID="cat-dialog"

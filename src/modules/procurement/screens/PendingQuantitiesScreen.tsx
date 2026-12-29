@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { formatDate, formatNumber } from '../../../shared/format';
+import { useSearchText } from '../../../shared/hooks/useDebouncedValue';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { Dialog } from '../../../shared/ui/Dialog';
@@ -29,7 +30,9 @@ export function PendingQuantitiesScreen({ navigation }: Props) {
   const [view, setView] = useState('rows');
   const [material, setMaterial] = useState('');
   const [open, setOpen] = useState<PendingRow | null>(null);
-  const fetcher = useCallback(() => procurementApi.pendingQuantities(material.trim().length > 1 ? { material: material.trim() } : {}), [material]);
+  const typed = useSearchText(material);
+  const search = typed.length > 1 ? typed : '';
+  const fetcher = useCallback(() => procurementApi.pendingQuantities(search ? { material: search } : {}), [search]);
   const { data, error, reload } = useLoad<PendingQuantities>(fetcher);
   const name = VIEWS.find((v) => v.value === view)?.label ?? '';
 

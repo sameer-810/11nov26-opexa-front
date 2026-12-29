@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Text } from 'react-native';
+import { Text } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
@@ -10,6 +10,7 @@ import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { Tabs, Two } from '../../../shared/ui/page';
 import { StatusChip } from '../../../shared/ui/StatusChip';
+import { Skeleton } from '../../../shared/ui/Skeleton';
 import { StoreIssuesPanel } from '../../inventory/components/StoreIssuesPanel';
 import { b, Fit } from '../../inventory/blocks';
 import { errText } from '../../inventory/ui';
@@ -47,9 +48,9 @@ export function ProjectLotsScreen({ navigation, route }: Props) {
   return (
     <AppScreen title="Deliveries" onBack={() => navigation.navigate('ProjectDetail', { id })} testID="project-lots-screen">
       {error ? <ErrorState message={error} onRetry={load} /> : null}
-      {!lots && !error ? <ActivityIndicator /> : null}
+      {!lots && !error ? <Skeleton /> : null}
       {lots?.length ? <Tabs label="Deliveries" value={filter} onChange={setFilter} testID="lots-filter" options={[{ value: 'all', label: 'All' }, { value: 'pending', label: pending ? `On The Way (${pending})` : 'On The Way' }, { value: 'done', label: 'Received' }]} /> : null}
-      {lots ? <DataTable columns={columns} rows={shown} keyOf={(l) => l.id} onRowPress={open} rowTestID={(l) => `project-lot-${l.lotNo}`} phoneRow={(l) => ({ title: l.vendorName ?? '', sub: `${items(l)}. ${sent(l)}`, right: chip(l) })} empty={lots.length ? 'No deliveries here.' : 'No deliveries yet.'} testID="project-lots" /> : null}
+      {lots ? <DataTable columns={columns} rows={shown} keyOf={(l) => l.id} onRowPress={open} rowTestID={(l) => `project-lot-${l.lotNo}`} phoneRow={(l) => ({ title: l.vendorName ?? '', sub: `${items(l)}. ${sent(l)}`, right: chip(l) })} empty={lots.length ? 'No deliveries here.' : 'No deliveries yet. A delivery shows here when the supplier sends the material.'} testID="project-lots" /> : null}
       <StoreIssuesPanel projectId={id} />
     </AppScreen>
   );

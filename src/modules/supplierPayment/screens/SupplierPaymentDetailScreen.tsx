@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Text } from 'react-native';
+import { Text } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { useAuth } from '../../../shared/store/useAuthStore';
@@ -12,6 +12,7 @@ import { ErrorBanner } from '../../../shared/ui/Banner';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { TextField } from '../../../shared/ui/TextField';
+import { Skeleton } from '../../../shared/ui/Skeleton';
 import { s, useAction, useData } from '../../inventory/ui';
 import { DateBox } from '../../procurement/components/DateBox';
 import { styles } from '../../procurement/ui';
@@ -40,7 +41,7 @@ export function SupplierPaymentDetailScreen({ navigation, route }: Props) {
   const [adjust, setAdjust] = useState<Record<string, string>>({});
 
   if (error) return <AppScreen title="Payment" onBack={() => navigation.navigate('SupplierPayments')}><ErrorState message={error} onRetry={reload} /></AppScreen>;
-  if (!p) return <AppScreen title="Payment" onBack={() => navigation.navigate('SupplierPayments')}><ActivityIndicator /></AppScreen>;
+  if (!p) return <AppScreen title="Payment" onBack={() => navigation.navigate('SupplierPayments')}><Skeleton kind="record" /></AppScreen>;
 
   const payMode = mode || p.mode;
   const pay = () => {

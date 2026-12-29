@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
@@ -15,6 +15,7 @@ import { StatusChip } from '../../../shared/ui/StatusChip';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { List, useWide } from '../../../shared/ui/page';
+import { Skeleton } from '../../../shared/ui/Skeleton';
 import { projectApi } from '../api/projectApi';
 import { STATUS_LABEL, type Project } from '../types';
 
@@ -54,7 +55,7 @@ function MyProjects({ navigation }: Props) {
   return (
     <AppScreen title="My Projects" help="Press a project to open it." onBack={() => navigation.navigate('Dashboard')} right={phone ? undefined : buttons} footer={phone ? buttons : undefined} testID="projects-screen">
       {error ? <ErrorState message={error} onRetry={load} /> : null}
-      {!projects && !error ? <ActivityIndicator /> : null}
+      {!projects && !error ? <Skeleton /> : null}
       {projects?.length === 0 ? <EmptyState title="No Projects Yet" body={manage ? 'Make the first project, then add its BOQ.' : 'You are not added to a project yet.'} /> : null}
       {projects?.length ? (
         <List items={projects.map((p) => ({

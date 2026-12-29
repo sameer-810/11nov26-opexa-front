@@ -1,15 +1,18 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, Text } from 'react-native';
+import { Pressable, Text } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
+import { useMorePages } from '../../../shared/api/pages';
 import { formatDate, formatNumber } from '../../../shared/format';
 import { can, PERMS } from '../../../shared/permissions';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { Button } from '../../../shared/ui/Button';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { Board, BoardCard, Panel, Two, useWide } from '../../../shared/ui/page';
+import { OlderRows } from '../../../shared/ui/OlderRows';
 import { StatusChip } from '../../../shared/ui/StatusChip';
+import { Skeleton } from '../../../shared/ui/Skeleton';
 import { ActionPage, b, StepStrip, type Act } from '../../inventory/blocks';
 import { PickProject } from '../../inventory/components/PickProject';
 import { useData } from '../../inventory/ui';
@@ -43,10 +46,11 @@ export function ReturnsScreen({ navigation, route }: Props) {
   const wide = useWide(768);
   const [picking, setPicking] = useState(false);
   const [all, setAll] = useState(false);
+  const [pages, more] = useMorePages(projectId);
   const fetcher = useCallback(async () => {
-    const [returns, project] = await Promise.all([materialApi.returns(projectId), projectId ? projectApi.get(projectId) : null]);
+    const [returns, project] = await Promise.all([materialApi.returnPages(projectId, pages), projectId ? projectApi.get(projectId) : null]);
     return { returns, mayAdd: project ? project.status !== 'closed' && (canRecordAtSite(user, project.memberIds) || can(user, PERMS.PURCHASE_MANAGE)) : [PERMS.RECEIVING_RECORD, PERMS.PURCHASE_MANAGE, PERMS.PROJECT_MANAGE].some((x) => can(user, x)) };
-  }, [projectId, user]);
+  }, [projectId, pages, user]);
   const { data, error, reload } = useData(fetcher);
   useFocusEffect(useCallback(() => void reload(), [reload]));
 
@@ -90,10 +94,10 @@ export function ReturnsScreen({ navigation, route }: Props) {
     <ActionPage title="Returns" actions={actions} onBack={() => (projectId ? navigation.navigate('ProjectDetail', { id: projectId }) : navigation.navigate('Dashboard'))} testID="returns-screen">
       {wide ? <StepStrip steps={returnSteps()} /> : null}
       {error ? <ErrorState message={error} onRetry={reload} /> : null}
-      {!data && !error ? <ActivityIndicator /> : null}
+      {!data && !error ? <Skeleton kind="board" /> : null}
       {data ? (
-        <Board testID="returns-board" columns={COLUMNS.map((c) => {
-          const rows = data.returns.filter((r) => placeOf(r) === c.key);
+        <Board part={data.returns.more} testID="returns-board" columns={COLUMNS.map((c) => {
+          const rows = data.returns.items.filter((r) => placeOf(r) === c.key);
           const few = c.key === 'done' && !all && rows.length > FEW;
           return { ...c, count: rows.length, children: (
             <>
@@ -104,6 +108,7 @@ export function ReturnsScreen({ navigation, route }: Props) {
           ) };
         })} />
       ) : null}
+      {data ? <OlderRows of={data.returns} pages={pages} onMore={more} testID="returns-older" /> : null}
       {picking ? <PickProject title="Return Material" testID="create-return" onClose={() => setPicking(false)} onPick={(id) => { setPicking(false); navigation.navigate('NewReturn', { id }); }} /> : null}
     </ActionPage>
   );

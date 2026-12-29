@@ -123,7 +123,7 @@ export function ClientReceiptsScreen({ navigation }: Props) {
               <DataTable columns={write || md ? [...RECEIPTS, { key: 'act', label: '', width: 180, noExport: true, render: actions }] : RECEIPTS} rows={data.receipts} keyOf={(r) => r.id} testID="rc-table" rowTestID={(r) => `rc-${r.number}`}
                 search={q} toolbar={data.receipts.length > 8 ? <Bar><SearchBox value={q} onChange={setQ} placeholder="Client, project or payment number" testID="rc-search" /></Bar> : undefined}
                 phoneRow={(r) => ({ title: `${brandName(r.clientName)}, ${rupees(r.amount)}`, sub: `${formatDate(r.date)}, ${MODE[r.mode] ?? r.mode} ${r.reference ?? ''}`.trim(), right: <State r={r} />, extra: actions(r) })}
-                empty="No money recorded yet." exportName="Money from clients" footLabel="Total" />
+                empty={write ? 'No money is written yet. Use Record Money when a client pays.' : 'Money got from clients will appear here.'} exportName="Money from clients" footLabel="Total" />
             ) : null}
           </>
         )} />

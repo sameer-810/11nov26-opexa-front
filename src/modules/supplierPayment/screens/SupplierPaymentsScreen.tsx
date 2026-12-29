@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
+import { useMorePages } from '../../../shared/api/pages';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { formatDate } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
@@ -9,7 +9,9 @@ import { Button } from '../../../shared/ui/Button';
 import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { Bar, SearchBox, Tabs, Two, useWide } from '../../../shared/ui/page';
 import { ErrorState } from '../../../shared/ui/ErrorState';
+import { OlderRows } from '../../../shared/ui/OlderRows';
 import { StatusChip } from '../../../shared/ui/StatusChip';
+import { Skeleton } from '../../../shared/ui/Skeleton';
 import { useData } from '../../inventory/ui';
 import { rupees } from '../../purchaseOrder/where';
 import { canPaySuppliers, MODE_LABEL, STATUS_LABEL, statusTone, supplierPaymentApi, type SupplierPayment, type SupplierPaymentStatus } from '../supplierPaymentApi';
@@ -40,7 +42,8 @@ export function SupplierPaymentsScreen({ navigation, route }: Props) {
   const [filter, setFilter] = useState<Filter>('all');
   const [q, setQ] = useState('');
   const vendorId = route.params?.vendorId;
-  const fetcher = useCallback(() => supplierPaymentApi.list({ vendorId, ...(filter === 'advance' ? { advance: 'true' as const } : filter === 'all' ? {} : { status: filter }) }), [filter, vendorId]);
+  const [pages, more] = useMorePages(`${filter} ${vendorId}`);
+  const fetcher = useCallback(() => supplierPaymentApi.pages({ vendorId, ...(filter === 'advance' ? { advance: 'true' as const } : filter === 'all' ? {} : { status: filter }) }, pages), [filter, vendorId, pages]);
   const { data, error, reload } = useData(fetcher);
   const wide = useWide(900);
   const add = canPaySuppliers(user) ? <Button title="New Payment" icon="plus" onPress={() => navigation.navigate('SupplierPaymentForm', vendorId ? { vendorId } : undefined)} style={wide ? undefined : { flex: 1 }} testID="spay-list-new" /> : null;
@@ -49,14 +52,15 @@ export function SupplierPaymentsScreen({ navigation, route }: Props) {
     <AppScreen title="Payments To Suppliers" onBack={() => navigation.navigate('Payables')} right={wide ? add : null} footer={wide ? null : add} testID="supplier-payments-screen">
       <Bar>
         <Tabs label="Show" value={filter} onChange={(v) => setFilter(v as Filter)} options={FILTERS} testID="spay-filter" />
-        {data && data.length > 8 ? <SearchBox label="Search payments" value={q} onChange={setQ} placeholder="Supplier, payment or bill" testID="spay-search" /> : null}
+        {data && data.items.length > 8 ? <SearchBox label="Search payments" value={q} onChange={setQ} placeholder="Supplier, payment or bill" testID="spay-search" /> : null}
       </Bar>
-      {!data ? <ActivityIndicator /> : null}
+      {!data ? <Skeleton /> : null}
       {data ? (
-        <DataTable columns={COLS} rows={data} keyOf={(p) => p.id} testID="spay-table" rowTestID={(p) => `spay-${p.number}`} onRowPress={(p) => navigation.navigate('SupplierPaymentDetail', { id: p.id })}
-          search={q} empty="No payments here." exportName="Payments to suppliers" footLabel="Total"
+        <DataTable columns={COLS} rows={data.items} keyOf={(p) => p.id} testID="spay-table" rowTestID={(p) => `spay-${p.number}`} onRowPress={(p) => navigation.navigate('SupplierPaymentDetail', { id: p.id })}
+          search={q} empty="No payments here." exportName="Payments to suppliers" footLabel={data.more ? 'Total Of These' : 'Total'}
           phoneRow={(p) => ({ title: p.vendor?.name ?? p.number, sub: `${rupees(p.amount)}, ${formatDate(p.date)}, ${billsOf(p)}`, right: <StatusChip label={STATUS_LABEL[p.status]} tone={statusTone(p.status)} /> })} />
       ) : null}
+      {data ? <OlderRows of={data} pages={pages} onMore={more} testID="spay-older" /> : null}
     </AppScreen>
   );
 }

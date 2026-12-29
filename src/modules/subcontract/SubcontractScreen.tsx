@@ -63,7 +63,7 @@ export function SubcontractScreen({ navigation, route }: Props) {
       { key: 'value', label: 'Amount', width: 130, align: 'right', render: (w) => rupees(w.value) },
       { key: 'status', label: 'Status', width: 170, render: (w) => <StatusChip {...orderChip(w)} /> },
     ];
-    return <AppScreen title="All Work Orders" onBack={board}><DataTable exportName="Contractor work orders" columns={columns} rows={data.wos} keyOf={(w) => w.id} onRowPress={(w) => openOrder(w.id)} empty="No work orders yet." testID="wo-all" /></AppScreen>;
+    return <AppScreen title="All Work Orders" onBack={board}><DataTable exportName="Contractor work orders" columns={columns} rows={data.wos} keyOf={(w) => w.id} onRowPress={(w) => openOrder(w.id)} empty={pm ? 'No work orders yet. Use New Work Order to add the first one.' : 'Work orders for contractors will appear here.'} testID="wo-all" /></AppScreen>;
   }
   if (view === 'bills') {
     const columns: Column<Certificate>[] = [
@@ -76,7 +76,7 @@ export function SubcontractScreen({ navigation, route }: Props) {
       { key: 'left', label: 'Left To Pay', width: 130, align: 'right', render: (c) => rupees(c.outstanding) },
       { key: 'status', label: 'Status', width: 170, render: (c) => <StatusChip {...billChip(c)} /> },
     ];
-    return <AppScreen title="All Contractor Bills" onBack={board}><DataTable exportName="Contractor bills" columns={columns} rows={data.certs} keyOf={(c) => c.id} onRowPress={(c) => openBill(c.id)} empty="No bills yet." testID="cert-all" /></AppScreen>;
+    return <AppScreen title="All Contractor Bills" onBack={board}><DataTable exportName="Contractor bills" columns={columns} rows={data.certs} keyOf={(c) => c.id} onRowPress={(c) => openBill(c.id)} empty="Bills for checked contractor work will appear here." testID="cert-all" /></AppScreen>;
   }
 
   const going = data.wos.filter((w) => ['draft', 'pending_approval', 'sent_back'].includes(w.status) || (w.status === 'approved' && w.progressPct < 100));

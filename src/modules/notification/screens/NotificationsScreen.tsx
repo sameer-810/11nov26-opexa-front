@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
@@ -8,11 +8,13 @@ import { colors } from '../../../shared/designSystem';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { routeForLink } from '../../../navigation/routeForLink';
 import { AppScreen } from '../../../shared/ui/AppScreen';
+import { ErrorBanner } from '../../../shared/ui/Banner';
 import { Button } from '../../../shared/ui/Button';
 import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { Panel, useWide } from '../../../shared/ui/page';
+import { Skeleton } from '../../../shared/ui/Skeleton';
 import { useProjectNames } from '../../project/useProjectName';
 import { dayText, timeText } from '../../reminder/when';
 import { notificationApi, type AppNotification } from '../api/notificationApi';
@@ -28,6 +30,7 @@ export function NotificationsScreen({ navigation }: Props) {
   const names = useProjectNames();
   const [items, setItems] = useState<AppNotification[] | null>(null);
   const [error, setError] = useState('');
+  const [problem, setProblem] = useState('');
 
   const load = useCallback(async () => {
     setError('');
@@ -46,8 +49,11 @@ export function NotificationsScreen({ navigation }: Props) {
     else load();
   };
   const readAll = async () => {
-    await notificationApi.readAll().catch(() => undefined);
-    load();
+    // Shown as read at once; put back if the server did not take it.
+    const isNew = new Set(items?.filter((n) => !n.read).map((n) => n.id));
+    const mark = (read: boolean) => setItems((all) => all?.map((n) => (isNew.has(n.id) ? { ...n, read } : n)) ?? null);
+    mark(true); setProblem('');
+    try { await notificationApi.readAll(); void load(); } catch { mark(false); setProblem('Could not mark the messages as read. Try again.'); }
   };
 
   const project = (n: AppNotification) => messageProject(n, names);
@@ -65,21 +71,22 @@ export function NotificationsScreen({ navigation }: Props) {
     { key: 'open', label: '', width: 100, align: 'right', render: button },
   ];
   const unread = items?.some((i) => !i.read);
-  const readButton = unread ? <Button title="Mark All As Read" variant="outline" onPress={readAll} style={phone ? styles.fill : undefined} testID="read-all" /> : undefined;
+  const readButton = unread ? <Button title="Mark All As Read" variant="outline" onPress={() => void readAll()} style={phone ? styles.fill : undefined} testID="read-all" /> : undefined;
 
   return (
     <AppScreen title="Messages" onBack={() => navigation.navigate('Dashboard')} right={phone ? undefined : readButton} footer={phone ? readButton : undefined} testID="notifications-screen">
+      {problem ? <ErrorBanner message={problem} testID="messages-problem" /> : null}
       {error ? <ErrorState message={error} onRetry={load} /> : null}
-      {!items && !error ? <ActivityIndicator /> : null}
+      {!items && !error ? <Skeleton /> : null}
       {items?.length === 0 ? <EmptyState title="No Messages Yet" body="When someone asks, approves or sends something, you see it here." /> : null}
       {items?.length ? (
         <DataTable columns={columns} rows={items} keyOf={(n) => n.id} testID="messages" rowTestID={(n) => `notif-${n.type}`} onRowPress={(n) => void open(n)} compactBelow={600}
           phoneRow={(n) => ({ title: `${n.read ? '' : '• '}${messageTitle(n)}`, sub: [project(n), when(n)].filter(Boolean).join(', '), right: button(n) })} />
       ) : null}
-      <Panel title="How You Get Messages" right={<Button title="Reminders" icon="bell" variant="outline" onPress={() => navigation.navigate('Reminders')} testID="open-reminders" />}>
+      {items || error ? <Panel title="How You Get Messages" right={<Button title="Reminders" icon="bell" variant="outline" onPress={() => navigation.navigate('Reminders')} testID="open-reminders" />}>
         <EmailPreference />
         <SoundPreference />
-      </Panel>
+      </Panel> : null}
     </AppScreen>
   );
 }

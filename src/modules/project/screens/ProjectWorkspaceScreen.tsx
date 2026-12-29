@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { projectSections } from '../../../navigation/projectNav';
@@ -16,6 +16,7 @@ import { ErrorState } from '../../../shared/ui/ErrorState';
 import type { IconName } from '../../../shared/ui/Icon';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { Lines, List, Panel, QuickLinks, Row, useWide, type Fact } from '../../../shared/ui/page';
+import { Skeleton } from '../../../shared/ui/Skeleton';
 import { approvalApi, type PendingApproval } from '../../approval/api/approvalApi';
 import { askedTitle, statusOf } from '../../approval/words';
 import { progressApi, StepLine, type ProjectStep } from '../../dashboard/components/ProjectProgress';
@@ -184,7 +185,7 @@ export function ProjectWorkspaceScreen({ navigation, route }: Props) {
   return (
     <AppScreen title={p ? brandName(p.name) : 'Project'} testID="project-workspace-screen"
       links={p ? <QuickLinks items={linkKeys.map((key) => ({ label: label(key, phone || brandName(p.name).length > 14), onPress: () => go(key), testID: `ws-menu-${key}` }))} label="Pages of this project" /> : undefined}>
-      {!w && !error ? <View style={styles.loading} testID="ws-loading"><ActivityIndicator color={colors.primary} /><Text style={styles.muted}>Opening this project</Text></View> : null}
+      {!w && !error ? <Skeleton kind="record" label="Opening this project" testID="ws-loading" /> : null}
       {error && !p ? (
         <View testID="ws-error">
           <ErrorState message={error} onRetry={reload} />
@@ -199,7 +200,6 @@ export function ProjectWorkspaceScreen({ navigation, route }: Props) {
 }
 
 const styles = StyleSheet.create({
-  loading: { alignItems: 'center', gap: spacing.sm, padding: spacing.xl },
   center: { alignSelf: 'center' },
   start: { alignSelf: 'flex-start' },
   stale: { gap: spacing.sm, alignItems: 'flex-start' },

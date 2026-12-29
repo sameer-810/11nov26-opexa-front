@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { colors, radius, spacing } from '../../../shared/designSystem';
 import { formatMoney, formatNumber } from '../../../shared/format';
 import { Tabs } from '../../../shared/ui/page';
@@ -121,6 +121,7 @@ function BoqSummaryCard({ summary, lines, money, units }: { summary: BoqSummary;
 
 // Quantities per unit, because adding Nos to metres gives a number that means nothing.
 export function BoqUnitTotals({ lines }: { lines: BoqViewLine[] }) {
+  const phone = useWindowDimensions().width < 600;
   if (oneUnit(lines) || !lines.length) return null;
   const units = new Map<string, Record<keyof BoqSummary, number>>();
   lines.forEach((l) => {
@@ -130,8 +131,8 @@ export function BoqUnitTotals({ lines }: { lines: BoqViewLine[] }) {
   });
   const rows = [...units.entries()];
   const shown = rows.slice(0, 8);
-  return (
-    <View style={styles.units} testID="boq-sum-units">
+  const table = (
+    <>
       <View style={[styles.unitRow, styles.unitHead]}>
         <Text style={[styles.unitCell, styles.unitName, styles.unitTh]}>Quantity by unit</Text>
         {SUM.map(([label]) => <Text key={label} style={[styles.unitCell, styles.unitTh, styles.right]}>{label.replace(' Total', '').replace(' BOQ', '')}</Text>)}
@@ -142,6 +143,11 @@ export function BoqUnitTotals({ lines }: { lines: BoqViewLine[] }) {
           {SUM.map(([, key]) => <Text key={key} style={[styles.unitCell, styles.right]}>{qtyText(key, u[key])}</Text>)}
         </View>
       ))}
+    </>
+  );
+  return (
+    <View style={styles.units} testID="boq-sum-units">
+      {phone ? <ScrollView horizontal><View style={styles.unitWide}>{table}</View></ScrollView> : table}
       {rows.length > shown.length ? <Text style={styles.note}>and {rows.length - shown.length} more units. The Excel file has all of them.</Text> : null}
     </View>
   );
@@ -165,6 +171,7 @@ const styles = StyleSheet.create({
   unitHead: { backgroundColor: colors.surfaceAlt },
   unitCell: { flex: 1, fontSize: 13, color: colors.text, paddingVertical: 6, paddingHorizontal: 10 },
   unitName: { flex: 1.4, fontWeight: '600' },
+  unitWide: { width: 520 }, // on a phone the table slides sideways in its own box
   unitTh: { fontSize: 12, fontWeight: '700', color: colors.textMuted },
   note: { fontSize: 12, color: colors.textMuted },
 });

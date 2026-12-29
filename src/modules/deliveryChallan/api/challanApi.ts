@@ -1,4 +1,5 @@
 import { api, apiBlob } from '../../../shared/api/apiClient';
+import { listPages } from '../../../shared/api/pages';
 import { attachmentForm, type PickedFile } from '../../requisition/api/requisitionApi';
 import type { Attachment } from '../../requisition/types';
 import type { LotToReceive } from '../../receiving/api/receivingApi';
@@ -6,7 +7,8 @@ import type { DeliveryChallan, NewChallan } from '../types';
 
 export const challanApi = {
   // Supplier lots of every project the person can see, received ones too.
-  lots: () => api<LotToReceive[]>('/lots/to-receive?all=true'),
+  lots: (pages: number) => listPages<LotToReceive>('/lots/to-receive?all=true', pages),
+  pages: (projectId: string | undefined, pages: number) => listPages<DeliveryChallan>(`/delivery-challans${projectId ? `?projectId=${projectId}` : ''}`, pages),
   list: (q: { projectId?: string; requisitionId?: string; q?: string } = {}) => {
     const params = new URLSearchParams();
     if (q.projectId) params.set('projectId', q.projectId);

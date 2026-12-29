@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type TextStyle, type ViewStyle } from 'react-native';
 import { downloadCsv, printGrid } from '../tableExport';
 import { colors, glass, radius, spacing } from '../designSystem';
@@ -86,7 +86,15 @@ export function DataTable<T>(p: Props<T>) {
     }
     return out;
   }, [rows, cols, search, sortKey, desc]);
-  useEffect(() => setPage(0), [search, sortKey, desc, rows.length]);
+  // Another search, order or list starts at page 1. Older rows added under the same list leave the person where they are.
+  const last = useRef({ search, sortKey, desc, first: '', count: 0 });
+  useEffect(() => {
+    const was = last.current;
+    const first = rows.length ? keyOf(rows[0]) : '';
+    const added = was.search === search && was.sortKey === sortKey && was.desc === desc && was.first === first && rows.length > was.count;
+    last.current = { search, sortKey, desc, first, count: rows.length };
+    if (!added) setPage(0);
+  }, [search, sortKey, desc, rows.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const pages = Math.ceil(shown.length / PAGE);
   const at = Math.min(page, Math.max(0, pages - 1));
   const pageRows = pages > 1 ? shown.slice(at * PAGE, (at + 1) * PAGE) : shown;

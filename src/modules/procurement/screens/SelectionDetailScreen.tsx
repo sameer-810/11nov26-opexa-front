@@ -42,7 +42,7 @@ export function SelectionDetailScreen({ navigation, route }: Props) {
 
   return (
     <AppScreen title={s ? `Supplier Chosen For ${s.requisitionNumber ?? s.rfqNumber ?? s.number}` : 'Supplier Chosen'} onBack={() => (s ? navigation.navigate('RfqDetail', { id: s.rfqId }) : navigation.goBack())} right={wide ? make : null} footer={wide ? null : make} testID="selection-screen">
-      <Loading error={error} onRetry={reload} loaded={Boolean(s)} />
+      <Loading kind="record" error={error} onRetry={reload} loaded={Boolean(s)} />
       {problem ? <ErrorBanner message={problem} /> : null}
       {s ? (
         <>

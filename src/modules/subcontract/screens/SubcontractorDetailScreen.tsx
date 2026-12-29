@@ -60,7 +60,7 @@ export function SubcontractorDetailScreen({ navigation, route }: Props) {
       <Split
         main={(
           <>
-            <DataTable columns={orders} rows={data.workOrders} keyOf={(w) => w.id} onRowPress={(w) => navigation.navigate('SubcontractWorkOrder', { id: w.id })} rowTestID={(w) => `sub-wo-${w.number}`} empty="No work orders yet." testID="sub-orders" />
+            <DataTable columns={orders} rows={data.workOrders} keyOf={(w) => w.id} onRowPress={(w) => navigation.navigate('SubcontractWorkOrder', { id: w.id })} rowTestID={(w) => `sub-wo-${w.number}`} empty="Work orders given to this contractor will appear here." testID="sub-orders" />
             {data.agreements.length ? <Panel title="Terms Agreed"><Lines items={data.agreements.map((a) => ({ label: a.title, value: `Keep back ${a.retentionPct}%`, sub: a.status === 'active' ? undefined : 'Closed' }))} /></Panel> : null}
             <Panel title="Papers">
               {data.documents.length ? <AttachmentList items={data.documents.map((d) => ({ ...d, name: d.label ? `${d.label}, ${d.name}` : d.name }))} onError={setProblem} fetchFile={(a) => subcontractApi.subcontractorDocument(id, a.id)} /> : <Text style={b.small}>No papers added yet.</Text>}
@@ -75,7 +75,7 @@ export function SubcontractorDetailScreen({ navigation, route }: Props) {
               {manager ? <SelectField label="Kind Of Work" options={(Object.keys(SUB_TYPE) as SubType[]).map((v) => ({ value: v, label: SUB_TYPE[v] }))} value={data.type} onChange={(v) => void run('type', () => subcontractApi.updateSubcontractor(id, { type: v as SubType }))} testID="sub-type" /> : null}
               <Lines items={[...(manager ? [] : [{ label: 'Kind of work', value: SUB_TYPE[data.type] }]), ...(data.gstin ? [{ label: 'GST number', value: data.gstin }] : []), ...(data.pan ? [{ label: 'PAN', value: data.pan }] : []), ...(person ? [{ label: 'Call', value: person }] : []), { label: 'In use', value: data.isActive ? 'Yes' : 'No' }]} />
             </Panel>
-            <List title="People" empty="No people added yet." items={data.contacts.map((c, i) => ({ key: `${c.name}-${i}`, testID: `sub-contact-${i}`, title: [c.name, c.role].filter(Boolean).join(', '), sub: [c.phone, c.email].filter(Boolean).join(', '), right: manager ? <Button title="Remove" variant="outline" onPress={() => run(`rm-${i}`, () => subcontractApi.updateSubcontractor(id, { contacts: data.contacts.filter((_, j) => j !== i) }))} /> : undefined }))} />
+            <List title="People" empty={manager ? 'No people added yet. Use Add Person to add the first one.' : 'People to call at this contractor will appear here.'} items={data.contacts.map((c, i) => ({ key: `${c.name}-${i}`, testID: `sub-contact-${i}`, title: [c.name, c.role].filter(Boolean).join(', '), sub: [c.phone, c.email].filter(Boolean).join(', '), right: manager ? <Button title="Remove" variant="outline" onPress={() => run(`rm-${i}`, () => subcontractApi.updateSubcontractor(id, { contacts: data.contacts.filter((_, j) => j !== i) }))} /> : undefined }))} />
           </>
         )}
       />

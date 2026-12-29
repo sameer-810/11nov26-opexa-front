@@ -6,8 +6,8 @@ import { colors } from '../designSystem';
 export function UpdatingNote() {
   if (!useNetState().refreshing) return null;
   return (
-    <View style={styles.row} accessibilityRole="progressbar" accessibilityLabel="Updating" testID="updating-note">
-      <ActivityIndicator size="small" color={colors.textMuted} />
+    <View style={styles.row} testID="updating-note">
+      <ActivityIndicator accessibilityLabel="Updating" size="small" color={colors.textMuted} />
       <Text style={styles.text}>Updating…</Text>
     </View>
   );

@@ -30,7 +30,7 @@ export function ProjectBillingScreen({ navigation, route }: Props) {
   const phone = !useWide(600);
   const [tab, setTab] = useState('slabs');
   const mayBill = can(user, PERMS.INVOICE_CREATE) || can(user, PERMS.INVOICE_EDIT);
-  const { data: bills } = useData(useCallback(async () => (await invoiceApi.list()).filter((i) => i.project.id === id), [id]));
+  const { data: bills } = useData(useCallback(() => invoiceApi.list(id), [id]));
   const openInvoice = (invoiceId: string) => navigation.navigate('InvoiceDetail', { id: invoiceId });
   const make = mayBill ? <Button title="Make A Bill" icon="plus" onPress={() => navigation.navigate('InvoiceForm', { projectId: id })} testID="billing-make" style={phone ? { flex: 1 } : undefined} /> : undefined;
   return (

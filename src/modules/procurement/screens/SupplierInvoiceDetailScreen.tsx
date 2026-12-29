@@ -60,7 +60,7 @@ export function SupplierInvoiceDetailScreen({ navigation, route }: Props) {
 
   return (
     <AppScreen title={inv ? `Bill ${inv.number}` : 'Supplier Bill'} onBack={() => navigation.navigate('SupplierInvoices')} right={wide ? main : null} footer={wide ? null : main} testID="sinv-detail">
-      <Loading error={error} onRetry={reload} loaded={Boolean(inv)} />
+      <Loading kind="record" error={error} onRetry={reload} loaded={Boolean(inv)} />
       {problem ? <ErrorBanner message={problem} testID="sinv-problem" /> : null}
       {inv ? (
         <>

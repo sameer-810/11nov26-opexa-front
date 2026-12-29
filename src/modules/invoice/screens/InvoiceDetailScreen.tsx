@@ -1,8 +1,7 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import * as DocumentPicker from 'expo-document-picker';
 import type { RootStackParamList } from '../../../navigation/types';
 import { colors, radius } from '../../../shared/designSystem';
 import { brandName, formatDate, formatDateTime, formatNumber } from '../../../shared/format';
@@ -17,10 +16,12 @@ import { Dialog } from '../../../shared/ui/Dialog';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { Lines, Panel, Row, Split, Two, useWide, type Fact } from '../../../shared/ui/page';
 import { TextField } from '../../../shared/ui/TextField';
+import { Skeleton } from '../../../shared/ui/Skeleton';
 import { errText } from '../../inventory/ui';
 import { RecordMoney } from '../../receivables/components/RecordMoney';
 import { RemindMe } from '../../reminder/RemindMe';
 import { reminderApi, type Reminder } from '../../reminder/reminderApi';
+import { pickAttachment } from '../../requisition/components/Attachments';
 import { billName, daysWord, lateDays, stageOf } from '../bills';
 import { BillSteps } from '../components/BillSteps';
 import { Fill } from '../components/Fill';
@@ -83,15 +84,13 @@ export function InvoiceDetailScreen({ navigation, route }: Props) {
     setBusy('');
   };
   const attach = () => act('attach', async () => {
-    const res = await DocumentPicker.getDocumentAsync({ type: ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'], copyToCacheDirectory: true });
-    if (res.canceled || !res.assets?.[0]) return;
-    const a = res.assets[0];
-    const file = Platform.OS === 'web' && a.file ? a.file : { uri: a.uri, name: a.name, type: a.mimeType ?? 'application/octet-stream' };
-    return invoiceApi.attach(id, file, a.name);
+    const picked = await pickAttachment();
+    if (!picked) return;
+    return invoiceApi.attach(id, picked.file, picked.name);
   });
 
   const back = () => navigation.navigate('Invoices');
-  if (!inv) return <AppScreen title="Client bill" onBack={back}>{loadError ? <ErrorState message={loadError} onRetry={load} /> : <ActivityIndicator />}</AppScreen>;
+  if (!inv) return <AppScreen title="Client bill" onBack={back}>{loadError ? <ErrorState message={loadError} onRetry={load} /> : <Skeleton kind="record" />}</AppScreen>;
 
   const name = billName(inv);
   const stage = stageOf(inv);

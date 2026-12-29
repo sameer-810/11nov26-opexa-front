@@ -18,6 +18,7 @@ import { ErrorState } from '../../../shared/ui/ErrorState';
 import { List, Panel, Split, useWide } from '../../../shared/ui/page';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { TextField } from '../../../shared/ui/TextField';
+import { Skeleton } from '../../../shared/ui/Skeleton';
 import { approvalApi, type PendingApproval } from '../../approval/api/approvalApi';
 import { useDecision } from '../../approval/useDecision';
 import { challanApi } from '../../deliveryChallan/api/challanApi';
@@ -92,7 +93,7 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
   const time = useTimeline(id, `${req?.status}:${challans.map((c) => c.status).join(',')}:${sheet?.lines.reduce((t, l) => t + l.issues.length, 0) ?? 0}`);
 
   if (loadError) return <AppScreen title="Material Request" onBack={() => navigation.navigate('Dashboard')}><ErrorState message={loadError} onRetry={load} /></AppScreen>;
-  if (!req) return <AppScreen title="Material Request" onBack={() => navigation.navigate('Dashboard')}><ActivityIndicator /></AppScreen>;
+  if (!req) return <AppScreen title="Material Request" onBack={() => navigation.navigate('Dashboard')}><Skeleton kind="record" /></AppScreen>;
 
   // Lot-wise receipts per line: each challan (oldest first) with what it brought and its state.
   const lotsOf = (lineId: string) => [...challans].reverse().filter((c) => c.status !== 'cancelled').flatMap((c) => c.lines.filter((l) => l.requisitionLineId === lineId)

@@ -19,6 +19,7 @@ import { useAuth } from '../../../shared/store/useAuthStore';
 import { can, PERMS } from '../../../shared/permissions';
 import { ISSUE_STATUS, type Issue } from '../types';
 import { DataTable, type Column } from '../../../shared/ui/DataTable';
+import { Skeleton } from '../../../shared/ui/Skeleton';
 
 const KIND: Record<string, string> = { subcontractor: 'Contractor', employee: 'Our Person', other: 'Other' };
 
@@ -47,7 +48,7 @@ export function IssuesTab() {
   const [open, setOpen] = useState('');
   const [q, setQ] = useState('');
   if (error) return <ErrorState message={error} onRetry={reload} />;
-  if (!data) return null;
+  if (!data) return <Skeleton />;
   // Site stock is per site (Phase 3): only what is at the chosen site can be issued from it.
   const avail = data.stock.filter((r) => r.location.kind === fromKind && r.location.id === from && r.available > 0);
   const source = (i: Issue) => (i.from.kind === 'warehouse' ? data.warehouses.find((w) => w.id === i.from.id)?.label : data.projects.find((p) => p.id === i.from.id)?.name) ?? '';

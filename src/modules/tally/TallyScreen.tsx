@@ -146,7 +146,7 @@ export function TallyScreen({ navigation }: Props) {
           </Panel>
         </View>
         <View style={wide && styles.col}>
-          {data ? <DataTable columns={cols} rows={data} keyOf={(e) => e.id} testID="tally-files" rowTestID={(e) => `tally-${e.id}`} empty="No file made yet." phoneRow={(e) => ({ title: period(e), sub: `${lineOf(e.kind)}, ${e.vouchers} records, made ${dayMonth(e.createdAt)}`, right: <InTally e={e} />, extra: openButton(e) })} /> : <ActivityIndicator />}
+          {data ? <DataTable columns={cols} rows={data} keyOf={(e) => e.id} testID="tally-files" rowTestID={(e) => `tally-${e.id}`} empty="Files you make will show here. Choose the dates and press Make File." phoneRow={(e) => ({ title: period(e), sub: `${lineOf(e.kind)}, ${e.vouchers} records, made ${dayMonth(e.createdAt)}`, right: <InTally e={e} />, extra: openButton(e) })} /> : <ActivityIndicator />}
           <Panel title="More">
             <Row>
               <Button title="Names For Tally" icon="download" variant="outline" onPress={() => void run('masters', async () => { if (!saveBlob(await apiBlob('/tally/masters'), brandFile('tally-masters.xml'))) throw new Error('Open this page on the web to download it.'); })} loading={busy === 'masters'} testID="tally-masters" />

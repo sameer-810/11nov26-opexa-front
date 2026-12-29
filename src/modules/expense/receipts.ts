@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import { shrinkPhoto } from '../../shared/shrinkPhoto';
 import type { PickedFile } from '../requisition/api/requisitionApi';
 
 export class ReceiptError extends Error {}
@@ -14,6 +15,6 @@ export async function pickReceiptPhoto(source: 'camera' | 'gallery'): Promise<Pi
   const a = shot.assets[0];
   const name = a.fileName ?? `receipt-${Date.now()}.jpg`;
   const type = a.mimeType ?? 'image/jpeg';
-  if (Platform.OS === 'web') return { name, file: await (await fetch(a.uri)).blob() };
+  if (Platform.OS === 'web') return shrinkPhoto({ name, file: await (await fetch(a.uri)).blob() }); // the browser ignores `quality` above
   return { name, file: { uri: a.uri, name, type } };
 }

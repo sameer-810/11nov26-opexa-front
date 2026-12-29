@@ -44,7 +44,7 @@ export function BoqProfitTab({ id }: { id: string }) {
         <Button title="Excel" icon="download" variant="outline" onPress={() => void excel()} loading={busy === 'xlsx'} testID="profit-excel" />
       </View>
       {t.overrunLines ? <ErrorBanner message={`${t.overrunLines} BOQ item${t.overrunLines === 1 ? ' has' : 's have'} cost more than planned.`} /> : null}
-      <DataTable columns={COLS} rows={data.lines} keyOf={(l) => l.workOrderItemId} testID="profit" rowTestID={(l) => `profit-line-${l.serialNo}`} empty="No BOQ items yet" />
+      <DataTable columns={COLS} rows={data.lines} keyOf={(l) => l.workOrderItemId} testID="profit" rowTestID={(l) => `profit-line-${l.serialNo}`} empty="The profit of each item will appear here once the BOQ is added." />
       <Text style={s.muted}>{data.rule}</Text>
     </View>
   );

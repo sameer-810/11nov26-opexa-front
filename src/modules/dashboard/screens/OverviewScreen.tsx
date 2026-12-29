@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
@@ -13,6 +13,7 @@ import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { Lines, List, Panel, Row, Stat, Two, useWide } from '../../../shared/ui/page';
 import { colors } from '../../../shared/designSystem';
+import { Skeleton } from '../../../shared/ui/Skeleton';
 import { overviewApi, type Company, type CompanyMonth, type Overview, type OverviewProject } from '../api/overviewApi';
 import { short } from '../../costing/costingApi';
 import { BarRows, CHART, Legend, MonthBars } from '../components/charts';
@@ -69,7 +70,7 @@ export function OverviewScreen({ navigation }: Props) {
   return (
     <AppScreen title="Analysis" help={wide ? undefined : 'Money billed and spent in each project'} onBack={() => navigation.navigate('Dashboard')} testID="overview-screen">
       {error ? <ErrorState message={error} onRetry={load} /> : null}
-      {!data && !error ? <ActivityIndicator /> : null}
+      {!data && !error ? <Skeleton kind="record" /> : null}
       {company ? (
         <View style={wide ? styles.pair : styles.stack} testID="company-block">
           <Panel title={wide ? 'Billed And Spent By Project' : 'Billed And Spent'} right={wide ? <Legend items={BILLED_SPENT} /> : undefined} style={wide ? styles.half : undefined}>

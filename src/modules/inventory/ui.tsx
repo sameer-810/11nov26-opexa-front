@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { ApiError, cached } from '../../shared/api/apiClient';
 import { colors, radius, spacing } from '../../shared/designSystem';
@@ -6,11 +6,17 @@ import { colors, radius, spacing } from '../../shared/designSystem';
 export const errText = (e: unknown) => (e instanceof ApiError ? (e.details.length ? `${e.message.replace(/[.:]\s*$/, '')}: ${e.details.map((d) => d.message).join('; ')}` : e.message) : 'Something went wrong');
 
 // Load on mount / when deps change; reload() after an action.
+// Only the newest request counts: a slow answer to an earlier search or filter is dropped.
 // saved: show what was last seen while the server answers (see cached()). Never for stock, balances or approvals.
 export function useData<T>(fn: () => Promise<T>, { saved = false }: { saved?: boolean } = {}) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState('');
-  const reload = useCallback(async () => { setError(''); try { setData(await fn()); } catch (e) { setError(errText(e)); } }, [fn]);
+  const newest = useRef(0);
+  const reload = useCallback(async () => {
+    const mine = ++newest.current;
+    setError('');
+    try { const d = await fn(); if (mine === newest.current) setData(d); } catch (e) { if (mine === newest.current) setError(errText(e)); }
+  }, [fn]);
   useEffect(() => {
     if (!saved) { void reload(); return undefined; }
     let live = true;

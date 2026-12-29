@@ -44,7 +44,7 @@ export function CostingScreen({ navigation }: Props) {
       {!rows && !error ? <ActivityIndicator /> : null}
       {(rows?.length ?? 0) > 8 ? <Bar><SearchBox label="Search A Project" value={q} onChange={setQ} testID="costing-search" /></Bar> : null}
       {rows ? (
-        <DataTable rows={rows} keyOf={(r) => r.project.id} testID="costing" rowTestID={(r) => `cost-row-${r.project.code}`} onRowPress={open} search={q} exportName="Project Cost" empty="No project yet."
+        <DataTable rows={rows} keyOf={(r) => r.project.id} testID="costing" rowTestID={(r) => `cost-row-${r.project.code}`} onRowPress={open} search={q} exportName="Project Cost" empty="The cost of each project will appear here once a project is added."
           columns={[
             { key: 'name', label: 'Project', width: 190, render: (r) => <Two title={brandName(r.project.name)} sub={r.lossItems ? `${r.lossItems} item${r.lossItems === 1 ? '' : 's'} bought above the BOQ rate` : undefined} />, csv: (r) => brandName(r.project.name), sort: (r) => r.project.name, search: (r) => `${r.project.name} ${r.project.clientName}` },
             money('contractValue', 'Order Value'), money('billed', 'Billed'), money('materialCost', 'Material'), money('labourCost', 'Own Team'), money('totalCost', 'Spent'),

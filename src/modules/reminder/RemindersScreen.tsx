@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../navigation/types';
 import { routeForLink } from '../../navigation/routeForLink';
 import { colors } from '../../shared/designSystem';
+import { useSearchText } from '../../shared/hooks/useDebouncedValue';
 import { useAuth } from '../../shared/store/useAuthStore';
 import { AppScreen } from '../../shared/ui/AppScreen';
 import { ErrorBanner } from '../../shared/ui/Banner';
@@ -14,6 +15,7 @@ import { EmptyState } from '../../shared/ui/EmptyState';
 import { ErrorState } from '../../shared/ui/ErrorState';
 import { List, SearchBox, Tabs, useWide } from '../../shared/ui/page';
 import { StatusChip } from '../../shared/ui/StatusChip';
+import { Skeleton } from '../../shared/ui/Skeleton';
 import { errText } from '../inventory/ui';
 import { notificationApi, type AppNotification } from '../notification/api/notificationApi';
 import { messageTitle } from '../notification/words';
@@ -44,14 +46,20 @@ export function RemindersScreen({ navigation, route }: Props) {
   const [busy, setBusy] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [ticked, setTicked] = useState<Record<string, Reminder['status']>>({}); // shown at once, while the server is told
 
+  const search = useSearchText(q);
+  const newest = useRef(0); // a late answer to an earlier search or tab is dropped
   const load = useCallback(async () => {
+    const mine = ++newest.current;
     try {
-      setData(await reminderApi.list({ state: state === 'open' ? undefined : state, module: kind === 'all' || kind === 'other' ? undefined : kind, projectId, q: q.trim() || undefined }));
+      const d = await reminderApi.list({ state: state === 'open' ? undefined : state, module: kind === 'all' || kind === 'other' ? undefined : kind, projectId, q: search || undefined });
+      if (mine !== newest.current) return;
+      setData(d);
       setError(null);
-    } catch (e) { setError(errText(e)); }
-  }, [state, kind, projectId, q]);
-  useEffect(() => { const t = setTimeout(() => void load(), 250); return () => clearTimeout(t); }, [load]);
+    } catch (e) { if (mine === newest.current) setError(errText(e)); }
+  }, [state, kind, projectId, search]);
+  useEffect(() => { void load(); }, [load]);
   useEffect(() => { if (phone) notificationApi.list(projectId).then((d) => setMessages(d.items.slice(0, 4))).catch(() => undefined); }, [phone, projectId]);
 
   const act = async (key: string, fn: () => Promise<unknown>) => {
@@ -65,16 +73,26 @@ export function RemindersScreen({ navigation, route }: Props) {
     setOpenId(null);
     (navigation.navigate as (name: string, params?: object) => void)(target.name, target.params);
   };
-  const tick = (r: Reminder) => void act(`d-${r.id}`, () => (r.status === 'completed' ? reminderApi.reopen(r.id) : reminderApi.complete(r.id)));
+  // Ticked off (or opened again) at once; put back, with a message, if the server did not take it.
+  const tick = async (r: Reminder) => {
+    if (ticked[r.id]) return;
+    const done = r.status !== 'completed';
+    setTicked((all) => ({ ...all, [r.id]: done ? 'completed' : 'pending' }));
+    setProblem(null);
+    setOpenId(null);
+    try { await (done ? reminderApi.complete(r.id) : reminderApi.reopen(r.id)); await load(); } catch (e) {
+      setProblem(`${r.title} is still ${done ? 'to do' : 'done'}. ${errText(e)}`);
+    } finally { setTicked(({ [r.id]: _, ...rest }) => rest); }
+  };
 
   const back = () => (projectId ? navigation.navigate('ProjectWorkspace', { id: projectId }) : navigation.navigate('Dashboard'));
   if (error && !data) return <AppScreen title="Reminders" onBack={back}><ErrorState message={error} onRetry={() => void load()} /></AppScreen>;
 
-  const items = (data?.items ?? []).filter((r) => (state !== 'open' || r.status === 'pending') && (kind !== 'other' || r.module === 'project' || r.module === 'general'));
+  const items = (data?.items ?? []).filter((r) => !ticked[r.id] && (state !== 'open' || r.status === 'pending') && (kind !== 'other' || r.module === 'project' || r.module === 'general'));
   const open = data?.items.find((r) => r.id === openId);
   const project = (r: Reminder) => (r.projectId ? names[r.projectId] ?? '' : '');
   const near = (r: Reminder) => r.status === 'pending' && isPastOrToday(r.dueAt);
-  const done = (r: Reminder) => <Button title={r.status === 'completed' ? 'Not Done' : 'Done'} variant="outline" onPress={() => tick(r)} loading={busy === `d-${r.id}`} testID={`rem-done-${r.id}`} />;
+  const done = (r: Reminder) => <Button title={r.status === 'completed' ? 'Not Done' : 'Done'} variant="outline" onPress={() => void tick(r)} testID={`rem-done-${r.id}`} />;
   const late = (r: Reminder) => (r.overdue ? ', Late' : '');
   const columns: Column<Reminder>[] = [
     { key: 'title', label: 'Reminder', width: 270, render: (r) => <Text style={styles.b}>{r.title}</Text>, sort: (r) => r.title },
@@ -103,9 +121,9 @@ export function RemindersScreen({ navigation, route }: Props) {
         {searching ? <View style={styles.search}><SearchBox label="Search" value={q} onChange={setQ} placeholder="Reminder or number" testID="rem-search" /></View> : null}
         {phone ? null : <Tabs label="Show" value={state} onChange={setState} options={STATES} testID="rem-state" />}
       </View>}
-      {!data ? <ActivityIndicator /> : null}
+      {!data ? <Skeleton /> : null}
       {data && !items.length ? <EmptyState title="No Reminders Here" body={filtered || kind !== 'all' ? 'Nothing matches this filter.' : 'Make one here, or press Remind Me on any page.'} /> : null}
-      {phone ? (
+      {!data ? null : phone ? (
         <>
           {today.length ? <List title={today.some((r) => dayText(r.dueAt) !== 'Today') ? 'Today And Late' : 'Today'} items={today.map((r) => row(r, dayText(r.dueAt) !== 'Today'))} /> : null}
           {later.length ? <List title={state === 'completed' ? 'Done' : 'Coming Up'} items={later.map((r) => row(r, true))} /> : null}
@@ -117,7 +135,7 @@ export function RemindersScreen({ navigation, route }: Props) {
         </>
       ) : items.length ? <DataTable columns={columns} rows={items} keyOf={(r) => r.id} testID="reminders" rowTestID={(r) => `rem-${r.id}`} onRowPress={(r) => setOpenId(r.id)} compactBelow={0} /> : null}
       {open ? (
-        <ReminderDetails r={open} busy={busy !== null} problem={problem} onOpen={open.link ? () => go(open.link) : undefined} onDone={() => tick(open)} onChanged={() => void load()} onClose={() => { setOpenId(null); setProblem(null); }}
+        <ReminderDetails r={open} busy={busy !== null} problem={problem} onOpen={open.link ? () => go(open.link) : undefined} onDone={() => void tick(open)} onChanged={() => void load()} onClose={() => { setOpenId(null); setProblem(null); }}
           onDelete={() => void act(`x-${open.id}`, () => reminderApi.remove(open.id))} />
       ) : null}
       {adding ? (

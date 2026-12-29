@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, radius, spacing } from '../designSystem';
+import { colors, radius, spacing, touch } from '../designSystem';
 
 type Option = { value: string; label: string; hint?: string };
 type Props = { label: string; options: Option[]; value: string; onChange: (v: string) => void; error?: string; testID?: string };
@@ -37,7 +37,7 @@ const styles = StyleSheet.create({
   wrap: { gap: 6 },
   label: { fontSize: 15, fontWeight: '500', color: colors.textMuted, textTransform: 'capitalize' },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  chip: { borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radius.md, minHeight: 42, justifyContent: 'center', paddingVertical: 9, paddingHorizontal: 14, backgroundColor: colors.surface, maxWidth: 240 },
+  chip: { borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radius.md, minHeight: touch, justifyContent: 'center', paddingVertical: 9, paddingHorizontal: 14, backgroundColor: colors.surface, maxWidth: 240 },
   selected: { borderColor: colors.primary, backgroundColor: colors.primarySoft, boxShadow: `inset 0 0 0 1px ${colors.primary}` },
   chipText: { fontSize: 15, fontWeight: '500', color: colors.text, textTransform: 'capitalize' },
   selectedText: { color: colors.primaryDark, fontWeight: '600' },

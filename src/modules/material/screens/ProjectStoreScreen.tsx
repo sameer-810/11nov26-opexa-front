@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
-import { ActivityIndicator, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { colors, glass, palette, radius } from '../../../shared/designSystem';
@@ -11,6 +11,7 @@ import { Button } from '../../../shared/ui/Button';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { QuickLinks } from '../../../shared/ui/page';
+import { Skeleton } from '../../../shared/ui/Skeleton';
 import { errText } from '../../inventory/ui';
 import { materialApi } from '../api/materialApi';
 import { GiveMaterial } from '../components/GiveMaterial';
@@ -54,7 +55,7 @@ export function ProjectStoreScreen({ navigation, route }: Props) {
       footer={!wide && can ? <>{back}{give}</> : undefined}>
       {done ? <View style={styles.done} accessibilityLiveRegion="polite"><Text style={styles.doneText} testID="store-done">{done}</Text></View> : null}
       {error ? <ErrorState message={error} onRetry={() => void load()} /> : null}
-      {!store && !error ? <ActivityIndicator color={colors.primary} /> : null}
+      {!store && !error ? <Skeleton /> : null}
       {store && !items.length ? <EmptyState title="Nothing in this store yet" body="Material shows here after a delivery is counted at site." /> : null}
       {items.length ? (
         <View style={wide ? styles.table : styles.cards}>

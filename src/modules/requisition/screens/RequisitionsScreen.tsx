@@ -1,20 +1,23 @@
-import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { ApiError } from '../../../shared/api/apiClient';
+import { useMorePages, type Pages } from '../../../shared/api/pages';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { can, PERMS } from '../../../shared/permissions';
 import { formatNumber } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { Button } from '../../../shared/ui/Button';
+import { OlderRows } from '../../../shared/ui/OlderRows';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { EmptyState } from '../../../shared/ui/EmptyState';
 import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { Bar, Board, BoardCard, SearchBox, Tabs, useWide } from '../../../shared/ui/page';
 import { colors, radius } from '../../../shared/designSystem';
+import { Skeleton } from '../../../shared/ui/Skeleton';
 import { approvalApi } from '../../approval/api/approvalApi';
 import { requisitionApi } from '../api/requisitionApi';
 import { PickProject } from '../components/PickProject';
@@ -34,7 +37,10 @@ export function RequisitionsScreen({ navigation, route }: Props) {
   const projectId = route.params?.projectId;
   const overBoq = route.params?.overBoq === 'true' || (route.params?.overBoq as unknown) === true;
   const { user } = useAuth();
-  const [rows, setRows] = useState<Requisition[] | null>(null);
+  const [data, setData] = useState<Pages<Requisition> | null>(null);
+  const rows = data?.items;
+  const [pages, more] = useMorePages(`${projectId} ${overBoq}`);
+  const newest = useRef(0); // a late answer to an earlier request is dropped
   const [mine, setMine] = useState<Set<string>>(new Set()); // the requests that wait for my answer
   const [shown, setShown] = useState<Shown>('board');
   const [tab, setTab] = useState<Stage | null>(null);
@@ -45,14 +51,16 @@ export function RequisitionsScreen({ navigation, route }: Props) {
   const pc = useWide(1024);
 
   const load = useCallback(async () => {
+    const now = ++newest.current;
     setError('');
     try {
-      setRows(await requisitionApi.list({ projectId, overBoq }));
+      const d = await requisitionApi.pages({ projectId, overBoq }, pages);
+      if (now === newest.current) setData(d);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Could not load requests');
+      if (now === newest.current) setError(e instanceof ApiError ? e.message : 'Could not load requests');
     }
     if (can(user, PERMS.APPROVAL_ACT)) approvalApi.pending(projectId).then((all) => setMine(new Set(all.filter((a) => a.transactionType === 'requisition').map((a) => a.transactionNumber)))).catch(() => undefined);
-  }, [projectId, overBoq, user]);
+  }, [projectId, overBoq, pages, user]);
   useFocusEffect(useCallback(() => void load(), [load]));
 
   const open = (r: Requisition) => navigation.navigate('RequisitionDetail', { id: r.id });
@@ -129,7 +137,7 @@ export function RequisitionsScreen({ navigation, route }: Props) {
       testID="requisitions-screen"
     >
       {error ? <ErrorState message={error} onRetry={load} /> : null}
-      {!rows && !error ? <ActivityIndicator /> : null}
+      {!rows && !error ? <Skeleton kind="board" /> : null}
       {rows && !rows.length ? <EmptyState title={overBoq ? 'Nothing is over the BOQ' : 'No material requests yet'} body={overBoq || !mayCreate ? undefined : 'Press New Request to ask for material for the site.'} /> : null}
       {rows?.length && list ? (
         <>
@@ -143,7 +151,7 @@ export function RequisitionsScreen({ navigation, route }: Props) {
       {rows?.length && !list ? (
         <>
           {wide ? (
-            <Board testID="reqs-board-view" columns={grouped.map((g) => ({ key: g.key, title: g.title, count: g.rows.length, children: g.rows.length ? <>{g.rows.slice(0, SHOW).map(card)}{g.rows.length > SHOW ? <Button title={`See All ${g.rows.length}`} variant="outline" onPress={() => setShown('all')} testID={`reqs-more-${g.key}`} /> : null}</> : <Text style={styles.none}>{g.none}{projectId ? ' for this project' : ''}</Text> }))} />
+            <Board part={data?.more} testID="reqs-board-view" columns={grouped.map((g) => ({ key: g.key, title: g.title, count: g.rows.length, children: g.rows.length ? <>{g.rows.slice(0, SHOW).map(card)}{g.rows.length > SHOW ? <Button title={`See All ${g.rows.length}`} variant="outline" onPress={() => setShown('all')} testID={`reqs-more-${g.key}`} /> : null}</> : <Text style={styles.none}>{g.none}{projectId ? ' for this project' : ''}</Text> }))} />
           ) : (
             <>
               <Tabs label="Where the request is" options={STAGES.map((s) => ({ value: s.key, label: s.title }))} value={chosen} onChange={(v) => setTab(v as Stage)} testID="reqs-tab" />
@@ -158,6 +166,7 @@ export function RequisitionsScreen({ navigation, route }: Props) {
           <Button title="See All As A List" variant="ghost" onPress={() => setShown('all')} style={styles.self} testID="reqs-list" />
         </>
       ) : null}
+      {data ? <OlderRows of={data} pages={pages} onMore={more} testID="reqs-older" /> : null}
       {asking ? <PickProject title={asking === 'create' ? 'New Request' : 'Upload Excel'} onClose={() => setAsking('')} onPick={(id) => { setAsking(''); if (asking === 'create') create(id); else upload(id); }} testID={asking === 'create' ? 'create-mr' : 'mr-upload'} /> : null}
     </AppScreen>
   );

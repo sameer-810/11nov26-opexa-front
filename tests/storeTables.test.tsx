@@ -5,7 +5,7 @@ import { TransfersTab } from '../src/modules/inventory/components/TransfersTab';
 const line = { id: 'l1', materialId: 'm1', name: 'Copper pipe', unit: 'Rmt', workOrderItemId: null, billable: true, qty: 50, qtyDispatched: 50, qtyReceived: 20, qtyShort: 0, qtyDamaged: 0, qtyDisputed: 0, qtyReturned: 0, resolution: '', inTransit: 30 };
 jest.mock('../src/modules/inventory/api/inventoryApi', () => ({
   inventoryApi: {
-    transfers: async () => [{ id: 't1', number: 'TR-0001', status: 'dispatched', fromWarehouseId: 'w1', to: { kind: 'site', id: 'p1' }, reason: '', challanNo: '', gatePassNo: 'GP-7', vehicleNo: 'MH01', dispatchedAt: null, createdAt: '2026-12-01T00:00:00Z', lines: [line], issueNo: '', receiverId: null, discrepancy: null }],
+    transferPages: async () => ({ total: 1, asked: 1, more: false, items: [{ id: 't1', number: 'TR-0001', status: 'dispatched', fromWarehouseId: 'w1', to: { kind: 'site', id: 'p1' }, reason: '', challanNo: '', gatePassNo: 'GP-7', vehicleNo: 'MH01', dispatchedAt: null, createdAt: '2026-12-01T00:00:00Z', lines: [line], issueNo: '', receiverId: null, discrepancy: null }] }),
     issues: async () => [{ id: 'i1', number: 'IS-0001', status: 'issued', from: { kind: 'warehouse', id: 'w1' }, projectId: null, issuedTo: { kind: 'subcontractor', name: 'Cool Fitters' }, purpose: '', createdAt: '2026-12-02T00:00:00Z', lines: [{ id: 'il1', name: 'Copper pipe', unit: 'Rmt', qty: 10, qtyReturned: 2, qtyConsumed: 3, withHolder: 5 }] }],
     warehouses: async () => [{ id: 'w1', label: 'Central Store', isActive: true }],
     stock: async () => [],

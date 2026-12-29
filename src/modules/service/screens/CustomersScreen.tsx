@@ -5,6 +5,7 @@ import type { RootStackParamList } from '../../../navigation/types';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { can, PERMS } from '../../../shared/permissions';
 import { formatDate } from '../../../shared/format';
+import { useSearchText } from '../../../shared/hooks/useDebouncedValue';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { Button } from '../../../shared/ui/Button';
 import { ErrorBanner } from '../../../shared/ui/Banner';
@@ -26,7 +27,8 @@ export function CustomersScreen({ navigation }: Props) {
   const edit = [PERMS.SERVICE_MANAGE, PERMS.PROJECT_MANAGE, PERMS.SALES_MANAGE].some((p) => can(user, p));
   const wide = useWide(1000);
   const [q, setQ] = useState('');
-  const { data, error, reload } = useData(useCallback(() => customerApi.list(q.trim()), [q]));
+  const search = useSearchText(q);
+  const { data, error, reload } = useData(useCallback(() => customerApi.list(search), [search]));
   const { busy, problem, run, setProblem } = useAction(() => void reload());
   const [open, setOpen] = useState<CustomerDetail | null>(null);
   const [adding, setAdding] = useState(false);
@@ -56,7 +58,7 @@ export function CustomersScreen({ navigation }: Props) {
       {problem && !adding ? <ErrorBanner message={problem} testID="cust-problem" /> : null}
       {said ? <Note>{said}</Note> : null}
       {q || (data?.length ?? 0) > MANY ? <SearchBox label="Find A Client" value={q} onChange={setQ} placeholder="Client name" testID="cust-search" /> : null}
-      {data ? <DataTable columns={columns} rows={data} keyOf={(c) => c.id} onRowPress={show} rowStyle={(c) => (c.id === open?.id ? b.on : undefined)} rowTestID={(c) => `cust-${c.name}`} empty="No clients yet." testID="cust-list" /> : null}
+      {data ? <DataTable columns={columns} rows={data} keyOf={(c) => c.id} onRowPress={show} rowStyle={(c) => (c.id === open?.id ? b.on : undefined)} rowTestID={(c) => `cust-${c.name}`} empty={search ? 'No client matches this search.' : edit ? 'No clients yet. Press New Client to add one.' : 'Clients will show here once they are added.'} testID="cust-list" /> : null}
     </>
   );
   const detail = open ? (

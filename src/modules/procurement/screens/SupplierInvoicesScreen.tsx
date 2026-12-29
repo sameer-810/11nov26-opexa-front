@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { Text } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
+import { useMorePages } from '../../../shared/api/pages';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { ErrorBanner } from '../../../shared/ui/Banner';
@@ -9,6 +10,7 @@ import { Dialog } from '../../../shared/ui/Dialog';
 import { HubTabs } from '../../../shared/ui/HubTabs';
 import { Button } from '../../../shared/ui/Button';
 import { Board, BoardCard, List, useWide, type BoardColumn } from '../../../shared/ui/page';
+import { OlderRows } from '../../../shared/ui/OlderRows';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { purchaseOrderApi } from '../../purchaseOrder/api/purchaseOrderApi';
 import { dayMonth, plural, rupees } from '../../purchaseOrder/where';
@@ -24,12 +26,12 @@ const SHOW = 6;
 type Money = { due: Record<string, string>; paidOn: Record<string, string> };
 
 // Which approved bills are still open (with their due date), and when the others were paid.
-async function moneyOf(bills: SupplierInvoice[]): Promise<Money> {
+async function moneyOf(bills: SupplierInvoice[], pages: number): Promise<Money> {
   const vendors = [...new Set(bills.filter((b) => b.status === 'approved' && b.vendor).map((b) => b.vendor?.id ?? ''))];
-  const [open, payments] = await Promise.all([Promise.all(vendors.map((v) => supplierPaymentApi.openInvoices(v))), supplierPaymentApi.list({ status: 'paid' })]);
+  const [open, payments] = await Promise.all([Promise.all(vendors.map((v) => supplierPaymentApi.openInvoices(v))), supplierPaymentApi.pages({ status: 'paid' }, pages)]);
   return {
     due: Object.fromEntries(open.flat().map((b) => [b.id, b.dueDate])),
-    paidOn: Object.fromEntries(payments.flatMap((p) => p.allocations.map((a) => [a.supplierInvoiceId, p.paidAt ?? p.date]))),
+    paidOn: Object.fromEntries(payments.items.flatMap((p) => p.allocations.map((a) => [a.supplierInvoiceId, p.paidAt ?? p.date]))),
   };
 }
 const ordersToBill = async () => (await purchaseOrderApi.list()).filter((o) => o.status !== 'cancelled').map((o) => ({ id: o.id, title: `${o.number}, ${o.vendor?.name ?? ''}`, sub: [o.projectName, rupees(o.total)].filter(Boolean).join(', ') }));
@@ -41,18 +43,19 @@ export function SupplierInvoicesScreen({ navigation }: Props) {
   const [all, setAll] = useState<string[]>([]); // columns shown in full
   const [problem, setProblem] = useState('');
   const seesMoney = canSeePayables(user);
+  const [pages, more] = useMorePages();
   const fetcher = useCallback(async () => {
-    const [bills, orders] = await Promise.all([procurementApi.invoices(), purchaseOrderApi.list().catch(() => [])]);
-    const money = seesMoney ? await moneyOf(bills).catch(() => null) : null;
+    const [bills, orders] = await Promise.all([procurementApi.invoicePages(pages), purchaseOrderApi.list().catch(() => [])]);
+    const money = seesMoney ? await moneyOf(bills.items, pages).catch(() => null) : null;
     return { bills, money, phones: Object.fromEntries(orders.map((o) => [o.vendor?.id ?? '', o.vendor?.phone ?? ''])) };
-  }, [seesMoney]);
+  }, [pages, seesMoney]);
   const { data, error, reload } = useLoad(fetcher);
 
   const open = (b: SupplierInvoice) => () => navigation.navigate('SupplierInvoiceDetail', { id: b.id });
   const items = (b: SupplierInvoice) => `${b.purchaseOrderNumber ?? ''}, ${plural(b.lines.length, 'item')}`;
   const challans = (b: SupplierInvoice) => (b.lots.length ? [`Challan ${b.lots.map((l) => l.challanNo).join(', ')}`] : []);
   const card = (b: SupplierInvoice) => ({ title: b.number, line: b.vendor?.name, sub: rupees(b.total), onPress: open(b), testID: `sinv-${b.number}` });
-  const bills = data?.bills ?? [];
+  const bills = data?.bills.items ?? [];
   const paid = (b: SupplierInvoice) => b.status === 'approved' && Boolean(data?.money && !data.money.due[b.id]);
 
   const checkCard = (b: SupplierInvoice, i: number) => <BoardCard key={b.id} {...card(b)} detail={[items(b), ...challans(b), ...(b.status === 'draft' ? ['Not sent yet'] : [])]} action="Check" primary={i === 0} onAction={open(b)} />;
@@ -86,9 +89,9 @@ export function SupplierInvoicesScreen({ navigation }: Props) {
     <AppScreen title="Supplier Bills" onBack={() => navigation.navigate(navigation.getState().routeNames.includes('Procurement') ? 'Procurement' : 'Dashboard')} right={wide ? buttons : null} footer={wide ? null : buttons} testID="sinv-screen">
       <HubTabs hub="finance" />
       {problem ? <ErrorBanner message={problem} /> : null}
-      <Loading error={error} onRetry={reload} loaded={Boolean(data)} />
+      <Loading kind="board" error={error} onRetry={reload} loaded={Boolean(data)} />
       {data ? (
-        <Board testID="bills-board" columns={[
+        <Board part={data?.bills.more} testID="bills-board" columns={[
           column('check', 'Bill To Check', bills.filter((b) => ['draft', 'submitted', 'under_verification', 'matched'].includes(b.status)), checkCard, 'No bill to check.'),
           column('wrong', 'Does Not Match', bills.filter((b) => b.status === 'mismatch'), wrongCard, 'Every bill matches.'),
           column('pay', 'Ready To Pay', bills.filter((b) => b.status === 'approved' && !paid(b)).sort(byDue), payCard, 'Nothing to pay.'),
@@ -96,6 +99,7 @@ export function SupplierInvoicesScreen({ navigation }: Props) {
         ]} />
       ) : null}
       {stopped.length ? <List title="Rejected And Cancelled" items={stopped.map((b) => ({ key: b.id, title: `${b.number}, ${b.vendor?.name ?? ''}`, sub: [b.purchaseOrderNumber, rupees(b.total)].filter(Boolean).join(', '), right: <StatusChip label={BILL_LABEL[b.status]} tone={INVOICE_TONE[b.status]} />, onPress: open(b), testID: `sinv-${b.number}` }))} /> : null}
+      {data ? <OlderRows of={data.bills} pages={pages} onMore={more} testID="sinv-older" /> : null}
       {po ? <Dialog title={`Supplier Bill For ${po.number}`} width={860} onClose={() => setPo(null)}><SupplierInvoiceForm po={po} onSaved={(b) => { setPo(null); navigation.navigate('SupplierInvoiceDetail', { id: b.id }); }} onCancel={() => setPo(null)} /></Dialog> : null}
     </AppScreen>
   );

@@ -1,4 +1,5 @@
 import { api, apiBlob } from '../../shared/api/apiClient';
+import { listPages } from '../../shared/api/pages';
 import { attachmentForm, type PickedFile } from '../requisition/api/requisitionApi';
 import { can, PERMS } from '../../shared/permissions';
 import type { User } from '../auth/types';
@@ -61,6 +62,7 @@ export const supplierPaymentApi = {
   openInvoices: (vendorId: string) => api<OpenInvoice[]>(`${P}/vendors/${vendorId}/open-invoices`),
   ledger: (vendorId: string, q: { from?: string; to?: string } = {}) => api<SupplierLedger>(`${P}/vendors/${vendorId}/ledger${qs(q)}`),
   ledgerExcel: (vendorId: string, q: { from?: string; to?: string } = {}) => apiBlob(`${P}/vendors/${vendorId}/ledger.xlsx${qs(q)}`),
+  pages: (q: { vendorId?: string; status?: SupplierPaymentStatus; advance?: 'true' }, pages: number) => listPages<SupplierPayment>(`${P}${qs(q)}`, pages, 2),
   list: (q: { vendorId?: string; status?: SupplierPaymentStatus; advance?: 'true' } = {}) => api<SupplierPayment[]>(`${P}${qs(q)}`),
   get: (id: string) => api<SupplierPayment>(`${P}/${id}`),
   create: (body: PaymentInput) => api<SupplierPayment>(P, { method: 'POST', body }),

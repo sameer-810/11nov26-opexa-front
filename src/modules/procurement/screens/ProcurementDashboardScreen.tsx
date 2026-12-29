@@ -103,7 +103,7 @@ export function ProcurementDashboardScreen({ navigation, route }: Props) {
 
   return (
     <AppScreen title="Purchase" help={wide ? undefined : 'What to buy and what is coming'} onBack={() => navigation.navigate('Dashboard')} testID="procurement-screen" right={wide ? <>{quotes}{order}</> : null} footer={wide ? null : <>{quotes}{order}</>}>
-      <Loading error={error} onRetry={reload} loaded={Boolean(board)} />
+      <Loading kind="board" error={error} onRetry={reload} loaded={Boolean(board)} />
       {board && wide ? <Board columns={columns} testID="purchase-board" /> : null}
       {board && !wide ? (
         <>
@@ -114,7 +114,7 @@ export function ProcurementDashboardScreen({ navigation, route }: Props) {
         </>
       ) : null}
 
-      <Loading error={figuresError} onRetry={reloadFigures} loaded={Boolean(data)} />
+      {board || error ? <Loading error={figuresError} onRetry={reloadFigures} loaded={Boolean(data)} /> : null}
       {k && s ? (
         <Row>
           <Panel title="More Lists" style={styles.half}>

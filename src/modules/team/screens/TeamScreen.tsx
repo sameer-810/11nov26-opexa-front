@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
@@ -14,6 +14,7 @@ import { Bar, List, SearchBox, Two, useWide } from '../../../shared/ui/page';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { can, PERMS } from '../../../shared/permissions';
 import { brandName, todayLocal } from '../../../shared/format';
+import { Skeleton } from '../../../shared/ui/Skeleton';
 import { attendanceApi } from '../../attendance/api/attendanceApi';
 import type { AttendanceRecord } from '../../attendance/types';
 import { projectApi } from '../../project/api/projectApi';
@@ -84,7 +85,7 @@ export function TeamScreen({ navigation }: Props) {
   return (
     <AppScreen title="People" help={phone && manage ? 'Pencil edits, key resets, bin deletes' : undefined} onBack={() => navigation.navigate('Dashboard')} right={phone ? undefined : add} footer={phone ? add : undefined} testID="team-screen">
       {error ? <ErrorState message={error} onRetry={load} /> : null}
-      {!members && !error ? <ActivityIndicator /> : null}
+      {!members && !error ? <Skeleton /> : null}
       {members && members.length <= 1 ? <EmptyState title="Only you so far" body="Add your purchaser, engineers and supervisors so they can use the app." /> : null}
       {search}
       {phone ? (

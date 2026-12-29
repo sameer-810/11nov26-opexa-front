@@ -306,7 +306,7 @@ export function installMockApi() {
       counts.unshift(c);
       return ok(c, 201);
     }
-    const rtP = path.match(/^\/projects\/([^/]+)\/returns$/);
+    const rtP = path.match(/^\/projects\/([^/?]+)\/returns(?:\?.*)?$/);
     const decider = perms(me).includes('project.manage') || perms(me).includes('purchase.manage');
     if (rtP) {
       if (method === 'GET') return ok(returns.filter((r) => r.projectId === rtP[1]));

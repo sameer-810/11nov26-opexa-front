@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, spacing } from '../designSystem';
+import { motion } from '../motion';
 
 // A small window over the page: what it is for, its boxes, and its buttons (always in view at the bottom).
 export function Dialog({ title, help, onClose, footer, children, width = 520, testID }: { title: string; help?: string; onClose: () => void; footer?: ReactNode; children: ReactNode; width?: number; testID?: string }) {
   return (
-    <Modal transparent visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <View style={styles.scrim}>
+    <Modal transparent visible animationType={Platform.OS === 'web' ? 'none' : 'fade'} onRequestClose={onClose} statusBarTranslucent>
+      <View style={[styles.scrim, motion.fade]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
         <View style={[styles.card, { maxWidth: width }]} role="dialog" accessibilityViewIsModal accessibilityLabel={title} testID={testID}>
           <ScrollView style={styles.shrink} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
