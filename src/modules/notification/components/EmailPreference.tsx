@@ -20,7 +20,7 @@ export function EmailPreference() {
   return (
     <View style={styles.row}>
       <Switch value={on} onValueChange={toggle} disabled={busy} testID="email-pref" accessibilityLabel="Send Me A Mail For Approvals" />
-      <Text style={styles.text}>Send Me A Mail For Approvals{user.email ? ` (${user.email})` : ''}</Text>
+      <Text style={[styles.text, styles.beside]}>Send Me A Mail For Approvals{user.email ? ` (${user.email})` : ''}</Text>
       {error ? <Text style={styles.error}>{error}</Text> : null}
     </View>
   );
@@ -58,6 +58,7 @@ export function SoundPreference() {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
   text: { fontSize: 15, color: colors.text },
+  beside: { flex: 1, minWidth: 200 }, // stays next to its switch in the narrow panel
   error: { color: colors.danger },
   test: { color: colors.primary, fontSize: 15, fontWeight: '600', paddingVertical: 12 },
 });

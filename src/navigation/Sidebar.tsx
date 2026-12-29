@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type HostInstance } from 'react-native';
 import { onNavy, palette } from '../shared/designSystem';
 import { useAuth } from '../shared/store/useAuthStore';
 import { lit } from '../shared/ui/Glass';
 import { Icon, type IconName } from '../shared/ui/Icon';
 import { BRAND } from '../shared/brand';
 import { brandName } from '../shared/format';
+import { NotificationPanel } from '../modules/notification/components/NotificationPanel';
 import { projectApi } from '../modules/project/api/projectApi';
 import { ROLE_LABEL } from '../modules/team/types';
 import { can, PERMS } from '../shared/permissions';
@@ -28,7 +29,7 @@ export function useProjectTitle(projectId?: string | null) {
   return project;
 }
 
-type Props = { route?: string; tab?: unknown; go: (route: string, params?: object) => void; projectId?: string | null; unread: number };
+type Props = { route?: string; tab?: unknown; go: (route: string, params?: object) => void; projectId?: string | null; unread: number; onUnread: (count: number) => void };
 
 // The menu can be folded to icons only; the choice is remembered on this computer.
 const KEY = 'opexa.sidebar.collapsed';
@@ -42,9 +43,9 @@ function useCollapsed(): [boolean, () => void] {
   return [collapsed, toggle];
 }
 
-function Small({ label, icon, onPress, testID, badge }: { label: string; icon: IconName; onPress: () => void; testID: string; badge?: number }) {
+function Small({ label, icon, onPress, testID, badge, box, open }: { label: string; icon: IconName; onPress: () => void; testID: string; badge?: number; box?: RefObject<HostInstance | null>; open?: boolean }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} testID={testID} style={(s) => [styles.small, lit(s) && styles.hover]} {...({ title: label } as object)}>
+    <Pressable ref={box} onPress={onPress} accessibilityRole="button" accessibilityLabel={label} aria-expanded={open} testID={testID} style={(s) => [styles.small, lit(s) && styles.hover]} {...({ title: label } as object)}>
       <Icon name={icon} size={19} color={onNavy.text} />
       {badge ? <View style={styles.badge}><Text style={styles.badgeText}>{badge > 99 ? '99+' : badge}</Text></View> : null}
     </Pressable>
@@ -53,7 +54,7 @@ function Small({ label, icon, onPress, testID, badge }: { label: string; icon: I
 
 // Left menu of the wide web layout. The same nine parts for the whole company or, while a project is open, for that
 // project only; the part you are in shows its pages. Leave Project goes back to all projects.
-export function Sidebar({ route, tab, go, projectId, unread }: Props) {
+export function Sidebar({ route, tab, go, projectId, unread, onUnread }: Props) {
   const { user, organization, signOut } = useAuth();
   const mode = useUiMode(user);
   const project = useProjectTitle(projectId);
@@ -64,7 +65,9 @@ export function Sidebar({ route, tab, go, projectId, unread }: Props) {
   const collapsed = sheet ? !openOnSheet : folded;
   const toggle = () => (sheet ? setOpenOnSheet((o) => !o) : fold());
   const [account, setAccount] = useState(false);
-  useEffect(() => { setAccount(false); setOpenOnSheet(false); }, [route]);
+  const bell = useRef<HostInstance | null>(null);
+  const [notices, setNotices] = useState(false);
+  useEffect(() => { setAccount(false); setOpenOnSheet(false); setNotices(false); }, [route]);
   const menu = projectId ? projectMenu(user, projectId) : companyMenu(user, organization);
   // Settings pages sit with the person's name at the foot of the menu, not among the nine parts.
   const settings = companyMenu(user, organization).find((s) => s.key === 'settings')?.items.filter((i) => i.route !== 'ChangePassword') ?? [];
@@ -74,7 +77,8 @@ export function Sidebar({ route, tab, go, projectId, unread }: Props) {
     <View style={[styles.bar, collapsed && styles.barCollapsed]} testID={projectId ? 'project-sidebar' : 'sidebar'} role="navigation" aria-label="Main menu">
       <View style={[styles.brand, collapsed && styles.brandCollapsed]}>
         {collapsed ? null : <Text style={styles.brandName} numberOfLines={1}>{BRAND.name}</Text>}
-        <Small label={unread ? `Messages, ${unread} unread` : 'Messages'} icon="bell" onPress={() => go('Notifications')} testID="topbar-bell" badge={unread} />
+        <Small label={unread ? `Notifications, ${unread} unread` : 'Notifications'} icon="bell" onPress={() => setNotices(true)} testID="topbar-bell" badge={unread} box={bell} open={notices} />
+        <NotificationPanel anchorRef={bell} visible={notices} onClose={() => setNotices(false)} go={go} projectId={projectId} onUnread={onUnread} />
       </View>
       {collapsed ? null : projectId ? (
         <Pressable onPress={() => go('ProjectWorkspace', { id: projectId })} accessibilityRole="link" accessibilityLabel={`Project ${project?.name ?? ''}`} style={[styles.place, styles.placeOne]} testID="topbar-project">

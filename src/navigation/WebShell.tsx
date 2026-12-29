@@ -16,7 +16,7 @@ export function WebShell({ route, tab, go, projectId, children }: Props) {
   return (
     <View style={styles.root}>
       <Backdrop />
-      <Sidebar route={route} tab={tab} go={go} projectId={projectId} unread={unread} />
+      <Sidebar route={route} tab={tab} go={go} projectId={projectId} unread={unread} onUnread={setUnread} />
       <View style={styles.main}>
         {children}
         <View style={styles.updating} pointerEvents="none"><UpdatingNote /></View>

@@ -44,7 +44,7 @@ export function PageHeader({ title, help, note, onBack, right, links }: Props) {
         </Pressable>
         <View style={styles.grow} />
         {right}
-        <Pressable onPress={frame.openMessages} accessibilityRole="button" accessibilityLabel={`Messages, ${frame.unread} unread`} style={styles.bell} testID="tab-Notifications">
+        <Pressable onPress={frame.openMessages} accessibilityRole="button" accessibilityLabel={frame.unread ? `Notifications, ${frame.unread} unread` : 'Notifications'} style={styles.bell} testID="tab-Notifications">
           <Icon name="bell" size={22} color={onNavy.text} />
           {frame.unread ? <View style={styles.badge}><Text style={styles.badgeText}>{frame.unread > 99 ? '99+' : frame.unread}</Text></View> : null}
         </Pressable>

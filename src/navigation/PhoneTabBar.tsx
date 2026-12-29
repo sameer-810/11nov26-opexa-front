@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { notificationApi } from '../modules/notification/api/notificationApi';
+import { NotificationPanel } from '../modules/notification/components/NotificationPanel';
 import { receivingApi } from '../modules/receiving/api/receivingApi';
 import { colors, glass, touch } from '../shared/designSystem';
 import { can, canSeeApprovals, PERMS } from '../shared/permissions';
@@ -32,13 +33,14 @@ export function PhoneShell({ route, go, projectId, children }: Props) {
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
   const [unread, setUnread] = useState(0);
+  const [notices, setNotices] = useState(false);
   const [lotProjects, setLotProjects] = useState<string[] | null>(null); // projects with a delivery on the way
   const site = can(user, PERMS.RECEIVING_RECORD);
 
   useEffect(() => {
     notificationApi.list().then((r) => setUnread(r.unread)).catch(() => undefined);
     if (site) receivingApi.toReceive().then((lots) => setLotProjects(lots.map((l) => l.projectId))).catch(() => undefined);
-    setOpen(false);
+    setOpen(false); setNotices(false);
   }, [route, site]);
 
   const oneSite = lotProjects && new Set(lotProjects).size === 1 ? lotProjects[0] : null;
@@ -66,7 +68,7 @@ export function PhoneShell({ route, go, projectId, children }: Props) {
   const frame: PhoneFrame = {
     place: projectId ? project?.name ?? 'Project' : 'All Projects', inProject: Boolean(projectId), unread,
     openPlace: () => (projectId ? go('ProjectWorkspace', { id: projectId }) : go('Projects')),
-    openMessages: () => go('Notifications'),
+    openMessages: () => setNotices(true),
   };
 
   const row = (a: Action, testID: string, onPress = () => go(a.route, a.params)) => (
@@ -90,6 +92,7 @@ export function PhoneShell({ route, go, projectId, children }: Props) {
   return (
     <View style={styles.root}>
       <PhoneFrameContext.Provider value={frame}><View style={styles.flex}>{children}</View></PhoneFrameContext.Provider>
+      <NotificationPanel visible={notices} onClose={() => setNotices(false)} go={go} projectId={projectId} onUnread={setUnread} />
       <View style={styles.updating}><UpdatingNote /></View>
       {open ? (
         <Pressable style={styles.scrim} onPress={() => setOpen(false)} accessibilityLabel="Close menu" testID="quick-close">
