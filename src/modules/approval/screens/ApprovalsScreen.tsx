@@ -77,7 +77,7 @@ export function ApprovalsScreen({ navigation, route }: Props) {
   const columns: Column<PendingApproval>[] = [
     { key: 'what', label: HEAD[tab], width: 230, render: (a) => <Two title={askedTitle(a)} sub={a.requesterName ?? undefined} />, sort: (a) => a.transactionNumber },
     { key: 'project', label: 'Project', width: 180, render: project, sort: project },
-    waiting ? { key: 'amount', label: 'Amount', width: 110, align: 'right', render: amount, sort: (a) => a.amount ?? 0 }
+    waiting ? { key: 'amount', label: 'Amount', width: 110, align: 'right', hidden: !rows.some((a) => a.amount != null), render: amount, sort: (a) => a.amount ?? 0 }
       : { key: 'status', label: '', width: 110, align: 'right', render: (a) => { const [label, tone] = statusOf(a.status); return <StatusChip label={label} tone={tone} />; } },
   ];
   const list = (

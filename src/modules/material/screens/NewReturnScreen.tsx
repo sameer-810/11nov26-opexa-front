@@ -20,6 +20,7 @@ import { projectApi } from '../../project/api/projectApi';
 import type { PickedFile } from '../../requisition/api/requisitionApi';
 import { AttachmentPicker } from '../../requisition/components/Attachments';
 import { materialApi, type TargetItem, type TransferTarget } from '../api/materialApi';
+import { useSubmitKey } from '../submitKey';
 import { returnSteps } from '../returnSteps';
 import type { ReturnType, WarehouseChoice } from '../types';
 
@@ -33,6 +34,7 @@ export function NewReturnScreen({ navigation, route }: Props) {
   const { id } = route.params;
   const { user } = useAuth();
   const nav = useEnterNav();
+  const submitKey = useSubmitKey();
   const wide = useWide(768);
   const [items, setItems] = useState<Item[] | null>(null);
   const [project, setProject] = useState('Project');
@@ -99,12 +101,13 @@ export function NewReturnScreen({ navigation, route }: Props) {
     if (Object.keys(e).length || Object.keys(le).length) return setError('Please check the marked places');
     setBusy(true);
     try {
-      const r = await materialApi.createReturn(id, {
+      const body = {
         type, reason: [why, note.trim()].filter(Boolean).join(', '), challanNo: challanNo.trim() || undefined,
         lines: chosen.map((i) => ({ workOrderItemId: i.id, qty: parseNumber(send[i.id]) ?? 0, ...(type === 'transfer' ? { toWorkOrderItemId: same[i.id] } : {}) })),
         ...(type === 'vendor' ? { vendorId } : {}), ...(type === 'transfer' ? { toProjectId } : {}),
         ...(type === 'store' ? { warehouseId: warehouseId || undefined, returnable: returnable === 'yes', vehicleNo: vehicleNo.trim() || undefined } : {}),
-      });
+      };
+      const r = await materialApi.createReturn(id, body, submitKey.keyFor(body));
       let failed = 0;
       for (const p of picked) await materialApi.addAttachment(r.id, p).catch(() => { failed += 1; });
       navigation.replace('ReturnDetail', { id: r.id, ...(failed ? { attachFailed: failed } : {}) });

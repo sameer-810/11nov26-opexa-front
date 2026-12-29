@@ -45,7 +45,10 @@ export type BoqColumnKey =
   | 'originalQty' | 'boqApprovedQty' | 'remainingQty' | 'originalAmount' | 'variationAmount' | 'executedAmount' | 'approvalStatus' | 'specification';
 // Workflow Phase B: draft -> submitted (waiting for the MD) -> approved (the locked baseline).
 export type BoqStatus = 'draft' | 'submitted' | 'approved';
+// An addendum BOQ can also be rejected or wait for approval again.
+export type BoqHeaderStatus = BoqStatus | 'rejected' | 'revision_required';
 export type LineApproval = BoqStatus | 'revision_pending' | 'rejected';
+export type PendingStatus = 'draft' | 'sent_back' | 'pending_approval';
 export const LINE_APPROVAL_LABEL: Record<LineApproval, string> = { draft: 'Draft', submitted: 'Awaiting MD approval', approved: 'Approved', revision_pending: 'Revision awaiting approval', rejected: 'Rejected' };
 export type BoqColumn = { key: BoqColumnKey; label: string; visible: boolean; order: number };
 // Used only when the server sent no layout (older API): the SITC defaults.
@@ -105,11 +108,14 @@ export type BoqViewLine = BoqItem & {
   tendered?: boolean; approvalStatus?: LineApproval; originalQty?: number | null; boqApprovedQty?: number | null; remainingQty?: number; originalAmount?: number | null; variationAmount?: number | null; executedAmount?: number;
   // Grouped BOQ (Tendering | Variation | Execution): execution = approved measurement; revised = BOQ + approved variation.
   variationRemark?: string; revisedQty?: number; revisedAmount?: number; executionQty?: number; executionAmount?: number; executionRemark?: string; balanceQty?: number;
+  // Variation as a revised TOTAL: net* is approved, pending* is what it would be once the open variations are approved.
+  netVariationQty?: number; netVariationAmount?: number; pendingNetQty?: number; pendingNetAmount?: number;
+  pendingStatus?: PendingStatus | null; pendingRevisedQty?: number | null; pendingRevisedAmount?: number | null;
 };
 type SumCell = { qty: number; amount?: number };
-export type BoqSummary = { tender: SumCell; variation: SumCell; revised: SumCell; execution: SumCell; remaining: SumCell };
+export type BoqSummary = { tender: SumCell; variation: SumCell; pending?: SumCell; revised: SumCell; execution: SumCell; remaining: SumCell };
 export type BoqView = {
-  projectId: string; boqFormat: BoqFormat; boqLocked: boolean; boqStatus?: BoqStatus; columns: BoqColumn[]; lines: BoqViewLine[]; summary?: BoqSummary;
+  projectId: string; boqId?: string; boqNumber?: string; boqName?: string; boqFormat: BoqFormat; boqLocked: boolean; boqStatus?: BoqHeaderStatus; columns: BoqColumn[]; lines: BoqViewLine[]; summary?: BoqSummary;
   totals: { amount: number; supplyAmount: number | null; installationAmount: number | null; overBoqLines: number; originalAmount?: number; variationAmount?: number; executedAmount?: number };
 };
 

@@ -16,6 +16,7 @@ import { PhotoBox } from '../../documents/PhotoBox';
 import { openPrint } from '../../invoice/invoiceApi';
 import { AttachmentList } from '../../requisition/components/Attachments';
 import { materialApi } from '../api/materialApi';
+import { useSubmitKey } from '../submitKey';
 import { RETURN_STATUS_LABEL, RETURN_TONE, type MaterialReturn, type WarehouseChoice } from '../types';
 
 type Props = { r: MaterialReturn; onChange: (r: MaterialReturn) => void; onBack: () => void; top?: ReactNode };
@@ -24,7 +25,9 @@ type Settle = 'found' | 'shortage' | 'back_to_site';
 // What this person can do now: choose the store, send it, count it, settle what is short, or only read.
 type Mode = 'route' | 'send' | 'count' | 'settle' | 'read';
 const SETTLE = [{ value: 'found', label: 'Came Later' }, { value: 'shortage', label: 'Lost On The Way' }, { value: 'back_to_site', label: 'Back At Site' }];
-const DID: Record<string, string> = { requested: 'Return Asked', routed: 'Main Store Chosen', dispatched: 'Left The Site', received: 'Counted, All Came', received_short: 'Counted, Came Short', discrepancy_resolved: 'Short Quantity Settled', rejected: 'Rejected' };
+// Return Challan of a store issue: what did not arrive stays issued unless it turns up.
+const ISSUE_SETTLE = [{ value: 'found', label: 'Came Later' }, { value: 'shortage', label: 'Lost On The Way' }, { value: 'back_to_site', label: 'Still With The Holder' }];
+const DID: Record<string, string> = { created: 'Return Challan Made', requested: 'Return Asked', routed: 'Main Store Chosen', dispatched: 'Left The Site', received: 'Counted, All Came', received_short: 'Counted, Came Short', discrepancy_resolved: 'Short Quantity Settled', rejected: 'Rejected' };
 const has = (v?: string) => (v ?? '').trim() !== '';
 
 // One return, from the site's request until the counted quantity matches. The server checks every step again.
@@ -42,9 +45,11 @@ export function ReturnPage({ r, onChange, onBack, top }: Props) {
   useEffect(() => { if (r.status === 'requested') materialApi.warehouses().then(setStores).catch(() => setStores([])); }, [r.status]);
 
   const routed = r.flow === 'routed';
+  const issue = r.flow === 'issue';
+  const submitKey = useSubmitKey();
   const manager = can(user, PERMS.PROJECT_MANAGE) || can(user, PERMS.PURCHASE_MANAGE);
   const sender = can(user, PERMS.STORE_MANAGE) || can(user, PERMS.RECEIVING_RECORD) || can(user, PERMS.PROJECT_MANAGE);
-  const storeTeam = (can(user, PERMS.STORE_MANAGE) || can(user, PERMS.SETTINGS_MANAGE) || user?.role === 'owner') && r.dispatchedBy?.id !== user?.id;
+  const storeTeam = (can(user, PERMS.STORE_MANAGE) || can(user, PERMS.SETTINGS_MANAGE) || user?.role === 'owner') && r.dispatchedBy?.id !== user?.id && !(issue && r.createdBy?.id === user?.id);
   // Whoever raised a return cannot confirm it.
   const decider = (manager || (r.type === 'store' && can(user, PERMS.STORE_MANAGE))) && r.createdBy?.id !== user?.id;
   const mode: Mode = r.status === 'requested' && can(user, PERMS.PURCHASE_MANAGE) ? 'route' : r.status === 'routed' && sender ? 'send'
@@ -52,6 +57,9 @@ export function ReturnPage({ r, onChange, onBack, top }: Props) {
 
   const to = r.type === 'transfer' ? r.toProject?.name ?? 'Another Project' : r.type === 'vendor' ? r.vendor?.name ?? 'Supplier' : r.warehouseName ?? 'Main Store';
   const sent = (l: RLine) => l.qtyDispatched ?? l.qty;
+  // Quantity that should have arrived: a store issue return has no separate dispatch step.
+  const left = (l: RLine) => (issue ? l.qty : l.qtyDispatched ?? 0);
+  const settleOptions = issue ? ISSUE_SETTLE : SETTLE;
   const finished = ['received', 'accepted', 'discrepancy'].includes(r.status);
   const row = (l: RLine): CountRow => ({
     id: l.id, code: l.serialNo, name: l.description, type: 'Material', unit: l.unit, sent: mode === 'send' ? l.qty : sent(l), remark: '',
@@ -59,7 +67,7 @@ export function ReturnPage({ r, onChange, onBack, top }: Props) {
     broken: mode === 'count' ? rows[l.id]?.broken ?? '' : l.qtyDamaged ? String(l.qtyDamaged) : '',
   });
   const list = r.lines.map(row);
-  const short = r.lines.filter((l) => (l.qtyDispatched ?? 0) - (l.qtyReceived ?? 0) > 1e-9);
+  const short = r.lines.filter((l) => left(l) - (l.qtyReceived ?? 0) > 1e-9);
 
   const run = async (key: string, fn: () => Promise<MaterialReturn>) => {
     setBusy(key);
@@ -68,6 +76,7 @@ export function ReturnPage({ r, onChange, onBack, top }: Props) {
       onChange(await fn());
       setNote('');
       setRows({});
+      submitKey.done();
     } catch (e) {
       setError(e instanceof ApiError ? (e.details.length ? `${e.message}: ${e.details.map((d) => d.message).join(', ')}` : e.message) : 'Something went wrong');
     }
@@ -81,8 +90,9 @@ export function ReturnPage({ r, onChange, onBack, top }: Props) {
   };
   const saveCount = () => {
     if (wrongQty()) return;
-    if (!routed) return void run('count', () => materialApi.decide(r.id, 'accepted', note.trim() || undefined, r.lines.filter((l) => has(rows[l.id]?.good)).map((l) => ({ lineId: l.id, qtyReceived: parseNumber(rows[l.id].good ?? '') ?? 0 }))));
-    void run('count', () => materialApi.receiveReturn(r.id, { note: note || undefined, lines: list.map((l) => ({ lineId: l.id, qtyReceived: parseNumber(l.good) ?? 0, qtyDamaged: has(l.broken) ? parseNumber(l.broken) ?? -1 : undefined })) }));
+    if (!routed && !issue) return void run('count', () => materialApi.decide(r.id, 'accepted', note.trim() || undefined, r.lines.filter((l) => has(rows[l.id]?.good)).map((l) => ({ lineId: l.id, qtyReceived: parseNumber(rows[l.id].good ?? '') ?? 0 }))));
+    const body = { note: note || undefined, lines: list.map((l) => ({ lineId: l.id, qtyReceived: parseNumber(l.good) ?? 0, qtyDamaged: has(l.broken) ? parseNumber(l.broken) ?? -1 : undefined })) };
+    void run('count', () => materialApi.receiveReturn(r.id, body, submitKey.keyFor(body)));
   };
   const reject = () => (note.trim().length < 3 ? setError('Write why it is rejected in the note') : void run('reject', () => (routed ? materialApi.rejectReturn(r.id, note.trim()) : materialApi.decide(r.id, 'rejected', note.trim()))));
   const print = async (kind: 'challan' | 'gatepass') => {
@@ -92,8 +102,8 @@ export function ReturnPage({ r, onChange, onBack, top }: Props) {
   const save: Partial<Record<Mode, Act>> = {
     route: { title: 'Save Main Store', onPress: () => (store ? void run('route', () => materialApi.routeReturn(r.id, store, note || undefined)) : setError('Choose the main store')), loading: busy === 'route', testID: 'return-route-save' },
     send: { title: 'Make Return Challan', onPress: () => { if (!wrongQty()) void run('send', () => materialApi.dispatchReturn(r.id, { vehicleNo: vehicle || undefined, lines: list.map((l) => ({ lineId: l.id, qty: parseNumber(l.good) ?? 0 })) })); }, loading: busy === 'send', testID: 'return-dispatch-save' },
-    count: { title: 'Save Count', icon: 'check', onPress: saveCount, loading: busy === 'count', testID: routed ? 'return-receive-save' : 'return-accept' },
-    settle: { title: 'Save And Close', icon: 'check', onPress: () => void run('settle', () => materialApi.resolveReturn(r.id, { remarks: note.trim(), lines: short.filter((l) => act[l.id]).map((l) => ({ lineId: l.id, action: act[l.id] })) })), loading: busy === 'settle', testID: 'return-resolve-save' },
+    count: { title: 'Save Count', icon: 'check', onPress: saveCount, loading: busy === 'count', testID: routed || issue ? 'return-receive-save' : 'return-accept' },
+    settle: { title: 'Save And Close', icon: 'check', onPress: () => { const body = { remarks: note.trim(), lines: short.filter((l) => act[l.id]).map((l) => ({ lineId: l.id, action: act[l.id] })) }; void run('settle', () => materialApi.resolveReturn(r.id, body, submitKey.keyFor(body))); }, loading: busy === 'settle', testID: 'return-resolve-save' },
   };
   // On a phone the two count buttons fill the bottom; printing is in the panel.
   const printAbove = wide || mode !== 'count';
@@ -121,8 +131,8 @@ export function ReturnPage({ r, onChange, onBack, top }: Props) {
   return (
     <CountPage
       title={`${gone ? 'Return Challan' : 'Return'} ${r.number}`} onBack={onBack} testID="return-detail-screen" actions={actions} top={top} from={`${r.projectName ?? 'Project'} Project Store`} to={to} text={text}
-      words={mode === 'send' ? { sent: 'Asked', good: 'Send Now' } : { sent: gone ? 'On Return Challan' : 'Asked', good: 'You Received' }} check={mode === 'send' || !(finished || mode === 'count') ? '' : 'Match'} okWord="Matched"
-      ids={{ good: mode === 'send' ? 'return-send' : 'return-got', broken: 'return-damaged', row: 'return-line', result: 'return-match' }} brokenInside withBroken={routed && (mode === 'count' || list.some((l) => has(l.broken)))}
+      words={mode === 'send' ? { sent: 'Asked', good: 'Send Now' } : { sent: issue ? 'Requested' : gone ? 'On Return Challan' : 'Asked', good: 'You Received' }} check={mode === 'send' || !(finished || mode === 'count') ? '' : 'Match'} okWord="Matched"
+      ids={{ good: mode === 'send' ? 'return-send' : 'return-got', broken: 'return-damaged', row: 'return-line', result: 'return-match' }} brokenInside withBroken={(routed || issue) && (mode === 'count' || list.some((l) => has(l.broken)))}
       rows={list} editing={mode === 'send' || mode === 'count'} onChange={(id, patch) => setRows((x) => ({ ...x, [id]: { ...x[id], ...patch } }))} problem={error} problemID="return-error"
       side={(
         <>
@@ -133,7 +143,7 @@ export function ReturnPage({ r, onChange, onBack, top }: Props) {
             {mode === 'count' ? <TextField label="Received By" value={user?.name ?? ''} editable={false} /> : null}
             {['route', 'count', 'settle'].includes(mode) ? <TextField label={mode === 'settle' ? 'What Was Checked' : 'Note'} value={note} onChangeText={setNote} placeholder={mode === 'settle' ? 'Needed' : 'Optional'} maxLength={300} testID="return-note" /> : null}
             {gone && r.projectId ? <PhotoBox of={{ projectId: r.projectId, type: 'return', id: r.id, label: `Return ${r.number}` }} canAdd={mode === 'count'} testID="return-photos" /> : null}
-            {mode === 'route' || (mode === 'count' && !routed) ? <Button title="Reject This Return" variant="ghost" onPress={reject} loading={busy === 'reject'} testID="return-reject" /> : null}
+            {mode === 'route' || (mode === 'count' && !routed && !issue) ? <Button title="Reject This Return" variant="ghost" onPress={reject} loading={busy === 'reject'} testID="return-reject" /> : null}
           </Panel>
           <Panel title="About This Return">
             <Text style={b.text}>{r.reason}</Text>
@@ -148,12 +158,12 @@ export function ReturnPage({ r, onChange, onBack, top }: Props) {
     >
       {less.length ? <Note bold={`${less.join(', ')} ${less.length > 1 ? 'are' : 'is'} short.`} testID="return-short">When you save, {r.createdBy?.name ?? 'the sender'} gets a message.{r.type === 'store' ? ` The short quantity stays open against ${r.projectName ?? 'the project'} until it is settled.` : ''}</Note> : null}
       {mode === 'settle' ? short.map((l) => (
-        <Panel key={l.id} title={l.description} note={`Sent ${formatNumber(l.qtyDispatched ?? 0)}, received ${formatNumber(l.qtyReceived ?? 0)} ${l.unit}`} testID={`return-settle-${l.serialNo}`}>
-          <ChoiceChips label="What Happened To The Rest" value={act[l.id] ?? ''} onChange={(v) => setAct((a) => ({ ...a, [l.id]: v as Settle }))} options={SETTLE} testID={`return-resolve-${l.serialNo}`} />
+        <Panel key={l.id} title={l.description} note={`Sent ${formatNumber(left(l))}, received ${formatNumber(l.qtyReceived ?? 0)} ${l.unit}`} testID={`return-settle-${l.serialNo}`}>
+          <ChoiceChips label="What Happened To The Rest" value={act[l.id] ?? ''} onChange={(v) => setAct((a) => ({ ...a, [l.id]: v as Settle }))} options={settleOptions} testID={`return-resolve-${l.serialNo}`} />
         </Panel>
       )) : null}
       {r.lines.filter((l) => l.toSerialNo || l.qtyBack || l.resolution).map((l) => (
-        <View key={l.id}><Text style={b.small}>{l.description}: {[l.toSerialNo && `item ${l.toSerialNo} at ${r.toProject?.name}`, l.qtyBack && `${formatNumber(l.qtyBack)} ${l.unit} back at site`, l.resolution && SETTLE.find((x) => x.value === l.resolution)?.label].filter(Boolean).join(', ')}</Text></View>
+        <View key={l.id}><Text style={b.small}>{l.description}: {[l.toSerialNo && `item ${l.toSerialNo} at ${r.toProject?.name}`, l.qtyBack && `${formatNumber(l.qtyBack)} ${l.unit} back at site`, l.resolution && settleOptions.find((x) => x.value === l.resolution)?.label].filter(Boolean).join(', ')}</Text></View>
       ))}
     </CountPage>
   );

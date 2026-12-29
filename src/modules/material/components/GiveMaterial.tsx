@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { colors, radius } from '../../../shared/designSystem';
 import { formatNumber, parseNumber, todayLocal } from '../../../shared/format';
-import { newKey, submitOrQueue } from '../../../shared/offline/outbox';
+import { submitOrQueue } from '../../../shared/offline/outbox';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { Button } from '../../../shared/ui/Button';
@@ -14,10 +14,13 @@ import { DateTimeFields } from '../../reminder/DateTimeFields';
 import { localParts, toInstant } from '../../reminder/reminderApi';
 import { formatTime12, parseTimeInput } from '../../reminder/timeInput';
 import { materialApi } from '../api/materialApi';
+import { useSubmitKey } from '../submitKey';
 import type { ProjectStore, StoreItem, Usage } from '../types';
+import { useMembers } from '../useMembers';
 
 const OTHER = '__other';
 const NO_REQUEST = '__none';
+const NO_LOGIN = '__nologin';
 type Props = { projectId: string; itemId?: string; requisitionId?: string; onClose: () => void; onGiven: (message: string) => void };
 
 const Change = ({ label, from, to, unit }: { label: string; from: number; to: number; unit: string }) => (
@@ -37,14 +40,18 @@ export function GiveMaterial({ projectId, itemId, requisitionId, onClose, onGive
   const [contractor, setContractor] = useState('Own Team');
   const [other, setOther] = useState('');
   const [person, setPerson] = useState('');
+  const [login, setLogin] = useState(NO_LOGIN); // a receiver with a login accepts in the app
+  const [seenBy, setSeenBy] = useState('');
+  const members = useMembers(projectId);
+  const member = members.find((m) => m.id === login);
   const [qty, setQty] = useState('');
   const now = localParts(new Date().toISOString());
   const [date, setDate] = useState(now.date);
   const [time, setTime] = useState(formatTime12(now.time));
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
-  const [errors, setErrors] = useState<{ item?: string; person?: string; qty?: string; other?: string }>({});
-  const sent = useRef({ body: '', key: '' }); // the same entry sent twice (a retry) is saved once
+  const [errors, setErrors] = useState<{ item?: string; person?: string; qty?: string; other?: string; seenBy?: string }>({});
+  const submitKey = useSubmitKey(); // the same entry sent twice (a retry) is saved once
 
   useEffect(() => { materialApi.store(projectId).then(setStore).catch((e) => setProblem(errText(e))); }, [projectId]);
 
@@ -61,7 +68,9 @@ export function GiveMaterial({ projectId, itemId, requisitionId, onClose, onGive
     const who = contractor === OTHER ? other.trim() : contractor;
     const e: typeof errors = {};
     if (who.length < 2) e.other = 'Write the contractor name';
-    if (person.trim().length < 2) e.person = 'Write who is taking it';
+    const taker = member?.name ?? person.trim();
+    if (taker.length < 2) e.person = 'Write who is taking it';
+    if (!member && seenBy.trim().length < 2) e.seenBy = 'Write the name of the person who received it';
     if (!(n > 0)) e.qty = 'Write how much is given';
     else if (n > most + 1e-9) e.qty = `Only ${formatNumber(most)} ${it.unit} can be given`;
     setErrors(e);
@@ -71,13 +80,11 @@ export function GiveMaterial({ projectId, itemId, requisitionId, onClose, onGive
     if (new Date(at).getTime() > Date.now() + 60000) return setProblem('The date and time cannot be in the future.');
     setBusy(true);
     setProblem('');
-    const body = { date: at, ...(mr ? { requisitionId: mr.id } : {}), contractorName: who, issuedToName: person.trim(), lines: [{ workOrderItemId: it.workOrderItemId, qty: n }] };
-    const text = JSON.stringify(body);
-    if (sent.current.body !== text) sent.current = { body: text, key: newKey() };
+    const body = { date: at, ...(mr ? { requisitionId: mr.id } : {}), contractorName: who, issuedToName: taker, ...(member ? { issuedToUserId: member.id } : { acknowledgedBy: seenBy.trim() }), lines: [{ workOrderItemId: it.workOrderItemId, qty: n }] };
     try {
-      const r = await submitOrQueue<Usage>(`Give ${formatNumber(n)} ${it.unit} ${it.description}`, 'POST', `/projects/${projectId}/usage`, body, sent.current.key);
+      const r = await submitOrQueue<Usage>(`Give ${formatNumber(n)} ${it.unit} ${it.description}`, 'POST', `/projects/${projectId}/usage`, body, submitKey.keyFor(body));
       onGiven(r.queued ? 'No internet now. Saved on this phone, and sent when the internet is back.'
-        : `${formatNumber(n)} ${it.unit} given to ${person.trim()}, ${who}.${mr ? ` Saved as Issue ${mr.nextIssue} in ${mr.number}.` : ''}`);
+        : `${formatNumber(n)} ${it.unit} given to ${taker}, ${who}.${mr ? ` Saved as Issue ${mr.nextIssue} in ${mr.number}.` : ''}${member && member.id !== user?.id ? ` ${taker} must accept it in the app; it counts after that.` : ''}`);
     } catch (err) { setProblem(errText(err)); } finally { setBusy(false); }
     return undefined;
   };
@@ -100,7 +107,15 @@ export function GiveMaterial({ projectId, itemId, requisitionId, onClose, onGive
               <SelectField label="Contractor Name" options={people} value={contractor} onChange={setContractor} testID="give-contractor" />
               {contractor === OTHER ? <TextField label="Name Of The Contractor" value={other} onChangeText={setOther} error={errors.other} maxLength={120} testID="give-other" /> : null}
             </View>
-            <View style={cell}><TextField label="Given To, Person’s Name" value={person} onChangeText={setPerson} error={errors.person} maxLength={80} testID="give-person" /></View>
+            <View style={cell}>
+              {members.length ? <SelectField label="Receiver’s App Login" options={[{ value: NO_LOGIN, label: 'No Login, Write The Name' }, ...members.map((m) => ({ value: m.id, label: m.name }))]} value={login} onChange={setLogin} testID="give-login" /> : null}
+              {member ? <Text style={styles.text}>{member.name} accepts it in the app.</Text> : (
+                <>
+                  <TextField label="Given To, Person’s Name" value={person} onChangeText={setPerson} error={errors.person} maxLength={80} testID="give-person" />
+                  <TextField label="Received By, Receiver’s Acknowledgement" value={seenBy} onChangeText={setSeenBy} error={errors.seenBy} placeholder="Name of the person who confirms" maxLength={120} testID="give-ack" />
+                </>
+              )}
+            </View>
           </View>
           <View style={styles.grid}>
             <View style={[cell, styles.stepper]}>

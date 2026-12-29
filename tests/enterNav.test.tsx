@@ -210,7 +210,7 @@ describe('the Tendering BOQ sheet', () => {
     const onPastEnd = jest.fn();
     await render(<BoqGroupedTable lines={lines} summary={summary} edit={{ canEdit: (_l, k) => k !== 'variationQty', commit, onPastEnd }} />);
     await fireEvent.press(screen.getByTestId('boqg-cell-5-quantity'));
-    expect(at()).toBe('Quantity, Sr. No. 5');
+    expect(at()).toBe('Tender Qty, Sr. No. 5');
     expect(input().props.value).toBe('14');
     await enter();
     expect(at()).toBe('Unit Price, Sr. No. 5');
@@ -238,11 +238,13 @@ describe('the Tendering BOQ sheet', () => {
     await render(<BoqGroupedTable lines={lines} summary={summary} edit={{ canEdit: (_l, k) => k !== 'variationQty', commit }} />);
     await fireEvent.press(screen.getByTestId('boqg-cell-3-description'));
     await enter();
+    expect(at()).toBe('Specification, Sr. No. 3');
+    await enter();
     expect(at()).toBe('Unit, Sr. No. 3');
     await fireEvent(input(), 'focus'); // the cell takes the cursor as it opens
     expect(screen.getByTestId('boqg-input-opt-Nos').props.accessibilityState).toMatchObject({ selected: true });
     await enter(); // the unit that was there: nothing to save
-    expect(at()).toBe('Quantity, Sr. No. 3');
+    expect(at()).toBe('Tender Qty, Sr. No. 3');
     expect(commit).not.toHaveBeenCalled();
 
     await fireEvent.press(screen.getByTestId('boqg-cell-3-unit'));
@@ -252,7 +254,7 @@ describe('the Tendering BOQ sheet', () => {
     await enter();
     expect(commit).toHaveBeenCalledTimes(1);
     expect(commit).toHaveBeenCalledWith(expect.objectContaining({ id: 'l3' }), 'unit', 'Sqm');
-    expect(at()).toBe('Quantity, Sr. No. 3'); // moved on once
+    expect(at()).toBe('Tender Qty, Sr. No. 3'); // moved on once
 
     await fireEvent.press(screen.getByTestId('boqg-cell-4-unit'));
     await fireEvent(input(), 'focus');
@@ -287,7 +289,7 @@ describe('the Tendering BOQ sheet', () => {
     expect(screen.getByTestId('boqg-bar')).toHaveTextContent(/BOQ No\. · Sr\. 2/);
     await fireEvent.press(screen.getByTestId('boqg-cell-2-quantity'));
     await fireEvent(input(), 'keyPress', key('Enter', { shiftKey: true }));
-    expect(screen.getByTestId('boqg-bar')).toHaveTextContent(/Quantity · Sr\. 1/);
+    expect(screen.getByTestId('boqg-bar')).toHaveTextContent(/Tender Qty · Sr\. 1/);
     await view.unmount();
 
     // A table that does not add rows (an approved BOQ under revision): the end is the end.

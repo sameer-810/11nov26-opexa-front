@@ -17,11 +17,12 @@ import { colors, radius } from '../../../shared/designSystem';
 import { requisitionApi, type PickedFile } from '../api/requisitionApi';
 import type { Attachment, BalanceRow, NewRequisition, OverBoqLine, Requisition } from '../types';
 import { submitOrQueue } from '../../../shared/offline/outbox';
+import { useSubmitKey } from '../../material/submitKey';
 import { DateField } from '../../invoice/components/DateField';
 import { projectApi } from '../../project/api/projectApi';
 import type { Project } from '../../project/types';
 import { PackageMaterialLines, packageLinesFor, type PackageLine } from '../../inventory/components/PackageMaterialLines';
-import { MrSpreadsheet, newMrGridRow, type MrGridRow } from '../components/MrSpreadsheet';
+import { MrSpreadsheet, newMrGridRow, sameItemRow, type MrGridRow } from '../components/MrSpreadsheet';
 import { ExtraMaterialLines, extraLinesFor, type ExtraLine } from '../components/ExtraMaterialLines';
 import { RequestSummary, type SummaryLine } from '../components/RequestSummary';
 import { AttachmentPicker } from '../components/Attachments';
@@ -57,6 +58,7 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
   const pc = useWide(1024);
   const wide = useWide(600);
   const [queued, setQueued] = useState(false);
+  const submitKey = useSubmitKey();
   const [error, setError] = useState('');
   const [over, setOver] = useState<OverBoqLine[] | null>(null);
   const [reason, setReason] = useState('');
@@ -131,6 +133,8 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
 
   // The form's own checks, shown next to the buttons before anything is sent.
   const problem = (asDraft = false): string => {
+    const twice = mrRows.findIndex((_, i) => sameItemRow(mrRows, i) > 0);
+    if (twice >= 0) return `Row ${twice + 1} and row ${sameItemRow(mrRows, twice)} have the same BOQ item. Keep one row for it.`;
     if (badQty) return 'Quantities must be numbers above 0. Clear any box you do not need.';
     if (!count) return 'Enter a quantity for at least one item.';
     if (neededBy.trim() && !DATE.test(neededBy.trim())) return 'Required Date must be a date, like 2026-12-31';
@@ -161,7 +165,7 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
       let saved: Requisition;
       if (requisitionId) saved = await requisitionApi.resubmit(requisitionId, body);
       else {
-        const r = await submitOrQueue<Requisition>(`Material request (${count} item${count === 1 ? '' : 's'})`, 'POST', `/projects/${projectId}/requisitions`, body);
+        const r = await submitOrQueue<Requisition>(`Material request (${count} item${count === 1 ? '' : 's'})`, 'POST', `/projects/${projectId}/requisitions`, body, submitKey.keyFor(body));
         if (r.queued) {
           setQueued(true);
           setBusy('');

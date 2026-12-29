@@ -13,7 +13,9 @@ import { ErrorState } from '../../../shared/ui/ErrorState';
 import { QuickLinks } from '../../../shared/ui/page';
 import { errText } from '../../inventory/ui';
 import { materialApi } from '../api/materialApi';
+import { ExecutionSources } from '../components/ExecutionSources';
 import { GiveMaterial } from '../components/GiveMaterial';
+import { IssueActions } from '../components/IssueActions';
 import type { ProjectStore, StoreItem } from '../types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ProjectStore'>;
@@ -38,6 +40,9 @@ export function ProjectStoreScreen({ navigation, route }: Props) {
   const [error, setError] = useState('');
   const [giving, setGiving] = useState<{ itemId?: string } | null>(null);
   const [done, setDone] = useState('');
+  const [uncounted, setUncounted] = useState(false);
+  const [open, setOpen] = useState('');
+  const [stamp, setStamp] = useState(0);
   const load = useCallback(async () => { try { setStore(await materialApi.store(projectId)); setError(''); } catch (e) { setError(errText(e)); } }, [projectId]);
   useFocusEffect(useCallback(() => void load(), [load]));
 
@@ -88,10 +93,13 @@ export function ProjectStoreScreen({ navigation, route }: Props) {
       {store ? (
         <QuickLinks label="More for this store" items={[
           ...(can ? [{ label: 'Count Store', onPress: () => navigation.navigate('StockCount', { id: projectId }), testID: 'store-count' }] : []),
+          { label: 'Not Counted Yet', onPress: () => setUncounted(true), testID: 'store-uncounted' },
           { label: 'Work Done', onPress: () => navigation.navigate('Usage', { id: projectId }), testID: 'store-usage' },
           ...(items.length ? [{ label: 'Download Excel', onPress: () => { downloadCsv('project-store.csv', grid()); }, testID: 'store-excel' }, { label: 'Print PDF', onPress: () => { printGrid(grid()); }, testID: 'store-pdf' }] : []),
         ]} />
       ) : null}
+      {uncounted ? <ExecutionSources projectId={projectId} title="Not Counted Yet" stamp={stamp} onClose={() => setUncounted(false)} onOpen={(u) => { setUncounted(false); setOpen(u); }} /> : null}
+      {open ? <IssueActions projectId={projectId} usageId={open} onClose={() => setOpen('')} onChanged={() => { setStamp((n) => n + 1); void load(); }} onReturned={(returnId) => { setOpen(''); navigation.navigate('ReturnDetail', { id: returnId }); }} /> : null}
       {giving ? <GiveMaterial projectId={projectId} itemId={giving.itemId} onClose={() => setGiving(null)} onGiven={(m) => { setGiving(null); setDone(m); void load(); }} /> : null}
     </AppScreen>
   );

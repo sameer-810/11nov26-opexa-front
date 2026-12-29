@@ -47,20 +47,19 @@ test('BOQ change: the item shows its four separate quantities; an engineer asks 
   await fireEvent.changeText(screen.getByTestId('variation-qty'), '1');
   await fireEvent.changeText(screen.getByTestId('variation-reason'), 'Server room needs one more unit');
   await fireEvent.press(screen.getByTestId('variation-save'));
-  await waitFor(() => expect(create).toHaveBeenCalledWith('p1', { workOrderItemId: 'w2', type: 'additional', extraQty: 1, reason: 'Server room needs one more unit' }));
+  await waitFor(() => expect(create).toHaveBeenCalledWith('p1', { workOrderItemId: 'w2', revisedQty: 1, reason: 'Server room needs one more unit' }));
   expect(await screen.findByTestId('variation-message')).toHaveTextContent(/saved as a draft/);
 });
 
-test('BOQ change: less work is sent for approval as a minus quantity and warns what the item becomes', async () => {
+test('BOQ change: the new total is typed, and less than now warns what comes off', async () => {
   await show([]);
   await newChange();
-  await fireEvent.press(screen.getByTestId('variation-type-reduced'));
-  await fireEvent.changeText(screen.getByTestId('variation-qty'), '1');
-  expect(screen.getByTestId('variation-minus-note')).toHaveTextContent(/becomes 9 Nos/);
+  await fireEvent.changeText(screen.getByTestId('variation-qty'), '9');
+  expect(screen.getByTestId('variation-total-note')).toHaveTextContent(/Now 10 Nos, so 1 Nos less/);
   await fireEvent.changeText(screen.getByTestId('variation-reason'), 'Client removed one cabin');
   const create = jest.spyOn(variationApi, 'create').mockResolvedValue(variation({ extraQty: -1 }));
   await fireEvent.press(screen.getByTestId('variation-send'));
-  await waitFor(() => expect(create).toHaveBeenCalledWith('p1', { workOrderItemId: 'w2', type: 'reduced', extraQty: -1, reason: 'Client removed one cabin', draft: false }));
+  await waitFor(() => expect(create).toHaveBeenCalledWith('p1', { workOrderItemId: 'w2', revisedQty: 9, reason: 'Client removed one cabin', draft: false }));
 });
 
 test('BOQ changes: amounts for commercial users; the requester cancels a waiting change and sends one again', async () => {
@@ -80,7 +79,7 @@ test('BOQ changes: amounts for commercial users; the requester cancels a waiting
   await fireEvent.press(screen.getByTestId('variation-resubmit-VAR-0002'));
   await fireEvent.changeText(screen.getByTestId('variation-resubmit-qty-VAR-0002'), '2');
   await fireEvent.press(screen.getByTestId('variation-resubmit-save-VAR-0002'));
-  await waitFor(() => expect(again).toHaveBeenCalledWith('p1', 'v2', { extraQty: 2, reason: 'Server room needs one more unit' }));
+  await waitFor(() => expect(again).toHaveBeenCalledWith('p1', 'v2', { revisedQty: 2, reason: 'Server room needs one more unit' }));
 });
 
 test('only a person whose approval is waited for can approve or send back, with a reason', async () => {

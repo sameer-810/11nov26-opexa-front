@@ -33,7 +33,7 @@ test('wide screen: three column groups in the client order, minus variation show
   await render(<BoqGroupedTable lines={lines} summary={summary} />);
   expect(['tender', 'variation', 'execution'].map((g) => screen.getByTestId(`boqg-group-${g}`).props.children)).toEqual(['TENDERING', 'VARIATION', 'EXECUTION']);
   expect(screen.queryAllByTestId(/^boqg-col-/).map((n) => n.props.children)).toEqual([
-    'Sr. No.', 'Description', 'Unit', 'Quantity', 'Unit Price', 'BOQ No.', 'Total Amount', 'Variation Qty', 'Variation Total', 'Variation Remark', 'Execution Qty', 'Execution Total', 'Execution Remark', 'Remarks',
+    'Sr. No.', 'Description', 'Specification', 'Unit', 'Tender Qty', 'Unit Price', 'BOQ No.', 'Total Amount', 'Variation Qty', 'Variation Total', 'Variation Remark', 'Execution Qty', 'Execution Total', 'Execution Remark', 'Remarks',
   ]);
   const row = within(screen.getByTestId('boqg-row-2'));
   expect(row.getByText('-1')).toBeTruthy();
@@ -95,7 +95,7 @@ test('sheet: Escape cancels, Tab skips cells that take no input, calculated cell
   await fireEvent.press(screen.getByTestId('boqg-cell-1-description'));
   await fireEvent(screen.getByTestId('boqg-input'), 'keyPress', key('Tab')); // unchanged: nothing sent
   expect(commit).not.toHaveBeenCalled();
-  expect(screen.getByTestId('boqg-bar')).toHaveTextContent(/Quantity · Sr. 1/); // Unit takes no input here, so Tab went past it
+  expect(screen.getByTestId('boqg-bar')).toHaveTextContent(/Specification · Sr. 1/); // the next column that takes input
 });
 
 test('sheet: a wrong value or a failed save stays in the cell with its reason, ready to be sent again', async () => {

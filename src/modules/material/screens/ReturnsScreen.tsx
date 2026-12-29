@@ -57,7 +57,7 @@ export function ReturnsScreen({ navigation, route }: Props) {
     const sender = store || can(user, PERMS.RECEIVING_RECORD) || can(user, PERMS.PROJECT_MANAGE);
     if (r.status === 'requested' && can(user, PERMS.PURCHASE_MANAGE)) return { action: 'Choose Main Store', primary: true };
     if (r.status === 'routed' && sender) return { action: 'Make Challan', primary: true };
-    if (r.type === 'store' && ['dispatched', 'pending'].includes(r.status) && (store || user?.role === 'owner')) return { action: 'Count It', primary: true };
+    if (r.type === 'store' && ['dispatched', 'pending'].includes(r.status) && (store || user?.role === 'owner') && !(r.flow === 'issue' && r.createdBy?.id === user?.id)) return { action: 'Count It', primary: true };
     return { action: 'Open' };
   };
   const card = (r: MaterialReturn) => {

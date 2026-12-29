@@ -107,7 +107,7 @@ export const projectFinanceApi = {
   // Several lines of one BOQ saved together; the key makes a repeated send harmless.
   addBoqItems: (id: string, boqId: string, items: BoqItemInput[], key: string) => api<BoqHeaderDetail>(`${base(id)}/boqs/${boqId}/items`, { method: 'POST', body: { items }, headers: { 'Idempotency-Key': key } }),
   submitBoq: (id: string, boqId: string) => api<BoqHeaderDetail>(`${base(id)}/boqs/${boqId}/submit`, { method: 'POST', body: {} }),
-  reviseBoq: (id: string, boqId: string, body: { reason: string; changes: ({ action: 'update'; workOrderItemId: string; quantity?: number; rate?: number } | { action: 'add'; serialNo: string; description: string; unit: string; quantity: number; rate?: number })[] }) => api<BoqHeaderDetail>(`${base(id)}/boqs/${boqId}/revisions`, { method: 'POST', body }),
+  reviseBoq: (id: string, boqId: string, body: { reason: string; changes: { action: 'update'; workOrderItemId: string; quantity?: number; rate?: number; supplyRate?: number; installationRate?: number; description?: string }[] }) => api<BoqHeaderDetail>(`${base(id)}/boqs/${boqId}/revisions`, { method: 'POST', body }),
   assignableUsers: (id: string, boqId: string) => api<NonNullable<BoqPerson>[]>(`${base(id)}/boqs/${boqId}/assignable-users`),
   assignBoq: (id: string, boqId: string, userId: string | null) => api<BoqHeaderDetail>(`${base(id)}/boqs/${boqId}/assignee`, { method: 'PUT', body: { userId } }),
   boqHistory: (id: string, boqId: string) => api<BoqHistory>(`${base(id)}/boqs/${boqId}/history`),
@@ -119,7 +119,7 @@ export const projectFinanceApi = {
   lock: (id: string, approverId?: string) => api<{ boqLocked: boolean; boqStatus?: 'submitted' | 'approved' }>(`${base(id)}/boq/lock`, { method: 'POST', body: approverId ? { approverId } : {} }),
   revisions: (id: string) => api<Revision[]>(`${base(id)}/boq-revisions`),
   revise: (id: string, body: { reason: string; changes: unknown[] }) => api<Revision>(`${base(id)}/boq-revisions`, { method: 'POST', body }),
-  addWork: (id: string, body: { serialNo: string; description: string; unit: string; quantity: number; rate: number; reason: string; changeRequestId?: string }) => api<unknown>(`${base(id)}/additional-work`, { method: 'POST', body }),
+  addWork: (id: string, body: { serialNo: string; description: string; unit: string; quantity: number; rate?: number; supplyRate?: number; installationRate?: number; boqId?: string; reason: string; changeRequestId?: string }) => api<unknown>(`${base(id)}/additional-work`, { method: 'POST', body }),
   regularise: (id: string, itemId: string, clientApprovalRef: string) => api<unknown>(`${base(id)}/additional-work/${itemId}/regularise`, { method: 'POST', body: { clientApprovalRef } }),
   regularisation: (id: string) => api<Regularisation>(`${base(id)}/boq-regularisation`),
   regularisationExcel: (id: string) => apiBlob(`${base(id)}/boq-regularisation.xlsx`),

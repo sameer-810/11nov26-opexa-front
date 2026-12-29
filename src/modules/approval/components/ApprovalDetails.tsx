@@ -12,6 +12,9 @@ import type { Variation } from '../../variation/types';
 
 type Details = NonNullable<ApprovalDetail['details']>;
 type Fact = { label: string; value: string | number; sub?: string };
+// Amounts are left out by the server for people who may not see prices: no figure and no label then.
+const money = (n: number | undefined) => (n === undefined ? undefined : rupees(n));
+const moneyFact = (label: string, n: number | undefined): Fact[] => (n === undefined ? [] : [{ label, value: rupees(n) }]);
 const qty = (n: number, unit: string) => `${formatNumber(n)} ${unit}`;
 const show = (v: unknown) => (v == null || v === '' ? 'Empty' : /^\d{4}-\d{2}-\d{2}/.test(String(v)) ? formatDate(String(v)) : String(v));
 const FIELD: Record<string, string> = { expectedDate: 'Delivery Date', deliveryDate: 'Delivery Date', promisedDate: 'Delivery Date', deliveryAddress: 'Delivery Address', terms: 'Terms', paymentTerms: 'Payment Terms', vendorId: 'Supplier' };
@@ -51,23 +54,23 @@ function describe(d: Details): { facts: Fact[]; notes?: string[]; testID?: strin
         ],
       };
     case 'supplier_selection':
-      return { facts: [...(d.allocations ?? []).map((a) => ({ label: a.description ?? '', sub: `${a.vendorName ?? ''}, ${qty(a.qty, a.unit ?? '')} at ${rupees(a.rate)}${a.lowest ? '' : ', not the lowest price'}`, value: rupees(a.amount) })), { label: 'Why This Supplier', value: d.justification || 'Not written' }] };
+      return { facts: [...(d.allocations ?? []).map((a) => ({ label: a.description ?? '', sub: `${a.vendorName ?? ''}${a.rate === undefined ? '' : `, ${qty(a.qty, a.unit ?? '')} at ${rupees(a.rate)}`}${a.lowest ? '' : ', not the lowest price'}`, value: money(a.amount) ?? qty(a.qty, a.unit ?? '') })), { label: 'Why This Supplier', value: d.justification || 'Not written' }] };
     case 'expense':
       return {
         testID: 'approval-expense', notes: d.attachments?.length ? [] : ['No bill photo added. This type of voucher does not need one.'],
-        facts: [{ label: 'Paid By', value: d.employee?.name ?? '' }, { label: 'For', value: d.category ?? '' }, { label: 'Amount', value: rupees(d.amount ?? 0) }, { label: 'Date', value: formatDate(d.date) }, { label: 'Project', value: d.projectName ? brandName(d.projectName) : 'Office' }, ...(d.billNo ? [{ label: 'Bill Number', value: d.billNo }] : []), ...(d.note ? [{ label: 'Note', value: d.note }] : [])],
+        facts: [{ label: 'Paid By', value: d.employee?.name ?? '' }, { label: 'For', value: d.category ?? '' }, ...moneyFact('Amount', d.amount), { label: 'Date', value: formatDate(d.date) }, { label: 'Project', value: d.projectName ? brandName(d.projectName) : 'Office' }, ...(d.billNo ? [{ label: 'Bill Number', value: d.billNo }] : []), ...(d.note ? [{ label: 'Note', value: d.note }] : [])],
       };
     case 'over_receipt':
       return {
         testID: 'approval-over-receipt', notes: ['Approve to keep the extra and add it to the order. Reject to send it back to the supplier.'],
-        facts: [...(d.excess ?? []).map((l) => ({ label: l.description, sub: `${l.ordered === null ? '' : `${formatNumber(l.ordered)} ordered, `}rate ${rupees(l.rate)}`, value: `${qty(l.qty, l.unit)} Extra` })), { label: 'Order', value: `${d.poNumber}, Lot ${d.lotNo}` }, { label: 'Challan', value: d.challanNo ?? '' }, { label: 'Reason', value: d.reason ?? '' }],
+        facts: [...(d.excess ?? []).map((l) => ({ label: l.description, sub: [l.ordered === null ? '' : `${formatNumber(l.ordered)} ordered`, l.rate === undefined ? '' : `rate ${rupees(l.rate)}`].filter(Boolean).join(', '), value: `${qty(l.qty, l.unit)} Extra` })), { label: 'Order', value: `${d.poNumber}, Lot ${d.lotNo}` }, { label: 'Challan', value: d.challanNo ?? '' }, { label: 'Reason', value: d.reason ?? '' }],
       };
     case 'early_billing':
-      return { testID: 'approval-early-billing', facts: [{ label: d.label ?? 'Part Of The Bill', value: d.slab ?? '' }, { label: 'Bill Now', value: rupees(d.amount ?? 0) }, { label: 'Full Part', value: rupees(d.planAmount ?? 0) }, { label: 'Reason', value: d.reason ?? '' }], notes: ['This part of the work is not marked done yet.'] };
+      return { testID: 'approval-early-billing', facts: [{ label: d.label ?? 'Part Of The Bill', value: d.slab ?? '' }, ...moneyFact('Bill Now', d.amount), ...moneyFact('Full Part', d.planAmount), { label: 'Reason', value: d.reason ?? '' }], notes: ['This part of the work is not marked done yet.'] };
     case 'credit_note':
       return {
         testID: 'approval-credit-note',
-        facts: [{ label: d.noteKind === 'credit' ? 'Credit Note To' : 'Debit Note To', value: d.party ?? '' }, { label: 'For Bill', value: d.against ?? '' }, ...(d.noteLines ?? []).map((l) => ({ label: l.description, sub: `${formatNumber(l.qty)} × ${rupees(l.rate)}, GST ${l.gstRate}%`, value: rupees(l.amount) })), { label: 'Before GST', value: rupees(d.taxable ?? 0) }, { label: 'GST', value: rupees(d.gst ?? 0) }, { label: 'Total', value: rupees(d.total ?? 0) }, { label: 'Reason', value: d.reason ?? '' }],
+        facts: [{ label: d.noteKind === 'credit' ? 'Credit Note To' : 'Debit Note To', value: d.party ?? '' }, { label: 'For Bill', value: d.against ?? '' }, ...(d.noteLines ?? []).map((l) => ({ label: l.description, sub: l.rate === undefined ? undefined : `${formatNumber(l.qty)} × ${rupees(l.rate)}, GST ${l.gstRate}%`, value: money(l.amount) ?? formatNumber(l.qty) })), ...moneyFact('Before GST', d.taxable), ...moneyFact('GST', d.gst), ...moneyFact('Total', d.total), { label: 'Reason', value: d.reason ?? '' }],
       };
     case 'attendance_correction':
       return {

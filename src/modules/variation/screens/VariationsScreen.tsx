@@ -36,8 +36,14 @@ export function VariationsScreen({ navigation, route }: Props) {
   const { user } = useAuth();
   const wide = useWide(600);
   const fetcher = useCallback(async () => {
+    // boqView without an id is the tender BOQ only: each addendum is asked for by its id.
+    const allLines = async () => {
+      const [tender, heads] = await Promise.all([projectApi.boqView(id), projectFinanceApi.boqs(id).catch(() => [])]);
+      const addenda = await Promise.all(heads.filter((h) => h.type === 'addendum').map((h) => projectApi.boqView(id, h.id).catch(() => null)));
+      return { ...tender, lines: [...tender.lines, ...addenda.flatMap((v) => v?.lines ?? [])] };
+    };
     const [project, boq, variations, revisions, mine] = await Promise.all([
-      projectApi.get(id), projectApi.boqView(id), variationApi.list(id),
+      projectApi.get(id), allLines(), variationApi.list(id),
       projectFinanceApi.revisions(id).catch(() => []), approvalApi.pending(id).catch(() => []),
     ]);
     return { project, boq, variations, revisions: revisions.filter((r) => r.revisionNo > 0), mine: new Set(mine.map((a) => a.id)) };
@@ -117,7 +123,7 @@ export function VariationsScreen({ navigation, route }: Props) {
         onDecide={decides ? (action, note) => { void run(v.id, () => approvalApi.act(v.approvalRequestId!, action, note || undefined, undefined, v.revision), action === 'approve' ? 'The change is approved.' : 'The change is sent back.'); } : undefined}
         onReview={v.status === 'pending_approval' && !decides && !own && can(user, PERMS.APPROVAL_ACT) ? () => navigation.navigate('Approvals') : undefined}
         onSubmit={v.status === 'draft' && own ? () => { void run(v.id, () => variationApi.submit(id, v.id), 'The change is sent for approval.'); } : undefined}
-        onResubmit={v.status === 'sent_back' && own && !v.requisition ? (q, why) => { void run(v.id, () => variationApi.resubmit(id, v.id, { extraQty: q, reason: why }), 'The change is sent for approval again.'); } : undefined}
+        onResubmit={v.status === 'sent_back' && own && !v.requisition ? (q, why) => { void run(v.id, () => variationApi.resubmit(id, v.id, v.type === 'changed' ? { extraQty: v.extraQty, reason: why } : { revisedQty: q, reason: why }), 'The change is sent for approval again.'); } : undefined}
         onCancel={['draft', 'pending_approval', 'sent_back'].includes(v.status) && (own || manages) ? (why) => { void run(v.id, () => variationApi.cancel(id, v.id, why), 'The change is cancelled.'); } : undefined}
         onCreateMr={v.status === 'approved' && !v.requisition ? () => { void run(v.id, async () => { const mr = await projectFinanceApi.generateRequirement(id, { variationId: v.id }); navigation.navigate('RequisitionDetail', { id: mr.id }); }); } : undefined}
         onAttach={(own || manages) && !['cancelled', 'rejected'].includes(v.status) ? (f) => { void run(v.id, () => variationApi.addAttachment(id, v.id, f), 'The file is added.'); } : undefined}

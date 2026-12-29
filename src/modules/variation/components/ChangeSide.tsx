@@ -15,7 +15,7 @@ type Props = {
   v: Variation; busy: boolean; title?: string;
   onOpenRequest: (id: string) => void; fetchFile: (a: Attachment) => Promise<Blob>;
   // Each one is given only to a person who may do it.
-  onCancel?: (reason: string) => void; onResubmit?: (extraQty: number, reason: string) => void; onSubmit?: () => void; onCreateMr?: () => void;
+  onCancel?: (reason: string) => void; onResubmit?: (revisedQty: number, reason: string) => void; onSubmit?: () => void; onCreateMr?: () => void;
   onAttach?: (file: PickedFile) => void; onReview?: () => void; onDecide?: (action: 'approve' | 'send_back', note: string) => void;
 };
 
@@ -34,9 +34,9 @@ export function ChangeSide({ v, busy, title, onOpenRequest, fetchFile, onCancel,
   const [fileError, setFileError] = useState('');
   const [mode, setMode] = useState<'' | 'cancel' | 'resubmit' | 'history' | 'back'>('');
   const [note, setNote] = useState('');
-  const [qty, setQty] = useState(String(v.extraQty));
+  const [qty, setQty] = useState(String(v.revisedQty ?? v.boqQty + v.approvedBefore + v.extraQty));
   const id = v.number;
-  const extra = parseNumber(qty);
+  const total = parseNumber(qty);
   const form = (children: React.ReactNode) => <View style={styles.gap}>{children}</View>;
   return (
     <Panel title={title ?? `Change ${changeNo(v.number)}`} testID="variation-side">
@@ -58,9 +58,9 @@ export function ChangeSide({ v, busy, title, onOpenRequest, fetchFile, onCancel,
       ) : null}
       {mode === 'resubmit' && onResubmit ? form(
         <>
-          {v.type !== 'changed' ? <TextField label={`How Much More (${v.unit}), Minus For Less`} value={qty} onChangeText={setQty} keyboardType="numbers-and-punctuation" testID={`variation-resubmit-qty-${id}`} /> : null}
+          {v.type !== 'changed' ? <TextField label={`New Total Quantity (${v.unit})`} value={qty} onChangeText={setQty} keyboardType="decimal-pad" testID={`variation-resubmit-qty-${id}`} /> : null}
           <TextField label="Why" value={note || v.reason} onChangeText={setNote} testID={`variation-resubmit-reason-${id}`} />
-          <Button title="Send Again" disabled={!extra && v.type !== 'changed'} loading={busy} onPress={() => onResubmit(extra ?? 0, (note || v.reason).trim())} testID={`variation-resubmit-save-${id}`} />
+          <Button title="Send Again" disabled={total === null && v.type !== 'changed'} loading={busy} onPress={() => onResubmit(total ?? 0, (note || v.reason).trim())} testID={`variation-resubmit-save-${id}`} />
         </>,
       ) : null}
       {mode === 'back' && onDecide ? form(

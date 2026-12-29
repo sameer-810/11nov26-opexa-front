@@ -1,23 +1,24 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
+import { ApiError, type FieldError } from '../../../shared/api/apiClient';
 import { parseNumber } from '../../../shared/format';
 import { convertsTo, findUnit, sameUnit, useUnits } from '../../../shared/units';
 import { projectApi } from '../api/projectApi';
 import { projectFinanceApi, type Revision } from '../../projectFinance/projectFinanceApi';
 import { variationApi } from '../../variation/variationApi';
-import { useMyVariationDrafts } from './boqVariationRows';
 import type { BoqItem, BoqItemInput, BoqViewLine } from '../types';
 import type { SheetEdit, SheetKey } from './BoqSheet';
 
 // 'direct': a draft BOQ, each cell is saved as it is typed. 'revise': an approved BOQ, changes are collected and sent
 // together as one revision for approval. 'none': read-only (awaiting approval, or no edit rights).
 export type SheetMode = 'direct' | 'revise' | 'none';
-type Options = { projectId: string; mode: SheetMode; money: boolean; split: boolean; lines: BoqViewLine[]; nextSerial: string; appendOnEnter?: boolean; approved?: boolean; vary?: boolean; addItems?: boolean; userId?: string; onVariationSaved?: () => void; patchLine: (id: string, item: Partial<BoqItem>) => void; addLine: (line: BoqViewLine) => void; refresh: () => void; onRevision: (r: Revision) => void };
+// boqId: the BOQ on screen. addendum: its changes go to its own revisions (the tender BOQ's to the project's).
+type Options = { projectId: string; boqId: string; addendum?: boolean; mode: SheetMode; money: boolean; split: boolean; lines: BoqViewLine[]; nextSerial: string; appendOnEnter?: boolean; approved?: boolean; vary?: boolean; addItems?: boolean; onVariationSaved?: () => void; patchLine: (id: string, item: Partial<BoqItem>) => void; addLine: (line: BoqViewLine) => void; refresh: () => void; onRevision: (r?: Revision) => void };
 type Staged = Record<string, Partial<Record<SheetKey, string>>>;
 
 const NEW = 'new-row-';
 export const isDraftRow = (l: { id: string }) => l.id.startsWith(NEW);
 const emptyLine = (id: string, serialNo: string, money: boolean, extra: boolean): BoqViewLine => ({
-  ...(extra ? { tendered: false } : {}), id, projectId: '', serialNo, itemCode: '', description: '', unit: '', quantity: 0, ...(money ? { rate: 0, amount: 0 } : {}), remarks: '',
+  ...(extra ? { tendered: false } : {}), id, projectId: '', serialNo, itemCode: '', description: '', unit: '', quantity: 0, ...(money ? { rate: 0, amount: 0 } : {}), remarks: '', specification: '',
   variationQty: null, executedQty: 0, approvedQty: 0, billedQty: 0, overBoq: false, overBoqQty: 0,
 } as BoqViewLine);
 // A new row of an approved BOQ is a variation item: its quantity is typed under Variation.
@@ -25,18 +26,32 @@ const qtyOf = (l: BoqViewLine) => (l.tendered === false ? l.variationQty ?? 0 : 
 const complete = (l: BoqViewLine) => l.serialNo.trim() !== '' && l.description.trim().length >= 2 && l.unit.trim() !== '' && qtyOf(l) > 0;
 const untouched = (l: BoqViewLine) => !l.description.trim() && !l.unit.trim() && !qtyOf(l);
 // A line waiting for its new unit: the figures before and after, shown until it is saved.
-export type UnitChange = { line: BoqViewLine; unit: string; quantity: number; rate?: number };
-const value = (key: SheetKey, v: string) => (key === 'quantity' || key === 'rate' || key === 'variationQty' ? parseNumber(v) ?? 0 : v.trim());
+export type UnitChange = { line: BoqViewLine; unit: string; quantity: number; rate?: number; supplyRate?: number; installationRate?: number };
+const NUMERIC: SheetKey[] = ['quantity', 'rate', 'supplyRate', 'installationRate', 'variationQty'];
+const value = (key: SheetKey, v: string) => (NUMERIC.includes(key) ? parseNumber(v) ?? 0 : v.trim());
+
+// A new total for a line: saved as a draft and sent. One already sent, or sent back, is changed through its own endpoint.
+async function sendTotal(projectId: string, workOrderItemId: string, revisedQty: number, reason: string) {
+  const body = { workOrderItemId, revisedQty, reason };
+  try {
+    const v = await variationApi.create(projectId, body);
+    if (v.status === 'draft') await variationApi.submit(projectId, v.id); // 'cancelled': the approved total was typed again
+  } catch (e) {
+    const open = e instanceof ApiError && e.code === 'VARIATION_OPEN' ? (e.details[0] as (FieldError & { variationId?: string; status?: string }) | undefined) : undefined;
+    if (!open?.variationId) throw e;
+    const change = { revisedQty, reason };
+    if (open.status === 'sent_back') await projectApi.resubmitVariation(projectId, open.variationId, change);
+    else await variationApi.revise(projectId, open.variationId, change);
+  }
+}
 
 // Everything the BOQ sheet needs to be edited: which cells take input, where a typed value goes, the rows being added
 // and the revision being prepared.
-export function useBoqSheetEdit({ projectId, mode, money, split, lines, nextSerial, appendOnEnter, approved = false, vary = false, addItems = false, userId, onVariationSaved, patchLine, addLine, refresh, onRevision }: Options) {
+export function useBoqSheetEdit({ projectId, boqId, addendum = false, mode, money, split, lines, nextSerial, appendOnEnter, approved = false, vary = false, addItems = false, onVariationSaved, patchLine, addLine, refresh, onRevision }: Options) {
   const [drafts, setDrafts] = useState<BoqViewLine[]>([]);
   const [staged, setStaged] = useState<Staged>({});
   // Variation quantities typed on existing lines and not saved yet.
   const [varied, setVaried] = useState<Record<string, string>>({});
-  const mine = useMyVariationDrafts(projectId, userId, vary);
-  const savedQty = useMemo(() => new Map(mine.drafts.map((v) => [v.workOrderItemId, String(v.extraQty)])), [mine.drafts]);
   const [unitChange, setUnitChange] = useState<UnitChange | null>(null);
   const [focus, setFocus] = useState<SheetEdit['focus']>(null);
   const [selected, setSelected] = useState<BoqViewLine | null>(null);
@@ -46,14 +61,16 @@ export function useBoqSheetEdit({ projectId, mode, money, split, lines, nextSeri
   state.current = { drafts, lines, unitChange };
 
   const canEdit = useCallback((line: BoqViewLine, key: SheetKey) => {
-    if (approved && isDraftRow(line)) return addItems && (key === 'serialNo' || key === 'description' || key === 'unit' || key === 'variationQty' || (key === 'rate' && money));
+    // Split-rate BOQs type supply and installation rates; SITC BOQs one unit price.
+    const isRate = key === 'rate' || key === 'supplyRate' || key === 'installationRate';
+    if (isRate && (!money || (key === 'rate') === split)) return false;
+    if (approved && isDraftRow(line)) return addItems && (key === 'serialNo' || key === 'description' || key === 'unit' || key === 'variationQty' || isRate);
     if (approved && line.tendered === false) return false; // a variation item is changed from All variations
     if (key === 'variationQty') return approved && vary;
     if (mode === 'none') return false;
-    if (key === 'rate' && (!money || split)) return false; // split-rate projects set supply and installation in "More fields"
     if (isDraftRow(line)) return true;
     if (mode === 'direct') return true;
-    return key === 'quantity' || key === 'rate' || key === 'description' || key === 'remarks'; // approved: unit, numbers and codes are fixed
+    return key === 'quantity' || isRate || key === 'description' || key === 'remarks'; // approved: unit, numbers and codes are fixed
   }, [mode, money, split, approved, vary, addItems]);
 
   const units = useUnits();
@@ -76,9 +93,10 @@ export function useBoqSheetEdit({ projectId, mode, money, split, lines, nextSeri
         return;
       }
       const next = { ...(state.current.drafts.find((d) => d.id === line.id) ?? line), [key]: value(key, typed) } as BoqViewLine;
+      if (key === 'supplyRate' || key === 'installationRate') next.rate = (next.supplyRate ?? 0) + (next.installationRate ?? 0);
       // A new row is saved once it has a description, a unit and a quantity; until then it is only on this screen.
       if (mode === 'direct' && complete(next)) {
-        const input: BoqItemInput = { serialNo: next.serialNo.trim(), itemCode: next.itemCode ?? '', description: next.description.trim(), unit: next.unit.trim(), quantity: next.quantity, remarks: next.remarks ?? '', ...(money && !split ? { rate: next.rate ?? 0 } : {}) };
+        const input: BoqItemInput = { boqId, serialNo: next.serialNo.trim(), itemCode: next.itemCode ?? '', description: next.description.trim(), unit: next.unit.trim(), quantity: next.quantity, remarks: next.remarks ?? '', specification: next.specification ?? '', ...(money && !split ? { rate: next.rate ?? 0 } : {}) };
         const creation = projectApi.addItem(projectId, input);
         created.current.set(line.id, creation);
         let item: BoqItem;
@@ -95,7 +113,8 @@ export function useBoqSheetEdit({ projectId, mode, money, split, lines, nextSeri
       const text = typed.trim();
       setVaried((all) => {
         const next = { ...all };
-        if (!text || parseNumber(text) === parseNumber(savedQty.get(line.id) ?? '')) delete next[line.id]; else next[line.id] = text;
+        // The total already on the line (pending, else approved) is not a change.
+        if (!text || parseNumber(text) === (line.pendingStatus ? line.pendingRevisedQty : line.revisedQty ?? line.quantity)) delete next[line.id]; else next[line.id] = text;
         return next;
       });
       return;
@@ -110,7 +129,8 @@ export function useBoqSheetEdit({ projectId, mode, money, split, lines, nextSeri
           if (waiting && waiting.line.id !== line.id) await saveUnit();
           const factor = (findUnit(units, line.unit)?.factorToBase ?? 1) / (findUnit(units, typed)?.factorToBase ?? 1);
           const round = (n: number) => Number(n.toFixed(6));
-          setUnitChange({ line, unit: typed, quantity: round(line.quantity * factor), ...(line.rate === undefined ? {} : { rate: round(line.rate / factor) }) });
+          const per = (n: number | null | undefined) => (n === null || n === undefined ? undefined : round(n / factor));
+          setUnitChange({ line, unit: typed, quantity: round(line.quantity * factor), rate: per(line.rate), supplyRate: per(line.supplyRate), installationRate: per(line.installationRate) });
           return;
         }
         if (waiting?.line.id === line.id) setUnitChange(null);
@@ -127,17 +147,19 @@ export function useBoqSheetEdit({ projectId, mode, money, split, lines, nextSeri
       if (Object.keys(row).length) next[line.id] = row; else delete next[line.id];
       return next;
     });
-  }, [mode, money, split, projectId, patchLine, addLine, refresh, units, saveUnit, savedQty]);
+  }, [mode, money, split, projectId, boqId, patchLine, addLine, refresh, units, saveUnit]);
 
   const addRow = useCallback(() => {
     count.current += 1;
     // After the highest number on screen, so removing a new row never gives the next one a number in use.
-    const typed = state.current.drafts.map((d) => Number(d.serialNo) + 1).filter(Number.isInteger);
-    const serial = /^\d+$/.test(nextSerial) ? String(Math.max(Number(nextSerial), ...typed)) : nextSerial;
-    const row = emptyLine(`${NEW}${count.current}`, serial, money, approved);
+    // The number at the end counts up: "7", or "002.3" on an addendum.
+    const [, head, tail] = /^(.*?)(\d+)$/.exec(nextSerial) ?? [];
+    const typed = state.current.drafts.filter((d) => d.serialNo.startsWith(head ?? '')).map((d) => Number(d.serialNo.slice(head?.length ?? 0)) + 1).filter(Number.isInteger);
+    const serial = tail ? `${head}${Math.max(Number(tail), ...typed)}` : nextSerial;
+    const row = { ...emptyLine(`${NEW}${count.current}`, serial, money, approved), ...(money && split ? { supplyRate: 0, installationRate: 0 } : {}) };
     setDrafts((d) => [...d, row]);
     setFocus({ id: row.id, key: 'description', nonce: count.current });
-  }, [nextSerial, money, approved]);
+  }, [nextSerial, money, split, approved]);
   const dropRow = useCallback((id: string) => setDrafts((d) => d.filter((x) => x.id !== id)), []);
   const discard = useCallback(() => { setStaged({}); setVaried({}); setDrafts([]); setUnitChange(null); }, []);
 
@@ -147,23 +169,22 @@ export function useBoqSheetEdit({ projectId, mode, money, split, lines, nextSeri
   // A row that is started but not complete holds the save back, so nothing typed is left out silently.
   const unfinished = approved && drafts.some((d) => !untouched(d) && !complete(d));
 
-  // Saves what was collected on an approved BOQ: variation quantities (as drafts, sent from Variations below), new
-  // variation items (the additional-work approval) and changed tender cells (one BOQ revision). Each part that is saved
-  // leaves the screen at once, so pressing again after an error never saves it twice.
+  // Sends what was collected on an approved BOQ: new total quantities (variations), new variation items (the
+  // additional-work approval) and changed tender cells (one BOQ revision). Each part that is sent leaves the screen at
+  // once, so pressing again after an error never sends it twice.
   const submitRevision = useCallback(async (reason: string) => {
     const why = reason.trim();
     let saved = 0;
     try {
       for (const [lineId, typed] of Object.entries(varied)) {
-        const extraQty = parseNumber(typed) ?? 0;
-        const draft = mine.drafts.find((v) => v.workOrderItemId === lineId);
-        if (draft) await variationApi.revise(projectId, draft.id, { extraQty, reason: why });
-        else await variationApi.create(projectId, { workOrderItemId: lineId, extraQty, reason: why });
+        await sendTotal(projectId, lineId, parseNumber(typed) ?? 0, why);
         saved += 1;
         setVaried((all) => { const next = { ...all }; delete next[lineId]; return next; });
       }
       for (const d of approved ? state.current.drafts.filter(complete) : []) {
-        await projectFinanceApi.addWork(projectId, { serialNo: d.serialNo.trim(), description: d.description.trim(), unit: d.unit.trim(), quantity: d.variationQty ?? 0, rate: d.rate ?? 0, reason: why });
+        // Without price access the server ignores the rate and proposes the line unpriced.
+        const rates = money && split ? { supplyRate: d.supplyRate ?? 0, installationRate: d.installationRate ?? 0 } : { rate: d.rate ?? 0 };
+        await projectFinanceApi.addWork(projectId, { boqId, serialNo: d.serialNo.trim(), description: d.description.trim(), unit: d.unit.trim(), quantity: d.variationQty ?? 0, ...rates, reason: why });
         saved += 1;
         setDrafts((all) => all.filter((x) => x.id !== d.id));
       }
@@ -171,16 +192,19 @@ export function useBoqSheetEdit({ projectId, mode, money, split, lines, nextSeri
         action: 'update' as const, workOrderItemId: id,
         ...(s.quantity !== undefined ? { quantity: parseNumber(s.quantity) ?? 0 } : {}),
         ...(s.rate !== undefined ? { rate: parseNumber(s.rate) ?? 0 } : {}),
+        ...(s.supplyRate !== undefined ? { supplyRate: parseNumber(s.supplyRate) ?? 0 } : {}),
+        ...(s.installationRate !== undefined ? { installationRate: parseNumber(s.installationRate) ?? 0 } : {}),
         ...(s.description !== undefined ? { description: s.description } : {}),
       }));
-      const rev = updates.length ? await projectFinanceApi.revise(projectId, { reason: why, changes: updates }) : null;
+      let rev: Revision | undefined;
+      if (updates.length && addendum) await projectFinanceApi.reviseBoq(projectId, boqId, { reason: why, changes: updates });
+      else if (updates.length) rev = await projectFinanceApi.revise(projectId, { reason: why, changes: updates });
       discard();
-      if (rev) onRevision(rev);
+      if (updates.length) onRevision(rev);
     } finally {
-      if (vary) await mine.reload();
       if (saved) onVariationSaved?.();
     }
-  }, [varied, staged, approved, vary, mine, projectId, discard, onRevision, onVariationSaved]);
+  }, [varied, staged, approved, money, split, addendum, projectId, boqId, discard, onRevision, onVariationSaved]);
 
   // A draft BOQ line needs a quantity above 0 (an approved one may be revised down to 0).
   const check = useCallback((line: BoqViewLine, key: SheetKey, typed: string) => {
@@ -188,7 +212,7 @@ export function useBoqSheetEdit({ projectId, mode, money, split, lines, nextSeri
     if (key === 'variationQty' && typed.trim()) {
       const n = parseNumber(typed);
       if (isDraftRow(line)) return n !== null && n > 0 ? '' : 'Quantity must be more than 0';
-      if (n === null || n === 0) return 'Enter a number other than 0: plus to add, minus to reduce';
+      if (n === null || n === undefined || Number.isNaN(n) || n < 0) return 'Enter the new total quantity, 0 or more';
     }
     // A unit comes from the central catalogue; the one already on the line stays valid.
     if (key === 'unit' && typed.trim() && units.length && !findUnit(units, typed) && !sameUnit(typed, line.unit ?? '')) return 'Pick a unit from the unit list (Unit management)';
@@ -197,10 +221,14 @@ export function useBoqSheetEdit({ projectId, mode, money, split, lines, nextSeri
   // What the sheet shows in yellow: the changes of a revision, or the line waiting for its new unit.
   const shown: Staged = useMemo(() => {
     const all: Staged = { ...staged };
-    if (vary) for (const [id, q] of [...savedQty, ...Object.entries(varied)]) all[id] = { ...all[id], variationQty: q };
-    if (unitChange) all[unitChange.line.id] = { unit: unitChange.unit, quantity: String(unitChange.quantity), ...(unitChange.rate === undefined ? {} : { rate: String(unitChange.rate) }) };
+    for (const [id, q] of Object.entries(varied)) all[id] = { ...all[id], variationQty: q };
+    if (unitChange) {
+      const { line, unit, quantity, rate, supplyRate, installationRate } = unitChange;
+      const rates = Object.entries({ rate, supplyRate, installationRate }).filter(([, n]) => n !== undefined).map(([k, n]) => [k, String(n)]);
+      all[line.id] = { unit, quantity: String(quantity), ...Object.fromEntries(rates) };
+    }
     return all;
-  }, [staged, unitChange, vary, savedQty, varied]);
+  }, [staged, unitChange, varied]);
   const edit: SheetEdit | undefined = useMemo(() => (mode === 'none' && !vary && !addItems ? undefined : { canEdit, commit: (line, key, typed) => commit(line, key, key === 'unit' ? findUnit(units, typed)?.code ?? typed : typed), check, staged: shown, focus, onSelect: setSelected, onPastEnd: appendOnEnter ? addRow : undefined }), [mode, vary, addItems, canEdit, commit, check, shown, focus, units, appendOnEnter, addRow]);
   return { unitChange, saveUnit, dropUnit: () => setUnitChange(null), edit, drafts, addRow, dropRow, discard, selected, setSelected, changeCount, variationCount, unfinished, pendingDrafts, submitRevision };
 }
