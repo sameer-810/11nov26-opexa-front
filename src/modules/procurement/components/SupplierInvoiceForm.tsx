@@ -73,7 +73,7 @@ export function SupplierInvoiceForm({ po, onSaved, onCancel }: { po: Procurement
       <View style={styles.row}>
         {received.map((l) => {
           const on = lotIds.includes(l.id);
-          return <PickBox key={l.id} title={`Lot ${l.lotNo}, Challan ${l.challanNo}`} on={on} onPress={() => setLotIds((s) => (on ? s.filter((x) => x !== l.id) : [...s, l.id]))} />;
+          return <PickBox key={l.id} title={`Delivery ${l.lotNo}, Challan ${l.challanNo}`} on={on} onPress={() => setLotIds((s) => (on ? s.filter((x) => x !== l.id) : [...s, l.id]))} />;
         })}
       </View>
       <DataTable columns={cols} rows={po.lines} keyOf={(l) => l.id} testID="sinv-form-lines" serial compactBelow={0} />

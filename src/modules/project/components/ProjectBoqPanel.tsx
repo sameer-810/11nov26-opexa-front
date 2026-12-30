@@ -213,7 +213,7 @@ export function ProjectBoqPanel({ project, format, boqId, addendum = false, byRu
   const saveUnit = <Button title="Save" loading={busy === 'unit'} onPress={() => run('unit', sheet.saveUnit, 'Could not save the unit')} style={phone ? styles.flex : undefined} testID="boq-unit-save" />;
   const sendRevision = (
     <>
-      <Button title="Discard" variant="outline" onPress={sheet.discard} style={phone ? styles.flex : undefined} testID="boq-revise-discard" />
+      <Button title="Don’t Save" variant="outline" onPress={sheet.discard} style={phone ? styles.flex : undefined} testID="boq-revise-discard" />
       <Button title={isMd ? (sheet.variationCount ? 'Approve' : 'Update BOQ') : 'Send For Approval'} disabled={reason.trim().length < 5 || sheet.unfinished} loading={busy === 'revise'} onPress={() => run('revise', () => sheet.submitRevision(reason), 'Could not send the change')} style={phone ? styles.flex : undefined} testID="boq-revise-submit" />
     </>
   );

@@ -80,7 +80,7 @@ export function LotDetailScreen({ navigation, route }: Props) {
     }
     setBusy(true);
     try {
-      const r = await submitOrQueue<Lot>(`Check in Lot ${lot.lotNo}`, 'POST', `/projects/${projectId}/lots/${lotId}/receive`, { notes: notes.trim() || undefined, overReceiptReason: overReason.trim() || undefined, lines });
+      const r = await submitOrQueue<Lot>(`Check in Delivery ${lot.lotNo}`, 'POST', `/projects/${projectId}/lots/${lotId}/receive`, { notes: notes.trim() || undefined, overReceiptReason: overReason.trim() || undefined, lines });
       if (r.queued) {
         setCanRecord(false);
         setMessage('No network. Saved on this phone - it will be sent automatically when you are back online.');

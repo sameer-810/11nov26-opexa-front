@@ -114,7 +114,7 @@ describe('Phase 7 - Manager side', () => {
     await signIn('owner@airtech.in', 'Owner12345');
     await waitFor(() => expect(screen.getByTestId('hero-card')).toHaveTextContent(/Coming Back To Store\s*1/)); // the count stays on the dashboard
     await openModule('returns');
-    await fireEvent.press(await screen.findByTestId('return-RTN-0001-open'));
+    await fireEvent.press(await screen.findByTestId('return-RTN-0001-action'));
     await fireEvent.press(await screen.findByTestId('return-reject'));
     expect(screen.getByTestId('return-error')).toHaveTextContent(/Write why/);
     await fireEvent.press(screen.getByTestId('return-accept'));

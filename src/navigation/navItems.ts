@@ -32,7 +32,7 @@ export const NAV_ITEMS: NavItem[] = [
   { route: 'Approvals', label: 'Approvals', icon: 'check', show: canSeeApprovals, also: ['ApprovalSettings', 'Delegations'] },
   { route: 'Procurement', label: 'Purchase', icon: 'cart', show: (u) => can(u, PERMS.PURCHASE_MANAGE), also: ['Rfqs', 'NewRfq', 'RfqDetail', 'RfqComparison', 'SelectionDetail', 'FollowUps', 'PendingQuantities', 'PurchaseOrders', 'PurchaseOrderDetail', 'NewPurchaseOrder', 'Vendors', 'VendorDetail', 'VendorRanking'] },
   { route: 'Store', label: 'Store', icon: 'box', show: (u) => any(u, [PERMS.STORE_MANAGE, PERMS.PURCHASE_MANAGE, PERMS.PROJECT_MANAGE]) },
-  { route: 'Subcontract', label: 'Subcontractors', icon: 'hardhat', show: (u) => any(u, [PERMS.PROJECT_MANAGE, PERMS.PURCHASE_MANAGE, PERMS.SUPPLIER_INVOICE_VERIFY, PERMS.RECEIVING_RECORD, PERMS.REPORTS_VIEW]) },
+  { route: 'Subcontract', label: 'Contractors', icon: 'hardhat', show: (u) => any(u, [PERMS.PROJECT_MANAGE, PERMS.PURCHASE_MANAGE, PERMS.SUPPLIER_INVOICE_VERIFY, PERMS.RECEIVING_RECORD, PERMS.REPORTS_VIEW]) },
   { route: 'Service', label: 'Service & AMC', icon: 'tool', show: (u) => any(u, SERVICE_USERS), also: ['TicketDetail', 'NewTicket', 'ServiceAssets', 'HandoverAmc', 'Customers'] },
   // Staff outside the service team still get the complaints assigned to them.
   { id: 'MyServiceJobs', route: 'Service', label: 'My service jobs', icon: 'tool', show: (u) => can(u, PERMS.ATTENDANCE_SELF) && !any(u, SERVICE_USERS), also: ['TicketDetail'] },

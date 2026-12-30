@@ -21,7 +21,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Store'>;
 // The less used parts of the store, opened from "More" at the bottom of the main store.
 const PARTS = [
   { tab: 'stock', label: 'All Stock', help: 'Every material in the main store and the project stores, with its value and minimum.', View: StockTab },
-  { tab: 'ledger', label: 'Stock Ledger', help: 'Every movement of material, in and out, newest first.', View: LedgerTab },
+  { tab: 'ledger', label: 'Stock In And Out', help: 'Every movement of material, in and out, newest first.', View: LedgerTab },
   { tab: 'transfers', label: 'Transfers', help: 'Material sent from the main store to a project or to another store.', View: TransfersTab },
   { tab: 'issues', label: 'Issues', help: 'Material given from a store to a contractor or a person, and what came back.', View: IssuesTab },
   { tab: 'materials', label: 'Materials', help: 'The list of materials we keep, and corrections waiting for approval.', View: MaterialsTab },

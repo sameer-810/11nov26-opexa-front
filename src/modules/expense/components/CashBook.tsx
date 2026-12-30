@@ -73,9 +73,9 @@ export function CashBook({ scope: first, projects, cats, oneProject, onClose }: 
   const T = data?.totals;
   const cols: Column<LedgerLine>[] = [
     { key: 'date', label: 'Date', width: 100, render: (r) => formatDate(r.date), sort: (r) => r.date },
-    { key: 'text', label: 'Particulars', width: 230, render: (r) => <Fill><Two title={r.note || r.particular} sub={sub(r)} /></Fill>, search: (r) => `${r.number} ${r.particular} ${r.payee} ${r.projectName ?? ''}` },
-    { key: 'dr', label: 'Debit', width: 85, align: 'right', render: (r) => money(r.dr), sort: (r) => r.dr, total: () => money(T?.dr ?? 0) },
-    { key: 'cr', label: 'Credit', width: 85, align: 'right', render: (r) => money(r.cr), sort: (r) => r.cr, total: () => money(T?.cr ?? 0) },
+    { key: 'text', label: 'Details', width: 230, render: (r) => <Fill><Two title={r.note || r.particular} sub={sub(r)} /></Fill>, search: (r) => `${r.number} ${r.particular} ${r.payee} ${r.projectName ?? ''}` },
+    { key: 'dr', label: 'Paid', width: 85, align: 'right', render: (r) => money(r.dr), sort: (r) => r.dr, total: () => money(T?.dr ?? 0) },
+    { key: 'cr', label: 'Got', width: 85, align: 'right', render: (r) => money(r.cr), sort: (r) => r.cr, total: () => money(T?.cr ?? 0) },
     { key: 'balance', label: 'Balance', width: 85, align: 'right', render: (r) => money(r.balance) || '—', total: () => money(T?.balance ?? 0) },
     { key: 'status', label: 'Status', width: 90, render: status },
     ...(office && mayEnter ? [{ key: 'act', label: '', width: 80, render: act } as Column<LedgerLine>] : []),
@@ -94,8 +94,8 @@ export function CashBook({ scope: first, projects, cats, oneProject, onClose }: 
           <DateField label="From" value={f.from} onChange={set('from')} testID="vl-from" />
           <DateField label="To" value={f.to} onChange={set('to')} testID="vl-to" />
           </FormGrid>
-          {T ? <Lines items={[{ label: 'Debit', value: rupees(T.dr), testID: 'vl-dr' }, { label: 'Credit', value: rupees(T.cr), testID: 'vl-cr' }, { label: 'Balance', value: rupees(T.balance), testID: 'vl-balance' }, { label: 'Advance not taken back', value: rupees(T.advancesOutstanding), testID: 'vl-advances' }, ...(T.unpaid ? [{ label: 'Not paid yet', sub: 'Not in the balance', value: rupees(T.unpaid) }] : [])]} /> : null}
-          <Text style={styles.muted}>Only a paid debit is counted in the project cost. Credit is not counted.</Text>
+          {T ? <Lines items={[{ label: 'Paid', value: rupees(T.dr), testID: 'vl-dr' }, { label: 'Got', value: rupees(T.cr), testID: 'vl-cr' }, { label: 'Balance', value: rupees(T.balance), testID: 'vl-balance' }, { label: 'Advance not taken back', value: rupees(T.advancesOutstanding), testID: 'vl-advances' }, ...(T.unpaid ? [{ label: 'Not paid yet', sub: 'Not in the balance', value: rupees(T.unpaid) }] : [])]} /> : null}
+          <Text style={styles.muted}>Only money already paid is counted in the project cost. Money got back is not counted.</Text>
         </Panel>
       {error ? <ErrorState message={error} onRetry={reload} /> : data ? (
         <DataTable columns={cols} rows={data.rows} keyOf={(r) => r.id} testID="vl-book" empty={mayAdd ? 'Money paid or taken back will show here. Press Add Entry to write it.' : 'Money paid or taken back will show here.'} rowTestID={(r) => `vl-row-${r.number ?? r.id}`} search={q} toolbar={data.rows.length > 8 ? <Bar><SearchBox value={q} onChange={setQ} placeholder="Particulars, person or number" testID="vl-search" /></Bar> : undefined} footLabel="Total"

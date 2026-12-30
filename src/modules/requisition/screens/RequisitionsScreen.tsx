@@ -42,7 +42,7 @@ export function RequisitionsScreen({ navigation, route }: Props) {
   const [pages, more] = useMorePages(`${projectId} ${overBoq}`);
   const newest = useRef(0); // a late answer to an earlier request is dropped
   const [mine, setMine] = useState<Set<string>>(new Set()); // the requests that wait for my answer
-  const [shown, setShown] = useState<Shown>('board');
+  const [shown, setShown] = useState<Shown>('all');
   const [tab, setTab] = useState<Stage | null>(null);
   const [q, setQ] = useState('');
   const [error, setError] = useState('');
@@ -116,6 +116,7 @@ export function RequisitionsScreen({ navigation, route }: Props) {
     { key: 'items', label: 'Items', width: 70, align: 'right', render: (r) => String(r.lines.length), sort: (r) => r.lines.length },
     ...(overBoq ? [{ key: 'over', label: 'More Than The BOQ', width: 320, render: overLines, csv: (r: Requisition) => overText(r).join('; ') }] : []),
     { key: 'status', label: 'Where It Is', width: 160, render: (r) => <StatusChip label={word(r)} tone={tone(r)} />, sort: word, csv: word },
+    { key: 'act', label: '', width: 170, align: 'right', noExport: true, render: (r) => { const a = action(r); return a.action && a.onAction ? <Button title={a.action} variant={a.primary ? 'primary' : 'outline'} onPress={a.onAction} testID={`req-${r.number}-action`} /> : null; } },
   ];
   const list = overBoq || shown === 'all';
   const grouped = STAGES.map((s) => ({ ...s, rows: (rows ?? []).filter((r) => stageOf(r) === s.key) }));
@@ -130,7 +131,7 @@ export function RequisitionsScreen({ navigation, route }: Props) {
   return (
     <AppScreen
       title={overBoq ? 'More Than The BOQ' : 'Material Request'}
-      help={overBoq ? 'Requests that ask for more than the client order. Get the order changed before you send the bill.' : `${projectId ? 'Only the requests of this project.' : 'Material requests of all projects.'} A request moves from left to right until it reaches the site.`}
+      help={overBoq ? 'Requests that ask for more than the client order. Get the order changed before you send the bill.' : `${projectId ? 'Only the requests of this project.' : 'Material requests of all projects.'} Press a row to open the request.`}
       onBack={() => (projectId ? navigation.navigate('ProjectDetail', { id: projectId }) : navigation.navigate('Dashboard'))}
       right={pc ? buttons : undefined}
       footer={!pc && mayCreate && !overBoq ? buttons : undefined}
@@ -142,7 +143,7 @@ export function RequisitionsScreen({ navigation, route }: Props) {
       {rows?.length && list ? (
         <>
           <Bar>
-            {overBoq ? null : <Button title="Back To The Board" variant="outline" onPress={() => { setShown('board'); setQ(''); }} testID="reqs-board" />}
+            {overBoq ? null : <Button title="Show As Board" variant="outline" onPress={() => { setShown('board'); setQ(''); }} testID="reqs-board" />}
             {rows.length > 8 ? <SearchBox label="Search requests" value={q} onChange={setQ} placeholder="Request, project or person" testID="reqs-search" /> : null}
           </Bar>
           <DataTable exportName="Material requests" columns={cols} rows={rows} keyOf={(r) => r.id} testID="reqs" search={q} rowTestID={(r) => `req-${r.number}`} onRowPress={open} cardExtra={overBoq ? overLines : undefined} />
@@ -163,7 +164,7 @@ export function RequisitionsScreen({ navigation, route }: Props) {
               ))}
             </>
           )}
-          <Button title="See All As A List" variant="ghost" onPress={() => setShown('all')} style={styles.self} testID="reqs-list" />
+          <Button title="Show As Sheet" variant="ghost" onPress={() => setShown('all')} style={styles.self} testID="reqs-list" />
         </>
       ) : null}
       {data ? <OlderRows of={data} pages={pages} onMore={more} testID="reqs-older" /> : null}

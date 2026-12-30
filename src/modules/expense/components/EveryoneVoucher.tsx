@@ -14,8 +14,8 @@ const LATEST: Column<Line>[] = [
   { key: 'text', label: 'Latest Lines', width: 200, render: (l) => <Fill><Text style={{ fontSize: 15, lineHeight: 21, color: colors.text }}>{l.text}</Text></Fill> },
   { key: 'by', label: 'By', width: 110, render: (l) => l.by },
   { key: 'date', label: 'Date', width: 80, render: (l) => dayMonth(l.date, true) },
-  { key: 'debit', label: 'Debit', width: 90, align: 'right', render: (l) => (l.debit ? rupees(l.debit) : '') },
-  { key: 'credit', label: 'Credit', width: 90, align: 'right', render: (l) => (l.credit ? rupees(l.credit) : ''), textStyle: () => ({ color: colors.success, fontWeight: '600' }) },
+  { key: 'debit', label: 'Paid', width: 90, align: 'right', render: (l) => (l.debit ? rupees(l.debit) : '') },
+  { key: 'credit', label: 'Got', width: 90, align: 'right', render: (l) => (l.credit ? rupees(l.credit) : ''), textStyle: () => ({ color: colors.success, fontWeight: '600' }) },
 ];
 
 // What every person spent on this project, what the office gave back, and how much of it is in the project cost.
@@ -26,8 +26,8 @@ export function EveryoneVoucher({ entries, onPerson, onOpen }: { entries: Entry[
   const cols: Column<PersonTotal>[] = [
     { key: 'person', label: 'Person', width: 170, render: (p) => <Two title={p.name} />, csv: (p) => p.name, sort: (p) => p.name },
     { key: 'lines', label: 'Lines', width: 60, align: 'right', render: (p) => String(p.lines), total: (rs) => String(add(rs, 'lines')) },
-    { key: 'debit', label: 'Debit', width: 90, align: 'right', render: (p) => rupees(p.debit), csv: (p) => p.debit, sort: (p) => p.debit, total: (rs) => rupees(add(rs, 'debit')) },
-    { key: 'credit', label: 'Credit', width: 90, align: 'right', render: (p) => orNone(p.credit), csv: (p) => p.credit, total: (rs) => rupees(add(rs, 'credit')) },
+    { key: 'debit', label: 'Paid', width: 90, align: 'right', render: (p) => rupees(p.debit), csv: (p) => p.debit, sort: (p) => p.debit, total: (rs) => rupees(add(rs, 'debit')) },
+    { key: 'credit', label: 'Got', width: 90, align: 'right', render: (p) => orNone(p.credit), csv: (p) => p.credit, total: (rs) => rupees(add(rs, 'credit')) },
     { key: 'left', label: 'To Give Back', width: 100, align: 'right', render: (p) => orNone(p.left), csv: (p) => p.left, textStyle: (p) => (p.left ? { fontWeight: '600' } : undefined), sort: (p) => p.left, total: (rs) => rupees(add(rs, 'left')) },
     { key: 'open', label: '', width: 90, noExport: true, render: open },
   ];
@@ -40,7 +40,7 @@ export function EveryoneVoucher({ entries, onPerson, onOpen }: { entries: Entry[
         <Text style={styles.text}>Anyone else with the right to see reports sees it too. Other people see only their own voucher.</Text>
         <Text style={styles.h2}>Goes To Project Cost</Text>
         <Text style={styles.big} testID="vl-cost">{rupees(cost)}</Text>
-        <Text style={styles.muted}>Approved debit, counted once it is paid. Credit is not counted.</Text>
+        <Text style={styles.muted}>Approved money, counted once it is paid. Money got back is not counted.</Text>
       </Panel>
     </>
   );

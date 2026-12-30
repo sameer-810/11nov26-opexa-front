@@ -146,9 +146,10 @@ test('a table stays on its page when older rows are added, and starts again for 
 });
 
 test('board counts are "at least" while older bills are not loaded, and exact after', async () => {
-  const bill = (n: number) => ({ ...po(n), status: 'draft', label: `D${n}`, draftNumber: n, project: { id: 'p1', name: 'Worli', code: 'P-001' }, invoiceDate: '2026-12-01', outstanding: 0, earlyBilling: null });
+  const bill = (n: number) => ({ ...po(n), status: 'draft', label: `D${n}`, draftNumber: n, project: { id: 'p1', name: 'Worli', code: 'P-001' }, client: { name: 'Lodha' }, invoiceDate: '2026-12-01', outstanding: 0, earlyBilling: null });
   server({ '/invoices': many(450, bill), '/projects': [], '/invoices/billing': [] });
   await show(<InvoicesScreen {...props} />);
+  await fireEvent.press(await screen.findByTestId('inv-all')); // bills open as a sheet; this shows the board
   expect(await screen.findByText('400+')).toBeTruthy();
   expect(screen.getByText('Waiting For Money')).toBeTruthy(); // no sum of a part
   expect(screen.getByTestId('inv-all')).toHaveTextContent(/All Bills \(450\)/);

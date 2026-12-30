@@ -27,7 +27,7 @@ const TYPE: Record<string, string> = { invoice: 'Bill', advance_recovery: 'Advan
 const typeOf = (r: LedgerRow) => TYPE[r.type] ?? r.type.replace(/_/g, ' ');
 const ACCOUNT: Column<LedgerRow>[] = [
   { key: 'date', label: 'Date', width: 110, render: (r) => formatDate(r.date), csv: (r) => r.date },
-  { key: 'narration', label: 'Particulars', width: 240, render: (r) => <Fill><Two title={typeOf(r)} sub={r.narration || r.ref} /></Fill>, csv: (r) => `${typeOf(r)} ${r.ref} ${r.narration}` },
+  { key: 'narration', label: 'Details', width: 240, render: (r) => <Fill><Two title={typeOf(r)} sub={r.narration || r.ref} /></Fill>, csv: (r) => `${typeOf(r)} ${r.ref} ${r.narration}` },
   money<LedgerRow>('debit', 'Billed', (r) => r.debit),
   money<LedgerRow>('credit', 'Received', (r) => r.credit),
   { key: 'balance', label: 'To Come', width: 120, align: 'right', render: (r) => rupees(r.balance), csv: (r) => r.balance, textStyle: () => ({ fontWeight: '600' }) },

@@ -143,7 +143,7 @@ export function MaterialReceivedScreen({ navigation, route }: Props) {
       </AppScreen>
     );
   }
-  const save = simple ? 'Save' : `Save Lot ${lotNo}`;
+  const save = simple ? 'Save' : `Save Delivery ${lotNo}`;
   const confirmColumns: Column<(typeof entered)[number]>[] = [
     { key: 'item', label: 'Item', width: 200, render: ({ l }) => l.description },
     { key: 'came', label: 'Came', width: 100, align: 'right', render: ({ l, q }) => `${formatNumber(q)} ${l.unit}` },
@@ -152,7 +152,7 @@ export function MaterialReceivedScreen({ navigation, route }: Props) {
   ];
   const facts = [supplierName || vendors.find((v) => v.id === vendorId)?.name, vendorChallanNo && `supplier challan ${vendorChallanNo}`, vehicleNo && `vehicle ${vehicleNo}`, picked.length ? `${picked.length} file${picked.length === 1 ? '' : 's'}` : null].filter(Boolean).join(', ');
   const lastLook = confirming ? (
-    <Dialog title={simple ? 'Check And Save' : `Check Lot ${lotNo}`} help="The store or the project manager checks it. Stock is added only after they confirm." onClose={() => setConfirming(false)} testID="material-received-confirm"
+    <Dialog title={simple ? 'Check And Save' : `Check Delivery ${lotNo}`} help="The store or the project manager checks it. Stock is added only after they confirm." onClose={() => setConfirming(false)} testID="material-received-confirm"
       footer={<><Button title="Change" variant="outline" onPress={() => setConfirming(false)} disabled={busy} /><Button title={save} icon="check" onPress={create} loading={busy} testID="mr-recv-create" /></>}>
       {error ? <ErrorBanner message={error} testID="mr-recv-error" /> : null}
       <DataTable testID="mr-confirm-lines" serial compactBelow={0} columns={confirmColumns} rows={entered} keyOf={(x) => x.l.id} rowTestID={(x) => `mr-confirm-${x.l.serialNo}`} />
@@ -190,7 +190,7 @@ export function MaterialReceivedScreen({ navigation, route }: Props) {
       { key: 'all', label: '', width: 180, noExport: true, render: (l) => (receivable(l) > 0 ? <BigButton title={`All ${formatNumber(receivable(l))} Came`} variant="secondary" onPress={() => setQty(l.id, String(receivable(l)))} testID={`mr-recv-all-${l.serialNo}`} /> : null) },
     ];
     return (
-      <AppScreen title={`${req.number}, Lot ${lotNo}`} help="Write how much came today." onBack={back} footer={<Button title="Next" onPress={check} style={styles.flex} testID="mr-recv-ok" />} testID="material-received-screen">
+      <AppScreen title={`${req.number}, Delivery ${lotNo}`} help="Write how much came today." onBack={back} footer={<Button title="Next" onPress={check} style={styles.flex} testID="mr-recv-ok" />} testID="material-received-screen">
         <Text style={styles.head}>How much came today?</Text>
         <DataTable testID="mr-recv-lines" serial compactBelow={0} columns={columns} rows={lines} keyOf={(l) => l.id} rowTestID={(l) => `mr-recv-line-${l.serialNo}`} />
         <BigButton title={details ? 'Hide Delivery Details' : 'Add Supplier, Vehicle Or Note'} variant="quiet" onPress={() => setDetails((d) => !d)} testID="mr-recv-more" />
@@ -212,7 +212,7 @@ export function MaterialReceivedScreen({ navigation, route }: Props) {
   const photo = async () => { const f = await pickAttachment(); if (f) setPicked((all) => [...all, f]); };
   const openAfter = lines.filter((l) => (l.pending ?? 0) - (parseNumber(of(l.id).qty) ?? 0) > 1e-9).length;
   return (
-    <AppScreen title={wide ? req.number : `${req.number}, Lot ${lotNo}`} help={wide ? 'Write how much came today as a new lot. The request stays open until everything comes.' : 'Write how much came today.'} onBack={back} testID="material-received-screen"
+    <AppScreen title={wide ? req.number : `${req.number}, Delivery ${lotNo}`} help={wide ? 'Write how much came today as a new delivery. The request stays open until everything comes.' : 'Write how much came today.'} onBack={back} testID="material-received-screen"
       right={wide ? <>{sheet ? <><Button title="Excel" icon="download" variant="outline" onPress={() => { downloadCsv(`${req.number}.csv`, issueGrid(sheet)); }} testID="mr-recv-excel" /><Button title="PDF" icon="download" variant="outline" onPress={() => { printGrid(issueGrid(sheet)); }} testID="mr-recv-pdf" /></> : null}{main}</> : undefined}
       footer={wide ? undefined : main}>
       {error && !confirming ? <ErrorBanner message={error} testID="mr-recv-error" /> : null}
@@ -221,7 +221,7 @@ export function MaterialReceivedScreen({ navigation, route }: Props) {
         <Pressable onPress={() => void photo()} accessibilityRole="button" style={styles.photo} testID="mr-recv-photo"><Icon name="camera" size={26} color={colors.text} /><Text style={styles.b}>{picked.length ? `${picked.length} File${picked.length === 1 ? '' : 's'} Added` : 'Photo Of The Challan'}</Text></Pressable>
       )}
       <View style={[styles.three, wide && styles.across]}>
-        <Panel title={`Lot ${lotNo}`} style={wide ? styles.wideCard : undefined}>
+        <Panel title={`Delivery ${lotNo}`} style={wide ? styles.wideCard : undefined}>
           <FormGrid>{deliveryDetails}</FormGrid>
           <ChoiceChips label="Challan Type" options={CHALLAN_TYPES} value={challanType} onChange={setChallanType} testID="mr-recv-type" />
           {wide || picked.length ? <AttachmentPicker picked={picked} onPick={setPicked} /> : null}

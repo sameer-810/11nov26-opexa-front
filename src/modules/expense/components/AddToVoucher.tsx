@@ -41,7 +41,7 @@ export function AddToVoucher({ projectId, onClose, onDone }: Props) {
   const [kind, setKind] = useState(projectId ? 'project' : GENERAL);
   const blank = (last?: Row): Row => ({ date: last?.date ?? todayLocal(), text: '', typeId: last?.typeId ?? '', projectId: last?.projectId ?? projectId ?? '', amount: '', photos: [] });
   const [rows, setRows] = useState<Row[]>(() => Array.from({ length: phone ? 1 : 5 }, () => blank()));
-  const [at, setAt] = useState({ row: 0, box: 'Particulars' });
+  const [at, setAt] = useState({ row: 0, box: 'Details' });
   const [cats, setCats] = useState<ExpenseCategory[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [problem, setProblem] = useState('');
@@ -82,7 +82,7 @@ export function AddToVoucher({ projectId, onClose, onDone }: Props) {
       onDone();
     } catch (e) {
       const sent = rows.length - left.length;
-      setRows(left.map((x) => x.r)); setAt({ row: 0, box: 'Particulars' });
+      setRows(left.map((x) => x.r)); setAt({ row: 0, box: 'Details' });
       setProblem(`${sent ? `${sent} ${sent === 1 ? 'line is' : 'lines are'} saved. ` : ''}${errText(e)}`);
     } finally { setBusy(''); }
   };
@@ -108,7 +108,7 @@ export function AddToVoucher({ projectId, onClose, onDone }: Props) {
         {projectId ? null : which}
         {project ? <SelectField label="Project" value={r.projectId} onChange={(v) => set(i, { projectId: v })} options={projectOptions} placeholder="Choose the project" testID="av-project" /> : null}
         <DateField label="Date" value={r.date} onChange={(date) => set(i, { date })} testID="av-date" />
-        <TextField label="Particulars" value={r.text} onChangeText={(text) => set(i, { text })} testID="av-text-0" />
+        <TextField label="Details" value={r.text} onChangeText={(text) => set(i, { text })} testID="av-text-0" />
         <SelectField label="Type" value={r.typeId} onChange={(typeId) => set(i, { typeId })} options={cats.map((c) => ({ value: c.id, label: c.name }))} placeholder="Choose the type" testID="av-type" />
         <TextField label="Amount I paid (debit)" value={r.amount} onChangeText={(amount) => set(i, { amount })} keyboardType="decimal-pad" inputMode="decimal" testID="av-amount-0" />
         <BillPhoto title="Photo Of The Bill" picked={r.photos} onPick={(photos) => set(i, { photos })} onProblem={setProblem} />
@@ -119,10 +119,10 @@ export function AddToVoucher({ projectId, onClose, onDone }: Props) {
   }
 
   const now = rows[at.row] ?? rows[0];
-  const reading: Record<string, string> = { Date: formatDate(now.date), Particulars: now.text, Project: projects.find((p) => p.id === now.projectId)?.name ?? '', Type: cats.find((c) => c.id === now.typeId)?.name ?? '', Debit: now.amount };
+  const reading: Record<string, string> = { Date: formatDate(now.date), Details: now.text, Project: projects.find((p) => p.id === now.projectId)?.name ?? '', Type: cats.find((c) => c.id === now.typeId)?.name ?? '', Paid: now.amount };
   const w = project ? W : { ...W, text: W.text + W.project, project: 0 };
   const bands: [string, number, string][] = [['VOUCHER', w.no + w.date + w.text + w.type + w.project, '#D6EEF5'], ['AMOUNT', w.debit + w.credit, '#DDF5E4'], ['BILL', w.photo, '#ECEEF2']];
-  const head: [string, number, boolean?][] = [['Sr. No.', w.no], ['Date', w.date], ['Particulars', w.text], ['Type', w.type], ...(project ? [['Project', w.project] as [string, number]] : []), ['Debit, I Paid', w.debit, true], ['Credit, I Received', w.credit, true], ['Photo Of Bill', w.photo]];
+  const head: [string, number, boolean?][] = [['Sr. No.', w.no], ['Date', w.date], ['Details', w.text], ['Type', w.type], ...(project ? [['Project', w.project] as [string, number]] : []), ['Debit, I Paid', w.debit, true], ['Credit, I Received', w.credit, true], ['Photo Of Bill', w.photo]];
   const pick = (i: number, col: number, box: string, value: string, options: { id: string; label: string }[], onPick: (id: string) => void, width: number) => (
     <View role="cell" style={[styles.cell, { width }, at.row === i && at.box === box && styles.cellOn]} onFocus={() => setAt({ row: i, box })}>
       <CellPicker value={value} options={options} onPick={onPick} onNext={() => nav.move(i, col)} inputRef={nav.ref(i, col)} accessibilityLabel={`${box}, line ${i + 1}`} testID={`av-${box.toLowerCase()}-${i}`} style={styles.fill} inputStyle={styles.input} />
@@ -147,10 +147,10 @@ export function AddToVoucher({ projectId, onClose, onDone }: Props) {
               <View key={i} style={[styles.tr, at.row === i && styles.rowOn]} role="row" testID={`av-row-${i}`}>
                 <View role="cell" style={[styles.cell, { width: w.no }]}><Text style={[styles.text, styles.pad]}>{i + 1}</Text></View>
                 {pick(i, 0, 'Date', dayMonth(r.date, true), days, (date) => set(i, { date }), w.date)}
-                {type(i, 1, 'Particulars', r.text, (text) => set(i, { text }), w.text, 'text')}
+                {type(i, 1, 'Details', r.text, (text) => set(i, { text }), w.text, 'text')}
                 {pick(i, 2, 'Type', cats.find((c) => c.id === r.typeId)?.name ?? '', cats.map((c) => ({ id: c.id, label: c.name })), (typeId) => set(i, { typeId }), w.type)}
                 {project ? pick(i, 3, 'Project', projects.find((p) => p.id === r.projectId)?.name ?? '', projects.map((p) => ({ id: p.id, label: p.name })), (id) => set(i, { projectId: id }), w.project) : null}
-                {type(i, 4, 'Debit', r.amount, (amount) => set(i, { amount }), w.debit, 'amount', true)}
+                {type(i, 4, 'Paid', r.amount, (amount) => set(i, { amount }), w.debit, 'amount', true)}
                 <View role="cell" style={[styles.cell, styles.locked, { width: w.credit }]}><Text style={[styles.muted, styles.pad, styles.right]}>By office</Text></View>
                 <View role="cell" style={[styles.cell, { width: w.photo }]}><Text style={[styles.photo, r.photos.length > 0 && styles.added]} accessibilityRole="button" accessibilityLabel={`Photo of bill, line ${i + 1}`} onPress={() => void photo(i)} testID={`av-photo-${i}`}>{r.photos.length ? 'Added' : '+ Photo'}</Text></View>
               </View>

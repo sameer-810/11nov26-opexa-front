@@ -43,7 +43,7 @@ export function SupplierInvoicesScreen({ navigation }: Props) {
   const [po, setPo] = useState<ProcurementPo | null>(null);
   const [all, setAll] = useState<string[]>([]); // columns shown in full
   const [problem, setProblem] = useState('');
-  const [list, setList] = useState(false);
+  const [list, setList] = useState(true);
   const seesMoney = canSeePayables(user);
   const [pages, more] = useMorePages();
   const fetcher = useCallback(async () => {
@@ -102,7 +102,7 @@ export function SupplierInvoicesScreen({ navigation }: Props) {
       <Loading kind="board" error={error} onRetry={reload} loaded={Boolean(data)} />
       {data && list ? (
         <>
-          <Button title="Back To The Board" variant="outline" onPress={() => setList(false)} testID="bills-board-back" />
+          <Button title="Show As Board" variant="outline" onPress={() => setList(false)} testID="bills-board-back" />
           {sheet(bills, 'bills-list')}
         </>
       ) : null}
@@ -114,7 +114,7 @@ export function SupplierInvoicesScreen({ navigation }: Props) {
           column('paid', 'Paid', bills.filter(paid), paidCard, 'No bill paid yet.'),
         ]} />
       ) : null}
-      {data && !list ? <Button title="See All As A List" variant="ghost" onPress={() => setList(true)} testID="bills-list-open" /> : null}
+      {data && !list ? <Button title="Show As Sheet" variant="ghost" onPress={() => setList(true)} testID="bills-list-open" /> : null}
       {!list && stopped.length ? <><Text style={styles.sectionTitle} accessibilityRole="header">Rejected And Cancelled</Text>{sheet(stopped, 'bills-stopped')}</> : null}
       {data ? <OlderRows of={data.bills} pages={pages} onMore={more} testID="sinv-older" /> : null}
       {po ? <Dialog title={`Supplier Bill For ${po.number}`} width={860} onClose={() => setPo(null)}><SupplierInvoiceForm po={po} onSaved={(b) => { setPo(null); navigation.navigate('SupplierInvoiceDetail', { id: b.id }); }} onCancel={() => setPo(null)} /></Dialog> : null}

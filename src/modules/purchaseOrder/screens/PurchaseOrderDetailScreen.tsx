@@ -181,7 +181,7 @@ export function PurchaseOrderDetailScreen({ navigation, route }: Props) {
         <Text style={styles.text} testID="po-status">{DELIVERY_LABEL[po.deliveryStatus]}{isLate(po) ? `, ${plural(daysLate(po.expectedDate), 'day')} late` : ''}</Text>
         {po.custodyWarehouseName ? <Text style={styles.muted} testID="po-custody">{po.custodyWarehouseName} keeps the record of what comes to site.</Text> : null}
         <Lines items={po.lots.map((lot) => ({
-          label: `Lot ${lot.lotNo}, Challan ${lot.challanNo}`, sub: [lot.vehicleNo, lot.lines.map((x) => `${x.description}, ${formatNumber(x.qty)} ${x.unit}`).join('; ')].filter(Boolean).join('. '),
+          label: `Delivery ${lot.lotNo}, Challan ${lot.challanNo}`, sub: [lot.vehicleNo, lot.lines.map((x) => `${x.description}, ${formatNumber(x.qty)} ${x.unit}`).join('; ')].filter(Boolean).join('. '),
           value: lot.receivedAt ? `Came ${dayMonth(lot.receivedAt)}` : `Sent ${dayMonth(lot.dispatchDate)}`, testID: `lot-${lot.lotNo}`,
         }))} />
         {po.lines.map((l) => (

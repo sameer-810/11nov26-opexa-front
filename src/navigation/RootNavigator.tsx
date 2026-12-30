@@ -244,10 +244,10 @@ export function RootNavigator({ showLanding = Platform.OS === 'web', transparent
         <Stack.Screen name="ProjectActivity" component={ProjectActivityScreen} options={{ title: pageTitle('Project activity') }} />
         {canSeeActivityLog(user) && <Stack.Screen name="ActivityLog" component={ActivityLogScreen} options={{ title: pageTitle('Activity log') }} />}
         {can(user, PERMS.PROJECT_MANAGE) && <Stack.Screen name="Overview" component={OverviewScreen} options={{ title: pageTitle('Business overview') }} />}
-        {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="Vendors" component={VendorsScreen} options={{ title: pageTitle('Vendors') }} />}
+        {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="Vendors" component={VendorsScreen} options={{ title: pageTitle('Suppliers') }} />}
         {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="VendorDetail" component={VendorDetailScreen} options={{ title: pageTitle('Supplier') }} />}
         {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="VendorRanking" component={VendorRankingScreen} options={{ title: pageTitle('Supplier performance') }} />}
-        {canSeePayables(user) && <Stack.Screen name="Payables" component={PayablesScreen} options={{ title: pageTitle('Supplier payables') }} />}
+        {canSeePayables(user) && <Stack.Screen name="Payables" component={PayablesScreen} options={{ title: pageTitle('Money To Pay') }} />}
         {canSeePayables(user) && <Stack.Screen name="SupplierPayments" component={SupplierPaymentsScreen} options={{ title: pageTitle('Supplier payments') }} />}
         {canSeePayables(user) && <Stack.Screen name="SupplierPaymentDetail" component={SupplierPaymentDetailScreen} options={{ title: pageTitle('Supplier payment') }} />}
         {canSeePayables(user) && <Stack.Screen name="SupplierLedger" component={SupplierLedgerScreen} options={{ title: pageTitle('Supplier ledger') }} />}
@@ -257,10 +257,10 @@ export function RootNavigator({ showLanding = Platform.OS === 'web', transparent
         {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="PurchaseOrderDetail" component={PurchaseOrderDetailScreen} options={{ title: pageTitle('Purchase order') }} />}
         {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="Procurement" component={ProcurementDashboardScreen} options={{ title: pageTitle('Purchase') }} />}
         {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="PendingQuantities" component={PendingQuantitiesScreen} options={{ title: pageTitle('Pending quantities') }} />}
-        {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="Rfqs" component={RfqsScreen} options={{ title: pageTitle('RFQs') }} />}
-        {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="NewRfq" component={NewRfqScreen} options={{ title: pageTitle('Request quotations') }} />}
-        {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="RfqDetail" component={RfqDetailScreen} options={{ title: pageTitle('RFQ') }} />}
-        {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="RfqComparison" component={RfqComparisonScreen} options={{ title: pageTitle('Comparative statement') }} />}
+        {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="Rfqs" component={RfqsScreen} options={{ title: pageTitle('Quotes') }} />}
+        {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="NewRfq" component={NewRfqScreen} options={{ title: pageTitle('Ask Price') }} />}
+        {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="RfqDetail" component={RfqDetailScreen} options={{ title: pageTitle('Quote') }} />}
+        {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="RfqComparison" component={RfqComparisonScreen} options={{ title: pageTitle('Compare Prices') }} />}
         {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="SelectionDetail" component={SelectionDetailScreen} options={{ title: pageTitle('Supplier selection') }} />}
         {can(user, PERMS.PURCHASE_MANAGE) && <Stack.Screen name="FollowUps" component={FollowUpsScreen} options={{ title: pageTitle('Pending deliveries') }} />}
         {(can(user, PERMS.PURCHASE_MANAGE) || can(user, PERMS.SUPPLIER_INVOICE_VERIFY)) && <Stack.Screen name="SupplierInvoices" component={SupplierInvoicesScreen} options={{ title: pageTitle('Supplier invoices') }} />}

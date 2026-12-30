@@ -186,7 +186,7 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
     ...(canResubmit ? [{ key: 'correct', title: req.status === 'open' ? `Correct ${rejected} Rejected Line${rejected === 1 ? '' : 's'}` : owner ? 'Correct And Approve' : 'Correct And Send Again', onPress: go.correct, testID: 'req-resubmit', icon: 'edit' as const }] : []),
     ...(canGive ? [{ key: 'give', title: !wide && sheet ? `Give Material, Issue ${sheet.issueCount + 1}` : 'Give Material', onPress: () => setGiving({}), testID: 'req-give' }] : []),
     ...(canBuy ? [{ key: 'order', title: 'Order Now', onPress: go.order, testID: 'create-po' }] : []),
-    ...(canReceive ? [{ key: 'receive', title: `Receive Lot ${(sheet?.lots.length ?? 0) + challans.filter((c) => c.status === 'pending_confirmation').length + 1}`, onPress: go.receive, testID: 'req-material-received' }] : []),
+    ...(canReceive ? [{ key: 'receive', title: `Receive Delivery ${(sheet?.lots.length ?? 0) + challans.filter((c) => c.status === 'pending_confirmation').length + 1}`, onPress: go.receive, testID: 'req-material-received' }] : []),
   ];
   const [first, ...others] = waiting ? [undefined, ...acts] : acts;
   const second = !first && !waiting && canAddMore ? <Button title="Ask For More" variant="outline" onPress={go.more} style={grow} testID="req-add-more" /> : null;

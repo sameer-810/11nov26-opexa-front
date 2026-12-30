@@ -5,8 +5,8 @@ import { FormGrid, Panel } from '../../../shared/ui/page';
 export const DebitCredit = () => (
   <Panel>
     <FormGrid>
-      <Text style={styles.text}><Text style={styles.b}>Debit</Text> is money the person paid from their own pocket.</Text>
-      <Text style={styles.text}><Text style={styles.b}>Credit</Text> is money the person got back from the office.</Text>
+      <Text style={styles.text}><Text style={styles.b}>Paid</Text> is money the person paid from their own pocket.</Text>
+      <Text style={styles.text}><Text style={styles.b}>Got</Text> is money the person got back from the office.</Text>
     </FormGrid>
   </Panel>
 );

@@ -37,6 +37,7 @@ export function ProcurementDashboardScreen({ navigation, route }: Props) {
   const wide = useWide(900);
   const [range, setRange] = useState('');
   const [tab, setTab] = useState('buy');
+  const [asBoard, setAsBoard] = useState(false); // the stages open as one sheet; the board is the other view
   const boardFetch = useCallback(async () => {
     const asked = requisitionApi.list({ projectId });
     const [requests, rfqs, orders] = await Promise.all([asked, rfqsWithNames({}, asked), purchaseOrderApi.list(projectId ? { projectId } : undefined)]);
@@ -96,6 +97,21 @@ export function ProcurementDashboardScreen({ navigation, route }: Props) {
   ];
   const shown = columns.find((c) => c.key === tab);
 
+  // The same four stages as one sheet: what each row is, where it is and the one next step.
+  type Buy = { key: string; stage: string; number: string; project: string; supplier: string; items: string; status: string; action?: string; onAction?: () => void; open: () => void; testID: string };
+  const words = (lines: { description: string }[]) => lines.map((l) => l.description).join(', ');
+  const buyRows: Buy[] = [
+    ...toBuy.map((r) => ({ key: `buy-${r.id}`, stage: 'To Buy', number: r.number, project: r.projectName ?? '', supplier: '', items: words(open(r)), status: `${plural(open(r).length, 'Item')} To Buy`, action: 'Order Now', onAction: () => navigation.navigate('NewPurchaseOrder', { requisitionId: r.id }), open: () => navigation.navigate('RequisitionDetail', { id: r.id }), testID: `buy-${r.number}` })),
+    ...asking.map((q) => { const got = q.quotedCount ?? 0; const see = () => navigation.navigate('RfqDetail', { id: q.id }); return { key: `quotes-${q.id}`, stage: 'Waiting For Quotes', number: q.requisitionNumber ?? q.number, project: q.projectName ?? '', supplier: '', items: words(q.lines), status: q.status === 'draft' ? 'Not sent yet' : `${got} of ${q.suppliers.length} quotes in`, action: got ? 'Compare' : 'Open', onAction: got ? () => navigation.navigate('RfqComparison', { id: q.id }) : see, open: see, testID: `quotes-${q.number}` }; }),
+    ...coming.map((o) => { const at = whereIsIt(o); const phone = at.bad ? o.vendor?.phone : undefined; return { key: `coming-${o.id}`, stage: 'On The Way', number: o.number, project: o.projectName ?? '', supplier: o.vendor?.name ?? '', items: words(o.lines.filter((l) => toCome(l) > 0)), status: at.text, action: phone ? 'Call Supplier' : 'Open', onAction: phone ? () => callSupplier(phone) : openOrder(o), open: openOrder(o), testID: `coming-${o.number}` }; }),
+    ...done.map((o) => ({ key: `received-${o.id}`, stage: 'Received', number: o.number, project: o.projectName ?? '', supplier: o.vendor?.name ?? '', items: words(o.lines), status: dayMonth(lastCame(o)) ?? '', open: openOrder(o), testID: `received-${o.number}` })),
+  ];
+  const text = (key: 'stage' | 'number' | 'project' | 'supplier' | 'items' | 'status', label: string, width: number): Column<Buy> => ({ key, label, width, render: (r) => r[key], sort: (r) => r[key], search: (r) => r[key] });
+  const buyCols: Column<Buy>[] = [
+    text('stage', 'Where It Is', 120), text('number', 'No.', 90), text('project', 'Project', 150), text('supplier', 'Supplier', 120), text('items', 'Material', 200), text('status', 'Status', 130),
+    { key: 'act', label: '', width: 140, align: 'right', noExport: true, render: (r) => (r.action && r.onAction ? <Button title={r.action} variant="outline" onPress={r.onAction} testID={`${r.testID}-action`} /> : null) },
+  ];
+
   const n = (label: string, value: number, onPress?: () => void, bad = false, testID?: string): Fact => ({ label, value: formatNumber(value), onPress, bad: bad && value > 0, testID });
   const grow = wide ? undefined : { flex: 1 };
   const quotes = <PickFirst title="Get Quotes" variant="outline" style={grow} ask="Get Quotes For Which Request?" empty="No approved request has anything left to buy." load={requestsToBuy(projectId)} onPick={(requisitionId) => navigation.navigate('NewRfq', { requisitionId })} testID="get-quotes" />;
@@ -104,8 +120,10 @@ export function ProcurementDashboardScreen({ navigation, route }: Props) {
   return (
     <AppScreen title="Purchase" help={wide ? undefined : 'What to buy and what is coming'} onBack={() => navigation.navigate('Dashboard')} testID="procurement-screen" right={wide ? <>{quotes}{order}</> : null} footer={wide ? null : <>{quotes}{order}</>}>
       <Loading kind="board" error={error} onRetry={reload} loaded={Boolean(board)} />
-      {board && wide ? <Board columns={columns} testID="purchase-board" /> : null}
-      {board && !wide ? (
+      {board && !asBoard ? <DataTable columns={buyCols} rows={buyRows} keyOf={(r) => r.key} rowTestID={(r) => r.testID} onRowPress={(r) => r.open()} testID="purchase-sheet" empty="Nothing to buy and nothing on the way." exportName="Purchase" /> : null}
+      {board ? <Button title={asBoard ? 'Show As Sheet' : 'Show As Board'} variant="ghost" onPress={() => setAsBoard((x) => !x)} testID="purchase-view" /> : null}
+      {board && asBoard && wide ? <Board columns={columns} testID="purchase-board" /> : null}
+      {board && asBoard && !wide ? (
         <>
           <Tabs label="Show" options={[{ value: 'buy', label: 'To Buy' }, { value: 'quotes', label: 'Quotes' }, { value: 'coming', label: 'On The Way' }, { value: 'received', label: 'Received' }]} value={tab} onChange={setTab} testID="purchase-tab" />
           {shown?.children}

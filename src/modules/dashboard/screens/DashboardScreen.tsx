@@ -81,7 +81,7 @@ export function AllProjects({ navigation }: { navigation: NavigationProp<RootSta
       <View style={[styles.rest, !ready && styles.wait]}>
       <Row testID="hero-card">
         {lateCount !== undefined ? (
-          <Stat label="Late Material" value={first ? [`Lot ${first.lotNo}`, item?.description].filter(Boolean).join(', ') : lateCount ? `${lateCount} Deliveries` : 'None'}
+          <Stat label="Late Material" value={first ? [`Delivery ${first.lotNo}`, item?.description].filter(Boolean).join(', ') : lateCount ? `${lateCount} Deliveries` : 'None'}
             sub={first ? `${item ? `${formatNumber(item.qty)} ${item.unit} for ` : ''}${brandName(first.projectName ?? '')}, ${first.daysInTransit ?? 0} days on the way${(late?.length ?? 0) > 1 ? `, and ${(late?.length ?? 1) - 1} more` : ''}` : lateCount ? 'On the way for more than 2 days' : 'Nothing is late'}
             onPress={first ? () => go('LotDetail', { projectId: first.projectId, lotId: first.id }) : buyer ? () => go('FollowUps') : undefined} testID="stat-late" />
         ) : null}

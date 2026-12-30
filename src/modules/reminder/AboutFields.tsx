@@ -17,7 +17,7 @@ type Kind = 'boq' | 'requisition' | 'purchase_order' | 'delivery_challan' | 'app
 export type About = { kind: Kind; projectId: string; recordId: string };
 type Option = { value: string; label: string };
 
-export const KINDS: { value: Kind; label: string }[] = [{ value: 'boq', label: 'BOQ' }, { value: 'requisition', label: 'MR' }, { value: 'purchase_order', label: 'Order' }, { value: 'delivery_challan', label: 'Challan' }, { value: 'invoice', label: 'Bill' }, { value: 'approval', label: 'Approval' }, { value: 'other', label: 'Other' }];
+export const KINDS: { value: Kind; label: string }[] = [{ value: 'boq', label: 'BOQ' }, { value: 'requisition', label: 'Material Request' }, { value: 'purchase_order', label: 'Order' }, { value: 'delivery_challan', label: 'Challan' }, { value: 'invoice', label: 'Bill' }, { value: 'approval', label: 'Approval' }, { value: 'other', label: 'Other' }];
 const RECORDS: Record<Exclude<Kind, 'other'>, (projectId: string) => Promise<Option[]>> = {
   boq: async (id) => (await projectFinanceApi.boqs(id)).map((b) => ({ value: b.id, label: b.name || b.number })),
   requisition: async (projectId) => (await requisitionApi.list({ projectId })).map((r) => ({ value: r.id, label: r.number })),

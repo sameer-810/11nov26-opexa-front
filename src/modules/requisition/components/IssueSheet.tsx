@@ -19,7 +19,7 @@ export function issueGrid(s: Sheet): Grid {
   const issues = Array.from({ length: s.issueCount }, (_, i) => i);
   return {
     title: `${s.number}, received and given`,
-    head: ['No.', 'Material', 'Unit', 'Ordered', ...s.lots.map((l) => `Lot ${l.no}`), 'Total Received', ...issues.flatMap((i) => [`Issue ${i + 1} Qty`, `Issue ${i + 1} Given To`, `Issue ${i + 1} Date`]), 'Total Given', 'Left In Store', 'BOQ Qty', 'Execution Qty', 'Left In BOQ'],
+    head: ['No.', 'Material', 'Unit', 'Ordered', ...s.lots.map((l) => `Delivery ${l.no}`), 'Total Received', ...issues.flatMap((i) => [`Issue ${i + 1} Qty`, `Issue ${i + 1} Given To`, `Issue ${i + 1} Date`]), 'Total Given', 'Left In Store', 'BOQ Qty', 'Execution Qty', 'Left In BOQ'],
     rows: ordered(s).map((l, i) => [i + 1, `${l.serialNo} ${l.description}${l.workOrderItemId ? '' : ' (Non-BOQ)'}`, l.unit, l.ordered, ...l.lots, l.received,
       ...issues.flatMap((k) => { const x = l.issues[k]; return x ? [x.qty, `${x.person}, ${x.contractor}`, formatDateTime(x.at)] : ['', '', '']; }), l.given, l.leftInStore, l.boqQty ?? '', l.executionQty ?? '', l.leftInBoq ?? '']),
   };
@@ -38,7 +38,7 @@ export function IssueSheet({ sheet, onGive }: Props) {
   const lotW = Math.max(1, sheet.lots.length) * W.lot + W.num;
   const bands: [string, number, string][] = [['REQUEST', W.no + W.item + W.unit + W.num, '#D6EEF5'], ['RECEIVED', lotW, '#FDF0C4'], ['GIVEN TO CONTRACTOR', columns * W.issue + W.num, '#DDF5E4'], ['STORE', W.num, '#ECEEF2'], ['BOQ', W.num * 2 + W.exec, '#DFE8F6']];
   const head: [string, number, boolean?][] = [['No.', W.no], ['Material', W.item], ['Unit', W.unit], ['Ordered', W.num, true],
-    ...(sheet.lots.length ? sheet.lots.map((l): [string, number, boolean] => [`Lot ${l.no}\n${dayMonth(l.date)}`, W.lot, true]) : [['Lot 1', W.lot, true] as [string, number, boolean]]), ['Total', W.num, true],
+    ...(sheet.lots.length ? sheet.lots.map((l): [string, number, boolean] => [`Delivery ${l.no}\n${dayMonth(l.date)}`, W.lot, true]) : [['Delivery 1', W.lot, true] as [string, number, boolean]]), ['Total', W.num, true],
     ...Array.from({ length: columns }, (_, i): [string, number] => [`Issue ${i + 1}`, W.issue]), ['Total Given', W.num, true], ['Left In Store', W.num, true], ['BOQ Qty', W.num, true], ['Execution Qty', W.exec, true], ['Left In BOQ', W.num, true]];
   const num = (v: string, w: number, bold = false) => <View role="cell" style={[styles.cell, styles.calc, { width: w }]}><Text style={[styles.text, styles.right, bold && styles.bold]}>{v}</Text></View>;
   return (

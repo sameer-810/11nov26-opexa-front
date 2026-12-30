@@ -112,7 +112,7 @@ export function GiveMaterial({ projectId, itemId, requisitionId, onClose, onGive
               {member ? <Text style={styles.text}>{member.name} accepts it in the app.</Text> : (
                 <>
                   <TextField label="Given To, Person’s Name" value={person} onChangeText={setPerson} error={errors.person} maxLength={80} testID="give-person" />
-                  <TextField label="Received By, Receiver’s Acknowledgement" value={seenBy} onChangeText={setSeenBy} error={errors.seenBy} placeholder="Name of the person who confirms" maxLength={120} testID="give-ack" />
+                  <TextField label="Who Took It" value={seenBy} onChangeText={setSeenBy} error={errors.seenBy} placeholder="Name of the person who confirms" maxLength={120} testID="give-ack" />
                 </>
               )}
             </View>

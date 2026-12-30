@@ -33,17 +33,17 @@ export function VoucherTable({ entries, inProject, exportName, onOpen }: Props) 
   const wide: Column<Line>[] = [
     { key: 'no', label: 'Sr. No.', width: 60, noExport: true, render: (l) => String(l.no) },
     { key: 'date', label: 'Date', width: 75, render: (l) => dayMonth(l.date, true) },
-    { key: 'text', label: 'Particulars', width: 210, render: (l) => <Fill><Text style={[styles.text, l.credit > 0 && styles.b]}>{l.text}</Text></Fill>, csv: (l) => l.text, total: () => label },
+    { key: 'text', label: 'Details', width: 210, render: (l) => <Fill><Text style={[styles.text, l.credit > 0 && styles.b]}>{l.text}</Text></Fill>, csv: (l) => l.text, total: () => label },
     inProject ? { key: 'type', label: 'Type', width: 120, render: (l) => l.type || '—' } : { key: 'for', label: 'For', width: 130, render: (l) => l.forName || '—' },
-    { key: 'debit', label: 'Debit', width: 90, align: 'right', render: (l) => amount(l.debit), csv: (l) => l.debit || '', total: () => rupees(t.debit) },
-    { key: 'credit', label: 'Credit', width: 90, align: 'right', render: (l) => amount(l.credit), csv: (l) => l.credit || '', textStyle: () => styles.credit, total: () => rupees(t.credit) },
+    { key: 'debit', label: 'Paid', width: 90, align: 'right', render: (l) => amount(l.debit), csv: (l) => l.debit || '', total: () => rupees(t.debit) },
+    { key: 'credit', label: 'Got', width: 90, align: 'right', render: (l) => amount(l.credit), csv: (l) => l.credit || '', textStyle: () => styles.credit, total: () => rupees(t.credit) },
     { key: 'left', label: 'To Receive', width: 100, align: 'right', render: (l) => rupees(l.left), csv: (l) => l.left, total: () => rupees(left) },
     { key: 'status', label: 'Status', width: 110, render: (l) => <StatusChip label={l.status} tone={tone(l)} />, csv: (l) => l.status },
   ];
   const narrow: Column<Line>[] = [
-    { key: 'text', label: 'Particulars', width: 130, render: (l) => <Fill><Two title={`${l.no}. ${l.text}`} sub={`${dayMonth(l.date, true)}, ${l.status.toLowerCase()}`} /></Fill>, csv: (l) => l.text },
-    { key: 'debit', label: 'Debit', width: 66, align: 'right', render: (l) => amount(l.debit), csv: (l) => l.debit || '', total: () => rupees(t.debit) },
-    { key: 'credit', label: 'Credit', width: 66, align: 'right', render: (l) => amount(l.credit), csv: (l) => l.credit || '', textStyle: () => styles.credit, total: () => rupees(t.credit) },
+    { key: 'text', label: 'Details', width: 130, render: (l) => <Fill><Two title={`${l.no}. ${l.text}`} sub={`${dayMonth(l.date, true)}, ${l.status.toLowerCase()}`} /></Fill>, csv: (l) => l.text },
+    { key: 'debit', label: 'Paid', width: 66, align: 'right', render: (l) => amount(l.debit), csv: (l) => l.debit || '', total: () => rupees(t.debit) },
+    { key: 'credit', label: 'Got', width: 66, align: 'right', render: (l) => amount(l.credit), csv: (l) => l.credit || '', textStyle: () => styles.credit, total: () => rupees(t.credit) },
   ];
 
   return (

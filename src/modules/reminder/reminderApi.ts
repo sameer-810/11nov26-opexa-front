@@ -15,7 +15,7 @@ export type ReminderInput = { title: string; note?: string; module: ReminderModu
 export const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export const repeatText = (r: Pick<Reminder, 'repeat' | 'days'>) => (!r.repeat || r.repeat === 'once' ? '' : r.repeat === 'daily' && r.days?.length && r.days.length < 7 ? `every ${r.days.map((d) => DAYS[d]).join(', ')}` : r.repeat === 'daily' ? 'every day' : 'till it is done');
 
-export const MODULE_LABEL: Record<ReminderModule, string> = { boq: 'BOQ', requisition: 'MR', purchase_order: 'Order', delivery_challan: 'Challan', invoice: 'Bill', approval: 'Approval', project: 'Other', general: 'Other' };
+export const MODULE_LABEL: Record<ReminderModule, string> = { boq: 'BOQ', requisition: 'Material Request', purchase_order: 'Order', delivery_challan: 'Challan', invoice: 'Bill', approval: 'Approval', project: 'Other', general: 'Other' };
 export const STATE_LABEL: Record<ReminderState, string> = { upcoming: 'Coming Up', due: 'Due Now', completed: 'Done' };
 
 const query = (q: Record<string, string | undefined>) => {

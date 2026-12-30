@@ -24,7 +24,7 @@ export function challanRows(d: { lots: LotToReceive[]; challans: DeliveryChallan
     ...d.lots.filter((l) => !written.has(`${l.projectId} ${l.challanNo}`)).map((l): ChallanRow => {
       const less = l.lines.reduce((n, x) => n + (x.qtyShort ?? 0), 0);
       const state = l.status === 'in-transit' ? { status: 'On The Way', tone: 'warning' as const } : less > 0 ? short(less) : { status: 'Received', tone: 'success' as const };
-      return { key: `l${l.id}`, kind: 'lot', id: l.id, projectId: l.projectId, testID: `challan-lot-${l.lotNo}`, number: l.challanNo || `Lot ${l.lotNo}`, sub: `Lot ${l.lotNo} of ${l.poNumber ?? 'an order'}`, from: l.vendorName ?? 'Supplier', to: name(l.projectId, l.projectName), items: l.lines.length, date: l.dispatchDate, why: 'Received After Order', ...state };
+      return { key: `l${l.id}`, kind: 'lot', id: l.id, projectId: l.projectId, testID: `challan-lot-${l.lotNo}`, number: l.challanNo || `Delivery ${l.lotNo}`, sub: `Delivery ${l.lotNo} of ${l.poNumber ?? 'an order'}`, from: l.vendorName ?? 'Supplier', to: name(l.projectId, l.projectName), items: l.lines.length, date: l.dispatchDate, why: 'Received After Order', ...state };
     }),
     ...d.challans.map((c): ChallanRow => ({ key: `c${c.id}`, kind: 'site', id: c.id, projectId: c.projectId, testID: `dc-${c.number}`, number: c.number, sub: [c.requisitionNumber, c.vendorChallanNo && `their challan ${c.vendorChallanNo}`].filter(Boolean).join(', '), from: c.supplierName || 'Main Store', to: name(c.projectId, c.projectName), items: c.lines.length, date: c.date, why: 'Received After Order', ...SITE[c.status] })),
     ...d.transfers.filter((t) => t.to.kind === 'site' && t.dispatchedAt).map((t): ChallanRow => {

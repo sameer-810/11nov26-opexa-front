@@ -64,7 +64,7 @@ export function InvoicesScreen({ navigation }: Props) {
   const [billing, setBilling] = useState<Billing | null>(null);
   const [open, setOpen] = useState<'' | 'new' | 'company'>('');
   const [newFor, setNewFor] = useState('');
-  const [all, setAll] = useState(false);
+  const [board, setBoard] = useState(false); // bills open as one sheet; the board is the other view
   const [loadError, setLoadError] = useState('');
   const [q, setQ] = useState('');
   const makes = can(user, PERMS.INVOICE_CREATE);
@@ -101,7 +101,7 @@ export function InvoicesScreen({ navigation }: Props) {
       <HubTabs hub="finance" />
       {loadError ? <ErrorState message={loadError} onRetry={load} /> : null}
       {!rows && !loadError ? <Skeleton kind="board" /> : null}
-      {rows && phone ? (
+      {rows && board && phone ? (
         <>
           {check.length + send.length + making.length + ready.length ? <Text style={styles.h2} accessibilityRole="header">Your Turn</Text> : null}
           {check.map((i) => card(i, 'Check', true))}
@@ -112,7 +112,7 @@ export function InvoicesScreen({ navigation }: Props) {
             items={waiting.map((i) => ({ key: i.id, title: title(i), sub: i.project.name, right: <Text style={lateDays(i) > 0 ? styles.bad : styles.text}>{lateDays(i) > 0 ? daysWord(lateDays(i)) : dayMonth(dueOf(i))}</Text>, onPress: () => show(i), testID: `inv-row-${i.label}` }))} />
         </>
       ) : null}
-      {rows && !phone ? (
+      {rows && board && !phone ? (
         <Board part={data?.more} testID="inv-board" columns={[
           { key: 'making', title: 'Making', count: making.length + ready.length, children: making.length + ready.length ? <>{making.map((i) => card(i, 'Open'))}{ready.map(readyCard)}</> : none('Nothing new to bill.') },
           { key: 'check', title: 'To Check', count: check.length, children: check.length ? check.map((i) => card(i, 'Check', true)) : none('Nothing to check.') },
@@ -123,12 +123,12 @@ export function InvoicesScreen({ navigation }: Props) {
       {rows ? (
         <Panel title="More" testID="inv-more">
           <Row style={styles.buttons}>
-            <Button title={all ? 'Hide All Bills' : `All Bills (${data?.total ?? rows.length})`} icon="table" variant="outline" onPress={() => setAll((x) => !x)} testID="inv-all" />
+            <Button title={board ? `All Bills (${data?.total ?? rows.length})` : 'Show As Board'} icon="table" variant="outline" onPress={() => setBoard((x) => !x)} testID="inv-all" />
             {billing ? <Button title="Company Details On Bills" icon="edit" variant="outline" onPress={() => setOpen('company')} testID="inv-billing-toggle" /> : null}
           </Row>
         </Panel>
       ) : null}
-      {rows && all ? (
+      {rows && !board ? (
         <DataTable columns={COLS} rows={rows} keyOf={(i) => i.id} search={q} toolbar={rows.length > 8 ? <Bar><SearchBox value={q} onChange={setQ} placeholder="Bill, project or client" testID="inv-search" /></Bar> : undefined} testID="inv-table" rowTestID={(i) => `inv-all-${i.label}`} onRowPress={show}
           phoneRow={(i) => ({ title: `${billName(i)}, ${shortRupees(i.total)}`, sub: `${i.project.name}, ${formatDate(i.invoiceDate)}`, right: <StatusChip {...STAGE[stageOf(i)]} /> })} empty="No bills yet" exportName="Client bills" footLabel={data?.more ? 'Total Of These' : 'Total'} />
       ) : null}

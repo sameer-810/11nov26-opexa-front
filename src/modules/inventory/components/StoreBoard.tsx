@@ -41,7 +41,7 @@ export function StoreBoard({ go, more }: Props) {
   const { user } = useAuth();
   const wide = useWide(900);
   const [q, setQ] = useState('');
-  const [list, setList] = useState(false); // coming and going as one sheet
+  const [list, setList] = useState(true); // coming and going as one sheet; false shows the board
   const fetcher = useCallback(async () => {
     const [stock, returns, transfers, tools, projects] = await Promise.all([
       inventoryApi.stock({ kind: 'warehouse' }), materialApi.returns().catch(() => []), inventoryApi.transfers({ status: 'approved' }).catch(() => []), inventoryApi.tools().catch(() => []), projectApi.list().catch(() => []),
@@ -78,7 +78,7 @@ export function StoreBoard({ go, more }: Props) {
     { key: 'side', label: 'Where It Is', width: 130, render: (c) => c.side, sort: (c) => c.side },
     { key: 'title', label: 'What', width: 220, render: (c) => <Two title={c.title} sub={c.line} />, csv: (c) => [c.title, c.line].filter(Boolean).join(', '), sort: (c) => c.title },
     { key: 'items', label: 'Material', width: 300, render: (c) => c.items.join(', ') },
-    { key: 'act', label: '', width: 110, align: 'right', noExport: true, render: (c) => <Button title={mayWork ? c.action : 'Open'} variant="outline" onPress={c.open} testID={`move-${c.key}-action`} /> },
+    { key: 'act', label: '', width: 110, align: 'right', noExport: true, render: (c) => <Button title={mayWork ? c.action : 'Open'} variant="outline" onPress={c.open} testID={`${c.side === 'Going Out' ? 'going' : 'coming'}-${c.key}-action`} /> },
   ];
 
   return (
@@ -90,7 +90,7 @@ export function StoreBoard({ go, more }: Props) {
       {!data && !error ? <Skeleton kind="board" /> : null}
       {data && list ? (
         <>
-          <Button title="Back To The Board" variant="outline" onPress={() => setList(false)} testID="store-board-back" />
+          <Button title="Show As Board" variant="outline" onPress={() => setList(false)} style={b.self} testID="store-board-back" />
           <DataTable columns={moveCols} rows={moves} keyOf={(c) => c.key} testID="store-moves" onRowPress={(c) => c.open()} empty="Nothing is coming back or going out now." exportName="Coming and going" />
           {itemSheet}
         </>
@@ -109,7 +109,7 @@ export function StoreBoard({ go, more }: Props) {
           {itemSheet}
         </>
       ) : null}
-      {data && !list ? <Button title="See All As A List" variant="ghost" onPress={() => setList(true)} style={b.self} testID="store-list" /> : null}
+      {data && !list ? <Button title="Show As Sheet" variant="ghost" onPress={() => setList(true)} style={b.self} testID="store-list" /> : null}
       {data || error ? <Panel title="More" testID="store-more">
         <QuickLinks items={[{ label: 'Tools', onPress: () => go('tools'), testID: 'store-tab-tools' }, ...more, { label: 'Challans', onPress: () => navigation.navigate('Challans'), testID: 'store-receive' }]} label="More about the store" />
         {can(user, PERMS.SETTINGS_MANAGE) ? <ReceiptSettings /> : null}

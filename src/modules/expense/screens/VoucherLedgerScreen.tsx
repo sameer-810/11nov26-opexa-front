@@ -72,8 +72,8 @@ export function VoucherLedgerScreen({ navigation, route }: Props) {
   const add = tab === 'lp' ? null : <Button title={everyone && !phone ? 'Add My Voucher' : 'Add Line'} icon="plus" onPress={() => setPage('add')} testID="vl-add-line" style={phone ? styles.flex : undefined} />;
   // The phone has no room for the table's own buttons: PDF is beside Add Line in a project.
   const pdf = () => printGrid(everyone
-    ? { title, head: ['Person', 'Lines', 'Debit', 'Credit', 'To Give Back'], rows: byPerson(entriesOfAll).map((x) => [x.name, x.lines, x.debit, x.credit, x.left]) }
-    : { title, head: ['Date', 'Particulars', 'Type', 'Debit', 'Credit', 'Status'], rows: voucherLines(entries).map((l) => [dayMonth(l.date), l.text, l.type, l.debit || '', l.credit || '', l.status]) });
+    ? { title, head: ['Person', 'Lines', 'Paid', 'Got', 'To Give Back'], rows: byPerson(entriesOfAll).map((x) => [x.name, x.lines, x.debit, x.credit, x.left]) }
+    : { title, head: ['Date', 'Details', 'Type', 'Paid', 'Got', 'Status'], rows: voucherLines(entries).map((l) => [dayMonth(l.date), l.text, l.type, l.debit || '', l.credit || '', l.status]) });
   const open = (id: string) => navigation.navigate('ExpenseForm', { id });
   const cost = entries.filter(inProjectCost).reduce((n, e) => n + e.amount, 0);
 
@@ -87,7 +87,7 @@ export function VoucherLedgerScreen({ navigation, route }: Props) {
           <VoucherTable key={`${tab}-${who?.id ?? ''}`} entries={entries} inProject={Boolean(projectId)} exportName={title} onOpen={open} />
           {phone ? null : projectId ? (
             <FormGrid>
-              <Panel title="Added To Project Cost"><Lines items={[{ label: 'Approved debit, already paid', value: rupees(cost) }, { label: 'Credit', value: 'Not counted' }]} /></Panel>
+              <Panel title="Added To Project Cost"><Lines items={[{ label: 'Approved and already paid', value: rupees(cost) }, { label: 'Got', value: 'Not counted' }]} /></Panel>
               <Panel title="How It Works"><Text style={styles.text}>A person pays ₹4,000. It is a debit. After approval the office pays ₹4,000 back. It is a credit. Only the debit is added to the project cost.</Text></Panel>
             </FormGrid>
           ) : <DebitCredit />}

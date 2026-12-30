@@ -23,7 +23,7 @@ type Action = { id?: string; label: string; icon: IconName; route: string; param
 
 const TABS: { key: SectionKey; label: string; name: string; icon: IconName }[] = [
   { key: 'dashboard', label: 'Dashboard', name: 'Dashboard', icon: 'home' }, { key: 'boq', label: 'BOQ', name: 'BOQ', icon: 'table' },
-  { key: 'request', label: 'MR', name: 'Material Request', icon: 'clipboard' }, { key: 'store', label: 'Store', name: 'Store', icon: 'box' },
+  { key: 'request', label: 'Material', name: 'Material Request', icon: 'clipboard' }, { key: 'store', label: 'Store', name: 'Store', icon: 'box' },
 ];
 // Phone / narrow-window frame: the page (its navy header shows the open project and the messages) and a bottom bar of
 // five places: Dashboard, BOQ, MR, Store and More (quick actions and every other page, phones have no side menu).

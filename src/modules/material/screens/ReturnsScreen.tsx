@@ -47,7 +47,7 @@ export function ReturnsScreen({ navigation, route }: Props) {
   const wide = useWide(768);
   const [picking, setPicking] = useState(false);
   const [all, setAll] = useState(false);
-  const [list, setList] = useState(false);
+  const [list, setList] = useState(true);
   const [pages, more] = useMorePages(projectId);
   const fetcher = useCallback(async () => {
     const [returns, project] = await Promise.all([materialApi.returnPages(projectId, pages), projectId ? projectApi.get(projectId) : null]);
@@ -110,7 +110,7 @@ export function ReturnsScreen({ navigation, route }: Props) {
       {!data && !error ? <Skeleton kind="board" /> : null}
       {data && list ? (
         <>
-          <Button title="Back To The Board" variant="outline" onPress={() => setList(false)} style={b.self} testID="returns-board-back" />
+          <Button title="Show As Board" variant="outline" onPress={() => setList(false)} style={b.self} testID="returns-board-back" />
           <DataTable columns={cols} rows={data.returns.items} keyOf={(r) => r.id} testID="returns-list" rowTestID={(r) => `return-${r.number}`} onRowPress={open} empty="No returns yet." exportName="Returns" />
         </>
       ) : null}
@@ -127,7 +127,7 @@ export function ReturnsScreen({ navigation, route }: Props) {
           ) };
         })} />
       ) : null}
-      {data && !list ? <Button title="See All As A List" variant="ghost" onPress={() => setList(true)} style={b.self} testID="returns-list-open" /> : null}
+      {data && !list ? <Button title="Show As Sheet" variant="ghost" onPress={() => setList(true)} style={b.self} testID="returns-list-open" /> : null}
       {data ? <OlderRows of={data.returns} pages={pages} onMore={more} testID="returns-older" /> : null}
       {picking ? <PickProject title="Return Material" testID="create-return" onClose={() => setPicking(false)} onPick={(id) => { setPicking(false); navigation.navigate('NewReturn', { id }); }} /> : null}
     </ActionPage>

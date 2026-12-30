@@ -21,7 +21,7 @@ import { useIsOwner } from '../../../shared/useIsOwner';
 
 export const COUNT_HELP = 'Count what is really in the store and correct the number in the app.';
 export const COUNT_STATUS: Record<StockCount['status'], { label: string; tone: 'success' | 'info' | 'warning' | 'danger' | 'neutral' }> = {
-  open: { label: 'Counting', tone: 'info' }, submitted: { label: 'Waiting for approval', tone: 'warning' }, approved: { label: 'Approved, posted', tone: 'success' },
+  open: { label: 'Counting', tone: 'info' }, submitted: { label: 'Waiting for approval', tone: 'warning' }, approved: { label: 'Approved, stock updated', tone: 'success' },
   rejected: { label: 'Rejected', tone: 'danger' }, completed: { label: 'Matched the books', tone: 'success' }, cancelled: { label: 'Cancelled', tone: 'neutral' },
 };
 type Entry = { counted: string; damaged: string; rate: string; reason: string };

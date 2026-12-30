@@ -202,9 +202,9 @@ export function DataTable<T>(p: Props<T>) {
     <View style={st.gapCol}>
       {toolbar}
       {exportBar}
-      <ScrollView horizontal showsHorizontalScrollIndicator style={st.grid} contentContainerStyle={st.full} testID={testID}>
+      <ScrollView horizontal showsHorizontalScrollIndicator style={[st.grid, st.tall]} contentContainerStyle={st.full} testID={testID}>
         <View style={st.table}>
-          <View style={[st.row, st.head]}>
+          <View style={[st.row, st.head, st.pin]}>
             {cols.map((c, i) => (
               <Pressable key={c.key} onPress={() => tap(c)} disabled={!c.sort} style={place(c, i)} testID={id(`col-${c.key}`)}>
                 <Text style={[st.headText, c.align === 'right' && st.right]}>{c.label}{sortKey === c.key ? (desc ? ' ↓' : ' ↑') : ''}</Text>
@@ -241,7 +241,10 @@ const st = StyleSheet.create({
   bar: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   center: { alignItems: 'center' },
   grid: { flexGrow: 0, borderWidth: 1, borderColor: colors.border, borderRadius: radius.sm, backgroundColor: colors.surface },
-  full: { minWidth: '100%' },
+  // Web only: a long list scrolls inside its own box, so the heading row stays on top as it does in Excel.
+  tall: Platform.OS === 'web' ? ({ maxHeight: '75vh', overflowY: 'auto' } as unknown as ViewStyle) : {},
+  pin: Platform.OS === 'web' ? ({ position: 'sticky', top: 0, zIndex: 2 } as unknown as ViewStyle) : {},
+  full: { minWidth: '100%', alignItems: 'flex-start' },
   table: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'stretch', minHeight: 44, borderTopWidth: 1, borderTopColor: LINE, backgroundColor: colors.surface },
   head: { borderTopWidth: 0, backgroundColor: HEAD },

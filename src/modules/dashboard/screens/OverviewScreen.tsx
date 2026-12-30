@@ -36,7 +36,7 @@ const COLS: Column<ProjectRow>[] = [
   { key: 'name', label: 'Project', width: 190, render: (r) => <Two title={brandName(r.name)} />, csv: (r) => brandName(r.name), sort: (r) => r.name },
   money('boqValue', 'BOQ'), money('billed', 'Billed'), money('spent', 'Spent'),
   { key: 'fixed', label: 'Fixed', width: 70, align: 'right', render: (r) => `${r.installedPct}%`, csv: (r) => r.installedPct, sort: (r) => r.installedPct },
-  { key: 'open', label: 'Open MR', width: 85, align: 'right', render: (r) => r.openRequests, sort: (r) => r.openRequests },
+  { key: 'open', label: 'Open Requests', width: 85, align: 'right', render: (r) => r.openRequests, sort: (r) => r.openRequests },
   { key: 'way', label: 'On The Way', width: 110, align: 'right', render: (r) => `${r.lotsInTransit}${r.lotsOverdue ? `, ${r.lotsOverdue} late` : ''}`, csv: (r) => r.lotsInTransit, sort: (r) => r.lotsInTransit },
   { key: 'over', label: 'Over BOQ', width: 90, align: 'right', render: (r) => r.itemsOverBoq, sort: (r) => r.itemsOverBoq },
   money('localPurchaseValue', 'Local Buys'),

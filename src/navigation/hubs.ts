@@ -16,10 +16,10 @@ export const HUBS: Record<HubKey, { label: string; tabs: HubTab[] }> = {
       { route: 'Sales', label: 'Sales', show: (u) => can(u, PERMS.SALES_MANAGE), also: ['NewLead', 'LeadDetail', 'QuoteForm'] },
       { route: 'Invoices', label: 'Invoices', show: (u) => can(u, PERMS.INVOICE_CREATE) || can(u, PERMS.INVOICE_EDIT), also: ['InvoiceForm', 'InvoiceDetail'] },
       { route: 'ClientReceipts', label: 'Receivables', show: (u) => canSeeReceivables(u), also: ['ClientLedger', 'Notes'] },
-      { route: 'Payables', label: 'Supplier Payables', show: canSeePayables, also: ['SupplierPayments', 'SupplierPaymentForm', 'SupplierPaymentDetail', 'SupplierLedger'] },
+      { route: 'Payables', label: 'Money To Pay', show: canSeePayables, also: ['SupplierPayments', 'SupplierPaymentForm', 'SupplierPaymentDetail', 'SupplierLedger'] },
       // Purchasers reach supplier invoices from Purchase; this tab is for accounts staff who verify them.
-      { route: 'SupplierInvoices', label: 'Supplier Invoices', show: (u) => can(u, PERMS.SUPPLIER_INVOICE_VERIFY) && !can(u, PERMS.PURCHASE_MANAGE), also: ['SupplierInvoiceDetail'] },
-      { route: 'Commitments', label: 'Retention & Guarantees', show: (u) => [PERMS.INVOICE_CREATE, PERMS.INVOICE_EDIT, PERMS.PROJECT_MANAGE, PERMS.REPORTS_VIEW].some((p) => can(u, p)) },
+      { route: 'SupplierInvoices', label: 'Supplier Bills', show: (u) => can(u, PERMS.SUPPLIER_INVOICE_VERIFY) && !can(u, PERMS.PURCHASE_MANAGE), also: ['SupplierInvoiceDetail'] },
+      { route: 'Commitments', label: 'Held Money & Guarantees', show: (u) => [PERMS.INVOICE_CREATE, PERMS.INVOICE_EDIT, PERMS.PROJECT_MANAGE, PERMS.REPORTS_VIEW].some((p) => can(u, p)) },
       { route: 'Tally', label: 'Tally Export', show: (u) => can(u, PERMS.INVOICE_EDIT) || can(u, PERMS.SUPPLIER_INVOICE_VERIFY) },
       // Everyone else claims expenses from Vouchers; a contractor login has no Vouchers entry in the menu.
       { route: 'MyExpenses', label: 'My Expenses', show: (u) => u?.role === 'contractor' },

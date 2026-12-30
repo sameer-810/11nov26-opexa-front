@@ -16,7 +16,7 @@ export function quickActions(u: User | null, org?: Organization | null): Action[
   const finance = (route: Route) => hubTabs('finance', u, org).some((t) => t.route === route);
   const all: (Action | false)[] = [
     menu('Boqs') && { route: 'Boqs', label: 'BOQ', icon: 'table' },
-    menu('Requisitions') && { route: 'Requisitions', label: 'MR', icon: 'clipboard' },
+    menu('Requisitions') && { route: 'Requisitions', label: 'Material', icon: 'clipboard' },
     can(u, PERMS.PURCHASE_MANAGE) && { route: 'PurchaseOrders', label: 'PO', icon: 'file' },
     menu('Store') && { route: 'Store', label: 'Main Store', icon: 'box' },
     menu('Challans') && { route: 'Challans', label: 'Challans', icon: 'receipt' },

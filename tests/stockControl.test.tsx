@@ -47,7 +47,7 @@ describe('2F.4 - Physical count', () => {
     await fireEvent.press(screen.getByTestId('count-submit'));
     await waitFor(() => expect(screen.getByTestId('count-status')).toHaveTextContent('Waiting for approval'));
     await fireEvent.press(screen.getByTestId('count-approve'));
-    await waitFor(() => expect(screen.getByTestId('count-status')).toHaveTextContent('Approved, posted'));
+    await waitFor(() => expect(screen.getByTestId('count-status')).toHaveTextContent('Approved, stock updated'));
     expect(mock.calls.map((c) => `${c.method} ${c.path}`)).toEqual(['POST /inventory/counts', 'PUT /inventory/counts/c1/lines', 'POST /inventory/counts/c1/submit', 'POST /inventory/adjustments/adj-c1/decision']);
     expect(mock.calls[1].body).toEqual({ lines: [{ materialId: 'm1', countedQty: 92, damagedQty: 3 }, { materialId: 'm2', countedQty: 22 }] });
   });

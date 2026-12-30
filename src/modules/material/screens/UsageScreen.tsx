@@ -185,7 +185,7 @@ export function WorkForm({ projectId, items, orders, userId, page = false, canCa
       {member ? null : (
         <>
           <TextField label="Person Who Received And Fixed It" value={person} onChangeText={setPerson} maxLength={120} testID="usage-issued-to" />
-          <TextField label="Received By, Receiver’s Acknowledgement" value={seenBy} onChangeText={setSeenBy} maxLength={120} testID="usage-ack-by" />
+          <TextField label="Who Took It" value={seenBy} onChangeText={setSeenBy} maxLength={120} testID="usage-ack-by" />
         </>
       )}
       <PhotoPick files={photos} onChange={setPhotos} testID="usage-photo" />

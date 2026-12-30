@@ -62,7 +62,7 @@ describe('1E - Return to store', () => {
     });
     await signIn('store@airtech.in', 'Store12345');
     await openModule('returns');
-    await fireEvent.press(await screen.findByTestId('return-RTN-0001-open'));
+    await fireEvent.press(await screen.findByTestId('return-RTN-0001-action'));
     expect(await screen.findByTestId('return-store-info')).toHaveTextContent('Comes back to site later, gate pass GP-00001, vehicle MH04XY9876');
     await fireEvent.press(screen.getByTestId('return-print-gatepass'));
     await waitFor(() => expect(open).toHaveBeenCalledWith(expect.stringMatching(/\/print\/returns\/rt1\/gatepass\?/)));

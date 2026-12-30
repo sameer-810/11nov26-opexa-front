@@ -71,7 +71,7 @@ export function MaterialHistoryScreen({ navigation, route }: Props) {
             ) : null}
             {h.lots.length ? (
               <List title="Deliveries" items={h.lots.map((l) => ({
-                key: `${l.lotId}-${l.lotNo}`, title: `Lot ${l.lotNo}${l.challanNo ? `, challan ${l.challanNo}` : ''}`, testID: `mh-lot-${l.lotId}`, onPress: () => navigation.navigate('LotDetail', { projectId: l.projectId, lotId: l.lotId }),
+                key: `${l.lotId}-${l.lotNo}`, title: `Delivery ${l.lotNo}${l.challanNo ? `, challan ${l.challanNo}` : ''}`, testID: `mh-lot-${l.lotId}`, onPress: () => navigation.navigate('LotDetail', { projectId: l.projectId, lotId: l.lotId }),
                 sub: `${l.purchaseOrder}, ${noCode(l.project)}. Sent ${n(l.qty)} on ${formatDate(l.dispatchDate)}${l.receivedAt ? `, received ${formatNumber(l.qtyReceived ?? 0)} on ${formatDate(l.receivedAt)}` : ''}${l.qtyDamaged ? `, broken ${formatNumber(l.qtyDamaged)}` : ''}`,
                 right: l.receivedAt ? <StatusChip label="Received" tone="success" /> : <StatusChip label="On The Way" tone="warning" />,
               }))} />

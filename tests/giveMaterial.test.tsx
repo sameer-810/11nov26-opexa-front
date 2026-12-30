@@ -75,5 +75,5 @@ test('the request shows Issue 1 and Issue 2 with who, how much and what is left,
   expect(onGive).toHaveBeenCalledWith('w1');
   const g = issueGrid(sheet);
   expect(g.rows[0]).toHaveLength(g.head.length);
-  expect(g.head).toEqual(expect.arrayContaining(['Lot 2', 'Issue 2 Given To', 'Execution Qty', 'Left In BOQ']));
+  expect(g.head).toEqual(expect.arrayContaining(['Delivery 2', 'Issue 2 Given To', 'Execution Qty', 'Left In BOQ']));
 });
