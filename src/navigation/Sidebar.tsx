@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type HostInstance } from 'react-native';
-import { onNavy, palette } from '../shared/designSystem';
+import { palette } from '../shared/designSystem';
 import { useAuth } from '../shared/store/useAuthStore';
 import { lit } from '../shared/ui/Glass';
 import { Icon, type IconName } from '../shared/ui/Icon';
@@ -13,6 +13,9 @@ import { can, PERMS } from '../shared/permissions';
 import { setUiMode, useUiMode } from '../shared/uiMode';
 import { cached } from '../shared/api/apiClient';
 import { activeEntry, companyMenu, projectMenu } from './menu';
+
+// Light blue side menu with navy ink (white text is unreadable on it).
+const side = { bg: '#9CCEFF', text: palette.navy, muted: palette.navy, line: '#4F7DB5', active: '#FFFFFF' };
 
 // The open project's code and name, for the project menu and the phone header.
 // The page you are on, for a screen reader on the web (React Native has no type for it).
@@ -46,7 +49,7 @@ function useCollapsed(): [boolean, () => void] {
 function Small({ label, icon, onPress, testID, badge, box, open }: { label: string; icon: IconName; onPress: () => void; testID: string; badge?: number; box?: RefObject<HostInstance | null>; open?: boolean }) {
   return (
     <Pressable ref={box} onPress={onPress} accessibilityRole="button" accessibilityLabel={label} aria-expanded={open} testID={testID} style={(s) => [styles.small, lit(s) && styles.hover]} {...({ title: label } as object)}>
-      <Icon name={icon} size={19} color={onNavy.text} />
+      <Icon name={icon} size={19} color={side.text} />
       {badge ? <View style={styles.badge}><Text style={styles.badgeText}>{badge > 99 ? '99+' : badge}</Text></View> : null}
     </Pressable>
   );
@@ -97,7 +100,7 @@ export function Sidebar({ route, tab, go, projectId, unread, onUnread }: Props) 
             <View key={s.key} testID={tid(`group-${s.key}`)}>
               <Pressable onPress={() => go(s.items[0].route, s.items[0].params)} accessibilityRole="link" accessibilityLabel={s.label} accessibilityState={{ selected: open }} aria-expanded={open} testID={tid(s.key)}
                 style={(st) => [styles.item, collapsed && styles.itemCollapsed, lit(st) && styles.hover, open && styles.active]} {...(collapsed ? ({ title: s.label } as object) : {})}>
-                <Icon name={s.icon} size={19} color={open ? onNavy.text : onNavy.muted} />
+                <Icon name={s.icon} size={19} color={open ? side.text : side.muted} />
                 {collapsed ? null : <Text style={[styles.label, open && styles.labelActive]} numberOfLines={1}>{s.label}</Text>}
               </Pressable>
               {open && !collapsed && s.items.length > 1 ? (
@@ -116,7 +119,7 @@ export function Sidebar({ route, tab, go, projectId, unread, onUnread }: Props) 
       </ScrollView>
       {projectId ? (
         <Pressable onPress={() => go('Projects')} accessibilityRole="link" accessibilityLabel="Leave Project" testID="pnav-back" style={(s) => [styles.leave, lit(s) && styles.hover]}>
-          <Icon name="chevronLeft" size={17} color={onNavy.text} />{collapsed ? null : <Text style={styles.leaveText}>Leave Project</Text>}
+          <Icon name="chevronLeft" size={17} color={side.text} />{collapsed ? null : <Text style={styles.leaveText}>Leave Project</Text>}
         </Pressable>
       ) : null}
       {account ? (
@@ -130,7 +133,7 @@ export function Sidebar({ route, tab, go, projectId, unread, onUnread }: Props) 
       ) : null}
       <View style={[styles.foot, here?.section === 'settings' && styles.active, collapsed && styles.footCollapsed]}>
         <Pressable onPress={() => setAccount((a) => !a)} accessibilityRole="button" accessibilityState={{ expanded: account }} aria-expanded={account} accessibilityLabel={collapsed ? 'Account menu' : undefined} accessibilityHint="Account menu" testID="topbar-user" style={(s) => [styles.user, lit(s) && styles.hover]}>
-          {collapsed ? <Icon name="users" size={18} color={onNavy.text} /> : <Text style={styles.userText} numberOfLines={1}>{user?.name}{user ? `, ${ROLE_LABEL[user.role] ?? user.role}` : ''}</Text>}
+          {collapsed ? <Icon name="users" size={18} color={side.text} /> : <Text style={styles.userText} numberOfLines={1}>{user?.name}{user ? `, ${ROLE_LABEL[user.role] ?? user.role}` : ''}</Text>}
         </Pressable>
         {collapsed ? <Small label="Open menu" icon="chevronRight" onPress={toggle} testID="sidebar-expand" /> : <Small label="Settings" icon="sliders" onPress={() => { const first = settings[0]; if (first) go(first.route, first.params); }} testID="nav-settings" />}
       </View>
@@ -148,34 +151,34 @@ function MenuRow({ icon, label, onPress, testID }: { icon: IconName; label: stri
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  bar: { width: 232, alignSelf: 'stretch', paddingTop: 16, paddingBottom: 10, paddingHorizontal: 14, backgroundColor: palette.navy },
+  bar: { width: 232, alignSelf: 'stretch', paddingTop: 16, paddingBottom: 10, paddingHorizontal: 14, backgroundColor: side.bg },
   barCollapsed: { width: 68, paddingHorizontal: 10 },
   brand: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 10, marginBottom: 12 },
   brandCollapsed: { justifyContent: 'center', paddingLeft: 0 },
-  brandName: { flex: 1, fontSize: 18, fontWeight: '600', color: onNavy.text },
+  brandName: { flex: 1, fontSize: 18, fontWeight: '600', color: side.text },
   small: { width: 36, height: 36, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: 0, right: -2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: palette.orange, alignItems: 'center', justifyContent: 'center' },
   badgeText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
   place: { minHeight: 42, borderRadius: 7, backgroundColor: '#FFFFFF', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, marginBottom: 14 },
-  placeOne: { backgroundColor: onNavy.active },
+  placeOne: { backgroundColor: side.active },
   placeText: { fontSize: 15, fontWeight: '500', color: '#12203A' },
-  placeOneText: { flex: 1, fontSize: 15, fontWeight: '600', color: onNavy.text },
+  placeOneText: { flex: 1, fontSize: 15, fontWeight: '600', color: side.text },
   item: { flexDirection: 'row', alignItems: 'center', gap: 13, height: 44, paddingHorizontal: 11, borderRadius: 7, marginBottom: 2 },
   itemCollapsed: { justifyContent: 'center', paddingHorizontal: 0 },
-  hover: { backgroundColor: 'rgba(255,255,255,0.10)' },
-  active: { backgroundColor: onNavy.active },
-  label: { flex: 1, fontSize: 16, color: onNavy.muted },
-  labelActive: { color: onNavy.text, fontWeight: '600' },
+  hover: { backgroundColor: 'rgba(255,255,255,0.45)' },
+  active: { backgroundColor: side.active },
+  label: { flex: 1, fontSize: 16, color: side.muted },
+  labelActive: { color: side.text, fontWeight: '600' },
   subs: { marginLeft: 42, marginTop: 2, marginBottom: 6 },
-  sub: { minHeight: 30, justifyContent: 'center', paddingLeft: 12, borderLeftWidth: 2, borderColor: onNavy.line },
-  subOn: { borderColor: onNavy.text },
-  subText: { fontSize: 15, color: onNavy.muted },
-  leave: { flexDirection: 'row', gap: 8, height: 40, borderRadius: 7, borderWidth: 1, borderColor: '#8EA6CC', alignItems: 'center', justifyContent: 'center', marginTop: 8 },
-  leaveText: { fontSize: 15.5, fontWeight: '600', color: onNavy.text },
+  sub: { minHeight: 30, justifyContent: 'center', paddingLeft: 12, borderLeftWidth: 2, borderColor: side.line },
+  subOn: { borderColor: side.text },
+  subText: { fontSize: 15, color: side.muted },
+  leave: { flexDirection: 'row', gap: 8, height: 40, borderRadius: 7, borderWidth: 1, borderColor: side.line, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
+  leaveText: { fontSize: 15.5, fontWeight: '600', color: side.text },
   foot: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 8, borderRadius: 7 },
   footCollapsed: { flexDirection: 'column' },
   user: { flex: 1, minHeight: 36, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 7 },
-  userText: { fontSize: 15, color: onNavy.muted },
+  userText: { fontSize: 15, color: side.muted },
   menu: { position: 'absolute', left: 14, bottom: 56, width: 220, zIndex: 20, backgroundColor: '#FFFFFF', borderRadius: 9, padding: 6, borderWidth: 1, borderColor: '#D8DFE9', boxShadow: '0px 8px 24px rgba(18,32,58,0.28)' },
   menuItem: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 42, paddingHorizontal: 10, borderRadius: 6 },
   menuLit: { backgroundColor: '#EDF4FE' },
