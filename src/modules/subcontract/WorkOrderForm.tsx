@@ -13,12 +13,14 @@ import { useAction } from '../inventory/ui';
 import { projectApi } from '../project/api/projectApi';
 import type { BoqItem, Project } from '../project/types';
 import { subcontractApi, type Agreement, type Subcontractor, type WoLineIn, type WoStage } from './subcontractApi';
+import { useIsOwner } from '../../shared/useIsOwner';
 
 const PRICE: { value: WoStage; label: string }[] = [{ value: 'quotation', label: 'Contractor Gave A Price' }, { value: 'negotiated', label: 'Price Being Agreed' }, { value: 'final', label: 'Price Agreed, Send For Approval' }];
 const MANY = 8;
 
 // New work order: the terms agreed with a contractor, the BOQ work given with its quantity and rate, and work that is not in the BOQ.
 export function WorkOrderForm({ agreements, subs, projects, onBack, onContractors, onDone }: { agreements: Agreement[]; subs: Subcontractor[]; projects: Project[]; onBack: () => void; onContractors: () => void; onDone: (id: string) => void }) {
+  const owner = useIsOwner();
   const [agreementId, setAgreementId] = useState('');
   const [boq, setBoq] = useState<BoqItem[]>([]);
   const [find, setFind] = useState('');
@@ -52,7 +54,7 @@ export function WorkOrderForm({ agreements, subs, projects, onBack, onContractor
   ];
   const label = (a: Agreement) => [subs.find((x) => x.id === a.subcontractorId)?.name, a.title, noCode(projects.find((p) => p.id === a.projectId)?.name)].filter(Boolean).join(', ');
   return (
-    <ActionPage title="New Work Order" onBack={onBack} testID="wo-form" actions={[{ title: stage === 'final' ? 'Send For Approval' : 'Save Work Order', primary: true, onPress: save, loading: busy === 'wo', testID: 'wo-create' }]}>
+    <ActionPage title="New Work Order" onBack={onBack} testID="wo-form" actions={[{ title: stage === 'final' ? (owner ? 'Approve' : 'Send For Approval') : 'Save Work Order', primary: true, onPress: save, loading: busy === 'wo', testID: 'wo-create' }]}>
       {problem ? <ErrorBanner message={problem} testID="wo-problem" /> : null}
       <Split
         main={(
@@ -76,7 +78,7 @@ export function WorkOrderForm({ agreements, subs, projects, onBack, onContractor
           <Panel title="Given To">
             <SelectField label="Contractor And Work" options={active.map((a) => ({ value: a.id, label: label(a) }))} value={agreementId} onChange={setAgreementId} testID="wo-agreement" />
             {agreement ? <Lines items={[{ label: 'Keep back from each bill', value: `${agreement.retentionPct}%` }, { label: 'Total', value: rupees(lines.reduce((a, l) => a + l.qty * l.rate, 0)) }]} /> : null}
-            <SelectField label="Price" options={PRICE} value={stage} onChange={(v) => setStage(v as WoStage)} testID="wo-stage" />
+            <SelectField label="Price" options={owner ? PRICE.map((p) => (p.value === 'final' ? { ...p, label: 'Price Agreed, Approve' } : p)) : PRICE} value={stage} onChange={(v) => setStage(v as WoStage)} testID="wo-stage" />
             <TextField label="Terms (If Any)" value={terms} onChangeText={setTerms} multiline testID="wo-terms" />
             {active.length ? null : <Text style={b.small}>No terms are agreed with a contractor yet. Add the contractor and the terms first.</Text>}
             <View><Button title="Contractors And Terms" variant="outline" onPress={onContractors} testID="wo-contractors" /></View>

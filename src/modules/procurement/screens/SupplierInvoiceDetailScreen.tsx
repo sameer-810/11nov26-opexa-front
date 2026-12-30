@@ -16,6 +16,8 @@ import { rupees } from '../../purchaseOrder/where';
 import { procurementApi } from '../api/procurementApi';
 import { BILL_LABEL, INVOICE_TONE, type SupplierInvoice } from '../types';
 import { Done, History, Loading, Section, errorText, styles, useLoad } from '../ui';
+import { Blockers } from '../../../shared/ui/Blockers';
+import { useIsOwner } from '../../../shared/useIsOwner';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SupplierInvoiceDetail'>;
 type Line = SupplierInvoice['lines'][number];
@@ -30,6 +32,7 @@ const COLS: Column<Line>[] = [
 type Action = 'start' | 'rematch' | 'approve' | 'reject' | 'cancel' | 'submit';
 
 export function SupplierInvoiceDetailScreen({ navigation, route }: Props) {
+  const owner = useIsOwner();
   const { id } = route.params;
   const { user } = useAuth();
   const finance = can(user, PERMS.SUPPLIER_INVOICE_VERIFY);
@@ -43,6 +46,16 @@ export function SupplierInvoiceDetailScreen({ navigation, route }: Props) {
     setBusy(a); setProblem('');
     try { setData(await procurementApi.invoiceAction(id, a, remarks.trim() || undefined)); setRemarks(''); } catch (e) { setProblem(errorText(e)); } finally { setBusy(''); }
   };
+  // The owner's one Approve on a new bill: check it, then approve only if it matches.
+  const approveDraft = async () => {
+    setBusy('approve'); setProblem('');
+    try {
+      const sent = await procurementApi.invoiceAction(id, 'submit', remarks.trim() || undefined);
+      setData(sent);
+      if (['matched', 'under_verification'].includes(sent.status)) setData(await procurementApi.invoiceAction(id, 'approve', remarks.trim() || undefined));
+      setRemarks('');
+    } catch (e) { setProblem(errorText(e)); } finally { setBusy(''); }
+  };
   const live = inv && !['approved', 'rejected', 'cancelled'].includes(inv.status);
 
   const wide = useWide(900);
@@ -53,7 +66,7 @@ export function SupplierInvoiceDetailScreen({ navigation, route }: Props) {
   const main = live ? (
     <>
       {inv.status !== 'draft' ? <Button title="Check Again" variant="outline" onPress={() => act('rematch')} loading={busy === 'rematch'} style={grow} testID="sinv-rematch" /> : null}
-      {inv.status === 'draft' ? <Button title="Send To Check" onPress={() => act('submit')} loading={busy === 'submit'} style={grow} testID="sinv-submit" /> : null}
+      {inv.status === 'draft' ? (owner ? <Button title="Approve" icon="check" onPress={approveDraft} loading={busy === 'approve'} style={grow} testID="sinv-approve" /> : <Button title="Send To Check" onPress={() => act('submit')} loading={busy === 'submit'} style={grow} testID="sinv-submit" />) : null}
       {canApprove ? <Button title="Approve" icon="check" onPress={() => act('approve')} loading={busy === 'approve'} style={grow} testID="sinv-approve" /> : null}
     </>
   ) : null;
@@ -64,12 +77,11 @@ export function SupplierInvoiceDetailScreen({ navigation, route }: Props) {
       {problem ? <ErrorBanner message={problem} testID="sinv-problem" /> : null}
       {inv ? (
         <>
+          <Blockers items={inv.mismatches.map((m) => ({ level: 'error' as const, message: m.message }))} testID="sinv-mismatches" />
           <Split sideFirst={!beside}
             main={(
               <>
-                {inv.mismatches.length ? (
-                  <Section title="Does Not Match" testID="sinv-mismatches">{inv.mismatches.map((m, i) => <Text key={`${m.code}-${i}`} style={styles.danger}>{m.message}</Text>)}</Section>
-                ) : inv.status !== 'draft' ? <Done message="This bill matches the order and what came at site." /> : null}
+                {!inv.mismatches.length && inv.status !== 'draft' ? <Done message="This bill matches the order and what came at site." /> : null}
                 <DataTable columns={COLS} rows={inv.lines} keyOf={(l) => l.poLineId} testID="sinv-lines" footLabel="" serial compactBelow={0} />
                 {live ? (
                   <Section title="Note">

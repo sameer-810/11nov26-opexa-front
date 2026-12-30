@@ -37,7 +37,7 @@ export function TeamScreen({ navigation }: Props) {
   const watches = can(user, PERMS.ATTENDANCE_VIEW);
   const phone = !useWide(700);
   const [members, setMembers] = useState<TeamMember[] | null>(null);
-  const [projects, setProjects] = useState<Project[]>([]);
+  const [projects, setProjects] = useState<Project[] | null>(null);
   const [today, setToday] = useState<Map<string, Where> | null>(null);
   const [q, setQ] = useState('');
   const [error, setError] = useState('');
@@ -66,7 +66,7 @@ export function TeamScreen({ navigation }: Props) {
 
   const edit = useCallback((m: TeamMember) => navigation.navigate('MemberDetail', { id: m.id }), [navigation]);
   const columns = useMemo<Column<TeamMember>[]>(() => {
-    const names = (m: TeamMember) => (seesAll(m) ? 'All' : projects.filter((p) => p.memberIds?.includes(m.id)).map((p) => brandName(p.name)).join(', ') || 'None');
+    const names = (m: TeamMember) => (seesAll(m) ? 'All' : !projects ? '' : projects.filter((p) => p.memberIds?.includes(m.id)).map((p) => brandName(p.name)).join(', ') || 'None'); // blank until loaded: "None" would be a false fact
     const now = (m: TeamMember): Where => today?.get(m.id) ?? { label: 'Not In', tone: 'neutral' };
     return [
       { key: 'name', label: 'Name', width: 190, render: (m) => <Two title={m.name} />, csv: (m) => m.name, sort: (m) => m.name, search: (m) => `${m.name} ${m.email} ${m.phone ?? ''}` },

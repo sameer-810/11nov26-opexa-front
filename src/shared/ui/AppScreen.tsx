@@ -9,6 +9,7 @@ import { usePhoneFrame } from './shell';
 import { RemindMe } from '../../modules/reminder/RemindMe';
 import { pageHelp, remindAbout } from '../pageHelp';
 import { breakpoints, colors, spacing } from '../designSystem';
+import { useIsOwner } from '../../shared/useIsOwner';
 
 // Breadcrumbs: where this page sits, e.g. Projects > ABC Mall > Ground Floor. The last one is the current page.
 export type Crumb = { label: string; onPress?: () => void };
@@ -21,13 +22,15 @@ const RECORD = /Detail$|^New|Form$|Certificate$|WorkOrder$|^PayrollRun$|Comparis
 
 // Standard page inside the signed-in app: name, what it is for, content.
 export function AppScreen({ title, subtitle, help, onBack, right: buttons, links, footer, children, testID, hideOfflineBar, crumbs, scrollRef }: Props) {
+  const owner = useIsOwner();
   const navigation = useNavigation();
   const route = useContext(NavigationRouteContext);
   const frame = usePhoneFrame();
   const { width } = useWindowDimensions();
   const phone = width < breakpoints.tablet;
   const { tools, context } = useHeaderToolsHost();
-  const line = help ?? (route ? pageHelp(route.name, Boolean((route.params as { projectId?: string } | undefined)?.projectId)) : undefined);
+  const listed = help ?? (route ? pageHelp(route.name, Boolean((route.params as { projectId?: string } | undefined)?.projectId)) : undefined);
+  const line = owner ? listed?.replace(/send (it|the payment) for approval/g, 'approve $1') : listed;
   const record = Boolean(route && (RECORD.test(route.name) && route.name !== 'ProjectDetail' || (route.params as { open?: string } | undefined)?.open));
   const remind = route ? remindAbout(route.name, route.params) : null;
   const tool = tools.length === 1 && !phone ? tools[0] : null; // files are for the computer; a phone keeps the page clear

@@ -17,6 +17,7 @@ import { toForm, XLSX_TYPE } from '../../import/importApi';
 import { projectFinanceApi, type BoqHeader } from '../../projectFinance/projectFinanceApi';
 import { BoqExcelImport } from '../components/BoqExcelImport';
 import { Strip } from '../components/BoqFrame';
+import { useIsOwner } from '../../../shared/useIsOwner';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'BoqImport'>;
 type Picked = DocumentPicker.DocumentPickerAsset;
@@ -55,6 +56,7 @@ function BoqUpload({ navigation, route }: Props) {
 }
 
 function BoqUpdate({ navigation, route }: Props) {
+  const owner = useIsOwner();
   const { id } = route.params;
   // The columns follow the tender BOQ's format. Rows are matched by their Sr. No.
   const split = route.params.format === 'supply_installation';
@@ -109,7 +111,7 @@ function BoqUpdate({ navigation, route }: Props) {
   const buttons = (
     <>
       <Button title={file ? 'Choose Another File' : 'Choose File'} icon={file ? undefined : 'upload'} variant={file ? 'outline' : 'primary'} onPress={pick} loading={busy === 'check'} style={grow} testID="choose-file" />
-      {preview && !preview.errorCount && changes > 0 ? <Button title={preview.locked ? 'Send For Approval' : `Save ${changes} Change${changes === 1 ? '' : 's'}`} onPress={confirm} loading={busy === 'import'} style={grow} testID="confirm-import" /> : null}
+      {preview && !preview.errorCount && changes > 0 ? <Button title={preview.locked ? (owner ? 'Approve' : 'Send For Approval') : `Save ${changes} Change${changes === 1 ? '' : 's'}`} onPress={confirm} loading={busy === 'import'} style={grow} testID="confirm-import" /> : null}
     </>
   );
   return (
@@ -122,7 +124,7 @@ function BoqUpdate({ navigation, route }: Props) {
             { label: 'New Lines', value: String(preview.newCount ?? 0) }, { label: 'Changed', value: String(preview.updateCount ?? 0) }, { label: 'No Change', value: String(preview.sameCount ?? 0) },
             { label: 'Need A Fix', value: preview.errorCount ? `${preview.errorCount} of ${preview.rows.length}` : 'None', tone: preview.errorCount ? 'bad' : undefined },
           ]} />
-          {preview.locked ? <Text style={styles.text}>The BOQ is approved, so these changes go for approval together. The BOQ stays as it is until then.</Text> : null}
+          {preview.locked ? <Text style={styles.text}>{owner ? 'The BOQ is approved. These changes are approved together when you press Approve.' : 'The BOQ is approved, so these changes go for approval together. The BOQ stays as it is until then.'}</Text> : null}
           {preview.headingCount ? <Text style={styles.text} testID="import-headings">{`${preview.headingCount} heading, note and total rows are not lines: a heading is added to the items under it.`}</Text> : null}
           <CheckedRows rows={preview.rows} columns={cols} group="TENDERING" result={(r) => (r.errors.length ? { text: r.errors.join('; '), tone: 'bad' } : { text: change(r), tone: r.action === 'same' ? 'muted' : 'good' })} />
         </>

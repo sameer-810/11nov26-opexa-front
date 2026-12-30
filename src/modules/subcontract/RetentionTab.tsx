@@ -14,6 +14,7 @@ import { b, QtyBox, rupees } from '../inventory/blocks';
 import { useAction, useData } from '../inventory/ui';
 import { subcontractApi, type Agreement, type RegisterRow, type RetentionPosition, type RetentionRelease, type Subcontractor } from './subcontractApi';
 import { billChip } from './words';
+import { useIsOwner } from '../../shared/useIsOwner';
 
 const ENTRY = { certificate: 'Bill', payment: 'Payment', retention_release: 'Kept money given back' } as const;
 const formWidth = { width: '100%', maxWidth: 720 } as const;
@@ -21,6 +22,7 @@ const cash = (n: number) => (n ? rupees(n) : '');
 
 // Money kept back from the bills: given back after the promised time (or earlier with a reason), and every bill and payment by date.
 export function RetentionTab({ agreements, subs, pm, finance }: { agreements: Agreement[]; subs: Subcontractor[]; pm: boolean; finance: boolean }) {
+  const owner = useIsOwner();
   const [subId, setSubId] = useState('');
   const { data, error, reload } = useData(useCallback(async () => ({ releases: await subcontractApi.releases(), register: await subcontractApi.register(subId) }), [subId]));
   const { busy, problem, run, setProblem } = useAction(() => void reload());
@@ -68,7 +70,7 @@ export function RetentionTab({ agreements, subs, pm, finance }: { agreements: Ag
           <ChoiceChips label="Why" options={[{ value: 'dlp_completed', label: 'Promised Time Is Over' }, { value: 'manual', label: 'Give Early' }]} value={f.basis} onChange={(basis) => setF({ ...f, basis })} testID="ret-basis" />
           <TextField label="Amount" value={f.amount} onChangeText={(amount) => setF({ ...f, amount })} keyboardType="decimal-pad" testID="ret-amount" />
           <TextField label={f.basis === 'manual' ? 'Reason' : 'Reason (If Any)'} value={f.reason} onChangeText={(reason) => setF({ ...f, reason })} testID="ret-reason" />
-          <Button title="Ask To Give Back" loading={busy === 'rel'} testID="ret-save" onPress={() => void release()} style={b.self} />
+          <Button title={owner ? 'Approve' : 'Ask To Give Back'} loading={busy === 'rel'} testID="ret-save" onPress={() => void release()} style={b.self} />
           <Button title="Cancel" variant="ghost" onPress={() => { setProblem(''); setAsking(false); }} style={b.self} />
         </Panel>
       </>

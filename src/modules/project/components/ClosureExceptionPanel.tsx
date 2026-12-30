@@ -13,12 +13,14 @@ import type { PickedFile } from '../../requisition/api/requisitionApi';
 import { whenText } from '../../reminder/when';
 import { projectApi } from '../api/projectApi';
 import type { ClosureCheck } from '../types';
+import { useIsOwner } from '../../../shared/useIsOwner';
 
 const STATUS = { pending_approval: { label: 'Waiting', tone: 'warning' }, approved: { label: 'Approved', tone: 'success' }, rejected: { label: 'Rejected', tone: 'danger' }, sent_back: { label: 'Sent Back', tone: 'warning' } } as const;
 
 // Closure exception: close although material / tools remain. What is left (with where and with whom) is attached
 // automatically; the manager gives the reason, who is responsible, remarks and documents; the PM / MD approves.
 export function ClosureExceptionPanel({ check, onDone }: { check: ClosureCheck; onDone: () => void }) {
+  const owner = useIsOwner();
   const ex = check.exception;
   const [open, setOpen] = useState(false);
   const [people, setPeople] = useState<{ id: string; name: string }[]>([]);
@@ -57,10 +59,10 @@ export function ClosureExceptionPanel({ check, onDone }: { check: ClosureCheck; 
           <Text style={styles.text}>Reason: {ex.reason}{ex.remarks ? `, ${ex.remarks}` : ''}</Text>
           <Text style={styles.muted}>{ex.responsible?.name ?? 'Nobody'} looks after it. Asked by {ex.requestedBy?.name ?? 'someone'}, {whenText(ex.createdAt)}. {ex.leftovers.length} {ex.leftovers.length === 1 ? 'item' : 'items'}, {ex.documents} {ex.documents === 1 ? 'document' : 'documents'}.</Text>
           {ex.approvedBy ? <Text style={styles.muted}>Approved by {ex.approvedBy.name}{ex.approvedAt ? `, ${whenText(ex.approvedAt)}` : ''}{ex.decisionNote ? `. ${ex.decisionNote}` : ''}</Text> : null}
-          {check.exceptionOutdated ? <Text style={styles.warn} testID="closing-exception-outdated">The material left has changed after the approval. Ask again.</Text> : null}
+          {check.exceptionOutdated ? <Text style={styles.warn} testID="closing-exception-outdated">The material left has changed after the approval. {owner ? 'Approve it again.' : 'Ask again.'}</Text> : null}
         </View>
       ) : <Text style={styles.muted}>Use this only when the material cannot be returned or moved. The material stays in the records.</Text>}
-      {mayAsk && !open ? <Button title="Ask To Close With Material Left" variant="outline" onPress={() => setOpen(true)} testID="closing-exception-open" style={styles.self} /> : null}
+      {mayAsk && !open ? <Button title={owner ? 'Close With Material Left' : 'Ask To Close With Material Left'} variant="outline" onPress={() => setOpen(true)} testID="closing-exception-open" style={styles.self} /> : null}
       {open ? (
         <View style={styles.gap} testID="closing-exception-form">
           <FormGrid>
@@ -70,9 +72,9 @@ export function ClosureExceptionPanel({ check, onDone }: { check: ClosureCheck; 
           </FormGrid>
           {docs.map((d, i) => <Text key={`${d.name}-${i}`} style={styles.text}>Document: {d.name}</Text>)}
           <Button title="Add A File" variant="ghost" onPress={async () => { const p = await pickAttachment(); if (p) setDocs((x) => [...x, p]); }} testID="closing-ex-attach" style={styles.self} />
-          <Text style={styles.muted}>All levels above get the message, one of them approves.</Text>
+          {owner ? null : <Text style={styles.muted}>All levels above get the message, one of them approves.</Text>}
           <View style={styles.row}>
-            <Button title="Send For Approval" onPress={() => void submit()} loading={busy} testID="closing-ex-submit" />
+            <Button title={owner ? 'Approve' : 'Send For Approval'} onPress={() => void submit()} loading={busy} testID="closing-ex-submit" />
             <Button title="Cancel" variant="outline" onPress={() => setOpen(false)} />
           </View>
         </View>

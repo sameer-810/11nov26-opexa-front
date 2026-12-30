@@ -1,4 +1,5 @@
 import { api } from '../../../shared/api/apiClient';
+import type { Blocker } from '../../../shared/ui/Blockers';
 
 // One entry of an approval's history: who did it, in which role, when, why, and for whom (delegation).
 export type HistoryEntry = {
@@ -25,6 +26,7 @@ export type BoqChangeSide = { serialNo: string; description: string; unit: strin
 export type ApprovalDetail = PendingApproval & {
   history: HistoryEntry[];
   canDecide?: boolean; // it waits for the person who opened it
+  blockers?: Blocker[];
   // The roles working on its project: who asked and who was told. Never names.
   roles?: { role: string; asked: boolean; told: boolean }[];
   details: null | {

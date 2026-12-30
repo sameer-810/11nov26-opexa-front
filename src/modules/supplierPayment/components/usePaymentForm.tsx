@@ -14,6 +14,7 @@ import { dayMonth, rupees } from '../../purchaseOrder/where';
 import type { PickedFile } from '../../requisition/api/requisitionApi';
 import { AttachmentPicker } from '../../requisition/components/Attachments';
 import { supplierPaymentApi, type OpenInvoice, type PaymentInput, type SupplierPaymentMode } from '../supplierPaymentApi';
+import { useIsOwner } from '../../../shared/useIsOwner';
 
 export const MODES: { value: SupplierPaymentMode; label: string }[] = [{ value: 'bank', label: 'Bank' }, { value: 'cheque', label: 'Cheque' }, { value: 'upi', label: 'UPI' }, { value: 'cash', label: 'Cash' }];
 const round = (n: number) => Math.round(n * 100) / 100;
@@ -32,6 +33,7 @@ type Input = { vendorId?: string; billId?: string; editId?: string; onSaved: (pa
 // Paying a supplier: the approved bills with what each may be paid now (never more than what came and was accepted),
 // the amount and how it is paid. What is not set against a bill is kept as an advance.
 export function usePaymentForm({ vendorId: startVendor = '', billId, editId, onSaved }: Input) {
+  const owner = useIsOwner();
   const [vendors, setVendors] = useState<{ id: string; name: string }[] | null>(null);
   const [vendorId, setVendorId] = useState(startVendor);
   const [bills, setBills] = useState<OpenInvoice[] | null>(null);
@@ -145,7 +147,7 @@ export function usePaymentForm({ vendorId: startVendor = '', billId, editId, onS
       ) : <Button title="Add Number, Note Or Photo" variant="outline" onPress={() => setMore(true)} testID="spay-more" />}
       {tdsValue || advance ? <Lines items={[{ label: 'Bills', value: rupees(allocated) }, { label: 'Pay now with TDS', value: rupees(round(paid + tdsValue)) }]} testID="spay-summary" /> : null}
       {advance > 0.005 ? <Text style={styles.warn} testID="spay-advance">{rupees(advance)} will be an advance, to set against bills later</Text> : null}
-      <Steps items={[{ state: 'now', label: 'You Send' }, { state: 'later', label: 'Approval', sub: 'Goes to all levels above' }, { state: 'later', label: 'Paid' }]} />
+      <Steps items={owner ? [{ state: 'now', label: 'You Approve' }, { state: 'later', label: 'Paid' }] : [{ state: 'now', label: 'You Send' }, { state: 'later', label: 'Approval', sub: 'Goes to all levels above' }, { state: 'later', label: 'Paid' }]} />
       {/* Said again near the buttons: on a long form the line at the top is out of view. */}
       {problem ? <ErrorBanner message={problem} testID="spay-problem-bottom" /> : null}
     </View>
@@ -153,7 +155,7 @@ export function usePaymentForm({ vendorId: startVendor = '', billId, editId, onS
   const buttons = (
     <>
       <Button title="Save For Later" variant="outline" onPress={() => void save(false)} loading={busy === 'save'} style={st.button} testID="spay-save" />
-      <Button title="Send For Approval" onPress={() => void save(true)} loading={busy === 'submit'} style={st.button} testID="spay-submit" />
+      <Button title={owner ? 'Approve' : 'Send For Approval'} onPress={() => void save(true)} loading={busy === 'submit'} style={st.button} testID="spay-submit" />
     </>
   );
   return { name, fields, buttons };

@@ -25,6 +25,7 @@ import { amcApi, COMPLETION_LABEL, COMPLETION_TONE, handoverApi, type ChecklistI
 import { monthYear, serviceApi } from '../api/serviceApi';
 import { HandoverForm } from '../components/HandoverForm';
 import { YearlyService } from '../components/YearlyService';
+import { useIsOwner } from '../../../shared/useIsOwner';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'HandoverAmc'>;
 type Check = { key: string; label: string; must?: boolean; chip: { label: string; tone: 'success' | 'danger' | 'warning' | 'neutral' }; paper?: string | null; action?: { title: string; onPress: () => void; testID: string } };
@@ -39,6 +40,7 @@ function warrantyTill(u: HandoverUnit, from: string) {
 
 // The finished work given to the client: papers and checks, machines with their warranty, then the yearly service.
 export function HandoverAmcScreen({ navigation, route }: Props) {
+  const owner = useIsOwner();
   const { id } = route.params;
   const { user } = useAuth();
   const wide = useWide(1000);
@@ -122,7 +124,7 @@ export function HandoverAmcScreen({ navigation, route }: Props) {
         </View>
       </View>
       {ask ? (
-        <Dialog title={ask === 'complete' ? 'All Work Is Finished' : 'Send Back To The Project Team'} help={ask === 'complete' ? 'All levels above get the message, one of them approves.' : undefined} onClose={close} testID="ho-ask" footer={<><Button title="Cancel" variant="outline" onPress={close} /><Button title={ask === 'complete' ? 'Send For Approval' : 'Send Back'} onPress={send} loading={busy === 'ask'} testID="ho-ask-save" /></>}>
+        <Dialog title={ask === 'complete' ? 'All Work Is Finished' : 'Send Back To The Project Team'} help={ask === 'complete' && !owner ? 'All levels above get the message, one of them approves.' : undefined} onClose={close} testID="ho-ask" footer={<><Button title="Cancel" variant="outline" onPress={close} /><Button title={ask === 'complete' ? (owner ? 'Approve' : 'Send For Approval') : 'Send Back'} onPress={send} loading={busy === 'ask'} testID="ho-ask-save" /></>}>
           {problem ? <ErrorBanner message={problem} /> : null}
           <TextField label={ask === 'complete' ? 'Note (If Any)' : 'What Is Wrong'} value={note} onChangeText={setNote} multiline testID="ho-ask-note" />
         </Dialog>

@@ -43,6 +43,9 @@ import { RequestHistory, RequestSteps, useTimeline } from '../components/Requisi
 import { SimpleRequestLines, SimpleRequestStatus } from '../simple/RequestStatus';
 import { dayMonth, items, STAGES, stageOf, STATUS_WORD } from '../stage';
 import type { IssueSheet as Sheet, Requisition } from '../types';
+import { Blockers } from '../../../shared/ui/Blockers';
+import { requisitionBlockers } from '../blockers';
+import { useIsOwner } from '../../../shared/useIsOwner';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'RequisitionDetail'>;
 
@@ -53,6 +56,7 @@ const requestGrid = (r: Requisition): Grid => ({
 });
 
 export function RequisitionDetailScreen({ navigation, route }: Props) {
+  const owner = useIsOwner();
   const { id, justCreated, draftSaved, attachFailed } = route.params;
   const { user } = useAuth();
   const simple = useIsSimple();
@@ -91,7 +95,7 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
   }, [id, user]);
   // Reloaded when coming back from "Material received" or a challan.
   useFocusEffect(useCallback(() => void load(), [load]));
-  const x = useDecision(waiting, (problem) => { setDone(problem ? '' : 'Your answer is saved.'); if (problem) setError(problem); void load(); });
+  const x = useDecision(waiting, (problem, action) => { setDone(problem ? '' : owner && action === 'approve' ? `${req?.number} is approved.` : 'Your answer is saved.'); if (problem) setError(problem); void load(); });
   const time = useTimeline(id, `${req?.status}:${challans.map((c) => c.status).join(',')}:${sheet?.lines.reduce((t, l) => t + l.issues.length, 0) ?? 0}`);
 
   if (loadError) return <AppScreen title="Material Request" onBack={() => navigation.navigate('Dashboard')}><ErrorState message={loadError} onRetry={load} /></AppScreen>;
@@ -178,8 +182,8 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
   // The one main button: the next thing this person can do. The others stay in "More" below.
   type Act = { key: string; title: string; onPress: () => void; testID: string; icon?: 'check' | 'edit' };
   const acts: Act[] = [
-    ...(req.status === 'draft' && mine ? [{ key: 'draft', title: 'Finish And Send', onPress: go.correct, testID: 'req-continue-draft' }] : []),
-    ...(canResubmit ? [{ key: 'correct', title: req.status === 'open' ? `Correct ${rejected} Rejected Line${rejected === 1 ? '' : 's'}` : 'Correct And Send Again', onPress: go.correct, testID: 'req-resubmit', icon: 'edit' as const }] : []),
+    ...(req.status === 'draft' && mine ? [{ key: 'draft', title: owner ? 'Finish And Approve' : 'Finish And Send', onPress: go.correct, testID: 'req-continue-draft' }] : []),
+    ...(canResubmit ? [{ key: 'correct', title: req.status === 'open' ? `Correct ${rejected} Rejected Line${rejected === 1 ? '' : 's'}` : owner ? 'Correct And Approve' : 'Correct And Send Again', onPress: go.correct, testID: 'req-resubmit', icon: 'edit' as const }] : []),
     ...(canGive ? [{ key: 'give', title: !wide && sheet ? `Give Material, Issue ${sheet.issueCount + 1}` : 'Give Material', onPress: () => setGiving({}), testID: 'req-give' }] : []),
     ...(canBuy ? [{ key: 'order', title: 'Order Now', onPress: go.order, testID: 'create-po' }] : []),
     ...(canReceive ? [{ key: 'receive', title: `Receive Lot ${(sheet?.lots.length ?? 0) + challans.filter((c) => c.status === 'pending_confirmation').length + 1}`, onPress: go.receive, testID: 'req-material-received' }] : []),
@@ -224,18 +228,25 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
       footer={!wide && (main || closeButton) ? <>{waiting ? null : closeButton}{main}</> : undefined}
       testID="requisition-detail-screen"
     >
+      <Blockers items={x.detail?.blockers?.length ? x.detail.blockers : requisitionBlockers(req)} testID="req-blockers" />
       {done ? <Text style={styles.good} accessibilityLiveRegion="polite" testID="req-given">{done}</Text> : null}
-      {justCreated ? <Text style={styles.good} testID="req-created">Your request is sent. All levels above get the message, and one of them approves it.</Text> : null}
-      {draftSaved ? <Text style={styles.good} testID="req-draft-saved">Draft saved. It is not sent yet: finish it and send it when it is ready.</Text> : null}
+      {justCreated ? <Text style={styles.good} testID="req-created">{owner && req.status === 'open' ? 'Your request is approved.' : 'Your request is sent. All levels above get the message, and one of them approves it.'}</Text> : null}
+      {draftSaved ? <Text style={styles.good} testID="req-draft-saved">{owner ? 'Draft saved. It is not approved yet: finish it and approve it when it is ready.' : 'Draft saved. It is not sent yet: finish it and send it when it is ready.'}</Text> : null}
       {attachFailed ? <ErrorBanner message="The request was saved, but some files could not be uploaded." testID="req-attach-failed" /> : null}
       {error ? <ErrorBanner message={error} /> : null}
       {x.problem && !x.asking ? <ErrorBanner message={x.problem} testID="approval-problem" /> : null}
       {simple ? <SimpleRequestStatus req={req} /> : null}
-      {req.status === 'draft' && mine ? <Text style={styles.text} testID="req-draft-box">This is a draft. It is not sent for approval, and only you can see it. It takes nothing from the BOQ until it is sent.</Text> : null}
-      {canResubmit ? <Text style={styles.text}>{req.status === 'open' ? 'Only the rejected lines can be corrected. The approved lines stay as they are.' : 'This request was sent back. Read the reason in the history, correct it and send it again.'}</Text> : null}
+      {req.status === 'draft' && mine ? <Text style={styles.text} testID="req-draft-box">{owner ? 'This is a draft. It is not approved yet, and only you can see it. It takes nothing from the BOQ until it is approved.' : 'This is a draft. It is not sent for approval, and only you can see it. It takes nothing from the BOQ until it is sent.'}</Text> : null}
+      {canResubmit ? <Text style={styles.text}>{req.status === 'open' ? 'Only the rejected lines can be corrected. The approved lines stay as they are.' : `This request was sent back. Read the reason in the history, correct it and ${owner ? 'approve it' : 'send it again'}.`}</Text> : null}
       {req.status === 'cancelled' ? <Text style={styles.bad}>Cancelled: {req.cancelReason}</Text> : null}
       {req.closedAt ? <Text style={styles.b} testID="req-closed">Closed on {formatDate(req.closedAt)}{req.closeReason ? `: ${req.closeReason}` : '. All material came.'}</Text> : null}
 
+      {!simple && req.lines.some((l) => l.variationId) ? (
+        <Panel testID="req-variation-note">
+          <Text style={styles.text}>Part of this request is more than the BOQ, so a BOQ change was asked for it. The request can be approved after that change is approved, or with a smaller quantity.</Text>
+          <Button title="See The BOQ Sheet" variant="outline" onPress={() => navigation.navigate('ProjectDetail', { id: req.projectId })} testID="req-variations" style={styles.self} />
+        </Panel>
+      ) : null}
       {!wide && isNew ? steps : null}
       {waiting ? (x.detail ? <RequestAnswer x={x} stock={stock} /> : x.problem ? null : <ActivityIndicator />) : null}
       {came && sheet ? <IssueSheet sheet={sheet} onGive={(itemId) => setGiving({ itemId })} /> : null}
@@ -254,12 +265,6 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
             </>
           )} />}
       {canResubmit && req.status === 'open' ? <Panel><Text style={styles.text}><Text style={styles.b}>What happens next.</Text> Approved lines move ahead at once. Correct the rejected lines and send them again, or leave them out.</Text></Panel> : null}
-      {!simple && req.lines.some((l) => l.variationId) ? (
-        <Panel testID="req-variation-note">
-          <Text style={styles.text}>Part of this request is more than the BOQ, so a BOQ change was asked for it. The request can be approved after that change is approved, or with a smaller quantity.</Text>
-          <Button title="See The BOQ Sheet" variant="outline" onPress={() => navigation.navigate('ProjectDetail', { id: req.projectId })} testID="req-variations" style={styles.self} />
-        </Panel>
-      ) : null}
 
       <Split
         main={

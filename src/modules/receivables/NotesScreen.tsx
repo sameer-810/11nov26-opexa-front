@@ -26,6 +26,7 @@ import { rupees } from '../invoice/money';
 import { procurementApi } from '../procurement/api/procurementApi';
 import { projectApi } from '../project/api/projectApi';
 import { notesApi, type Note, type NoteIn, type NoteRequest } from './receivablesApi';
+import { useIsOwner } from '../../shared/useIsOwner';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Notes'>;
 type LineDraft = { description: string; qty: string; rate: string; gstRate: string; hsnSac: string };
@@ -47,6 +48,7 @@ const COLS: Column<Note>[] = [
 
 // Corrections to bills already sent (credit and debit notes), and goods sent back to a supplier.
 export function NotesScreen({ navigation, route }: Props) {
+  const owner = useIsOwner();
   const { user } = useAuth();
   const phone = !useWide(600);
   const client = can(user, PERMS.INVOICE_CREATE) || can(user, PERMS.INVOICE_EDIT);
@@ -167,8 +169,8 @@ export function NotesScreen({ navigation, route }: Props) {
           empty={add ? 'No credit or debit notes yet. Use Make A Note to add one.' : 'Credit and debit notes will appear here.'} exportName="Credit and debit notes" footLabel="Total Sent" />
       ) : <ActivityIndicator />}
       {adding ? (
-        <Dialog title="Make A Note" help="It goes for approval. All levels above get the message, and one of them approves." onClose={() => { setAdding(false); setRequestId(''); }} width={760} testID="note-form"
-          footer={<><Button title="Close" variant="outline" onPress={() => { setAdding(false); setRequestId(''); }} /><Button title="Send For Approval" onPress={save} loading={busy === 'save'} testID="note-save" /></>}>
+        <Dialog title="Make A Note" help={owner ? 'It is approved when you press Approve.' : 'It goes for approval. All levels above get the message, and one of them approves.'} onClose={() => { setAdding(false); setRequestId(''); }} width={760} testID="note-form"
+          footer={<><Button title="Close" variant="outline" onPress={() => { setAdding(false); setRequestId(''); }} /><Button title={owner ? 'Approve' : 'Send For Approval'} onPress={save} loading={busy === 'save'} testID="note-save" /></>}>
           <FormGrid>
             {client && supplier ? <ChoiceChips label="Note for" value={side} onChange={(v) => { setSide(v as 'client' | 'supplier'); setTarget(''); }} options={[{ value: 'client', label: 'Client' }, { value: 'supplier', label: 'Supplier' }]} testID="note-side" /> : null}
             {side === 'client' ? <ChoiceChips label="What it does" value={kind} onChange={(v) => setKind(v as 'credit' | 'debit')} options={[{ value: 'credit', label: 'Reduce Bill' }, { value: 'debit', label: 'Increase Bill' }]} testID="note-kind" /> : <Text style={styles.note}>For goods returned or short. We pay the supplier less by this amount.</Text>}

@@ -17,6 +17,7 @@ import { inventoryApi } from '../api/inventoryApi';
 import { ActionPage, b, QtyBox, Stepper, type Act } from '../blocks';
 import type { CountLine, StockCount } from '../types';
 import { useAction, useData } from '../ui';
+import { useIsOwner } from '../../../shared/useIsOwner';
 
 export const COUNT_HELP = 'Count what is really in the store and correct the number in the app.';
 export const COUNT_STATUS: Record<StockCount['status'], { label: string; tone: 'success' | 'info' | 'warning' | 'danger' | 'neutral' }> = {
@@ -28,6 +29,7 @@ const entryOf = (l: CountLine): Entry => ({ counted: l.countedQty === null ? '' 
 
 // One count: write what is really there, see the difference, send it for approval. The approver decides here too.
 export function CountSheet({ id, onClose }: { id: string; onClose: () => void }) {
+  const owner = useIsOwner();
   const { user } = useAuth();
   const fetcher = useCallback(() => inventoryApi.count(id), [id]);
   const { data: c, error, reload } = useData(fetcher);
@@ -113,7 +115,7 @@ export function CountSheet({ id, onClose }: { id: string; onClose: () => void })
   const actions: Act[] = open
     ? oneByOne && line
       ? [{ title: 'Skip', onPress: () => setAt(at + 1), testID: 'count-skip' }, { title: 'Next Item', primary: true, onPress: () => void next(), loading: busy === 'save', testID: 'count-next' }]
-      : [{ title: 'Save For Later', onPress: () => void save(), loading: busy === 'save', testID: 'count-save' }, { title: 'Send For Approval', primary: true, onPress: () => void submit(), loading: busy === 'submit', testID: 'count-submit' }]
+      : [{ title: 'Save For Later', onPress: () => void save(), loading: busy === 'save', testID: 'count-save' }, { title: owner ? 'Approve' : 'Send For Approval', primary: true, onPress: () => void submit(), loading: busy === 'submit', testID: 'count-submit' }]
     : c.status === 'submitted' && c.adjustmentId && decider
       ? [{ title: 'Reject', onPress: () => decide('rejected'), testID: 'count-reject' }, { title: 'Approve', primary: true, onPress: () => decide('approved'), loading: busy === 'approved', testID: 'count-approve' }]
       : [];
@@ -122,7 +124,7 @@ export function CountSheet({ id, onClose }: { id: string; onClose: () => void })
       <Progress value={c.lines.length ? (counted.length / c.lines.length) * 100 : 0} label="Items counted" />
       <Lines items={[{ label: 'Same', value: String(counted.length - different.length) }, { label: 'Different', value: String(different.length), bad: different.length > 0 }, { label: 'Left To Count', value: String(c.lines.length - counted.length) }]} />
       <Text style={b.small} testID="count-totals">Short {formatMoney(Math.abs(c.totals.shortValue))}, extra {formatMoney(c.totals.excessValue)}, net {formatMoney(c.totals.netValue)}{c.totals.damagedValue ? `, found broken ${formatMoney(c.totals.damagedValue)}` : ''}</Text>
-      {c.status === 'submitted' ? <Text style={b.small}>All levels above get the message, one of them approves. Then the stock is corrected.</Text> : null}
+      {c.status === 'submitted' && !owner ? <Text style={b.small}>All levels above get the message, one of them approves. Then the stock is corrected.</Text> : null}
     </Panel>
   );
 

@@ -11,9 +11,11 @@ import type { ProcurementPo, RevisionInput } from '../types';
 import { errorText, styles } from '../ui';
 import { DateBox, isDate } from './DateBox';
 import { NumberBox } from './NumberBox';
+import { useIsOwner } from '../../../shared/useIsOwner';
 
 // Controlled PO change: only the edited values are sent; the server keeps the previous version.
 export function RevisionForm({ po, onSaved, onCancel }: { po: ProcurementPo; onSaved: () => void; onCancel: () => void }) {
+  const owner = useIsOwner();
   const [reason, setReason] = useState('');
   const [expected, setExpected] = useState('');
   const [lines, setLines] = useState<Record<string, { qty: string; rate: string; tax: string }>>(Object.fromEntries(po.lines.map((l) => [l.id, { qty: String(l.qty), rate: String(l.rate), tax: String(l.taxPercent) }])));
@@ -56,7 +58,7 @@ export function RevisionForm({ po, onSaved, onCancel }: { po: ProcurementPo; onS
         <DateBox label="New Delivery Date (Optional)" value={expected} onChange={setExpected} testID="rev-date" />
       </FormGrid>
       <DataTable columns={cols} rows={po.lines} keyOf={(l) => l.id} testID="rev-lines" serial compactBelow={0} />
-      <View style={styles.end}><Button title="Cancel" variant="outline" onPress={onCancel} /><Button title="Send For Approval" onPress={save} loading={busy} testID="rev-save" /></View>
+      <View style={styles.end}><Button title="Cancel" variant="outline" onPress={onCancel} /><Button title={owner ? 'Approve' : 'Send For Approval'} onPress={save} loading={busy} testID="rev-save" /></View>
     </View>
   );
 }

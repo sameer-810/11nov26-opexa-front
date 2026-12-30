@@ -12,7 +12,7 @@ import type { SheetEdit, SheetKey } from './BoqSheet';
 // together as one revision for approval. 'none': read-only (awaiting approval, or no edit rights).
 export type SheetMode = 'direct' | 'revise' | 'none';
 // boqId: the BOQ on screen. addendum: its changes go to its own revisions (the tender BOQ's to the project's).
-type Options = { projectId: string; boqId: string; addendum?: boolean; mode: SheetMode; money: boolean; split: boolean; lines: BoqViewLine[]; nextSerial: string; appendOnEnter?: boolean; approved?: boolean; vary?: boolean; addItems?: boolean; onVariationSaved?: () => void; patchLine: (id: string, item: Partial<BoqItem>) => void; addLine: (line: BoqViewLine) => void; refresh: () => void; onRevision: (r?: Revision) => void };
+type Options = { projectId: string; boqId: string; addendum?: boolean; mode: SheetMode; money: boolean; split: boolean; lines: BoqViewLine[]; nextSerial: string; appendOnEnter?: boolean; approved?: boolean; vary?: boolean; addItems?: boolean; onVariationSaved?: (approved: boolean) => void; patchLine: (id: string, item: Partial<BoqItem>) => void; addLine: (line: BoqViewLine) => void; refresh: () => void; onRevision: (r?: Revision) => void };
 type Staged = Record<string, Partial<Record<SheetKey, string>>>;
 
 const NEW = 'new-row-';
@@ -35,13 +35,13 @@ async function sendTotal(projectId: string, workOrderItemId: string, revisedQty:
   const body = { workOrderItemId, revisedQty, reason };
   try {
     const v = await variationApi.create(projectId, body);
-    if (v.status === 'draft') await variationApi.submit(projectId, v.id); // 'cancelled': the approved total was typed again
+    return (v.status === 'draft' ? await variationApi.submit(projectId, v.id) : v).status; // 'cancelled': the approved total was typed again
   } catch (e) {
     const open = e instanceof ApiError && e.code === 'VARIATION_OPEN' ? (e.details[0] as (FieldError & { variationId?: string; status?: string }) | undefined) : undefined;
     if (!open?.variationId) throw e;
     const change = { revisedQty, reason };
-    if (open.status === 'sent_back') await projectApi.resubmitVariation(projectId, open.variationId, change);
-    else await variationApi.revise(projectId, open.variationId, change);
+    if (open.status === 'sent_back') return ((await projectApi.resubmitVariation(projectId, open.variationId, change)) as { status?: string } | undefined)?.status;
+    return (await variationApi.revise(projectId, open.variationId, change))?.status;
   }
 }
 
@@ -175,9 +175,10 @@ export function useBoqSheetEdit({ projectId, boqId, addendum = false, mode, mone
   const submitRevision = useCallback(async (reason: string) => {
     const why = reason.trim();
     let saved = 0;
+    let approvedNow = true;
     try {
       for (const [lineId, typed] of Object.entries(varied)) {
-        await sendTotal(projectId, lineId, parseNumber(typed) ?? 0, why);
+        if ((await sendTotal(projectId, lineId, parseNumber(typed) ?? 0, why)) !== 'approved') approvedNow = false;
         saved += 1;
         setVaried((all) => { const next = { ...all }; delete next[lineId]; return next; });
       }
@@ -186,6 +187,7 @@ export function useBoqSheetEdit({ projectId, boqId, addendum = false, mode, mone
         const rates = money && split ? { supplyRate: d.supplyRate ?? 0, installationRate: d.installationRate ?? 0 } : { rate: d.rate ?? 0 };
         await projectFinanceApi.addWork(projectId, { boqId, serialNo: d.serialNo.trim(), description: d.description.trim(), unit: d.unit.trim(), quantity: d.variationQty ?? 0, ...rates, reason: why });
         saved += 1;
+        approvedNow = false; // additional work returns no status here
         setDrafts((all) => all.filter((x) => x.id !== d.id));
       }
       const updates = Object.entries(staged).map(([id, s]) => ({
@@ -202,7 +204,7 @@ export function useBoqSheetEdit({ projectId, boqId, addendum = false, mode, mone
       discard();
       if (updates.length) onRevision(rev);
     } finally {
-      if (saved) onVariationSaved?.();
+      if (saved) onVariationSaved?.(approvedNow);
     }
   }, [varied, staged, approved, money, split, addendum, projectId, boqId, discard, onRevision, onVariationSaved]);
 

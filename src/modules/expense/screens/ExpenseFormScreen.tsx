@@ -23,6 +23,7 @@ import { AttachmentList } from '../../requisition/components/Attachments';
 import { dateIn } from '../../requisition/simple/simpleLines';
 import { BillPhoto } from '../components/BillPhoto';
 import { expenseApi, MODE_LABEL, STATUS_LABEL, statusTone, type Expense, type ExpenseCategory } from '../expenseApi';
+import { useIsOwner } from '../../../shared/useIsOwner';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'NewExpense' | 'ExpenseForm'>;
 type Form = { categoryId: string; amount: string; date: string; projectId: string; note: string; billNo: string };
@@ -42,6 +43,7 @@ function stepsOf(v: Expense | null): Step[] {
 
 // A new expense, one saved for later or sent back to correct and send again, or any expense to read.
 export function ExpenseFormScreen({ navigation, route }: Props) {
+  const owner = useIsOwner();
   const params = route.params as { id?: string; projectId?: string } | undefined;
   const id = params?.id;
   const small = !useWide(600);
@@ -109,7 +111,7 @@ export function ExpenseFormScreen({ navigation, route }: Props) {
   if (!cats) return <AppScreen title={title} onBack={() => navigation.goBack()}><ActivityIndicator /></AppScreen>;
 
   const flex = small ? styles.flex : undefined;
-  const send = <Button title={voucher?.status === 'sent_back' ? 'Send Again' : 'Send For Approval'} onPress={() => void save(true)} loading={busy === 'submit'} disabled={Boolean(busy)} testID="exp-submit" style={flex} />;
+  const send = <Button title={owner ? 'Approve' : voucher?.status === 'sent_back' ? 'Send Again' : 'Send For Approval'} onPress={() => void save(true)} loading={busy === 'submit'} disabled={Boolean(busy)} testID="exp-submit" style={flex} />;
   const later = <Button title="Save For Later" variant="outline" onPress={() => void save(false)} loading={busy === 'save'} disabled={Boolean(busy)} testID="exp-save" style={flex} />;
   const drop = !voucher || voucher.status === 'draft' ? <Button title={voucher ? 'Delete' : 'Do Not Save'} variant="ghost" onPress={() => void discard()} loading={busy === 'discard'} disabled={Boolean(busy)} style={styles.self} testID="exp-discard" /> : null;
   const what = cats.length > 9

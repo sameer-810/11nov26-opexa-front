@@ -25,6 +25,7 @@ import { MrSpreadsheet, newMrGridRow, sameItemRow, type MrGridRow } from '../com
 import { isSendable, isUnfinished, orderRows, requestLines, rowQty, rowsFromLines } from '../components/mrLines';
 import { RequestSummary, type SummaryLine } from '../components/RequestSummary';
 import { AttachmentPicker } from '../components/Attachments';
+import { useIsOwner } from '../../../shared/useIsOwner';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'NewRequisition'>;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -34,6 +35,7 @@ const message = (e: unknown) => (e instanceof ApiError ? e.message : 'Something 
 // request already sent (parentId: a new request linked to it, same project, with a reason).
 // Order: project, delivery, the item table (BOQ lines, then Non-BOQ), approver, date, remarks, attachments.
 export function NewRequisitionScreen({ navigation, route }: Props) {
+  const owner = useIsOwner();
   const { requisitionId, parentId } = route.params;
   const editing = Boolean(requisitionId);
   const { projectId } = route.params;
@@ -220,7 +222,7 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
     </>
   );
   return (
-    <AppScreen title={title} help="Write what material the site needs. Then review it and send it for approval." onBack={back} right={pc ? buttons : undefined} footer={pc ? undefined : buttons} testID="new-requisition-screen">
+    <AppScreen title={title} help={owner ? 'Write what material the site needs. Then review it and approve it.' : 'Write what material the site needs. Then review it and send it for approval.'} onBack={back} right={pc ? buttons : undefined} footer={pc ? undefined : buttons} testID="new-requisition-screen">
       {error && !reviewing ? <ErrorBanner message={error} testID="req-error" /> : null}
       {linkedTo ? (
         <Panel testID="req-additional-info">
@@ -247,15 +249,15 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
       {!pc && !editing && !parentId ? <Button title="Upload The Request From Excel" icon="upload" variant="outline" onPress={() => navigation.navigate('MrImport', { projectId })} testID="req-upload-excel" /> : null}
 
       {reviewing && !over ? (
-        <Dialog title="Check Your Request" help="Check your request before sending. All levels above get the message, and one of them approves." onClose={() => setReviewing(false)} width={620}
-          footer={<><Button title="Back To Edit" variant="outline" onPress={() => setReviewing(false)} testID="req-edit" /><Button title={sending ? 'Send For Approval' : 'Send Again'} onPress={() => send()} loading={busy === 'send'} testID="req-submit" /></>}>
+        <Dialog title="Check Your Request" help={owner ? 'Check your request. It is approved when you press Approve.' : 'Check your request before sending. All levels above get the message, and one of them approves.'} onClose={() => setReviewing(false)} width={620}
+          footer={<><Button title="Back To Edit" variant="outline" onPress={() => setReviewing(false)} testID="req-edit" /><Button title={owner ? 'Approve' : sending ? 'Send For Approval' : 'Send Again'} onPress={() => send()} loading={busy === 'send'} testID="req-submit" /></>}>
           {error ? <ErrorBanner message={error} testID="req-error" /> : null}
           <RequestSummary lines={summary} />
         </Dialog>
       ) : null}
       {over ? (
-        <Dialog title="This Is More Than The BOQ" help="Do you really need the extra quantity? A BOQ change is asked for it. The request can be approved after that change is approved." onClose={noExtra} testID="over-boq-warning"
-          footer={<><Button title="No, Change Quantities" variant="outline" onPress={noExtra} testID="over-cancel" /><Button title="Yes, Send It" onPress={confirmOver} loading={busy === 'send'} testID="over-confirm" /></>}>
+        <Dialog title="This Is More Than The BOQ" help={owner ? 'This is more than the BOQ. Write why, then approve.' : 'Do you really need the extra quantity? A BOQ change is asked for it. The request can be approved after that change is approved.'} onClose={noExtra} testID="over-boq-warning"
+          footer={<><Button title="No, Change Quantities" variant="outline" onPress={noExtra} testID="over-cancel" /><Button title={owner ? 'Yes, Approve' : 'Yes, Send It'} onPress={confirmOver} loading={busy === 'send'} testID="over-confirm" /></>}>
           {error ? <ErrorBanner message={error} testID="req-error" /> : null}
           {over.map((o) => (
             <Text key={o.field} style={styles.text}>{o.serialNo}: BOQ {formatNumber(o.boqQty)}, already requested {formatNumber(o.previouslyRequested)}, now {formatNumber(o.qtyRequested)}. <Text style={styles.extra}>{formatNumber(o.overBy)} extra</Text></Text>

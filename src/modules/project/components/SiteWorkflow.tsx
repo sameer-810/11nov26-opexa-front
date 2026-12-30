@@ -20,7 +20,7 @@ const LABEL: Record<WorkflowStepKey, string> = {
 };
 const BOQ_APPROVAL: Record<WorkflowStep['status'], string> = { done: 'BOQ is approved and locked', active: 'Waiting for approval', todo: 'Send the BOQ for approval', none: '' };
 // The server writes "2 lots · 3 items"; the pages of the app use commas.
-const summaryOf = (s: WorkflowStep) => (s.key === 'boqApproval' ? BOQ_APPROVAL[s.status] : s.key === 'site' ? s.summary.replace(/^\S+ · /, '') : s.summary.replace(/ · /g, ', '));
+const summaryOf = (s: WorkflowStep, owner: boolean) => (s.key === 'boqApproval' ? (owner && s.status === 'todo' ? 'Approve the BOQ' : BOQ_APPROVAL[s.status]) : s.key === 'site' ? s.summary.replace(/^\S+ · /, '') : s.summary.replace(/ · /g, ', '));
 
 // The 12 steps of the project: what is done, what is going on, and the next actions this person
 // may take (only actions relevant to the step's status and the person's permissions; the server checks them again).
@@ -37,7 +37,7 @@ export function SiteWorkflow({ workflow: wf, navigation, user, onAssignEngineer 
         { id: 'view-boq', title: 'See BOQ', go: () => navigation.navigate('ProjectDetail', { id }), show: !todo },
       ],
       boqApproval: [
-        { id: 'submit-boq-for-approval', title: 'Send BOQ For Approval', go: () => navigation.navigate('ProjectDetail', { id }), show: s.status === 'todo' && manage },
+        { id: 'submit-boq-for-approval', title: user?.role === 'owner' ? 'Approve BOQ' : 'Send BOQ For Approval', go: () => navigation.navigate('ProjectDetail', { id }), show: s.status === 'todo' && manage },
         { id: 'open-approvals', title: 'Open Approvals', go: () => navigation.navigate('Approvals'), show: s.status === 'active' && can(user, PERMS.APPROVAL_ACT) },
       ],
       engineer: [{ id: s.status === 'done' ? 'change-engineer' : 'assign-engineer', title: s.status === 'done' ? 'Change Engineer' : 'Choose Engineer', go: onAssignEngineer, show: manage && open }],
@@ -81,7 +81,7 @@ export function SiteWorkflow({ workflow: wf, navigation, user, onAssignEngineer 
       {current ? (
         <View style={styles.next} testID="site-workflow-next">
           <Text style={styles.b}>Next: {LABEL[current.key]}</Text>
-          <Text style={styles.text}>{summaryOf(current)}</Text>
+          <Text style={styles.text}>{summaryOf(current, user?.role === 'owner')}</Text>
           {buttons(actions(current), 'next', true) ?? (current.owner === 'MD' || current.owner === 'Approvers' ? null : <Text style={styles.text}>Waiting for: {current.owner}</Text>)}
         </View>
       ) : null}
@@ -91,7 +91,7 @@ export function SiteWorkflow({ workflow: wf, navigation, user, onAssignEngineer 
           <View style={[styles.dot, s.status === 'done' && styles.dotDone, s.key === wf.current && styles.dotNow]} />
           <View style={styles.body}>
             <Text style={styles.b}>{LABEL[s.key]}</Text>
-            <Text style={styles.small}>{summaryOf(s)}</Text>
+            <Text style={styles.small}>{summaryOf(s, user?.role === 'owner')}</Text>
             {s.key !== wf.current && s.status === 'active' ? buttons(actions(s), s.key, false) : null}
           </View>
           <StatusChip label={MARK[s.status]} tone={s.status === 'done' ? 'success' : s.status === 'active' ? 'warning' : 'neutral'} testID={`wf-${s.key}-status`} />

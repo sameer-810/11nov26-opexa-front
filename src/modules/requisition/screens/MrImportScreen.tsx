@@ -15,6 +15,7 @@ import { inventoryApi } from '../../inventory/api/inventoryApi';
 import { isTaken, productOf, type Product } from '../components/mrLines';
 import { requisitionApi } from '../api/requisitionApi';
 import type { BalanceRow } from '../types';
+import { useIsOwner } from '../../../shared/useIsOwner';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'MrImport'>;
 type Target = { type: 'boq' | 'material' | 'new_material' | 'skip'; id?: string; label?: string; unit?: string; boqNumber?: string; balance?: number } | null;
@@ -46,6 +47,7 @@ const decode = (v: string): Choice => (v === 'skip' ? { skip: true } : v === 'ne
 
 // A site's MR sheet becomes a draft request. Where the BOQ line is not certain the uploader chooses it; nothing is guessed.
 export function MrImportScreen({ navigation, route }: Props) {
+  const owner = useIsOwner();
   const { projectId, requisitionId } = route.params;
   const [lines, setLines] = useState<Record<string, Choice>>({});
   const [materials, setMaterials] = useState<{ value: string; label: string; hint: string; unit: string }[]>([]);
@@ -69,7 +71,7 @@ export function MrImportScreen({ navigation, route }: Props) {
       frame={(p) => <AppScreen title={requisitionId ? 'Update The Draft From Excel' : 'Material Request From Excel'} onBack={back} testID="mr-import-screen" {...p} />}
       help={{ columns: 'Tell the app which column of your Excel sheet is which. It then makes a draft request.', rows: '' }}
       goes="Choose where each column of your sheet goes in the request."
-      foot="The file opens as a draft in the same request sheet. Check it, then send it for approval."
+      foot={`The file opens as a draft in the same request sheet. Check it, then ${owner ? 'approve it' : 'send it for approval'}.`}
       about={<Panel><Text style={styles.text}>The sheet needs a Material Description and a Quantity. Sr. No., Make, Unit, Remark and BOQ Item No. are read too. A letterhead above and a signature below are fine.</Text></Panel>}
       confirmLabel={(p) => (p.diff ? `Update ${p.diff.number}, ${p.lineCount} Line${p.lineCount === 1 ? '' : 's'}` : `Create Draft, ${p.lineCount} Line${p.lineCount === 1 ? '' : 's'}`)}
       onDone={(d) => { if (d.target) navigation.replace('RequisitionDetail', { id: d.target.id, draftSaved: true }); }}

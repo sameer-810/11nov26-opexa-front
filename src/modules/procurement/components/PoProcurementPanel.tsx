@@ -13,6 +13,7 @@ import { History, Section, errorText, styles } from '../ui';
 import { FollowUpForm } from './FollowUpForm';
 import { RevisionForm } from './RevisionForm';
 import { SupplierInvoiceForm } from './SupplierInvoiceForm';
+import { useIsOwner } from '../../../shared/useIsOwner';
 
 const reminderText = (f: FollowUp) => [
   f.reminderMode === 'repeating' ? `Every ${f.repeatMinutes} minutes` : f.reminderMode === 'scheduled' ? `Once, ${formatDateTime(f.scheduledAt)}` : 'No reminder',
@@ -22,6 +23,7 @@ const changeText = (v: unknown) => String(v ?? 'none').slice(0, 10);
 
 // The rest of an order, under its main page: amounts, changes, the supplier's bill, reminders of calls and history.
 export function PoProcurementPanel({ po, onChanged }: { po: ProcurementPo; onChanged: () => void }) {
+  const owner = useIsOwner();
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const [mode, setMode] = useState<'' | 'revise' | 'followup' | 'invoice'>('');
   const [editing, setEditing] = useState<FollowUp | null>(null);
@@ -41,7 +43,7 @@ export function PoProcurementPanel({ po, onChanged }: { po: ProcurementPo; onCha
           {live || po.status === 'closed' ? <Button title="Add Supplier Bill" variant="outline" onPress={() => setMode('invoice')} testID="po-invoice" /> : null}
         </View>
       )}>
-        {po.pendingRevisionId ? <Text style={styles.warn}>A change is waiting for approval. All levels above got the message, one of them approves.</Text> : null}
+        {po.pendingRevisionId ? <Text style={styles.warn}>A change is waiting for approval.{owner ? '' : ' All levels above got the message, one of them approves.'}</Text> : null}
         <Lines items={[
           { label: 'Request', value: po.requisitionNumbers.join(', ') },
           ...(po.rfqNumber ? [{ label: 'Quotes', value: po.rfqNumber }] : []),

@@ -15,6 +15,7 @@ import { ChangeSide } from '../../variation/components/ChangeSide';
 import { approvalApi } from '../../approval/api/approvalApi';
 import { variationApi } from '../../variation/variationApi';
 import { projectFinanceApi } from '../../projectFinance/projectFinanceApi';
+import { useIsOwner } from '../../../shared/useIsOwner';
 
 // lineIds: the lines of the BOQ on screen; only their variations are listed (all of the project's without it).
 interface Props { projectId: string; lineIds?: string[]; onChanged: () => void; onReview: () => void; onOpenRequest: (id: string) => void }
@@ -27,6 +28,7 @@ const qtyText = (v: Variation) => (v.type === 'changed' ? `changed ${formatNumbe
 // Under the BOQ sheet: every variation with its approval status; "Open" shows its history, files and what this person
 // can do with it (approve, send back, correct, cancel, ask for material). "Send for Approval" sits after the last row. A change made while one waits for approval, or after it, goes back to the approver as a new revision.
 export function BoqVariationPanel({ projectId, lineIds, onChanged, onReview, onOpenRequest }: Props) {
+  const owner = useIsOwner();
   const { user } = useAuth();
   const fetcher = useCallback(async () => {
     const [variations, waiting] = await Promise.all([variationApi.list(projectId), approvalApi.pending(projectId).catch(() => [])]);
@@ -102,8 +104,8 @@ export function BoqVariationPanel({ projectId, lineIds, onChanged, onReview, onO
                 {v.type !== 'changed' ? <TextField label={`New total quantity (${v.unit})`} value={editing.qty} onChangeText={(qty) => setEditing({ ...editing, qty })} keyboardType="decimal-pad" testID={`boq-variation-qty-${v.number}`} /> : null}
                 <TextField label="Reason" value={editing.reason} onChangeText={(reason) => setEditing({ ...editing, reason })} testID={`boq-variation-reason-${v.number}`} />
                 <TextField label="Remarks" value={editing.remarks} onChangeText={(remarks) => setEditing({ ...editing, remarks })} testID={`boq-variation-remarks-${v.number}`} />
-                {v.status !== 'draft' ? <Text style={styles.warn}>Saving a change makes revision {(v.revision ?? 1) + 1} and sends it for approval again. The earlier approval no longer counts.</Text> : null}
-                <Button title={v.status === 'draft' ? 'Save' : 'Save and send for reapproval'} disabled={editing.reason.trim().length < 3} loading={busy === `edit-${v.id}`} onPress={() => save(v)} testID={`boq-variation-save-${v.number}`} />
+                {v.status !== 'draft' ? <Text style={styles.warn}>Saving a change makes revision {(v.revision ?? 1) + 1} {owner ? 'and approves it' : 'and sends it for approval again'}. The earlier approval no longer counts.</Text> : null}
+                <Button title={v.status === 'draft' ? 'Save' : owner ? 'Save And Approve' : 'Save and send for reapproval'} disabled={editing.reason.trim().length < 3} loading={busy === `edit-${v.id}`} onPress={() => save(v)} testID={`boq-variation-save-${v.number}`} />
               </View>
             ) : null}
           </View>
@@ -113,7 +115,7 @@ export function BoqVariationPanel({ projectId, lineIds, onChanged, onReview, onO
         <View style={styles.form} testID="boq-variation-send">
           <AskedAbove testID="boq-variation-asked" />
           <Button
-            title="Send for Approval" loading={busy === 'send'} testID="boq-variation-send-btn"
+            title={owner ? 'Approve' : 'Send for Approval'} loading={busy === 'send'} testID="boq-variation-send-btn"
             onPress={() => { void run('send', async () => { try { for (const v of drafts) await variationApi.submit(projectId, v.id); } finally { void reload(); } }); }}
           />
         </View>

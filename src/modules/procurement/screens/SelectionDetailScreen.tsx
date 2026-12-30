@@ -13,6 +13,7 @@ import { rupees } from '../../purchaseOrder/where';
 import { procurementApi } from '../api/procurementApi';
 import type { Allocation, Selection } from '../types';
 import { History, Loading, errorText, styles, useLoad } from '../ui';
+import { useIsOwner } from '../../../shared/useIsOwner';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SelectionDetail'>;
 const LABEL: Record<Selection['status'], string> = { pending_approval: 'Waiting', approved: 'Approved', rejected: 'Rejected', sent_back: 'Sent Back', ordered: 'Ordered', cancelled: 'Cancelled' };
@@ -26,6 +27,7 @@ const COLS: Column<Allocation>[] = [
 ];
 
 export function SelectionDetailScreen({ navigation, route }: Props) {
+  const owner = useIsOwner();
   const { id } = route.params;
   const wide = useWide(900);
   const fetcher = useCallback(() => procurementApi.selection(id), [id]);
@@ -57,7 +59,7 @@ export function SelectionDetailScreen({ navigation, route }: Props) {
               <Panel title={s.number} right={<StatusChip label={LABEL[s.status]} tone={tone} testID="sel-status" />}>
                 <Steps items={[
                   { state: 'done', label: 'Supplier Chosen', sub: rupees(s.amount) },
-                  { state: agreed ? 'done' : s.status === 'pending_approval' ? 'now' : 'later', label: 'Approval', sub: s.status === 'pending_approval' ? 'All levels above got the message, one of them approves' : LABEL[s.status] === 'Ordered' ? 'Approved' : LABEL[s.status] },
+                  { state: agreed ? 'done' : s.status === 'pending_approval' ? 'now' : 'later', label: 'Approval', sub: s.status === 'pending_approval' ? (owner ? 'Waiting' : 'All levels above got the message, one of them approves') : LABEL[s.status] === 'Ordered' ? 'Approved' : LABEL[s.status] },
                   { state: s.status === 'ordered' ? 'done' : s.status === 'approved' ? 'now' : 'later', label: 'Order Sent' },
                 ]} />
                 {s.purchaseOrderIds.length ? <Lines items={s.purchaseOrderIds.map((poId, i) => ({ label: s.purchaseOrderIds.length > 1 ? `Order ${i + 1}` : 'Order', value: 'Open', onPress: () => navigation.navigate('PurchaseOrderDetail', { id: poId }), testID: `sel-po-${i}` }))} /> : null}

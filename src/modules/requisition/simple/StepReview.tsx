@@ -6,6 +6,8 @@ import { Field, Notice } from '../../../shared/ui/simple';
 import type { PickedFile } from '../api/requisitionApi';
 import { qtyOf, type SimpleLine } from './simpleLines';
 import { StepTitle } from './StepTitle';
+import { Blockers } from '../../../shared/ui/Blockers';
+import { useIsOwner } from '../../../shared/useIsOwner';
 
 type Props = {
   project: string;
@@ -36,9 +38,11 @@ function Section({ title, onEdit, children, testID }: { title: string; onEdit: (
 
 // Step 4: one calm summary. "Some quantities need manager approval" replaces the BOQ / variation figures.
 export function StepReview({ project, location, address, lines, neededBy, note, picked, needsApproval, reason, onReason, reasonError, onEdit }: Props) {
+  const owner = useIsOwner();
   return (
     <View style={styles.gap} testID="simple-step-review">
-      <StepTitle title="Check And Send" hint="Make sure everything is right, then press Send For Approval." />
+      <StepTitle title={owner ? 'Check And Approve' : 'Check And Send'} hint={`Make sure everything is right, then press ${owner ? 'Approve' : 'Send For Approval'}.`} />
+      {needsApproval && owner ? <Blockers items={[{ level: 'warning', message: 'Some quantities are more than planned.' }]} testID="simple-blockers" /> : null}
       <Section title="Project" onEdit={() => onEdit(1)} testID="simple-review-project">
         <Text style={styles.value}>{project}</Text>
         {location ? <Text style={styles.muted}>Delivery location: {location}</Text> : null}
@@ -59,7 +63,7 @@ export function StepReview({ project, location, address, lines, neededBy, note, 
       </Section>
       {needsApproval ? (
         <View style={styles.gap}>
-          <Notice tone="wait" testID="simple-needs-approval">Some quantities need manager approval.</Notice>
+          {owner ? null : <Notice tone="wait" testID="simple-needs-approval">Some quantities need manager approval.</Notice>}
           <Field label="Why do you need more than planned?" hint="Example: client asked for 2 more units" value={reason} onChangeText={onReason} error={reasonError} maxLength={300} testID="simple-over-reason" />
         </View>
       ) : null}

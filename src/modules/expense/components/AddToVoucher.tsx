@@ -24,6 +24,7 @@ import { monthName, thisMonth } from '../months';
 import { pickReceiptPhoto, ReceiptError } from '../receipts';
 import { BillPhoto } from './BillPhoto';
 import { DebitCredit } from './DebitCredit';
+import { useIsOwner } from '../../../shared/useIsOwner';
 
 // savedId: this line is already on the server (a later line failed), so trying again changes it, never adds it twice.
 type Row = { date: string; text: string; typeId: string; projectId: string; amount: string; photos: PickedFile[]; savedId?: string };
@@ -34,6 +35,7 @@ const days = Array.from({ length: 31 }, (_, i) => dateIn(-i)).map((d) => ({ id: 
 
 // Several expenses written at once, each on its own line, for the general voucher or a project voucher.
 export function AddToVoucher({ projectId, onClose, onDone }: Props) {
+  const owner = useIsOwner();
   const { user } = useAuth();
   const phone = !useWide(900);
   const [kind, setKind] = useState(projectId ? 'project' : GENERAL);
@@ -89,7 +91,7 @@ export function AddToVoucher({ projectId, onClose, onDone }: Props) {
   };
 
   const flex = phone ? styles.flex : undefined;
-  const send = <Button title={phone ? 'Send' : 'Send For Approval'} onPress={() => void save(true)} loading={busy === 'send'} disabled={Boolean(busy)} testID="av-send" style={flex} />;
+  const send = <Button title={owner ? 'Approve' : phone ? 'Send' : 'Send For Approval'} onPress={() => void save(true)} loading={busy === 'send'} disabled={Boolean(busy)} testID="av-send" style={flex} />;
   const later = <Button title="Save For Later" variant="outline" onPress={() => void save(false)} loading={busy === 'later'} disabled={Boolean(busy)} testID="av-later" />;
   const which = <ChoiceChips label="Which voucher" value={kind} onChange={setKind} options={phone ? [{ value: GENERAL, label: 'General' }, { value: 'project', label: 'Project' }] : [{ value: GENERAL, label: 'General Voucher' }, { value: 'project', label: 'Project Voucher' }]} testID="av-kind" />;
   const projectOptions = projects.map((p) => ({ value: p.id, label: p.name, hint: [p.clientName, p.siteAddress].filter(Boolean).join(', ') }));
@@ -102,7 +104,7 @@ export function AddToVoucher({ projectId, onClose, onDone }: Props) {
     return (
       <AppScreen title="Add To Voucher" help="Paid goes in debit, received in credit" onBack={onClose} footer={<><Button title="Add Another" variant="outline" onPress={another} testID="av-another" style={flex} />{send}</>} testID="add-to-voucher">
         {alert}
-        {i > 0 ? <List title="Lines Ready To Send" items={rows.slice(0, i).map((x, n) => ({ key: String(n), title: `${n + 1}. ${x.text}`, sub: dayMonth(x.date), right: rupees(parseNumber(x.amount) ?? 0), extra: <Button title="Remove" variant="ghost" onPress={() => setRows(rows.filter((_, j) => j !== n))} /> }))} /> : null}
+        {i > 0 ? <List title={owner ? 'Lines Ready To Approve' : 'Lines Ready To Send'} items={rows.slice(0, i).map((x, n) => ({ key: String(n), title: `${n + 1}. ${x.text}`, sub: dayMonth(x.date), right: rupees(parseNumber(x.amount) ?? 0), extra: <Button title="Remove" variant="ghost" onPress={() => setRows(rows.filter((_, j) => j !== n))} /> }))} /> : null}
         {projectId ? null : which}
         {project ? <SelectField label="Project" value={r.projectId} onChange={(v) => set(i, { projectId: v })} options={projectOptions} placeholder="Choose the project" testID="av-project" /> : null}
         <DateField label="Date" value={r.date} onChange={(date) => set(i, { date })} testID="av-date" />

@@ -23,6 +23,7 @@ import { AttachmentList, pickAttachment } from '../requisition/components/Attach
 import { MakeBillForm, PayForm, PriceForm, WorkDoneForm } from './BillForms';
 import { PAY_MODE, subcontractApi, type WoLine } from './subcontractApi';
 import { acceptedQty, billChip, billsOf, doneWords, orderChip, toCheck, workChip } from './words';
+import { useIsOwner } from '../../shared/useIsOwner';
 
 const SHOWN_BILLS = 3; // bill columns beside each other; the older ones are in the list below
 const half = { flexGrow: 1, flexBasis: 300 };
@@ -31,6 +32,7 @@ const less = (n: number) => `−${rupees(n)}`;
 // One work order of a contractor: the work to check, its bills, what is to be paid and the papers.
 // Opened from a bill it shows that bill, otherwise the newest one.
 export function BillPage({ orderId, billId, onBack, onBill, onContractor }: { orderId?: string; billId?: string; onBack: () => void; onBill: (id: string) => void; onContractor: (id: string) => void }) {
+  const owner = useIsOwner();
   const { user } = useAuth();
   const wide = useWide(768);
   const pm = can(user, PERMS.PROJECT_MANAGE);
@@ -63,7 +65,17 @@ export function BillPage({ orderId, billId, onBack, onBill, onContractor }: { or
 
   const print = () => run('print', async () => openPrint((await (bill && billId ? subcontractApi.certificatePrintLink(bill.id) : subcontractApi.workOrderPrintLink(order.id))).url));
   const decide = (action: 'approve' | 'send_back', comment?: string) => run(action, () => approvalApi.act(request!.id, action, comment));
-  const check = () => { const p = checking!; return run('check', () => subcontractApi.review(p.id, p.status === 'verified' ? 'approve' : 'verify', parseNumber(good[p.id] ?? '') ?? undefined)); };
+  // The owner's one Approve: checked and approved together, unless checking already approved it.
+  const approveWork = async (id: string, status: string) => {
+    const qty = parseNumber(good[id] ?? '') ?? undefined;
+    if (owner && status === 'submitted' && (await subcontractApi.review(id, 'verify', qty))?.status === 'approved') return;
+    await subcontractApi.review(id, owner || status === 'verified' ? 'approve' : 'verify', qty);
+  };
+  const check = () => { const p = checking!; return run('check', () => approveWork(p.id, p.status)); };
+  const sendAgain = async (id: string, qty: number) => {
+    const done = await subcontractApi.correct(id, { qty: parseNumber(good[id] ?? '') ?? qty });
+    if (owner && (done?.status === 'submitted' || done?.status === 'verified')) await approveWork(id, done.status);
+  };
   const needNote = async (key: string, fn: () => Promise<unknown>) => { if (!note.trim()) return setProblem('Write what is to be corrected'); if (await run(key, fn)) close(); };
   const photos = (id: string, ids: string[]) => run('photos', async () => { for (const [i, photo] of ids.entries()) if (!saveBlob(await subcontractApi.progressPhoto(id, photo), `photo-${i + 1}.jpg`)) throw new Error('Open this on the web to see the photos.'); });
 
@@ -71,7 +83,7 @@ export function BillPage({ orderId, billId, onBack, onBill, onContractor }: { or
   // One main button: what waits first. The others stay beside it.
   const main: Act[] = [
     ...(request ? [{ title: 'Ask To Correct', onPress: () => setForm('back'), testID: 'bill-back' }, { title: `Approve ${billName}`, icon: 'check' as const, onPress: () => decide('approve'), loading: busy === 'approve', testID: 'bill-approve' }] : []),
-    ...(mayCheck ? [{ title: 'Not Right', onPress: () => setForm('wrong'), testID: 'prog-sendback' }, { title: checking.status === 'verified' ? 'Approve Work' : 'Work Is Good', icon: 'check' as const, onPress: check, loading: busy === 'check', testID: checking.status === 'verified' ? 'prog-approve' : 'prog-verify' }] : []),
+    ...(mayCheck ? [{ title: 'Not Right', onPress: () => setForm('wrong'), testID: 'prog-sendback' }, { title: owner ? 'Approve' : checking.status === 'verified' ? 'Approve Work' : 'Work Is Good', icon: 'check' as const, onPress: check, loading: busy === 'check', testID: owner || checking.status === 'verified' ? 'prog-approve' : 'prog-verify' }] : []),
     ...(pm && order.status === 'approved' && !checking && !request && (unbilled || !billId) ? [{ title: `Make Bill ${bills.length + 1}`, onPress: () => setForm('bill'), testID: 'certify-open' }] : []),
     ...(finance && bill?.status === 'approved' && bill.outstanding > 0 && !checking ? [{ title: `Pay ${billName}`, onPress: () => setForm('pay'), testID: 'cert-pay-open' }] : []),
   ];
@@ -142,7 +154,7 @@ export function BillPage({ orderId, billId, onBack, onBill, onContractor }: { or
                   { label: checking.status === 'correction_requested' ? 'Correct quantity' : 'Good quantity', value: <QtyBox label="Good quantity" placeholder={String(checking.verifiedQty ?? checking.qty)} value={good[checking.id] ?? ''} onChangeText={(v) => setGood({ ...good, [checking.id]: v })} testID="prog-qty" /> },
                 ]} />
                 {checking.photoIds?.length ? <Button title="See Photos" variant="outline" onPress={() => photos(checking.id, checking.photoIds!)} loading={busy === 'photos'} testID="prog-photos" /> : null}
-                {checking.status === 'correction_requested' && site ? <Button title="Send Again" onPress={() => run('again', () => subcontractApi.correct(checking.id, { qty: parseNumber(good[checking.id] ?? '') ?? checking.qty }))} loading={busy === 'again'} testID="prog-resubmit" /> : null}
+                {checking.status === 'correction_requested' && site ? <Button title={owner ? 'Approve' : 'Send Again'} onPress={() => run('again', () => sendAgain(checking.id, checking.qty))} loading={busy === 'again'} testID="prog-resubmit" /> : null}
               </Panel>
             ) : null}
             {wide || !checking ? <DataTable columns={columns} rows={order.lines} keyOf={(l) => l.id} testID={billId ? 'cert-lines' : 'wo-lines'} footLabel={bill ? 'Before Cuts' : 'Total'} /> : null}

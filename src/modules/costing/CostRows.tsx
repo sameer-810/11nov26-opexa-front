@@ -8,6 +8,7 @@ import { TextField } from '../../shared/ui/TextField';
 import { s, useAction } from '../inventory/ui';
 import { CostEntryForm } from './CostEntryForm';
 import { ledgerApi, type LedgerRow } from './costingApi';
+import { useIsOwner } from '../../shared/useIsOwner';
 
 const STATE = { draft: ['Draft', 'neutral'], submitted: ['Waiting For Approval', 'warning'], approved: ['Approved', 'success'], void: ['Removed', 'danger'] } as const;
 export const CostState = ({ row }: { row: LedgerRow }) => {
@@ -18,15 +19,21 @@ export const CostState = ({ row }: { row: LedgerRow }) => {
 // The windows of the cost lines typed by hand: add or change one, and open one to send, approve or remove it.
 // Used by the project costing tab and the cost statement, so both work the same way.
 export function useCostRows(projectId: string, mayEdit: boolean, reload: () => void, prefix: string) {
+  const owner = useIsOwner();
   const [editing, setEditing] = useState<string | null>(null); // 'new' or an entry id
   const [opened, setOpened] = useState<LedgerRow | null>(null);
   const [reason, setReason] = useState<string | null>(null);
   const close = () => { setOpened(null); setReason(null); };
   const { busy, problem, run, setProblem } = useAction(() => { reload(); close(); });
   const e = opened?.entryId ?? '';
+  // The owner's one Approve: a draft is sent first, and approved only if sending did not already approve it.
+  const approve = async (entryId: string, status: string) => {
+    if (owner && status === 'draft' && (await ledgerApi.submit(projectId, entryId))?.status === 'approved') return;
+    await ledgerApi.approve(projectId, entryId);
+  };
   const actions = (r: LedgerRow) => (r.source === 'manual' && r.entryId && mayEdit ? (
     <View style={s.row}>
-      {r.status !== 'approved' && r.status !== 'void' ? <Button title="Approve" onPress={() => void run(`approve:${r.entryId}`, () => ledgerApi.approve(projectId, r.entryId!))} loading={busy === `approve:${r.entryId}`} variant="outline" testID={`${prefix}-approve-${r.entryId}`} /> : null}
+      {r.status !== 'approved' && r.status !== 'void' ? <Button title="Approve" onPress={() => void run(`approve:${r.entryId}`, () => approve(r.entryId!, r.status))} loading={busy === `approve:${r.entryId}`} variant="outline" testID={`${prefix}-approve-${r.entryId}`} /> : null}
       <Button title="Open" variant="outline" onPress={() => { setProblem(''); setOpened(r); }} testID={`${prefix}-edit-${r.entryId}`} />
     </View>
   ) : null);
@@ -40,7 +47,7 @@ export function useCostRows(projectId: string, mayEdit: boolean, reload: () => v
             <>
               {opened.status !== 'void' ? <Button title="Remove" variant="outline" onPress={() => setReason('')} testID={`${prefix}-void-${e}`} /> : null}
               <Button title={opened.status === 'approved' ? 'See Files' : 'Change'} variant="outline" onPress={() => { close(); setEditing(e); }} testID={`${prefix}-change-${e}`} />
-              {opened.status === 'draft' ? <Button title="Send For Approval" onPress={() => void run('submit', () => ledgerApi.submit(projectId, e))} loading={busy === 'submit'} testID={`${prefix}-submit-${e}`} /> : null}
+              {opened.status === 'draft' ? <Button title={owner ? 'Approve' : 'Send For Approval'} onPress={() => void run('submit', () => (owner ? approve(e, opened.status) : ledgerApi.submit(projectId, e)))} loading={busy === 'submit'} testID={`${prefix}-submit-${e}`} /> : null}
             </>
           ) : (
             <>

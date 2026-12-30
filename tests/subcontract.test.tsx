@@ -31,7 +31,7 @@ test('the work of a contractor is written on the work order and waits to be chec
   expect(await screen.findByTestId('prog-pg1')).toHaveTextContent(/100 Rmt/);
   expect(api.subcontract.progress[0]).toMatchObject({ workOrderId: 'w1', lineId: 'l1', qty: 100 });
   expect(screen.queryByTestId('certify-open')).toBeNull();
-  expect(screen.getByTestId('prog-verify')).toBeOnTheScreen();
+  expect(screen.getByTestId('prog-approve')).toHaveTextContent('Approve'); // the owner checks and approves in one press
 });
 
 test('checked work goes on a bill with the cuts, and shows what is to be paid', async () => {

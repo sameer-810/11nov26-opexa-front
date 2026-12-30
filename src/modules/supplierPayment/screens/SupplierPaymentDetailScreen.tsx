@@ -20,10 +20,12 @@ import { rupees } from '../../purchaseOrder/where';
 import { AttachmentList, pickAttachment } from '../../requisition/components/Attachments';
 import { PayBy } from '../components/usePaymentForm';
 import { canPaySuppliers, MODE_LABEL, STATUS_LABEL, statusTone, supplierPaymentApi, type OpenInvoice, type SupplierPaymentMode } from '../supplierPaymentApi';
+import { useIsOwner } from '../../../shared/useIsOwner';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SupplierPaymentDetail'>;
 
 export function SupplierPaymentDetailScreen({ navigation, route }: Props) {
+  const owner = useIsOwner();
   const { id } = route.params;
   const { user } = useAuth();
   const wide = useWide(900);
@@ -68,7 +70,7 @@ export function SupplierPaymentDetailScreen({ navigation, route }: Props) {
     <>
       {live && wide ? <Button title="Cancel Payment" variant="outline" onPress={() => { setProblem(''); setCancelling(true); }} testID="spay-cancel-open" /> : null}
       {isDraft ? <Button title="Edit" variant="outline" onPress={() => navigation.navigate('SupplierPaymentForm', { id: p.id })} style={grow} testID="spay-edit" /> : null}
-      {isDraft ? <Button title="Send For Approval" onPress={() => void run('submit', () => supplierPaymentApi.submit(p.id))} loading={busy === 'submit'} style={grow} testID="spay-detail-submit" /> : null}
+      {isDraft ? <Button title={owner ? 'Approve' : 'Send For Approval'} onPress={() => void run('submit', () => supplierPaymentApi.submit(p.id))} loading={busy === 'submit'} style={grow} testID="spay-detail-submit" /> : null}
       {p.status === 'approved' ? <Button title="Mark As Paid" onPress={() => void pay()} loading={busy === 'pay'} style={grow} testID="spay-mark-paid" /> : null}
     </>
   ) : null;
@@ -118,8 +120,8 @@ export function SupplierPaymentDetailScreen({ navigation, route }: Props) {
             {p.reviewComment ? <Text style={styles.warn} testID="spay-review">Reply: {p.reviewComment}</Text> : null}
             {p.cancelled ? <Text style={styles.danger}>Cancelled {formatDate(p.cancelled.at)}: {p.cancelled.reason}</Text> : null}
             {live ? <Steps items={[
-              { state: sent ? 'done' : 'now', label: 'You Send', sub: p.submittedAt ? formatDate(p.submittedAt) : undefined },
-              { state: agreed ? 'done' : p.status === 'submitted' ? 'now' : 'later', label: 'Approval', sub: p.approvedAt ? formatDate(p.approvedAt) : p.status === 'submitted' ? 'All levels above got the message, one of them approves' : 'Goes to all levels above' },
+              { state: sent ? 'done' : 'now', label: owner && !sent ? 'You Approve' : 'You Send', sub: p.submittedAt ? formatDate(p.submittedAt) : undefined },
+              { state: agreed ? 'done' : p.status === 'submitted' ? 'now' : 'later', label: 'Approval', sub: p.approvedAt ? formatDate(p.approvedAt) : owner ? undefined : p.status === 'submitted' ? 'All levels above got the message, one of them approves' : 'Goes to all levels above' },
               { state: p.status === 'paid' ? 'done' : p.status === 'approved' ? 'now' : 'later', label: 'Paid', sub: p.paidAt ? formatDate(p.paidAt) : undefined },
             ]} /> : null}
           </Panel>

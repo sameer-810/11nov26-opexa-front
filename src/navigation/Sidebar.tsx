@@ -152,7 +152,7 @@ function MenuRow({ icon, label, onPress, testID }: { icon: IconName; label: stri
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   bar: { width: 232, alignSelf: 'stretch', paddingTop: 16, paddingBottom: 10, paddingHorizontal: 14, backgroundColor: side.bg },
-  barCollapsed: { width: 68, paddingHorizontal: 10 },
+  barCollapsed: { width: 68, paddingHorizontal: 10, zIndex: 1 }, // the 220 px account menu sticks out of the folded bar: keep it above the page
   brand: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 10, marginBottom: 12 },
   brandCollapsed: { justifyContent: 'center', paddingLeft: 0 },
   brandName: { flex: 1, fontSize: 18, fontWeight: '600', color: side.text },

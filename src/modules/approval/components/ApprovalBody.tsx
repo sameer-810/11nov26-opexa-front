@@ -16,11 +16,14 @@ import { ApprovalDetails } from './ApprovalDetails';
 import { ApprovalHistory } from './ApprovalHistory';
 import { ForwardApproval } from './ForwardApproval';
 import { RequisitionLineDecisions } from './RequisitionLineDecisions';
+import { Blockers } from '../../../shared/ui/Blockers';
+import { useIsOwner } from '../../../shared/useIsOwner';
 
 type Props = { item: PendingApproval; x: Decision; canDecide: boolean; phone: boolean; onGoesUp: () => void; onOpenMr: (id: string) => void; onOpenLp: (id: string) => void; onForwarded: () => void };
 
 // What the opened request asks for, line by line, and below it the rarely used parts.
 export function ApprovalBody({ item, x, canDecide: waiting, phone, onGoesUp, onOpenMr, onOpenLp, onForwarded }: Props) {
+  const owner = useIsOwner();
   const [more, setMore] = useState(false);
   const { detail, problem } = x;
   const d = detail?.details ?? null;
@@ -30,6 +33,7 @@ export function ApprovalBody({ item, x, canDecide: waiting, phone, onGoesUp, onO
   return (
     <>
       {!detail && !problem ? <ActivityIndicator /> : null}
+      <Blockers items={detail?.blockers} testID="approval-blockers" />
       {waiting ? null : <View style={styles.row}><StatusChip label={status} tone={tone} /></View>}
       {d?.parent ? <Text style={styles.text} testID="approval-additional">More material for {d.parent.number}{d.additionalReason ? `. Why: ${d.additionalReason}` : ''}</Text> : null}
       {d?.lines ? <RequisitionLineDecisions lines={d.lines} drafts={x.drafts} onChange={x.setDraft} plan={x.plan} readOnly={!waiting} /> : null}
@@ -40,7 +44,7 @@ export function ApprovalBody({ item, x, canDecide: waiting, phone, onGoesUp, onO
       {waiting ? null : history}
       {detail ? (
         <View style={styles.links}>
-          <Button title="How It Goes Up" variant="ghost" onPress={onGoesUp} testID="approval-goes-up" />
+          {owner ? null : <Button title="How It Goes Up" variant="ghost" onPress={onGoesUp} testID="approval-goes-up" />}
           {requisitionId ? <Button title="Open Request" variant="ghost" onPress={() => onOpenMr(requisitionId)} testID="approval-open-mr" /> : null}
           {waiting ? <Button title={more ? 'Less' : 'More'} variant="ghost" onPress={() => setMore(!more)} testID="approval-more" /> : null}
         </View>
@@ -50,7 +54,7 @@ export function ApprovalBody({ item, x, canDecide: waiting, phone, onGoesUp, onO
           <View style={styles.row}>
             <Button title="Send Back For Changes" variant="outline" onPress={() => { x.setProblem(''); x.setAsking('send_back'); }} testID={`send-back-${item.id}`} />
           </View>
-          <ForwardApproval approvalId={item.id} onDone={onForwarded} />
+          {owner ? null : <ForwardApproval approvalId={item.id} onDone={onForwarded} />}
           {x.asking ? null : <TextField label="Comment" value={x.comment} onChangeText={x.setComment} placeholder="Optional" testID="approval-comment" />}
           {requisitionId ? <StockAvailabilityPanel requisitionId={requisitionId} /> : null}
           {history}

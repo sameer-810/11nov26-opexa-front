@@ -33,6 +33,7 @@ import { BoqVariationPanel } from './BoqVariationPanel';
 import { isDraftRow, useBoqSheetEdit, type SheetMode } from './useBoqSheetEdit';
 import { toSheetLine } from './boqSheetRows';
 import { BOQ_FORMAT_LABEL, DEFAULT_BOQ_COLUMNS, type BoqFormat, type BoqItem, type BoqView, type BoqViewLine, type Project } from '../types';
+import { Blockers } from '../../../shared/ui/Blockers';
 
 // Addendum lines are numbered under their BOQ: 002.1, 002.2.
 const nextSerial = (items: BoqItem[], prefix?: string) => {
@@ -146,12 +147,12 @@ export function ProjectBoqPanel({ project, format, boqId, addendum = false, byRu
   const serial = nextSerial(items, prefix);
   const sheet = useBoqSheetEdit({
     approved, vary: mayVary && sheetOn, addItems,
-    onVariationSaved: () => { setNotice('Sent for approval. It counts once it is approved.'); setReason(''); setVariationStamp((n) => n + 1); void load(); onChanged(); },
+    onVariationSaved: (done) => { setNotice(done || isMd ? 'Approved.' : 'Sent for approval. It counts once it is approved.'); setReason(''); setVariationStamp((n) => n + 1); void load(); onChanged(); },
     projectId: id, boqId, addendum, mode, money, split, lines: view?.lines ?? [], nextSerial: serial, patchLine, addLine,
     // Enter past the last cell adds a row only where "+ Add row" itself adds one in the sheet.
     appendOnEnter: (openBoq && mode === 'direct' && format === 'sitc') || addItems,
     refresh: () => { void load(); onChanged(); },
-    onRevision: (r) => { setNotice(!r ? 'The change is saved. The approved BOQ changes once it is approved.' : r.status === 'applied' ? `The BOQ is updated (change ${r.revisionNo}).` : `Change ${r.revisionNo} is sent for approval. The approved BOQ stays as it is until it is approved.`); setReason(''); void load(); onChanged(); },
+    onRevision: (r) => { setNotice(!r ? (isMd ? 'The change is approved.' : 'The change is saved. The approved BOQ changes once it is approved.') : r.status === 'applied' ? `The BOQ is updated (change ${r.revisionNo}).` : `Change ${r.revisionNo} is sent for approval. The approved BOQ stays as it is until it is approved.`); setReason(''); void load(); onChanged(); },
   });
   // Variation items sit in the same sheet, whatever their approval; only approved ones are counted in totals.
   const lines = useMemo(() => [...(view?.lines ?? []).map(toSheetLine), ...sheet.drafts], [view?.lines, sheet.drafts]);
@@ -173,7 +174,7 @@ export function ProjectBoqPanel({ project, format, boqId, addendum = false, byRu
     }
   };
   const submitBoq = () => {
-    void run('submit', async () => { await (addendum ? projectFinanceApi.submitBoq(id, boqId) : projectFinanceApi.lock(id)); await afterChange(); }, 'Could not submit the BOQ');
+    void run('submit', async () => { await (addendum ? projectFinanceApi.submitBoq(id, boqId) : projectFinanceApi.lock(id)); await afterChange(); if (isMd) setNotice('The BOQ is approved.'); }, 'Could not submit the BOQ');
   };
   const exportBoq = (kind: 'xlsx' | 'csv') => run(kind, async () => {
     if (!saveBlob(await projectApi.exportBoq(id, kind, boqId), `${project.code}-${addendum ? view?.boqNumber ?? boqId : 'boq'}.${kind}`)) setViewError('Export the BOQ from the web app on a computer.');
@@ -213,7 +214,7 @@ export function ProjectBoqPanel({ project, format, boqId, addendum = false, byRu
   const sendRevision = (
     <>
       <Button title="Discard" variant="outline" onPress={sheet.discard} style={phone ? styles.flex : undefined} testID="boq-revise-discard" />
-      <Button title={isMd && !sheet.variationCount ? 'Update BOQ' : 'Send For Approval'} disabled={reason.trim().length < 5 || sheet.unfinished} loading={busy === 'revise'} onPress={() => run('revise', () => sheet.submitRevision(reason), 'Could not send the change')} style={phone ? styles.flex : undefined} testID="boq-revise-submit" />
+      <Button title={isMd ? (sheet.variationCount ? 'Approve' : 'Update BOQ') : 'Send For Approval'} disabled={reason.trim().length < 5 || sheet.unfinished} loading={busy === 'revise'} onPress={() => run('revise', () => sheet.submitRevision(reason), 'Could not send the change')} style={phone ? styles.flex : undefined} testID="boq-revise-submit" />
     </>
   );
 
@@ -240,7 +241,7 @@ export function ProjectBoqPanel({ project, format, boqId, addendum = false, byRu
     : revising ? <>{add}{sendRevision}</>
     : add || send || mayRequest ? <>{add}{send ?? (mayRequest ? <Button title="Ask For Material" onPress={() => navigation.navigate('NewRequisition', { projectId: id })} style={styles.flex} testID="boq-ask-material" /> : null)}</> : undefined;
   const help = sheet.unitChange ? 'Choose a new unit from the list. The quantity is worked out again and the total amount stays the same.'
-    : revising ? 'Change the number in the sheet and write the reason. It goes for approval before the BOQ changes.'
+    : revising ? (isMd ? 'Change the number in the sheet and write the reason, then approve.' : 'Change the number in the sheet and write the reason. It goes for approval before the BOQ changes.')
       : typing ? 'Type in the sheet and press Enter to go to the next box, and then to the next line.' : phone ? 'All work of this project, with quantities' : undefined;
   const hint = sheet.pendingDrafts ? `New row: fill Description, Unit and ${approved ? 'Variation Qty' : 'Quantity'} to save it.` : undefined;
   const tender = view?.summary?.tender.amount;
@@ -253,6 +254,10 @@ export function ProjectBoqPanel({ project, format, boqId, addendum = false, byRu
     <View style={styles.wrap} testID="project-boq-panel">
       {chooser}
       {viewError ? <ErrorBanner message={viewError} testID="boq-view-error" /> : null}
+      <Blockers testID="boq-blockers" items={[
+        ...(view?.lines.some((l) => l.overBoq) ? [{ level: 'warning' as const, message: `${view.lines.filter((l) => l.overBoq).length} BOQ item(s) are over the BOQ quantity` }] : []),
+        ...(view?.lines.some((l) => l.pendingStatus === 'pending_approval') ? [{ level: 'warning' as const, message: `${view.lines.filter((l) => l.pendingStatus === 'pending_approval').length} BOQ change(s) are waiting for approval` }] : []),
+      ]} />
       {notice ? <Text style={styles.notice} testID="boq-notice">{notice}</Text> : null}
       {boqStatus === 'submitted' ? (
         <View style={styles.banner}>

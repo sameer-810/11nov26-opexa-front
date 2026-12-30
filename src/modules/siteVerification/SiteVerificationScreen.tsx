@@ -130,7 +130,7 @@ function CheckForm({ projectId, items, rows, onSaved, onCancel }: { projectId: s
       const v = await siteVerificationApi.create(projectId, input);
       let failed = 0;
       for (const p of picked) await siteVerificationApi.attach(projectId, v.id, p).catch(() => { failed += 1; });
-      onSaved(`Check saved.${v.variation ? ` BOQ change ${v.variation.number} is sent. All levels above get the message, one of them approves.` : ''}${failed ? ' Some photos could not be uploaded.' : ''}`);
+      onSaved(`Check saved.${v.variation ? (v.variation.status === 'approved' ? ` BOQ change ${v.variation.number} is approved.` : ` BOQ change ${v.variation.number} is sent. All levels above get the message, one of them approves.`) : ''}${failed ? ' Some photos could not be uploaded.' : ''}`);
     } catch (e) {
       setProblem(errText(e));
       setBusy(false);

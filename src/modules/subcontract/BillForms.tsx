@@ -13,6 +13,7 @@ import { useAction } from '../inventory/ui';
 import type { PickedFile } from '../requisition/api/requisitionApi';
 import { AttachmentPicker } from '../requisition/components/Attachments';
 import { PAY_MODE, subcontractApi, type CertificateDetail, type Payment, type WoLine, type WorkOrder } from './subcontractApi';
+import { useIsOwner } from '../../shared/useIsOwner';
 
 type FormProps = { onClose: () => void; onDone: () => void };
 const text = (v: string) => v.trim() || undefined;
@@ -92,6 +93,7 @@ export function PayForm({ bill, name, onClose, onDone }: FormProps & { bill: Cer
 
 // While the price is being agreed: new rates with the reason, saved as a round or sent for approval.
 export function PriceForm({ order, onDone }: { order: WorkOrder; onDone: () => void }) {
+  const owner = useIsOwner();
   const [rates, setRates] = useState<Record<string, string>>({});
   const [reason, setReason] = useState('');
   const { busy, problem, run, setProblem } = useAction(onDone);
@@ -105,7 +107,7 @@ export function PriceForm({ order, onDone }: { order: WorkOrder; onDone: () => v
     { key: 'rate', label: 'Rate Now', width: 110, align: 'right', render: (l) => <QtyBox label={`Rate, ${l.description}`} value={rates[l.id] ?? String(l.rate)} onChangeText={(v) => setRates({ ...rates, [l.id]: v })} testID={`wo-neg-rate-${l.serialNo}`} /> },
   ];
   return (
-    <Panel title="Agree The Price" testID="wo-negotiate" footer={<><Button title="Save, Still Talking" variant="outline" onPress={() => save('negotiated')} loading={busy === 'negotiated'} testID="wo-neg-save" /><Button title="Send For Approval" onPress={() => save('final')} loading={busy === 'final'} testID="wo-neg-final" /></>}>
+    <Panel title="Agree The Price" testID="wo-negotiate" footer={<><Button title="Save, Still Talking" variant="outline" onPress={() => save('negotiated')} loading={busy === 'negotiated'} testID="wo-neg-save" /><Button title={owner ? 'Approve' : 'Send For Approval'} onPress={() => save('final')} loading={busy === 'final'} testID="wo-neg-final" /></>}>
       {problem ? <ErrorBanner message={problem} testID="wo-neg-problem" /> : null}
       <DataTable columns={columns} rows={order.lines} keyOf={(l) => l.id} testID="wo-neg-lines" />
       <TextField label="What Was Agreed" value={reason} onChangeText={setReason} testID="wo-neg-reason" />

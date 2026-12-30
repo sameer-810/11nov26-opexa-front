@@ -18,6 +18,7 @@ import { openPrint } from '../../invoice/invoiceApi';
 import { errorText, History, Loading, Section, styles, TwoLines, useLoad } from '../../procurement/ui';
 import { rupees } from '../../purchaseOrder/where';
 import { KIND_LABEL, PLAN_LABEL, PLAN_TONE, supplierPriceApi, type PlanLine, type PurchasePlan } from '../supplierPriceApi';
+import { useIsOwner } from '../../../shared/useIsOwner';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PurchasePlan'>;
 const none = (n: number | null) => (n == null ? 'None' : rupees(n));
@@ -37,6 +38,7 @@ const details = (l: PlanLine) => [
 
 // The purchase decision as a document: who supplies each product, at what price, against which alternatives.
 export function PurchasePlanScreen({ navigation, route }: Props) {
+  const owner = useIsOwner();
   const { id } = route.params;
   const { user } = useAuth();
   const manage = can(user, PERMS.PURCHASE_MANAGE);
@@ -56,6 +58,13 @@ export function PurchasePlanScreen({ navigation, route }: Props) {
     } catch (e) { setProblem(errorText(e)); } finally { setBusy(''); }
   };
   const move = (action: 'finalise' | 'reopen' | 'approve' | 'cancel') => () => run(action, () => supplierPriceApi.movePlan(id, action));
+  // The owner's one Approve on a draft: finish it, then approve unless finishing already did.
+  const approveDraft = () => run('approve', async () => {
+    const done = await supplierPriceApi.movePlan(id, 'finalise');
+    if (done.status !== 'final') return done;
+    setData(done);
+    return supplierPriceApi.movePlan(id, 'approve');
+  });
   const print = () => run('print', async () => { await openPrint((await supplierPriceApi.printLink(id)).url); });
   const excel = () => run('excel', async () => { if (!saveBlob(await supplierPriceApi.exportPlan(id), `${plan?.number ?? 'purchase-plan'}.xlsx`)) setProblem('Open this on a computer to download the Excel file.'); });
   const saveOrders = () => run('orders', () => supplierPriceApi.saveOrders(id, Object.entries(refs).map(([lineId, orderRef]) => ({ lineId, orderRef: orderRef.trim() }))));
@@ -64,7 +73,8 @@ export function PurchasePlanScreen({ navigation, route }: Props) {
 
   const wide = useWide(900);
   const grow = wide ? undefined : { flex: 1 };
-  const next = plan && (manage && plan.status === 'draft' ? <Button title="Finish" onPress={move('finalise')} loading={busy === 'finalise'} style={grow} testID="plan-finalise" />
+  const next = plan && (owner && plan.status === 'draft' ? <Button title="Approve" icon="check" onPress={approveDraft} loading={busy === 'approve'} style={grow} testID="plan-approve" />
+    : manage && plan.status === 'draft' ? <Button title="Finish" onPress={move('finalise')} loading={busy === 'finalise'} style={grow} testID="plan-finalise" />
     : can(user, PERMS.APPROVAL_ACT) && plan.status === 'final' ? <Button title="Approve" icon="check" onPress={move('approve')} loading={busy === 'approve'} style={grow} testID="plan-approve" /> : null);
   const papers = plan && (
     <>

@@ -21,6 +21,7 @@ import { StepMaterials } from '../simple/StepMaterials';
 import { StepDelivery } from '../simple/StepDelivery';
 import { StepReview } from '../simple/StepReview';
 import { Submitted } from '../simple/Submitted';
+import { useIsOwner } from '../../../shared/useIsOwner';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'RequestMaterials'>;
 type Step = 1 | 2 | 3 | 4;
@@ -49,6 +50,7 @@ function recentLines(reqs: Requisition[], userId: string | undefined): SimpleLin
 
 // Simple Mode material request: four short steps. Same API and rules as the full form (NewRequisitionScreen).
 export function RequestMaterialsScreen({ navigation, route }: Props) {
+  const owner = useIsOwner();
   const { user } = useAuth();
   const [projects, setProjects] = useState<Project[] | null>(null);
   const [projectId, setProjectId] = useState(route.params?.projectId ?? '');
@@ -136,7 +138,7 @@ export function RequestMaterialsScreen({ navigation, route }: Props) {
 
   const submit = async () => {
     if (sending.current) return;
-    if (needsApproval && reason.trim().length < 3) return setReasonError('Write a short reason for the manager.');
+    if (needsApproval && reason.trim().length < 3) return setReasonError(owner ? 'Write a short reason.' : 'Write a short reason for the manager.');
     sending.current = true;
     setReasonError('');
     setProblem('');
@@ -154,7 +156,7 @@ export function RequestMaterialsScreen({ navigation, route }: Props) {
     } catch (e) {
       if (e instanceof ApiError && e.code === 'OVER_BOQ') {
         setServerOver(true);
-        setReasonError(reason.trim().length < 3 ? 'Write a short reason for the manager.' : '');
+        setReasonError(reason.trim().length >= 3 ? '' : owner ? 'Write a short reason.' : 'Write a short reason for the manager.');
       } else setProblem(message(e));
     } finally {
       sending.current = false;
@@ -198,7 +200,7 @@ export function RequestMaterialsScreen({ navigation, route }: Props) {
       </>
     );
     return (
-      <AppScreen title={`${done.req.number} Is Sent`} help="See where your request has reached." onBack={() => navigation.navigate('Dashboard')} right={pc ? buttons : undefined} footer={pc ? undefined : buttons} testID="request-materials-screen">
+      <AppScreen title={`${done.req.number} Is ${owner && done.req.status === 'open' ? 'Approved' : 'Sent'}`} help="See where your request has reached." onBack={() => navigation.navigate('Dashboard')} right={pc ? buttons : undefined} footer={pc ? undefined : buttons} testID="request-materials-screen">
         <Submitted req={done.req} attachFailed={done.attachFailed} />
       </AppScreen>
     );
@@ -207,7 +209,7 @@ export function RequestMaterialsScreen({ navigation, route }: Props) {
   const buttons = (
     <>
       {step > 1 ? <Button title="Back" variant="outline" onPress={back} disabled={busy} style={grow} testID="simple-back" /> : null}
-      {step < 4 ? <Button title="Next" onPress={next} style={grow} testID="simple-next" /> : <Button title="Send For Approval" onPress={submit} loading={busy} style={grow} testID="simple-submit" />}
+      {step < 4 ? <Button title="Next" onPress={next} style={grow} testID="simple-next" /> : <Button title={owner ? 'Approve' : 'Send For Approval'} onPress={submit} loading={busy} style={grow} testID="simple-submit" />}
     </>
   );
   return (

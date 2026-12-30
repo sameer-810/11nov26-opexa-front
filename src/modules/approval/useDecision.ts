@@ -9,7 +9,7 @@ const text = (e: unknown, fallback: string) => (e instanceof ApiError ? e.messag
 
 // One opened request: its details, what is chosen for each line, and the decision that is sent. onDone(message)
 // runs after a decision, and when the request changed meanwhile (then with the reason).
-export function useDecision(item: Pick<PendingApproval, 'id'> | null, onDone: (problem?: string) => void) {
+export function useDecision(item: Pick<PendingApproval, 'id'> | null, onDone: (problem?: string, action?: ApprovalAction) => void) {
   const id = item?.id;
   const [detail, setDetail] = useState<ApprovalDetail | null>(null);
   const [drafts, setDrafts] = useState<Record<string, LineDraft>>({});
@@ -43,7 +43,7 @@ export function useDecision(item: Pick<PendingApproval, 'id'> | null, onDone: (p
     setActing(action); setProblem('');
     try {
       await approvalApi.act(id, action, comment.trim() || undefined, lines.length ? lines : undefined, d?.kind === 'boq_variation' ? d.revision : undefined);
-      onDone();
+      onDone(undefined, action);
     } catch (e) {
       setProblem(text(e, 'Try again'));
       if (e instanceof ApiError && e.code === 'STALE_REVISION') onDone(e.message);
