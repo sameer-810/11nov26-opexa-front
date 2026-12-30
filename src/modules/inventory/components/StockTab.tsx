@@ -1,17 +1,17 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
-import { useNavigation, type NavigationProp } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, type NavigationProp } from '@react-navigation/native';
 import type { RootStackParamList } from '../../../navigation/types';
 import { formatDate, formatMoney, formatMoneyOpt, formatNumber } from '../../../shared/format';
 import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { ErrorState } from '../../../shared/ui/ErrorState';
-import { Bar, FormGrid, Lines, Panel, SearchBox, Split, Tabs, Two } from '../../../shared/ui/page';
+import { Bar, FormGrid, Lines, Panel, SearchBox, Tabs, Two } from '../../../shared/ui/page';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { SelectField } from '../../../shared/ui/SelectField';
 import { inventoryApi } from '../api/inventoryApi';
 import type { StockRow } from '../types';
-import { b, noCode } from '../blocks';
-import { s, useData } from '../ui';
+import { noCode } from '../blocks';
+import { s, useData, type RowPage } from '../ui';
 import { Button } from '../../../shared/ui/Button';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { can, PERMS } from '../../../shared/permissions';
@@ -26,20 +26,22 @@ const MAIN_VIEWS = [{ value: '', label: 'All Stock' }, { value: 'low', label: 'L
 
 // Stock of the project stores (per project and site) or of the main stores (Bhiwandi, Thane, ...), one row per
 // material and location. Quantities come from the stock ledger; received / issued / returned are ledger totals.
-export function StockTab() {
-  const [kind, setKind] = useState<StoreKind>('warehouse');
-  return <><Tabs label="Which store" options={KINDS} value={kind} onChange={(v) => setKind(v as StoreKind)} testID="store-kind" /><StockTable key={kind} kind={kind} /></>;
+// A row opens its own page (`row.open`), with the same store and view it was found in.
+export function StockTab({ row }: { row: RowPage }) {
+  const open = row.open;
+  const [kind, setKind] = useState<StoreKind>(open.includes('-site-') ? 'site' : 'warehouse');
+  return <>{open ? null : <Tabs label="Which store" options={KINDS} value={kind} onChange={(v) => setKind(v as StoreKind)} testID="store-kind" />}<StockTable key={kind} kind={kind} row={row} /></>;
 }
 
-function StockTable({ kind }: { kind: StoreKind }) {
+function StockTable({ kind, row }: { row: RowPage; kind: StoreKind }) {
+  const openKey = row.open;
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const { user } = useAuth();
   const storeStaff = can(user, PERMS.STORE_MANAGE) || can(user, PERMS.SETTINGS_MANAGE);
-  const [view, setView] = useState('');
+  const [view, setView] = useState(openKey.includes('-transit-') ? 'transit' : '');
   const [place, setPlace] = useState('');
   const [site, setSite] = useState('');
   const [q, setQ] = useState('');
-  const [openKey, setOpenKey] = useState('');
   const [acting, setActing] = useState('');
   const fetcher = useCallback(async () => {
     const query = kind === 'site' ? { kind: 'site' } : view === 'transit' ? { kind: 'transit' } : view === 'low' ? { low: 'true' } : { kind: 'warehouse' };
@@ -48,6 +50,7 @@ function StockTable({ kind }: { kind: StoreKind }) {
     return { rows: view === 'low' ? rows.filter((r) => r.location.kind === kind) : rows, val, rec, managers };
   }, [kind, view]);
   const { data, error, reload } = useData(fetcher);
+  useFocusEffect(useCallback(() => void reload(), [reload])); // a change made on a row's page shows on the way back
 
   const places = useMemo(() => {
     const m = new Map<string, string>();
@@ -84,6 +87,7 @@ function StockTable({ kind }: { kind: StoreKind }) {
   const side = open ? (
     <>
       <Panel title={open.name} testID="stock-detail">
+        {flag(open)}
         <Lines items={[
           { label: 'Came in', value: n(open.received) },
           { label: open.location.kind === 'site' ? 'Given out' : 'Sent out', value: n(open.issued) },
@@ -96,13 +100,13 @@ function StockTable({ kind }: { kind: StoreKind }) {
         <Button title="Product History" variant="outline" onPress={() => navigation.navigate('MaterialHistory', { id: open.materialId })} testID={`history-${open.code}-${open.location.kind}`} />
         {mayMark ? <Button title="Broken Material" variant="outline" onPress={() => setActing(acting === 'broken' ? '' : 'broken')} testID={`damaged-open-${open.code}`} /> : null}
         {mayLevel ? <Button title={open.minStock ? `Keep At Least ${formatNumber(open.minStock)}` : 'Keep At Least'} variant="outline" onPress={() => setActing(acting === 'level' ? '' : 'level')} testID={`level-open-${open.code}`} /> : null}
-        <Button title="Close" variant="outline" onPress={() => setOpenKey('')} />
       </Panel>
       {acting === 'broken' && mayMark ? <DamagedStockActions key={openKey} row={open} onDone={reload} /> : null}
       {acting === 'level' && mayLevel ? <StockLevelForm key={openKey} row={open} onDone={() => { setActing(''); void reload(); }} /> : null}
     </>
   ) : null;
 
+  if (side) return <View style={s.list} testID="stock-tab">{side}</View>;
   return (
     <View style={s.list} testID="stock-tab">
       <Bar>
@@ -118,7 +122,7 @@ function StockTable({ kind }: { kind: StoreKind }) {
               {kind === 'site' && sites.length > 1 ? <SelectField label="Site" value={site} onChange={setSite} options={[{ value: '', label: 'All Sites' }, ...sites]} testID="stock-site" /> : null}
             </FormGrid>
           ) : null}
-          <Split side={side} main={<DataTable testID={kind === 'site' ? 'project-stock' : 'main-stock'} columns={cols} rows={rows} keyOf={keyOf} search={q} empty="Nothing in stock here." exportName={`${label} stock`} onRowPress={(r) => { setOpenKey(keyOf(r)); setActing(''); }} rowStyle={(r) => (keyOf(r) === openKey ? b.on : undefined)} phoneRow={(r) => ({ title: r.name, sub: noCode(r.location.name), right: <Text style={b.bold}>{n(r.onHand)} {r.unit}</Text>, extra: flag(r) })} rowTestID={(r) => `stock-${r.code}-${r.location.kind}${r.location.siteId ? `-${r.location.siteId}` : ''}`} />} />
+          <DataTable testID={kind === 'site' ? 'project-stock' : 'main-stock'} columns={cols} rows={rows} keyOf={keyOf} search={q} empty="Nothing in stock here." exportName={`${label} stock`} onRowPress={(r) => { setActing(''); row.show(keyOf(r)); }} rowTestID={(r) => `stock-${r.code}-${r.location.kind}${r.location.siteId ? `-${r.location.siteId}` : ''}`} />
           <View style={s.row}>
             <Text style={s.muted} testID="stock-total">All material of the company is worth {formatMoney(data.val.total)}</Text>
             {data.rec && !data.rec.ok ? <StatusChip label={data.rec.mismatches.length === 1 ? '1 Number Does Not Match' : `${data.rec.mismatches.length} Numbers Do Not Match`} tone="danger" /> : null}

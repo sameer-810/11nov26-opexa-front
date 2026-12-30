@@ -4,7 +4,7 @@ import { formatMoney } from '../../shared/format';
 import { ErrorBanner } from '../../shared/ui/Banner';
 import { DataTable, type Column } from '../../shared/ui/DataTable';
 import { ErrorState } from '../../shared/ui/ErrorState';
-import { Lines, Panel, Row, Split, Stat } from '../../shared/ui/page';
+import { Lines, Panel, Row, Stat } from '../../shared/ui/page';
 import { s, useData } from '../inventory/ui';
 import { pct, projectFinanceApi, type Cat, type Financials } from './projectFinanceApi';
 
@@ -38,21 +38,17 @@ export function ProfitTab({ id }: { id: string }) {
         <Stat label="Spent Till Now" value={formatMoney(f.actual.cost)} sub={`Ordered, not billed ${formatMoney(f.committed.cost)}`} />
         <Stat label="Expected Profit" value={pct(f.forecast.marginPct)} sub={`Expected cost ${formatMoney(f.forecast.cost)}`} testID="pf-forecast" />
       </Row>
-      <Split
-        main={<DataTable columns={CATS} rows={f.categories} keyOf={(c) => c.key} testID="pf-categories" />}
-        side={(
-          <Panel title="Money On This Project">
-            <Lines items={[
-              { label: 'Billed to the client', value: formatMoney(f.revenue.billed) },
-              { label: 'Profit on what is billed', value: `${formatMoney(f.marginOnBilled.value)}, ${pct(f.marginOnBilled.pct)}`, bad: f.marginOnBilled.value < 0 },
-              ...(f.actualMargin ? [{ label: "Profit at today's cost", value: `${formatMoney(f.actualMargin.value)}, ${pct(f.actualMargin.pct)}`, bad: f.actualMargin.value < 0, testID: 'pf-actual-margin' }] : []),
-              { label: 'Material used', value: formatMoney(f.consumedMaterial) },
-              { label: 'Material at site', value: formatMoney(f.materialAtSite) },
-              { label: 'Supplier bills', value: formatMoney(f.supplierInvoiced) },
-            ]} />
-          </Panel>
-        )}
-      />
+      <DataTable columns={CATS} rows={f.categories} keyOf={(c) => c.key} testID="pf-categories" />
+      <Panel title="Money On This Project">
+        <Lines items={[
+          { label: 'Billed to the client', value: formatMoney(f.revenue.billed) },
+          { label: 'Profit on what is billed', value: `${formatMoney(f.marginOnBilled.value)}, ${pct(f.marginOnBilled.pct)}`, bad: f.marginOnBilled.value < 0 },
+          ...(f.actualMargin ? [{ label: "Profit at today's cost", value: `${formatMoney(f.actualMargin.value)}, ${pct(f.actualMargin.pct)}`, bad: f.actualMargin.value < 0, testID: 'pf-actual-margin' }] : []),
+          { label: 'Material used', value: formatMoney(f.consumedMaterial) },
+          { label: 'Material at site', value: formatMoney(f.materialAtSite) },
+          { label: 'Supplier bills', value: formatMoney(f.supplierInvoiced) },
+        ]} />
+      </Panel>
       <Text style={s.title}>Material Of Each BOQ Item</Text>
       <DataTable columns={LINES} rows={f.lines} keyOf={(l) => l.workOrderItemId} testID="pf-material" empty="The material of each BOQ item will appear here once the BOQ is added." />
       {f.notes.map((n) => <Text key={n} style={s.muted}>{n}</Text>)}

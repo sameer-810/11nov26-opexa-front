@@ -37,12 +37,11 @@ test('X1 - web: one table row per line, the full set of quantities on pressing i
   expect(screen.getByTestId('qty-m:c1-billed')).toHaveTextContent(/—$/);
 });
 
-test('X1 - phone: a card per line instead of the table', async () => {
+test('X1 - phone: the same sheet, and a row opens all quantities', async () => {
   mockFetch();
   setWidth(390);
   await render(<NavigationContainer><QuantityViewScreen {...props} /></NavigationContainer>);
-  expect(await screen.findByTestId('qty-card-i1')).toHaveTextContent(/BOQ 2,000, asked 1,000, ordered 600, at site 400/);
-  expect(screen.queryByTestId('qty-table')).toBeNull();
+  expect(await screen.findByTestId('qty-table')).toHaveTextContent(/AskedOrderedAt Site/);
   await fireEvent.press(screen.getByTestId('qty-card-i1'));
   expect(screen.getByTestId('qty-i1-received')).toHaveTextContent(/400$/);
 });

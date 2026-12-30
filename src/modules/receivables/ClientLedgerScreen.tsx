@@ -11,7 +11,7 @@ import { ErrorBanner } from '../../shared/ui/Banner';
 import { Button } from '../../shared/ui/Button';
 import { DataTable, type Column } from '../../shared/ui/DataTable';
 import { ErrorState } from '../../shared/ui/ErrorState';
-import { FormGrid, Lines, Panel, Row, Split, Tabs, Two } from '../../shared/ui/page';
+import { FormGrid, Lines, Panel, Row, Tabs, Two } from '../../shared/ui/page';
 import { SelectField } from '../../shared/ui/SelectField';
 import { useAction, useData } from '../inventory/ui';
 import { Fill } from '../invoice/components/Fill';
@@ -71,15 +71,12 @@ export function ClientLedgerScreen({ navigation }: Props) {
   return (
     <AppScreen title="Client Account" onBack={back} right={excel} links={<Tabs label="View" value={tab} onChange={setTab} options={[{ value: 'ledger', label: 'Account' }, { value: 'recon', label: 'Check Bills' }]} testID="cl-tab" />} testID="client-ledger-screen">
       {problem ? <ErrorBanner message={problem} testID="cl-problem" /> : null}
-      <Split width={300} side={(
         <Panel>
           <SelectField label="Client or project" value={chosen} onChange={setScope} options={options} testID="cl-scope" />
-          {tab === 'ledger' ? <FormGrid columns={1}><DateField label="From" value={from} onChange={setFrom} testID="cl-from" /><DateField label="To" value={to} onChange={setTo} testID="cl-to" /></FormGrid> : null}
+          {tab === 'ledger' ? <FormGrid><DateField label="From" value={from} onChange={setFrom} testID="cl-from" /><DateField label="To" value={to} onChange={setTo} testID="cl-to" /></FormGrid> : null}
           {tab === 'ledger' && ledger ? <Lines items={[{ label: 'At the start', value: rupees(ledger.opening) }, { label: 'To come now', value: rupees(ledger.closing) }, { label: 'Kept back', value: rupees(ledger.retentionHeld) }, { label: 'Advance with us', value: rupees(ledger.onAccount) }]} /> : null}
           {tab === 'recon' && recon ? <Lines items={[{ label: 'Billed', value: rupees(recon.totals.invoiced) }, { label: 'Credit notes', value: rupees(recon.totals.credited) }, { label: 'Debit notes', value: rupees(recon.totals.debited) }, { label: 'Received', value: rupees(recon.totals.received) }, { label: 'To come', value: rupees(recon.totals.outstanding) }]} /> : null}
         </Panel>
-      )} main={(
-        <>
           {tab === 'ledger' && ledger ? <DataTable columns={ACCOUNT} rows={ledger.rows} keyOf={(r) => `${r.date}-${r.type}-${r.ref}-${r.balance}`} testID="cl-ledger-table" empty="Nothing in these dates." footLabel="Total"
             phoneRow={(r) => ({ title: `${typeOf(r)} ${r.ref}`, sub: `${formatDate(r.date)}, ${r.debit ? `billed ${rupees(r.debit)}` : `received ${rupees(r.credit)}`}`, right: rupees(r.balance) })} /> : null}
           {tab === 'recon' && recon ? (
@@ -91,8 +88,6 @@ export function ClientLedgerScreen({ navigation }: Props) {
               {recon.onAccountNotes.length ? <Panel title="Notes Without A Bill"><Lines items={recon.onAccountNotes.map((n) => ({ label: n.number, value: rupees(n.total) }))} /></Panel> : null}
             </>
           ) : null}
-        </>
-      )} />
     </AppScreen>
   );
 }

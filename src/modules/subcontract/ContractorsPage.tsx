@@ -3,7 +3,7 @@ import { Text } from 'react-native';
 import { parseNumber } from '../../shared/format';
 import { ErrorBanner } from '../../shared/ui/Banner';
 import { DataTable, type Column } from '../../shared/ui/DataTable';
-import { FormGrid, Split, Two, useWide } from '../../shared/ui/page';
+import { FormGrid, Two } from '../../shared/ui/page';
 import { SelectField } from '../../shared/ui/SelectField';
 import { TextField } from '../../shared/ui/TextField';
 import { ActionPage, b, DateBox, noCode, rupees, SideForm } from '../inventory/blocks';
@@ -18,7 +18,6 @@ const TERMS = { sub: '', project: '', title: '', keep: '', advance: '', until: '
 
 // The contractors with the money of each, and the terms agreed with them for a project.
 export function ContractorsPage({ subs, agreements, projects, projectId, pm, onBack, onChange, onOpen }: { subs: Subcontractor[]; agreements: Agreement[]; projects: Project[]; projectId?: string; pm: boolean; onBack: () => void; onChange: () => void; onOpen: (id: string) => void }) {
-  const wide = useWide(1000);
   const { data: money } = useData(useCallback(() => subcontractApi.summary(projectId), [projectId]));
   const [form, setForm] = useState<'' | 'contractor' | 'terms'>('');
   const [f, setF] = useState(NEW);
@@ -32,7 +31,7 @@ export function ContractorsPage({ subs, agreements, projects, projectId, pm, onB
     if (await run('ag', () => subcontractApi.createAgreement({ subcontractorId: t.sub, projectId: t.project, title: t.title.trim(), retentionPct: parseNumber(t.keep) ?? 0, advanceRecoveryPct: parseNumber(t.advance) ?? 0, ...(t.until ? { dlpEndsOn: t.until } : {}) }))) { setT({ ...TERMS, project: projectId ?? '' }); close(); }
   };
   const contractorForm = (
-    <SideForm page={!wide} title="New Contractor" onBack={close} formID="sc-form" actions={[...(wide ? [{ title: 'Cancel', onPress: close }] : []), { title: 'Save Contractor', primary: true, onPress: saveContractor, loading: busy === 'sub', testID: 'sc-save' }]}>
+    <SideForm page title="New Contractor" onBack={close} formID="sc-form" actions={[{ title: 'Save Contractor', primary: true, onPress: saveContractor, loading: busy === 'sub', testID: 'sc-save' }]}>
       {problem ? <ErrorBanner message={problem} testID="sc-problem" /> : null}
       <TextField label="Name" value={f.name} onChangeText={(name) => setF({ ...f, name })} testID="sc-name" />
       <SelectField label="Kind Of Work" options={TYPES} value={f.type} onChange={(v) => setF({ ...f, type: v as SubType })} testID="sc-type" />
@@ -41,7 +40,7 @@ export function ContractorsPage({ subs, agreements, projects, projectId, pm, onB
     </SideForm>
   );
   const termsForm = (
-    <SideForm page={!wide} title="New Terms" onBack={close} formID="ag-form" actions={[...(wide ? [{ title: 'Cancel', onPress: close }] : []), { title: 'Save Terms', primary: true, onPress: saveTerms, loading: busy === 'ag', testID: 'ag-save' }]}>
+    <SideForm page title="New Terms" onBack={close} formID="ag-form" actions={[{ title: 'Save Terms', primary: true, onPress: saveTerms, loading: busy === 'ag', testID: 'ag-save' }]}>
       {problem ? <ErrorBanner message={problem} testID="sc-problem" /> : null}
       <SelectField label="Contractor" options={subs.map((x) => ({ value: x.id, label: x.name }))} value={t.sub} onChange={(sub) => setT({ ...t, sub })} testID="ag-sub" />
       {projectId ? null : <SelectField label="Project" options={projects.map((p) => ({ value: p.id, label: noCode(p.name) }))} value={t.project} onChange={(project) => setT({ ...t, project })} testID="ag-proj" />}
@@ -53,7 +52,7 @@ export function ContractorsPage({ subs, agreements, projects, projectId, pm, onB
       <DateBox label="Keep Back Until" value={t.until} onChange={(until) => setT({ ...t, until })} testID="ag-dlp" />
     </SideForm>
   );
-  if (form && !wide) return form === 'terms' ? termsForm : contractorForm;
+  if (form) return form === 'terms' ? termsForm : contractorForm;
 
   const rows: Row[] = subs.map((x) => ({ ...x, money: money?.rows.find((r) => r.subcontractorId === x.id) }));
   const cash = (key: keyof SummaryRow) => (r: Row) => (r.money ? rupees(Number(r.money[key] ?? 0)) : '');
@@ -82,8 +81,8 @@ export function ContractorsPage({ subs, agreements, projects, projectId, pm, onB
   );
   const actions = [...(pm ? [{ title: 'New Terms', icon: 'plus' as const, onPress: () => setForm('terms'), testID: 'ag-new' }] : []), { title: 'New Contractor', icon: 'plus' as const, primary: true, onPress: () => setForm('contractor'), testID: 'sc-create-sub' }];
   return (
-    <ActionPage title="Contractors And Terms" onBack={onBack} testID="sc-contractors" actions={form ? [] : actions}>
-      {form ? <Split main={lists} side={form === 'terms' ? termsForm : contractorForm} /> : lists}
+    <ActionPage title="Contractors And Terms" onBack={onBack} testID="sc-contractors" actions={actions}>
+      {lists}
     </ActionPage>
   );
 }

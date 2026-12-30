@@ -130,10 +130,10 @@ const HELP: Record<string, string | [all: string, one: string]> = {
   SetPassword: 'Choose your own password to start using the app.',
 };
 
-// Pages where something is made or approved carry a Remind Me button. The value says what the reminder is about.
+// Pages where something is made or approved carry a Remind Me button (Approvals has its own, with an alarm). The value says what the reminder is about.
 const REMIND: Record<string, string> = {
   Procurement: 'things to buy', PurchaseOrders: 'the orders', SupplierInvoices: 'the supplier bills', Payables: 'paying suppliers', AllLocalPurchases: 'the local purchases',
-  Approvals: 'the approvals', NewRequisition: 'this material request', NewPurchaseOrder: 'this order', PurchaseOrderDetail: 'this order', NewRfq: 'asking for prices', RfqComparison: 'choosing the supplier',
+  NewRequisition: 'this material request', NewPurchaseOrder: 'this order', PurchaseOrderDetail: 'this order', NewRfq: 'asking for prices', RfqComparison: 'choosing the supplier',
   SelectionDetail: 'this supplier choice', MaterialReceived: 'counting this material', LotDetail: 'counting this delivery', NewReturn: 'this return', ReturnDetail: 'this return',
   LocalPurchases: 'the local purchase', LocalPurchaseDetail: 'this local purchase', BoqImport: 'the BOQ', ProjectDetail: 'the BOQ', Requisitions: 'the material requests', RequisitionDetail: 'this material request', MrImport: 'this material request', Invoices: 'the client bills', ClientReceipts: 'money from clients', Commitments: 'money kept back', Vouchers: 'the vouchers', MyExpenses: 'the expenses', Sales: 'the enquiries', LeadDetail: 'this enquiry', InvoiceForm: 'this bill',
   SupplierPaymentForm: 'this payment', SupplierPaymentDetail: 'this payment', SupplierInvoiceDetail: 'this supplier bill', NewExpense: 'this expense', ExpenseForm: 'this expense', PayrollRun: 'the payroll',

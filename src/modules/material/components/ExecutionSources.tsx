@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { colors, radius } from '../../../shared/designSystem';
 import { formatDate, formatNumber } from '../../../shared/format';
+import { AppScreen } from '../../../shared/ui/AppScreen';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { Button } from '../../../shared/ui/Button';
+import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { Dialog } from '../../../shared/ui/Dialog';
+import { Two } from '../../../shared/ui/page';
 import { materialApi } from '../api/materialApi';
 import { errorText } from '../errorText';
 import { RETURN_STATUS_LABEL, type ExecutionSource } from '../types';
@@ -12,20 +15,49 @@ import { RETURN_STATUS_LABEL, type ExecutionSource } from '../types';
 const WHY = { cancelled: 'Cancelled', no_boq_line: 'No matching BOQ line', pending_acceptance: 'Waiting for acceptance', no_recipient: 'No receiver written' };
 const SETTLED = { found: 'came later', shortage: 'lost on the way', back_to_site: 'still with the holder' };
 
-type Props = { projectId: string; workOrderItemId?: string; title: string; onClose: () => void; onOpen?: (usageId: string) => void; stamp?: number };
+type Props = { projectId: string; workOrderItemId?: string; title: string; onClose: () => void; onOpen?: (usageId: string) => void; stamp?: number; page?: boolean; children?: ReactNode };
 
 // The store issues behind a BOQ line's execution quantity (read only). Without a line: what is not counted yet.
-export function ExecutionSources({ projectId, workOrderItemId, title, onClose, onOpen, stamp }: Props) {
+export function ExecutionSources({ projectId, workOrderItemId, title, onClose, onOpen, stamp, page, children }: Props) {
   const [data, setData] = useState<{ executionQty: number; sources: ExecutionSource[] } | null>(null);
   const [error, setError] = useState('');
   const load = useCallback(() => materialApi.sources(projectId, workOrderItemId).then(setData).catch((e) => setError(errorText(e))), [projectId, workOrderItemId]);
   useEffect(() => { void load(); }, [load, stamp]);
   const n = formatNumber;
+  const total = data && workOrderItemId ? <Text style={styles.bold} testID="sources-total">Execution quantity {n(data.executionQty)} {data.sources[0]?.unit ?? ''}</Text> : null;
+  // The item's own page: the same records as a sheet, a row opens its entry.
+  if (page) {
+    const to = (s: ExecutionSource) => [s.recipient || 'Name not written', s.contractor].filter(Boolean).join(', ');
+    const note = (s: ExecutionSource) => (s.uncountedReason ? `${WHY[s.uncountedReason]}${s.cancelled?.reason ? `: ${s.cancelled.reason}` : ''}` : s.acceptedAt ? `Received by ${s.receiverName || s.acceptedBy?.name || s.recipient} on ${formatDate(s.acceptedAt)}` : '-');
+    const returns = (s: ExecutionSource) => s.returns.map((r) => `${r.number}, ${RETURN_STATUS_LABEL[r.status]}: requested ${n(r.requestedQty)}${r.acceptedQty === null ? '' : `, received ${n(r.acceptedQty)}`}${r.resolution ? `, ${SETTLED[r.resolution]}` : ''}`).join('; ') || '-';
+    const columns: Column<ExecutionSource>[] = [
+      { key: 'date', label: 'Date', width: 130, render: (s) => <Two title={formatDate(s.date)} sub={s.kind === 'issue' ? 'Material Given' : 'Work Done'} />, csv: (s) => formatDate(s.date), sort: (s) => s.date },
+      { key: 'to', label: 'Given To', width: 160, render: to, sort: to },
+      { key: 'request', label: 'Request', width: 100, render: (s) => s.requisitionNumber || '-' },
+      { key: 'by', label: 'Given By', width: 110, render: (s) => s.issuedBy || '-' },
+      { key: 'qty', label: 'Given', width: 80, align: 'right', render: (s) => `${n(s.qty)} ${s.unit}` },
+      { key: 'back', label: 'Returned', width: 90, align: 'right', render: (s) => n(s.qtyReturned) },
+      { key: 'net', label: 'Net', width: 70, align: 'right', render: (s) => n(s.netQty) },
+      { key: 'coming', label: 'On The Way Back', width: 100, align: 'right', render: (s) => n(s.returnPendingQty) },
+      { key: 'can', label: 'Can Return', width: 90, align: 'right', render: (s) => n(s.returnableQty) },
+      { key: 'note', label: 'Status', width: 200, render: note },
+      { key: 'returns', label: 'Returns', width: 220, render: returns },
+    ];
+    return (
+      <AppScreen title={title} onBack={onClose} testID="sources-window">
+        {children}
+        {error ? <ErrorBanner message={error} testID="sources-error" /> : null}
+        {!data && !error ? <ActivityIndicator color={colors.primary} /> : null}
+        {total}
+        {data ? <DataTable testID="sources" columns={columns} rows={data.sources} keyOf={(s) => s.lineId} rowTestID={(s) => `source-${s.lineId}`} onRowPress={onOpen ? (s) => onOpen(s.usageId) : undefined} empty="No material is given for this line yet." /> : null}
+      </AppScreen>
+    );
+  }
   return (
     <Dialog title={title} onClose={onClose} width={680} testID="sources-window" footer={<Button title="Close" variant="outline" onPress={onClose} testID="sources-close" />}>
       {error ? <ErrorBanner message={error} testID="sources-error" /> : null}
       {!data && !error ? <ActivityIndicator color={colors.primary} /> : null}
-      {data && workOrderItemId ? <Text style={styles.bold} testID="sources-total">Execution quantity {n(data.executionQty)} {data.sources[0]?.unit ?? ''}</Text> : null}
+      {total}
       {data && !data.sources.length ? <Text style={styles.muted} testID="sources-empty">{workOrderItemId ? 'No material is given for this line yet.' : 'Every entry is counted.'}</Text> : null}
       {data?.sources.map((s) => (
         <View key={s.lineId} style={styles.card} testID={`source-${s.lineId}`}>

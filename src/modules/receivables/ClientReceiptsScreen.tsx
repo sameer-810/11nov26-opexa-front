@@ -1,9 +1,10 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../navigation/types';
 import { colors } from '../../shared/designSystem';
 import { brandName, formatDate } from '../../shared/format';
+import { useRowPage } from '../../shared/hooks/useRowPage';
 import { can, PERMS } from '../../shared/permissions';
 import { useAuth } from '../../shared/store/useAuthStore';
 import { AppScreen } from '../../shared/ui/AppScreen';
@@ -11,13 +12,14 @@ import { ErrorBanner } from '../../shared/ui/Banner';
 import { Button } from '../../shared/ui/Button';
 import { DataTable, type Column } from '../../shared/ui/DataTable';
 import { Dialog } from '../../shared/ui/Dialog';
+import { EmptyState } from '../../shared/ui/EmptyState';
 import { ErrorState } from '../../shared/ui/ErrorState';
 import { HubTabs } from '../../shared/ui/HubTabs';
-import { Bar, Panel, Row, SearchBox, Split, Two, useWide } from '../../shared/ui/page';
+import { Bar, Lines, Panel, Row, SearchBox, Two, useWide } from '../../shared/ui/page';
 import { StatusChip } from '../../shared/ui/StatusChip';
 import { TextField } from '../../shared/ui/TextField';
 import { useAction, useData } from '../inventory/ui';
-import { lateDays, stageOf } from '../invoice/bills';
+import { billName, daysWord, lateDays, stageOf } from '../invoice/bills';
 import { ReceivedBar } from '../invoice/components/ReceivedBar';
 import { invoiceApi, type Invoice } from '../invoice/invoiceApi';
 import { rupees, shortRupees } from '../invoice/money';
@@ -66,30 +68,40 @@ const RECEIPTS: Column<ClientReceipt>[] = [
   { key: 'status', label: 'Status', width: 150, render: (r) => <State r={r} />, csv: state, search: state, sort: state },
 ];
 
+const billState = (i: Invoice) => (stageOf(i) !== 'waiting' ? 'Paid' : lateDays(i) > 0 ? daysWord(lateDays(i)) : 'Waiting');
+const BILLS: Column<Invoice>[] = [
+  { key: 'bill', label: 'Bill', width: 200, render: (i) => <Two title={billName(i)} sub={i.number} />, csv: (i) => `${billName(i)} ${i.number ?? ''}`.trim(), sort: billName },
+  { key: 'date', label: 'Date', width: 120, render: (i) => formatDate(i.invoiceDate), sort: (i) => i.invoiceDate },
+  { key: 'billed', label: 'Billed', width: 120, align: 'right', render: (i) => rupees(i.total), csv: (i) => i.total, sort: (i) => i.total, total: (is) => rupees(is.reduce((t, i) => t + i.total, 0)) },
+  { key: 'toCome', label: 'To Come', width: 120, align: 'right', render: (i) => rupees(i.outstanding ?? 0), csv: (i) => i.outstanding ?? 0, total: (is) => rupees(is.reduce((t, i) => t + (i.outstanding ?? 0), 0)) },
+  { key: 'status', label: 'Status', width: 140, render: (i) => <StatusChip label={billState(i)} tone={billState(i) === 'Paid' ? 'success' : billState(i) === 'Waiting' ? 'info' : 'danger'} />, csv: billState },
+];
+
 // Money clients have paid, and what is still to come from each project.
-export function ClientReceiptsScreen({ navigation }: Props) {
+export function ClientReceiptsScreen({ navigation, route }: Props) {
   const { user } = useAuth();
   const phone = !useWide(600);
-  const side = useWide(1000);
   const write = can(user, PERMS.INVOICE_CREATE) || can(user, PERMS.INVOICE_EDIT);
   const md = can(user, PERMS.INVOICE_EDIT);
   const { data, error, reload } = useData(useCallback(async () => {
     const [projects, receipts, bills] = await Promise.all([projectApi.list(), receiptsApi.list(), invoiceApi.list()]);
-    return { projects, receipts, money: byProject(bills) };
+    return { projects, receipts, bills, money: byProject(bills) };
   }, []));
   const { busy, problem, run } = useAction(() => void reload());
   const [recording, setRecording] = useState(false);
-  const [saved, setSaved] = useState(0); // a new number starts the form again
   const [all, setAll] = useState(false);
   const [matching, setMatching] = useState<{ receipt: ClientReceipt; bills: OpenInvoice[]; shares: Shares } | null>(null);
   const [cancelling, setCancelling] = useState<ClientReceipt | null>(null);
   const [why, setWhy] = useState('');
   const [q, setQ] = useState('');
+  const { open, show, hide } = useRowPage(navigation, route);
+  // A match or cancel made on a record's own page shows here on coming back.
+  useEffect(() => navigation.addListener?.('focus', () => { void reload(); }), [navigation, reload]);
   const back = () => navigation.navigate('Dashboard');
   const title = 'Money From Clients';
   if (error) return <AppScreen title={title} onBack={back}><ErrorState message={error} onRetry={reload} /></AppScreen>;
 
-  const done = () => { setRecording(false); setSaved((n) => n + 1); void reload(); };
+  const done = () => { setRecording(false); void reload(); };
   const match = (r: ClientReceipt) => run(`adj-${r.id}`, async () => {
     const bills = await receiptsApi.openInvoices(r.projectId ? { projectId: r.projectId } : { client: r.clientName });
     setMatching({ receipt: r, bills, shares: oldestFirst(bills, r.onAccount) });
@@ -100,35 +112,16 @@ export function ClientReceiptsScreen({ navigation }: Props) {
       {md ? <Button title="Cancel" variant="ghost" onPress={() => { setWhy(''); setCancelling(r); }} testID={`rc-cancel-${r.number}`} /> : null}
     </View>
   ) : null);
-  const record = write ? <Button title="Record Money" icon="plus" variant={phone ? 'primary' : 'outline'} onPress={() => setRecording(true)} testID="rc-new" style={phone ? styles.flex : undefined} /> : null;
+  const record = write ? <Button title="Record Money" icon="plus" onPress={() => setRecording(true)} testID="rc-new" style={phone ? styles.flex : undefined} /> : null;
   const note = <Button title="Credit Note" variant="outline" onPress={() => navigation.navigate('Notes', undefined)} testID="rc-notes" />;
-
-  return (
-    <AppScreen title={title} onBack={back} right={phone ? undefined : <>{note}{record}</>} footer={phone ? record : undefined} testID="client-receipts-screen">
-      <HubTabs hub="finance" />
-      {problem ? <ErrorBanner message={problem} testID="rc-problem" /> : null}
-      {!data ? <ActivityIndicator /> : (
-        <Split width={300} side={write && side ? <Panel title="Record Money"><RecordMoney key={saved} projects={data.projects} onSaved={done} /></Panel> : null} main={(
-          <>
-            <DataTable columns={PROJECTS} rows={data.money} keyOf={(r) => r.id} testID="rc-projects" footLabel="All Projects" empty="No bill is sent to a client yet."
-              phoneRow={(r) => ({ title: r.name, sub: `Billed ${shortRupees(r.billed)}, received ${shortRupees(r.received)}`, right: <Text style={[styles.b, r.late > 0 && styles.bad]}>{shortRupees(r.toCome)}</Text>, extra: <ReceivedBar received={r.received} toCome={r.toCome} /> })} />
-            <Panel title="More" testID="rc-more">
-              <Row style={styles.row}>
-                <Button title={all ? 'Hide Money Received' : `All Money Received (${data.receipts.length})`} icon="table" variant="outline" onPress={() => setAll((x) => !x)} testID="rc-all" />
-                <Button title="Client Account" icon="list" variant="outline" onPress={() => navigation.navigate('ClientLedger')} testID="rc-ledger" />
-                {phone ? note : null}
-              </Row>
-            </Panel>
-            {all ? (
-              <DataTable columns={write || md ? [...RECEIPTS, { key: 'act', label: '', width: 180, noExport: true, render: actions }] : RECEIPTS} rows={data.receipts} keyOf={(r) => r.id} testID="rc-table" rowTestID={(r) => `rc-${r.number}`}
-                search={q} toolbar={data.receipts.length > 8 ? <Bar><SearchBox value={q} onChange={setQ} placeholder="Client, project or payment number" testID="rc-search" /></Bar> : undefined}
-                phoneRow={(r) => ({ title: `${brandName(r.clientName)}, ${rupees(r.amount)}`, sub: `${formatDate(r.date)}, ${MODE[r.mode] ?? r.mode} ${r.reference ?? ''}`.trim(), right: <State r={r} />, extra: actions(r) })}
-                empty={write ? 'No money is written yet. Use Record Money when a client pays.' : 'Money got from clients will appear here.'} exportName="Money from clients" footLabel="Total" />
-            ) : null}
-          </>
-        )} />
-      )}
-      {recording && data ? <Dialog title="Money Received" help="Write the money the client paid" onClose={() => setRecording(false)} testID="rc-dialog"><RecordMoney projects={data.projects} onSaved={done} /></Dialog> : null}
+  const receipts = (rows: ClientReceipt[]) => (
+    <DataTable columns={write || md ? [...RECEIPTS, { key: 'act', label: '', width: 180, noExport: true, render: actions }] : RECEIPTS} rows={rows} keyOf={(r) => r.id} testID="rc-table" rowTestID={(r) => `rc-${r.number}`} onRowPress={(r) => show(`r:${r.id}`)}
+      search={q} toolbar={rows.length > 8 ? <Bar><SearchBox value={q} onChange={setQ} placeholder="Client, project or payment number" testID="rc-search" /></Bar> : undefined}
+      phoneRow={(r) => ({ title: `${brandName(r.clientName)}, ${rupees(r.amount)}`, sub: `${formatDate(r.date)}, ${MODE[r.mode] ?? r.mode} ${r.reference ?? ''}`.trim(), right: <State r={r} />, extra: actions(r) })}
+      empty={write ? 'No money is written yet. Use Record Money when a client pays.' : 'Money got from clients will appear here.'} exportName="Money from clients" footLabel="Total" />
+  );
+  const windows = (
+    <>
       {matching ? (
         <Dialog title="Match With Bills" help={`${matching.receipt.number} has ${rupees(matching.receipt.onAccount)} that is not matched with a bill.`} onClose={() => setMatching(null)} testID="rc-adjust"
           footer={<><Button title="Close" variant="outline" onPress={() => setMatching(null)} /><Button title="Save" onPress={() => run('adjust', async () => { await receiptsApi.allocate(matching.receipt.id, allocationsOf(matching.shares)); setMatching(null); })} loading={busy === 'adjust'} testID="rc-adjust-save" /></>}>
@@ -143,6 +136,65 @@ export function ClientReceiptsScreen({ navigation }: Props) {
           {problem ? <ErrorBanner message={problem} /> : null}
         </Dialog>
       ) : null}
+    </>
+  );
+
+  if (open) {
+    const receipt = open.startsWith('r:') ? data?.receipts.find((r) => `r:${r.id}` === open) : undefined;
+    const money = open.startsWith('p:') ? data?.money.find((r) => `p:${r.id}` === open) : undefined;
+    return (
+      <AppScreen title={money?.name ?? (receipt ? `${receipt.number}, ${brandName(receipt.clientName)}` : title)} subtitle={receipt?.projectName ?? undefined} onBack={hide} testID="client-receipts-screen">
+        {problem && !matching && !cancelling ? <ErrorBanner message={problem} testID="rc-problem" /> : null}
+        {money && data ? (
+          <>
+            <Panel testID="rc-project">
+              <Lines items={[{ label: 'Billed', value: rupees(money.billed) }, { label: 'Received', value: rupees(money.received) }, { label: 'To Come', value: rupees(money.toCome), bad: money.late > 0, sub: money.late > 0 ? daysWord(money.late) : undefined }]} />
+              <ReceivedBar received={money.received} toCome={money.toCome} />
+            </Panel>
+            <DataTable columns={BILLS} rows={data.bills.filter((i) => i.status === 'issued' && i.project.id === money.id)} keyOf={(i) => i.id} testID="rc-bills" rowTestID={(i) => `rc-bill-${i.number}`}
+              onRowPress={write ? (i) => navigation.navigate('InvoiceDetail', { id: i.id }) : undefined} empty="No bill is sent for this project." footLabel="Total" />
+            {receipts(data.receipts.filter((r) => r.projectId === money.id))}
+          </>
+        ) : receipt ? (
+          <Panel testID="rc-receipt">
+            <Lines items={[
+              { label: 'Amount', value: rupees(receipt.amount) },
+              { label: 'TDS', value: receipt.tds ? rupees(receipt.tds) : 'None' },
+              { label: 'Date', value: formatDate(receipt.date) },
+              { label: 'Paid By', value: `${MODE[receipt.mode] ?? receipt.mode} ${receipt.reference ?? ''}`.trim() },
+              { label: 'Client', value: brandName(receipt.clientName) },
+              { label: 'Project', value: receipt.projectName ?? 'No project' },
+              { label: 'Status', value: <State r={receipt} /> },
+              ...(receipt.cancelled ? [{ label: 'Why Cancelled', value: receipt.cancelled.reason }] : []),
+              ...receipt.allocations.map((a) => ({ label: `For Bill ${a.invoiceNumber ?? ''}`.trim(), value: rupees(a.amount), sub: `Matched ${formatDate(a.at)}` })),
+            ]} />
+            {actions(receipt)}
+          </Panel>
+        ) : data ? <EmptyState title="Not Found" body="It is not on this list any more." /> : <ActivityIndicator />}
+        {windows}
+      </AppScreen>
+    );
+  }
+  return (
+    <AppScreen title={title} onBack={back} right={phone ? undefined : <>{note}{record}</>} footer={phone ? record : undefined} testID="client-receipts-screen">
+      <HubTabs hub="finance" />
+      {problem ? <ErrorBanner message={problem} testID="rc-problem" /> : null}
+      {!data ? <ActivityIndicator /> : (
+        <>
+            <DataTable columns={PROJECTS} rows={data.money} keyOf={(r) => r.id} testID="rc-projects" onRowPress={(r) => show(`p:${r.id}`)} footLabel="All Projects" empty="No bill is sent to a client yet."
+              phoneRow={(r) => ({ title: r.name, sub: `Billed ${shortRupees(r.billed)}, received ${shortRupees(r.received)}`, right: <Text style={[styles.b, r.late > 0 && styles.bad]}>{shortRupees(r.toCome)}</Text>, extra: <ReceivedBar received={r.received} toCome={r.toCome} /> })} />
+            <Panel title="More" testID="rc-more">
+              <Row style={styles.row}>
+                <Button title={all ? 'Hide Money Received' : `All Money Received (${data.receipts.length})`} icon="table" variant="outline" onPress={() => setAll((x) => !x)} testID="rc-all" />
+                <Button title="Client Account" icon="list" variant="outline" onPress={() => navigation.navigate('ClientLedger')} testID="rc-ledger" />
+                {phone ? note : null}
+              </Row>
+            </Panel>
+            {all ? receipts(data.receipts) : null}
+        </>
+      )}
+      {recording && data ? <Dialog title="Money Received" help="Write the money the client paid" onClose={() => setRecording(false)} testID="rc-dialog"><RecordMoney projects={data.projects} onSaved={done} /></Dialog> : null}
+      {windows}
     </AppScreen>
   );
 }

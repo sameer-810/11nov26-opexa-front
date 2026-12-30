@@ -111,7 +111,7 @@ describe('Main stores - add and edit (Phase 4)', () => {
     await fireEvent.changeText(screen.getByTestId('warehouse-name'), 'Bhiwandi Store');
     await fireEvent.press(screen.getByTestId('warehouse-active-no'));
     await fireEvent.press(screen.getByTestId('warehouse-save'));
-    expect(await screen.findByTestId('warehouse-BHW')).toHaveTextContent(/Bhiwandi Store.*Not In Use/);
+    await waitFor(() => expect(screen.getByTestId('warehouse-BHW')).toHaveTextContent(/Bhiwandi Store.*Not In Use/));
     expect(mock.calls[1]).toEqual({ method: 'PATCH', path: '/inventory/warehouses/w2', body: { name: 'Bhiwandi Store', locationName: 'Bhiwandi', code: 'BHW', address: '', managerIds: [], isActive: false } });
     await fireEvent.press(screen.getByTestId('warehouse-edit-CS'));
     expect(screen.queryByTestId('warehouse-active-no')).toBeNull(); // the Central Store stays active
@@ -137,7 +137,8 @@ describe('2F.5 and Q16 - minimum per store and damaged stock (store in-charge)',
     expect(await screen.findByText(/Below 30, Buy 50/)).toBeTruthy();
     expect(mock.calls[0]).toMatchObject({ method: 'PUT', path: '/inventory/stock-levels', body: { materialId: 'm2', location: { kind: 'warehouse', id: 'w1' }, minQty: 30, reorderQty: 50 } });
 
-    await fireEvent.press(screen.getByTestId('stock-MAT-00001-warehouse'));
+    await fireEvent.press(screen.getByTestId('back'));
+    await fireEvent.press(await screen.findByTestId('stock-MAT-00001-warehouse'));
     await fireEvent.press(screen.getByTestId('damaged-open-MAT-00001'));
     await fireEvent.changeText(screen.getByTestId('damaged-qty'), '150');
     await fireEvent.changeText(screen.getByTestId('damaged-reason'), 'Dented in store');
@@ -167,7 +168,6 @@ describe('2G - Tools', () => {
     await fireEvent.press(screen.getByTestId('tool-project-p1'));
     await fireEvent.changeText(screen.getByTestId('tool-due'), '2026-12-01');
     await fireEvent.press(screen.getByTestId('tool-issue-save'));
-    await fireEvent.press(await screen.findByTestId('tool-TL-0001'));
     expect(await screen.findByText(/With Cool Fitters.*given fair/)).toBeTruthy();
     expect(mock.calls[1].body).toEqual({ holder: { kind: 'employee', name: 'Cool Fitters' }, projectId: 'p1', expectedReturn: '2026-12-01', condition: 'fair' });
 
@@ -180,7 +180,6 @@ describe('2G - Tools', () => {
     await fireEvent.changeText(screen.getByTestId('tool-text'), 'Motor burnt');
     await fireEvent.press(screen.getByTestId('tool-return-save'));
     await waitFor(() => expect(screen.queryByTestId('tool-form-return')).toBeNull());
-    await fireEvent.press(await screen.findByTestId('tool-TL-0001'));
     await screen.findByTestId('tool-do-repair');
     expect(mock.calls[3].body).toEqual({ condition: 'damaged', returnedAt: '2026-11-20', remarks: 'Motor burnt' });
     expect(screen.queryByTestId('tool-do-issue')).toBeNull(); // a damaged tool is repaired before it is issued
@@ -188,8 +187,7 @@ describe('2G - Tools', () => {
     await fireEvent.press(screen.getByTestId('tool-do-repair'));
     await fireEvent.changeText(screen.getByTestId('tool-vendor'), 'Hilti service centre');
     await fireEvent.press(screen.getByTestId('tool-repair-save'));
-    expect(await screen.findByTestId('tool-status-TL-0001')).toHaveTextContent('In Repair');
-    await fireEvent.press(await screen.findByTestId('tool-TL-0001'));
+    await waitFor(() => expect(screen.getByTestId('tool-status-TL-0001')).toHaveTextContent('In Repair'));
     await fireEvent.press(await screen.findByTestId('tool-do-repaired'));
     await fireEvent.changeText(screen.getByTestId('tool-amount'), '3500');
     await fireEvent.press(screen.getByTestId('tool-project'));
@@ -198,7 +196,6 @@ describe('2G - Tools', () => {
     await waitFor(() => expect(screen.queryByTestId('tool-form-repaired')).toBeNull());
     expect(mock.calls[5].body).toMatchObject({ cost: 3500, projectId: 'p1' });
 
-    await fireEvent.press(await screen.findByTestId('tool-TL-0001'));
     expect(await screen.findByTestId('tool-do-issue')).toBeTruthy();
     expect(await screen.findByTestId('tool-maint-tm1')).toHaveTextContent(/Repair, ₹3,500(.00)?, Worli/);
     expect(screen.getByTestId('tool-history')).toHaveTextContent(/Repaired.*Sent for repair.*Returned, Cool Fitters, damaged, Motor burnt.*Given out/);

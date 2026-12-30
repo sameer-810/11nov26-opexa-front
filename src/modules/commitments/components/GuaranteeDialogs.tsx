@@ -6,7 +6,7 @@ import { ErrorBanner } from '../../../shared/ui/Banner';
 import { Button } from '../../../shared/ui/Button';
 import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { Dialog } from '../../../shared/ui/Dialog';
-import { FormGrid, Lines, Row, WideField } from '../../../shared/ui/page';
+import { FormGrid, Lines, Panel, Row, WideField } from '../../../shared/ui/page';
 import { TextField } from '../../../shared/ui/TextField';
 import { useAction } from '../../inventory/ui';
 import { DateField } from '../../invoice/components/DateField';
@@ -37,13 +37,13 @@ export function AddGuarantee({ onClose, onDone }: { onClose: () => void; onDone:
   );
 }
 
-// One guarantee: renew it, mark it given back, or change when the message comes.
-export function GuaranteeDialog({ row: b, onClose, onDone }: { row: Guarantee; onClose: () => void; onDone: () => void }) {
+// The page of one guarantee: renew it, mark it given back, or change when the message comes.
+export function GuaranteeDetails({ row: b, onClose, onDone }: { row: Guarantee; onClose: () => void; onDone: () => void }) {
   const { busy, problem, run } = useAction(onDone);
   const [f, setF] = useState({ expiry: '', reference: '', days: '' });
   const act = async (key: string, fn: () => Promise<unknown>) => { if (await run(key, fn)) onClose(); };
   return (
-    <Dialog title={b.beneficiary} help={`${b.bank}, ${b.number}`} onClose={onClose} width={620} testID="bg-one" footer={<Button title="Close" variant="outline" onPress={onClose} />}>
+    <Panel testID="bg-one">
       <Lines items={[{ label: 'Amount', value: rupees(b.amount) }, { label: 'Ends', value: formatDate(b.expiryDate) }, { label: 'Type', value: TYPES.find((t) => t.value === b.type)?.label ?? b.type }, { label: 'Renewed', value: `${b.renewals.length} times` }]} />
       {b.status === 'active' ? (
         <>
@@ -63,7 +63,7 @@ export function GuaranteeDialog({ row: b, onClose, onDone }: { row: Guarantee; o
         </>
       ) : null}
       {problem ? <ErrorBanner message={problem} testID="bg-problem" /> : null}
-    </Dialog>
+    </Panel>
   );
 }
 

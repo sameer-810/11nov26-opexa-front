@@ -5,7 +5,8 @@ import { can, PERMS } from '../../shared/permissions';
 import { useAuth } from '../../shared/store/useAuthStore';
 import { AppScreen } from '../../shared/ui/AppScreen';
 import { Button } from '../../shared/ui/Button';
-import { List, Split, Tabs, useWide } from '../../shared/ui/page';
+import { DataTable } from '../../shared/ui/DataTable';
+import { Tabs, useWide } from '../../shared/ui/page';
 import { useData } from '../inventory/ui';
 import { billName, daysWord, lateDays, stageOf } from '../invoice/bills';
 import { invoiceApi, type Invoice } from '../invoice/invoiceApi';
@@ -37,16 +38,15 @@ export function ProjectBillingScreen({ navigation, route }: Props) {
     <AppScreen title="Client Bills" onBack={() => navigation.navigate('ProjectDetail', { id })} right={phone ? undefined : make} footer={phone ? make : undefined} testID="project-billing-screen">
       <Tabs label="Show" value={tab} onChange={setTab} testID="billing-tab"
         options={[{ value: 'slabs', label: phone ? 'Terms' : 'Payment Terms' }, { value: 'measure', label: phone ? 'Measure' : 'Measurement' }, { value: 'ra', label: phone ? 'Summary' : 'Bill Summary' }, { value: 'recv', label: phone ? 'Money' : 'Money To Come' }]} />
-      <Split width={300} sideFirst={phone} side={(
-        <List title="Bills Of This Project" empty="No bill yet." testID="billing-bills" items={(bills ?? []).map((i) => ({ key: i.id, title: `${billName(i)}, ${shortRupees(i.total)}`, sub: stateOf(i), onPress: () => openInvoice(i.id), testID: `billing-bill-${i.label}` }))} />
-      )} main={(
-        <>
-          {tab === 'slabs' ? <SlabsTab projectId={id} onInvoice={openInvoice} /> : null}
-          {tab === 'measure' ? <MeasurementTab projectId={id} onInvoice={openInvoice} /> : null}
-          {tab === 'ra' ? <RaAbstractTab projectId={id} onInvoice={openInvoice} /> : null}
-          {tab === 'recv' ? <MoneyToComeTab projectId={id} /> : null}
-        </>
-      )} />
+      {tab === 'slabs' ? <SlabsTab projectId={id} onInvoice={openInvoice} /> : null}
+      {tab === 'measure' ? <MeasurementTab projectId={id} onInvoice={openInvoice} /> : null}
+      {tab === 'ra' ? <RaAbstractTab projectId={id} onInvoice={openInvoice} /> : null}
+      {tab === 'recv' ? <MoneyToComeTab projectId={id} /> : null}
+      <DataTable testID="billing-bills" rows={bills ?? []} keyOf={(i) => i.id} rowTestID={(i) => `billing-bill-${i.label}`} onRowPress={(i) => openInvoice(i.id)} empty="No bill yet." columns={[
+        { key: 'bill', label: 'Bills Of This Project', width: 240, render: billName, sort: billName },
+        { key: 'total', label: 'Bill With GST', width: 150, align: 'right', render: (i) => shortRupees(i.total), sort: (i) => i.total },
+        { key: 'state', label: 'Status', width: 200, render: stateOf, sort: stateOf },
+      ]} />
     </AppScreen>
   );
 }

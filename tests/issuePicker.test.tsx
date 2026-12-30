@@ -9,6 +9,8 @@ import type { Warehouse } from '../src/modules/inventory/types';
 // which every user of the company may read. Found in the recorded demo (Test 5).
 jest.mock('../src/shared/store/useAuthStore', () => ({ useAuth: () => ({ user: { id: 'u9', name: 'Rizwan', permissions: ['store.manage'] } }) }));
 
+jest.mock('@react-navigation/native', () => ({ useFocusEffect: () => undefined }));
+
 test('D2: the store manager picks the engineer from the company people list', async () => {
   const wh = { id: 'w1', label: 'Mumbai Main Store', isActive: true } as Warehouse;
   jest.spyOn(inventoryApi, 'issues').mockResolvedValue([]);
@@ -16,7 +18,7 @@ test('D2: the store manager picks the engineer from the company people list', as
   jest.spyOn(inventoryApi, 'stock').mockResolvedValue([]);
   jest.spyOn(projectApi, 'list').mockResolvedValue([]);
   const people = jest.spyOn(approvalApi, 'people').mockResolvedValue([{ id: 'u3', name: 'Salman', role: 'engineer', canApprove: false }]);
-  await render(<IssuesTab />);
+  await render(<IssuesTab row={{ open: '', show: jest.fn(), hide: jest.fn() }} />);
   await fireEvent.press(await screen.findByTestId('issue-new'));
   await fireEvent.press(screen.getByText('Our Person'));
   await fireEvent.press(screen.getByTestId('issue-person'));

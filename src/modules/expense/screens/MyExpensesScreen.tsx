@@ -15,7 +15,7 @@ import { ErrorBanner } from '../../../shared/ui/Banner';
 import { Button } from '../../../shared/ui/Button';
 import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { ErrorState } from '../../../shared/ui/ErrorState';
-import { Bar, List, Panel, Progress, Row, SearchBox, Split, Two, useWide } from '../../../shared/ui/page';
+import { Bar, Panel, Progress, Row, SearchBox, Two, useWide } from '../../../shared/ui/page';
 import { SelectField } from '../../../shared/ui/SelectField';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { useAction, useData } from '../../inventory/ui';
@@ -75,22 +75,25 @@ export function MyExpensesScreen({ navigation }: Props) {
     <AppScreen title="Expenses" onBack={back} right={phone ? undefined : <>{download}{add}</>} footer={phone ? add : undefined} testID="my-expenses-screen">
       {problem ? <ErrorBanner message={problem} /> : null}
       {data?.todo.length ? (
-        <List title="Your Turn" testID="exp-todo" items={data.todo.map((e) => ({
-          key: e.id, title: `${e.note || e.category}, ${rupees(e.amount)}`, sub: e.status === 'sent_back' ? `Sent back: ${e.reviewComment}` : 'Not sent yet', right: <Text style={styles.link}>{e.status === 'sent_back' ? 'Correct' : 'Finish'}</Text>, onPress: () => open(e), testID: `exp-${e.number ?? e.id}`,
-        }))} />
+        <DataTable testID="exp-todo" rows={data.todo} keyOf={(e) => e.id} rowTestID={(e) => `exp-${e.number ?? e.id}`} onRowPress={open} columns={[
+          { key: 'expense', label: 'Your Turn', width: 220, render: (e) => e.note || e.category },
+          { key: 'for', label: 'For', width: 160, render: forWhom },
+          { key: 'amount', label: 'Amount', width: 110, align: 'right', render: (e) => rupees(e.amount) },
+          { key: 'status', label: 'Status', width: 260, render: (e) => (e.status === 'sent_back' ? `Sent back: ${e.reviewComment}` : 'Not sent yet') },
+          { key: 'act', label: '', width: 100, align: 'right', noExport: true, render: (e) => <Text style={styles.link}>{e.status === 'sent_back' ? 'Correct' : 'Finish'}</Text> },
+        ]} />
       ) : null}
-      <Split width={300} side={types.length ? (
-        <Panel title="By Type" testID="exp-by-type" footer={can(user, PERMS.SETTINGS_MANAGE) ? <Button title="Change Types" variant="outline" onPress={() => navigation.navigate('ExpenseCategories')} testID="open-expense-categories" /> : undefined}>
-          {types.map(([name, amount]) => <View key={name} style={styles.type}><View style={styles.between}><Text style={styles.text}>{name}</Text><Text style={styles.b}>{rupees(amount)}</Text></View><Progress value={(amount / types[0][1]) * 100} /></View>)}
-        </Panel>
-      ) : null} main={(
-        <>
           <Bar>
             <View style={styles.month}><SelectField label="Month" compact value={month} onChange={setMonth} options={lastMonths()} testID="exp-month" /></View>
             {rows.length > 8 ? <SearchBox value={q} onChange={setQ} placeholder="Expense, project or person" testID="exp-search" /> : null}
           </Bar>
           {data ? <DataTable columns={cols} rows={rows} keyOf={(e) => e.id} testID="exp-table" rowTestID={(e) => `exp-${e.number ?? e.id}`} onRowPress={open} search={q} empty={`No expense in ${monthName(month)}.`} footLabel={month === thisMonth() ? `${monthName(month)} So Far` : `${monthName(month)} Total`}
             phoneRow={(e) => ({ title: `${e.note || e.category}, ${rupees(e.amount)}`, sub: `${forWhom(e)}, ${by(e)}`, right: <Status e={e} /> })} /> : <ActivityIndicator />}
+          {types.length ? (
+            <Panel title="By Type" testID="exp-by-type" footer={can(user, PERMS.SETTINGS_MANAGE) ? <Button title="Change Types" variant="outline" onPress={() => navigation.navigate('ExpenseCategories')} testID="open-expense-categories" style={styles.self} /> : undefined}>
+              {types.map(([name, amount]) => <View key={name} style={styles.type}><View style={styles.between}><Text style={styles.text}>{name}</Text><Text style={styles.b}>{rupees(amount)}</Text></View><Progress value={(amount / types[0][1]) * 100} /></View>)}
+            </Panel>
+          ) : null}
           {canPayExpenses(user) || everybody || phone ? (
             <Panel title="More">
               <Row style={styles.row}>
@@ -100,14 +103,13 @@ export function MyExpensesScreen({ navigation }: Props) {
               </Row>
             </Panel>
           ) : null}
-        </>
-      )} />
     </AppScreen>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  self: { alignSelf: 'flex-start' },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   between: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
   type: { gap: 6 },

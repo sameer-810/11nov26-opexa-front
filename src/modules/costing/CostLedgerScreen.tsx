@@ -75,7 +75,7 @@ export function CostLedgerScreen({ navigation, route }: Props) {
             <View style={styles.type}><SelectField compact label="Type" options={[{ value: '', label: 'All' }, ...Object.entries(LEDGER_CATEGORY).map(([value, label]) => ({ value, label }))]} value={category} onChange={setCategory} testID="cl-category" /></View>
           </Bar>
           {S.pendingEntries ? <Text style={s.warn} testID="cl-pending">{S.pendingEntries} line{S.pendingEntries === 1 ? ' waits' : 's wait'} for approval and {S.pendingEntries === 1 ? 'is' : 'are'} not counted yet.</Text> : null}
-          <DataTable columns={columns} rows={data.rows} keyOf={(r) => r.id} testID="cl" empty="No cost found." footLabel="Total Counted"
+          <DataTable columns={columns} rows={data.rows} keyOf={(r) => r.id} testID="cl" onRowPress={manual.open} empty="No cost found." footLabel="Total Counted"
             phoneRow={(r) => ({ title: costTitle(r), sub: [source(r), r.date ? formatDate(r.date) : ''].filter(Boolean).join(', '), right: amount(r), extra: manual.actions(r) })} />
           <Panel title="By Type" testID="cl-by-category">
             <Lines items={data.byCategory.filter((c) => c.amount).map((c) => ({ label: LEDGER_CATEGORY[c.category] ?? c.label, value: rupees(c.amount) }))} />

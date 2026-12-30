@@ -4,9 +4,11 @@ import { colors } from '../../../shared/designSystem';
 import { formatDate, formatNumber, parseNumber } from '../../../shared/format';
 import { can, PERMS } from '../../../shared/permissions';
 import { useAuth } from '../../../shared/store/useAuthStore';
+import { AppScreen } from '../../../shared/ui/AppScreen';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { Button } from '../../../shared/ui/Button';
 import { Dialog } from '../../../shared/ui/Dialog';
+import { Lines, Panel } from '../../../shared/ui/page';
 import { SelectField } from '../../../shared/ui/SelectField';
 import { TextField } from '../../../shared/ui/TextField';
 import { projectApi } from '../../project/api/projectApi';
@@ -18,11 +20,11 @@ import type { Usage, WarehouseChoice } from '../types';
 
 export const usageStatus = (u: Usage) => (u.cancelledAt ? 'Cancelled' : u.acceptance === 'pending' ? 'Waiting For Acceptance' : u.counted === false ? 'Not Counted' : u.acceptance === 'accepted' ? 'Accepted' : '');
 
-type Props = { projectId: string; usageId: string; onClose: () => void; onChanged: () => void; onReturned: (returnId: string) => void };
+type Props = { projectId: string; usageId: string; onClose: () => void; onChanged: () => void; onReturned: (returnId: string) => void; page?: boolean };
 
 // One issue or Work Done entry: the receiver accepts it, a recorder cancels it, or part of it goes back to the
 // Main Store on a Return Challan. The server checks every step again.
-export function IssueActions({ projectId, usageId, onClose, onChanged, onReturned }: Props) {
+export function IssueActions({ projectId, usageId, onClose, onChanged, onReturned, page = false }: Props) {
   const { user } = useAuth();
   const [u, setU] = useState<Usage | null>(null);
   const [memberIds, setMemberIds] = useState<string[]>([]);
@@ -92,13 +94,20 @@ export function IssueActions({ projectId, usageId, onClose, onChanged, onReturne
     return void run(['return', body], async (k) => onReturned((await materialApi.issueReturn(projectId, usageId, body, k)).id));
   };
 
-  return (
-    <Dialog title="Material Given" onClose={onClose} width={620} testID="issue-window" footer={<Button title="Close" variant="outline" onPress={onClose} testID="issue-close" />}>
+  const content = (
+    <>
       {error ? <ErrorBanner message={error} testID="issue-error" /> : null}
       {!u && !error ? <ActivityIndicator color={colors.primary} /> : null}
       {u ? (
         <>
-          <Text style={styles.text}>{[formatDate(u.date), u.issuedToName || 'No receiver written', u.contractorName].filter(Boolean).join(', ')}</Text>
+          <Lines testID="issue-facts" items={[
+            { label: 'Date', value: formatDate(u.date) },
+            { label: 'Given To', value: u.issuedToName || 'No receiver written' },
+            ...(u.contractorName ? [{ label: 'Contractor', value: u.contractorName }] : []),
+            ...(u.area ? [{ label: 'Area', value: u.area }] : []),
+            ...(u.note ? [{ label: 'Note', value: u.note }] : []),
+            ...(u.createdBy?.name ? [{ label: 'Written By', value: u.createdBy.name }] : []),
+          ]} />
           {usageStatus(u) ? <Text style={styles.bold} testID="issue-status">{usageStatus(u)}{u.cancelReason ? `: ${u.cancelReason}` : ''}{u.acknowledgedBy && u.acceptance === 'accepted' ? `, received by ${u.acknowledgedBy}` : ''}</Text> : null}
           {u.lines.map((l) => <Text key={l.id} style={styles.text}>{l.serialNo} {l.description}: {formatNumber(l.qty)} {l.unit}{l.qtyReturned ? `, ${formatNumber(l.qtyReturned)} returned` : ''}</Text>)}
 
@@ -131,8 +140,10 @@ export function IssueActions({ projectId, usageId, onClose, onChanged, onReturne
           ) : null}
         </>
       ) : null}
-    </Dialog>
+    </>
   );
+  if (page) return <AppScreen title="Material Given" onBack={onClose} testID="issue-window"><Panel>{content}</Panel></AppScreen>;
+  return <Dialog title="Material Given" onClose={onClose} width={620} testID="issue-window" footer={<Button title="Close" variant="outline" onPress={onClose} testID="issue-close" />}>{content}</Dialog>;
 }
 
 const styles = StyleSheet.create({

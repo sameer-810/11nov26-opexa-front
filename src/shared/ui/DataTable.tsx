@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type TextStyle, type ViewStyle } from 'react-native';
 import { downloadCsv, printGrid } from '../tableExport';
-import { colors, glass, radius, spacing } from '../designSystem';
+import { colors, radius, spacing } from '../designSystem';
 import { Button } from './Button';
 import { List } from './page';
 import { lit } from './Glass';
@@ -53,15 +53,19 @@ type Props<T> = {
 
 const W = 120;
 const PAGE = 50;
+// Every list is a sheet, on a phone too: the first column stays in place and the rest scrolls sideways.
+// false brings back the short rows (phoneRow) and cards on phones.
+const PHONE_SHEET = true;
 const text = (v: ReactNode, align?: 'left' | 'right', bold = false, extra?: TextStyle) =>
   typeof v === 'string' || typeof v === 'number' ? <Text style={[st.text, align === 'right' && st.right, bold && st.bold, extra]} numberOfLines={2}>{v}</Text> : v;
 
-// One white card: header row (tap to sort), optional S.No, search, totals, column show / hide,
-// 50 rows per page and Load more; one card per row on narrow screens. Screens in Simple Mode should not render it.
+// A sheet as wide as the page, with a line around every cell: header row (tap to sort), optional S.No, search, totals,
+// column show / hide, 50 rows per page and Load more. Pressing a row opens that record's own page.
 // ponytail: client-side sort and search over the loaded page; server sort when a list outgrows a few pages.
 export function DataTable<T>(p: Props<T>) {
   const { columns, rows, keyOf, testID, empty = 'Nothing to show.', compactBelow = 700, serial, search, toolbar, onRowPress, rowStyle, rowTestID, footLabel, hasMore, onLoadMore, loadingMore, cardTestID, cardExtra, exportName, phoneRow } = p;
   const { width } = useWindowDimensions();
+  const phone = width < 600;
   const [sortKey, setSortKey] = useState('');
   const [desc, setDesc] = useState(false);
   const [off, setOff] = useState<string[]>([]);
@@ -110,8 +114,10 @@ export function DataTable<T>(p: Props<T>) {
     const longest = [...pageRows.map((r) => c.render(r)), c.total?.(shown)].reduce<number>((n, v) => Math.max(n, typeof v === 'string' || typeof v === 'number' ? String(v).length : 0), 0);
     return longest > 18 ? base : Math.max(base, longest * 9 + 24);
   };
+  const stays = cols.find((c) => c.key !== '__sno')?.key;
   // Columns share the width of the page in the same proportion, and scroll sideways only when they do not fit.
-  const size = (c: Column<T>): ViewStyle => { const w = widthOf(c); return { flexGrow: w, flexShrink: 0, flexBasis: w }; };
+  const size = (c: Column<T>): ViewStyle => { const w = phone && c.key === stays ? Math.min(widthOf(c), 160) : widthOf(c); return { flexGrow: w, flexShrink: 0, flexBasis: w }; };
+  const place = (c: Column<T>, i: number) => [st.cell, size(c), i > 0 && st.line, phone && c.key === stays && st.stay];
   const id = (s: string) => (testID ? `${testID}-${s}` : undefined);
   const rid = (r: T) => (rowTestID ? rowTestID(r) : id(`row-${keyOf(r)}`));
   const cell = (c: Column<T>, r: T, i: number) => (c.key === '__sno' ? String(at * PAGE + i + 1) : c.render(r));
@@ -165,7 +171,7 @@ export function DataTable<T>(p: Props<T>) {
 
   if (!rows.length) return <View style={st.gapCol}>{toolbar}<Text style={st.empty} testID={id('empty')}>{empty}</Text></View>;
   const totals = cols.some((c) => c.total);
-  if (width < compactBelow) {
+  if (!PHONE_SHEET && width < compactBelow) {
     const [first, ...rest] = cols.filter((c) => c.key !== '__sno');
     return (
       <View style={st.gapCol}>
@@ -199,21 +205,21 @@ export function DataTable<T>(p: Props<T>) {
       <ScrollView horizontal showsHorizontalScrollIndicator style={st.grid} contentContainerStyle={st.full} testID={testID}>
         <View style={st.table}>
           <View style={[st.row, st.head]}>
-            {cols.map((c) => (
-              <Pressable key={c.key} onPress={() => tap(c)} disabled={!c.sort} style={[st.cell, size(c)]} testID={id(`col-${c.key}`)}>
+            {cols.map((c, i) => (
+              <Pressable key={c.key} onPress={() => tap(c)} disabled={!c.sort} style={place(c, i)} testID={id(`col-${c.key}`)}>
                 <Text style={[st.headText, c.align === 'right' && st.right]}>{c.label}{sortKey === c.key ? (desc ? ' ↓' : ' ↑') : ''}</Text>
               </Pressable>
             ))}
           </View>
           {pageRows.map((r, i) => (
             <Pressable key={keyOf(r)} onPress={onRowPress ? () => onRowPress(r) : undefined} style={(s) => [st.row, onRowPress && lit(s) ? st.hover : null, rowStyle?.(r)]} testID={rid(r)}>
-              {cols.map((c) => <View key={c.key} style={[st.cell, size(c)]}>{text(cell(c, r, i), c.align, false, c.textStyle?.(r))}</View>)}
+              {cols.map((c, n) => <View key={c.key} style={place(c, n)}>{text(cell(c, r, i), c.align, false, c.textStyle?.(r))}</View>)}
             </Pressable>
           ))}
           {totals ? (
             <View style={[st.row, st.foot]}>
               {cols.map((c, i) => (
-                <View key={c.key} style={[st.cell, size(c)]} testID={c.total ? id(`total-${c.key}`) : undefined}>
+                <View key={c.key} style={place(c, i)} testID={c.total ? id(`total-${c.key}`) : undefined}>
                   {text(c.total ? c.total(shown) : i === 0 ? footLabel ?? 'Total' : '', c.align, true)}
                 </View>
               ))}
@@ -228,21 +234,26 @@ export function DataTable<T>(p: Props<T>) {
   );
 }
 
+const LINE = '#DCE4F0';
+const HEAD = '#EEF3FA';
 const st = StyleSheet.create({
   gapCol: { gap: spacing.sm },
   bar: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   center: { alignItems: 'center' },
-  grid: { flexGrow: 0, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, backgroundColor: colors.surface },
+  grid: { flexGrow: 0, borderWidth: 1, borderColor: colors.border, borderRadius: radius.sm, backgroundColor: colors.surface },
   full: { minWidth: '100%' },
   table: { flex: 1 },
-  row: { flexDirection: 'row', alignItems: 'center', minHeight: 56, paddingHorizontal: 8, borderTopWidth: 1, borderTopColor: glass.line, backgroundColor: colors.surface },
-  head: { minHeight: 46, borderTopWidth: 0 },
+  row: { flexDirection: 'row', alignItems: 'stretch', minHeight: 44, borderTopWidth: 1, borderTopColor: LINE, backgroundColor: colors.surface },
+  head: { borderTopWidth: 0, backgroundColor: HEAD },
   foot: { backgroundColor: colors.surfaceAlt },
   hover: { backgroundColor: colors.primarySoft },
-  cell: { paddingVertical: 8, paddingHorizontal: 12, justifyContent: 'center' },
+  cell: { paddingVertical: 6, paddingHorizontal: 12, justifyContent: 'center' },
+  line: { borderLeftWidth: 1, borderLeftColor: LINE },
+  // Web only: a phone app has no sticky cells and simply scrolls.
+  stay: Platform.OS === 'web' ? ({ position: 'sticky', left: 0, zIndex: 1, backgroundColor: 'inherit' } as unknown as ViewStyle) : {},
   colChip: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.sm, paddingVertical: 6, paddingHorizontal: 10, backgroundColor: colors.surface },
   colOn: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
-  headText: { fontSize: 15, fontWeight: '500', color: '#3C4A63', textTransform: 'capitalize' },
+  headText: { fontSize: 14, fontWeight: '600', color: '#3C4A63', textTransform: 'capitalize' },
   text: { fontSize: 15, lineHeight: 21, color: colors.text },
   right: { textAlign: 'right' },
   bold: { fontWeight: '600' },

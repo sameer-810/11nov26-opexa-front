@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { CommissioningScreen } from '../src/modules/commissioning/CommissioningScreen';
 import { commissioningApi, type CommissioningTest } from '../src/modules/commissioning/commissioningApi';
@@ -6,10 +6,18 @@ import { projectApi } from '../src/modules/project/api/projectApi';
 import { SiteVerificationScreen } from '../src/modules/siteVerification/SiteVerificationScreen';
 import { siteVerificationApi, type SiteVerification } from '../src/modules/siteVerification/siteVerificationApi';
 
-jest.mock('@react-navigation/native', () => ({ ...jest.requireActual('@react-navigation/native'), useNavigation: () => ({ navigate: jest.fn(), canGoBack: () => false }) }));
+jest.mock('@react-navigation/native', () => ({ ...jest.requireActual('@react-navigation/native'), useNavigation: () => ({ navigate: jest.fn(), canGoBack: () => false }), useFocusEffect: () => undefined }));
 afterEach(() => jest.restoreAllMocks());
 const navigate = jest.fn();
-const show = (Screen: unknown) => { const S = Screen as (p: { navigation: object; route: object }) => ReactElement; return render(<S navigation={{ navigate }} route={{ params: { id: 'p1' } }} />); };
+const show = (Screen: unknown) => {
+  const S = Screen as (p: { navigation: object; route: object }) => ReactElement;
+  // push / goBack stand in for the stack: a row opens the same screen with `open`.
+  function Stack() {
+    const [params, setParams] = useState<{ id: string; open?: string }>({ id: 'p1' });
+    return <S navigation={{ navigate, push: (_: string, p: typeof params) => setParams(p), canGoBack: () => true, goBack: () => setParams({ id: 'p1' }) }} route={{ name: 'SiteVerification', params }} />;
+  }
+  return render(<Stack />);
+};
 
 const check = (over: Partial<SiteVerification> = {}): SiteVerification => ({
   id: 'v1', number: 'SV-0001', boqNumber: 'BOQ-1', workOrderItemId: 'i1', serialNo: '16.1', description: 'Drain Piping', unit: 'Rmt', outcome: 'additional', originalQty: 15, approvedQty: 15, actualQty: 18, additionalQty: 3, reducedQty: 0,
@@ -42,6 +50,7 @@ test('site check: an open check shows both quantities and can ask for the materi
   await show(SiteVerificationScreen);
   await fireEvent.press(await screen.findByTestId('sv-SV-0001'));
   expect(screen.getByTestId('sv-detail')).toHaveTextContent(/In BOQ15 Rmt.*Site needs18 Rmt/);
+  expect(screen.queryByTestId('sv-table')).toBeNull(); // the check has its own page, not a panel beside the sheet
   await fireEvent.press(screen.getByTestId('sv-mr-SV-0001'));
   await waitFor(() => expect(ask).toHaveBeenCalledWith('p1', 'v1', {}));
   await fireEvent.press(await screen.findByTestId('sv-change-SV-0001'));

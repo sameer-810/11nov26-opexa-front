@@ -2,6 +2,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { can, PERMS } from '../../../shared/permissions';
 import { useAuth } from '../../../shared/store/useAuthStore';
+import { useRowPage } from '../../../shared/hooks/useRowPage';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { QuickLinks } from '../../../shared/ui/page';
 import { StoreBoard } from '../components/StoreBoard';
@@ -29,19 +30,21 @@ const STORES = { tab: 'warehouses', label: 'Main Stores', help: 'The company’s
 
 export function StoreScreen({ navigation, route }: Props) {
   const tab = route.params?.tab ?? '';
+  const row = useRowPage(navigation, route);
   const { user } = useAuth();
   const go = (t?: string) => navigation.navigate('Store', t ? { tab: t } : undefined);
   // Main stores: owner, store managers and purchasers with "Create and edit main stores" (or company settings).
   const parts = can(user, PERMS.WAREHOUSE_MANAGE) || can(user, PERMS.SETTINGS_MANAGE) ? [...PARTS, STORES] : PARTS;
   const links = (from: typeof parts) => from.map((p) => ({ label: p.label, onPress: () => go(p.tab), testID: `store-tab-${p.tab}` }));
-  if (tab === 'tools') return <ToolsTab onBack={() => go()} />;
+  if (tab === 'tools') return <ToolsTab onBack={() => go()} row={row} />;
   if (tab.startsWith('count')) return <CountsTab openId={tab.slice('counts-'.length)} onOpen={(id) => go(id ? `counts-${id}` : 'counts')} onBack={() => go()} />;
   if (tab.startsWith('send-')) return <SendMaterial id={tab.slice(5)} onBack={() => go()} />;
   const part = parts.find((p) => p.tab === tab);
   if (!part) return <StoreBoard go={go} more={links(parts)} />;
+  if (row.open) return <AppScreen title={`${part.label} Details`} onBack={row.hide} testID="store-screen"><part.View row={row} /></AppScreen>;
   return (
     <AppScreen title={part.label} help={part.help} onBack={() => go()} testID="store-screen" links={<QuickLinks items={[{ label: 'Main Store', onPress: () => go(), testID: 'store-home' }, ...links(parts.filter((p) => p !== part))]} label="Parts of the store" />}>
-      <part.View />
+      <part.View row={row} />
     </AppScreen>
   );
 }

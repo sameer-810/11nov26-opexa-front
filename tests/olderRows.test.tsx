@@ -122,7 +122,7 @@ test('supplier payments: a total of a part says so; another tab starts from the 
 
 test('transfers: a failed older page keeps the list, says why, and See More tries again', async () => {
   server({ '/inventory/transfers': many(250, transfer) });
-  await show(<TransfersTab />);
+  await show(<TransfersTab row={{ open: '', show: jest.fn(), hide: jest.fn() }} />);
   await screen.findByTestId('transfers-older');
   broken = 'page=2';
   await fireEvent.press(screen.getByTestId('transfers-older-more'));

@@ -5,16 +5,15 @@ import { formatDate, parseNumber, todayLocal } from '../../../shared/format';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { Button } from '../../../shared/ui/Button';
 import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
-import { Dialog } from '../../../shared/ui/Dialog';
-import { FormGrid, Lines } from '../../../shared/ui/page';
+import { FormGrid, Lines, Panel } from '../../../shared/ui/page';
 import { TextField } from '../../../shared/ui/TextField';
 import { useAction, useData } from '../../inventory/ui';
 import { DateField } from '../../invoice/components/DateField';
 import { rupees } from '../../invoice/money';
 import { commitmentsApi, type Base, type Kept } from '../commitmentsApi';
 
-// Money one client keeps back: ask for it, mark it received, and the terms of this project.
-export function KeptMoneyDialog({ row: r, onClose, onDone }: { row: Kept; onClose: () => void; onDone: () => void }) {
+// The page of the money one client keeps back: ask for it, mark it received, and the terms of this project.
+export function KeptMoneyDetails({ row: r, onDone }: { row: Kept; onDone: () => void }) {
   const code = r.projectCode;
   const { data, error, reload } = useData(useCallback(() => commitmentsApi.keptOf(r.projectId), [r.projectId]));
   const { busy, problem, run } = useAction(() => { void reload(); onDone(); });
@@ -26,7 +25,7 @@ export function KeptMoneyDialog({ row: r, onClose, onDone }: { row: Kept; onClos
   const saveTerms = () => run('terms', () => commitmentsApi.setTerms(r.projectId, { ...(terms.handover ? { handoverDate: terms.handover } : {}), dlpMonths: parseNumber(terms.months) ?? r.dlpMonths ?? 12, retentionPct: terms.pct ? parseNumber(terms.pct) : r.retentionPct, retentionBase: terms.base }));
 
   return (
-    <Dialog title={r.projectName} help={`Money kept back by ${r.client}`} onClose={onClose} width={720} testID="ret-dialog" footer={<Button title="Close" variant="outline" onPress={onClose} testID="ret-close" />}>
+    <Panel testID="ret-dialog">
       {problem || error ? <ErrorBanner message={problem || error} testID="cm-problem" /> : null}
       <Lines items={[{ label: 'Kept back', value: rupees(r.held) }, { label: 'Received', value: rupees(r.released) }, ...(r.claimedOpen ? [{ label: 'Asked, still to come', value: rupees(r.claimedOpen) }] : []), { label: 'Can ask from', value: r.releaseDueDate ? formatDate(r.releaseDueDate) : 'Handover date not set' }]} />
       {(data?.batches ?? []).length ? <><Text style={styles.h2}>From These Bills</Text><Lines items={(data?.batches ?? []).map((b) => ({ label: b.number, sub: `${b.retentionPct}% of the bill, ask from ${formatDate(b.expectedRelease)}`, value: rupees(b.retention) }))} /></> : null}
@@ -55,7 +54,7 @@ export function KeptMoneyDialog({ row: r, onClose, onDone }: { row: Kept; onClos
         <ChoiceChips label="Counted on" value={terms.base} onChange={(v) => setTerms({ ...terms, base: v as Base })} options={[{ value: 'taxable', label: 'Before GST' }, { value: 'gross', label: 'With GST' }]} testID={`ret-base-${code}`} />
       </FormGrid>
       <Button title="Save Terms" variant="outline" onPress={saveTerms} loading={busy === 'terms'} style={styles.self} testID={`ret-terms-${code}`} />
-    </Dialog>
+    </Panel>
   );
 }
 

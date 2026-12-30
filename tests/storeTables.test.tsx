@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { IssuesTab } from '../src/modules/inventory/components/IssuesTab';
 import { TransfersTab } from '../src/modules/inventory/components/TransfersTab';
@@ -16,19 +17,25 @@ jest.mock('../src/shared/store/useAuthStore', () => ({ useAuth: () => ({ user: n
 jest.mock('../src/modules/approval/api/approvalApi', () => ({ approvalApi: { people: async () => [] } }));
 jest.mock('../src/modules/subcontract/subcontractApi', () => ({ subcontractApi: { subcontractors: async () => [], workOrders: async () => [] } }));
 
+jest.mock('@react-navigation/native', () => ({ useFocusEffect: () => undefined }));
+// Stands in for the Store route: a row sets `open`, back clears it.
+function Page({ Tab }: { Tab: typeof IssuesTab }) {
+  const [open, setOpen] = useState('');
+  return <Tab row={{ open, show: setOpen, hide: () => setOpen('') }} />;
+}
+
 test('transfers are a table; a row opens its details with the receive action', async () => {
-  await render(<TransfersTab />);
+  await render(<Page Tab={TransfersTab} />);
   expect(await screen.findByTestId('transfer-TR-0001')).toHaveTextContent(/TR-0001.*Worli.*From Central Store.*50.*50.*20.*30.*On The Way/);
   expect(screen.queryByTestId('transfer-detail')).toBeNull();
   await fireEvent.press(screen.getByTestId('transfer-TR-0001'));
   expect(screen.getByTestId('tr-receive-TR-0001')).toBeTruthy();
   expect(screen.getByTestId('transfer-detail')).toHaveTextContent(/GP-7.*MH01/);
-  await fireEvent.press(screen.getByTestId('transfer-detail-close'));
-  expect(screen.queryByTestId('transfer-detail')).toBeNull();
+  expect(screen.queryByTestId('transfer-TR-0001')).toBeNull(); // the transfer has the page to itself
 });
 
 test('issues are a table; a row opens its return / consume actions', async () => {
-  await render(<IssuesTab />);
+  await render(<Page Tab={IssuesTab} />);
   expect(await screen.findByTestId('issue-IS-0001')).toHaveTextContent(/IS-0001.*Central Store.*Cool Fitters.*Contractor.*10.*2.*3.*5.*With Them/);
   await fireEvent.press(screen.getByTestId('issue-IS-0001'));
   expect(screen.getByTestId('issue-detail')).toHaveTextContent(/with them 5/);

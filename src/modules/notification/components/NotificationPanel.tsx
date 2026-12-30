@@ -118,9 +118,9 @@ function Content({ onClose, go, projectId, onUnread, onMenu, maxList, phone }: P
             {mine.slice(0, SHOWN).map((n) => (
               <Row key={n.id} n={n} project={here ? '' : messageProject(n, names)} phone={phone} onMenu={onMenu} onPress={() => visit(n, n.link)}
                 actions={[
-                  n.meta?.recordLink && routeForLink(n.meta.recordLink, user) ? { label: 'Open Record', icon: 'file' as const, id: 'record', run: () => visit(n, n.meta?.recordLink) } : null,
-                  routeForLink(n.link, user) ? { label: n.type === 'reminder.user' ? 'View Reminder' : 'Open', icon: 'chevronRight' as const, id: 'open', run: () => visit(n, n.link) } : null,
-                  n.meta?.reminderId && !n.read ? { label: 'Mark Completed', icon: 'check' as const, id: 'complete', run: () => void complete(n) } : null,
+                  n.meta?.recordLink && n.meta.recordLink !== n.link && routeForLink(n.meta.recordLink, user) ? { label: 'Open Record', icon: 'file' as const, id: 'record', run: () => visit(n, n.meta?.recordLink) } : null,
+                  routeForLink(n.link, user) ? { label: n.type === 'reminder.user' && n.meta?.recordLink !== n.link ? 'View Reminder' : 'Open', icon: 'chevronRight' as const, id: 'open', run: () => visit(n, n.link) } : null,
+                  n.meta?.reminderId && n.meta.module !== 'approval' && !n.read ? { label: 'Mark Completed', icon: 'check' as const, id: 'complete', run: () => void complete(n) } : null,
                   n.read ? null : { label: 'Mark As Read', icon: 'check' as const, id: 'read', run: () => read(n) },
                   { label: 'Show In All Notifications', icon: 'list' as const, id: 'all', run: all },
                 ].filter((a) => a !== null)} />

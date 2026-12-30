@@ -1,20 +1,25 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Text } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
+import { ActivityIndicator, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
+import { useRowPage } from '../../../shared/hooks/useRowPage';
+import { can, PERMS } from '../../../shared/permissions';
+import { useAuth } from '../../../shared/store/useAuthStore';
 import { formatDate } from '../../../shared/format';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { Button } from '../../../shared/ui/Button';
 import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { Dialog } from '../../../shared/ui/Dialog';
 import { ErrorState } from '../../../shared/ui/ErrorState';
-import { Panel, Two } from '../../../shared/ui/page';
+import { Lines, Panel, Two } from '../../../shared/ui/page';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { TextField } from '../../../shared/ui/TextField';
 import { inventoryApi } from '../api/inventoryApi';
 import { ActionPage, b, FigureStrip, TickRow } from '../blocks';
 import type { Tool } from '../types';
 import { useAction, useData } from '../ui';
+import { ToolHistoryPanel } from '../components/ToolHistoryPanel';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ProjectTools'>;
 type Row = { id: string; code: string; name: string; person: string; date: string; state: 'here' | 'coming' | 'returned'; tool?: Tool };
@@ -26,6 +31,9 @@ export function ProjectToolsScreen({ navigation, route }: Props) {
   const { projectId } = route.params;
   const fetcher = useCallback(() => inventoryApi.projectTools(projectId), [projectId]);
   const { data, error, reload } = useData(fetcher);
+  useFocusEffect(useCallback(() => void reload(), [reload]));
+  const row = useRowPage(navigation, route);
+  const { user } = useAuth();
   const { busy, problem, run, setProblem } = useAction(() => void reload());
   const [open, setOpen] = useState<'ask' | 'return' | null>(null);
   const [marked, setMarked] = useState<string[]>([]);
@@ -61,6 +69,26 @@ export function ProjectToolsScreen({ navigation, route }: Props) {
     { key: 'act', label: '', width: 110, align: 'right', noExport: true, render: action },
   ];
 
+  const chosen = rows.find((r) => r.id === row.open);
+  if (row.open && chosen) {
+    return (
+      <ActionPage title={chosen.name} help={chosen.code} onBack={row.hide} testID="project-tools-screen" actions={[]}>
+        {problem ? <ErrorBanner message={problem} testID="tools-problem" /> : null}
+        {done ? <Text style={b.good} accessibilityLiveRegion="polite" testID="tools-done">{done}</Text> : null}
+        <Panel testID="tool-page">
+          <Lines items={[
+            { label: 'With', value: chosen.person || '-' },
+            { label: 'Date', value: formatDate(chosen.date) },
+            ...(chosen.tool?.serialNo ? [{ label: 'Serial Number', value: chosen.tool.serialNo }] : []),
+          ]} />
+          <View style={b.wrap}>{action(chosen)}</View>
+        </Panel>
+        {/* The history is for the people who may open the store. */}
+        {[PERMS.STORE_MANAGE, PERMS.PURCHASE_MANAGE, PERMS.PROJECT_MANAGE].some((p) => can(user, p)) ? <ToolHistoryPanel id={chosen.id} /> : null}
+      </ActionPage>
+    );
+  }
+
   return (
     <ActionPage title="Tools In This Project" onBack={() => navigation.navigate('ProjectWorkspace', { id: projectId })} testID="project-tools-screen" actions={[
       { title: 'Ask For A Tool', onPress: () => show('ask'), testID: 'tools-ask' },
@@ -76,7 +104,7 @@ export function ProjectToolsScreen({ navigation, route }: Props) {
             { label: 'Given To This Project', value: `${rows.length} Nos` }, { label: 'Already Returned', value: `${count('returned')} Nos` },
             { label: 'On The Way Back', value: `${count('coming')} Nos` }, { label: 'Still At Site', value: `${count('here')} Nos`, main: true },
           ]} />
-          <DataTable testID="project-tools" columns={columns} rows={rows} keyOf={(r) => `${r.state}-${r.id}`} rowTestID={(r) => `project-tool-${r.code}`} empty="No tools at this project. Press Ask For A Tool to tell the main store what you need."
+          <DataTable testID="project-tools" columns={columns} rows={rows} keyOf={(r) => `${r.state}-${r.id}`} rowTestID={(r) => `project-tool-${r.code}`} onRowPress={(r) => row.show(r.id)} empty="No tools at this project. Press Ask For A Tool to tell the main store what you need."
             phoneRow={(r) => ({ title: `${r.name}, ${r.code}`, sub: `${r.person ? `With ${r.person}, ` : ''}${formatDate(r.date)}`, right: action(r) })} />
           <Panel title="How Tools Go Back"><Text style={b.text}>Collect the tools at site and press Return. The main store gets a message, counts them when they reach, and only then they leave this list.</Text></Panel>
         </>

@@ -8,6 +8,7 @@ import { formatDate, formatNumber } from '../../../shared/format';
 import { can, PERMS } from '../../../shared/permissions';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { Button } from '../../../shared/ui/Button';
+import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { Board, BoardCard, Panel, Two, useWide } from '../../../shared/ui/page';
 import { OlderRows } from '../../../shared/ui/OlderRows';
@@ -20,7 +21,7 @@ import { projectApi } from '../../project/api/projectApi';
 import { canRecordAtSite } from '../../receiving/canRecord';
 import { materialApi } from '../api/materialApi';
 import { returnSteps } from '../returnSteps';
-import type { MaterialReturn } from '../types';
+import { RETURN_STATUS_LABEL, type MaterialReturn } from '../types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Returns' | 'ProjectReturns'>;
 type Place = 'asked' | 'coming' | 'supplier' | 'done';
@@ -46,6 +47,7 @@ export function ReturnsScreen({ navigation, route }: Props) {
   const wide = useWide(768);
   const [picking, setPicking] = useState(false);
   const [all, setAll] = useState(false);
+  const [list, setList] = useState(false);
   const [pages, more] = useMorePages(projectId);
   const fetcher = useCallback(async () => {
     const [returns, project] = await Promise.all([materialApi.returnPages(projectId, pages), projectId ? projectApi.get(projectId) : null]);
@@ -88,14 +90,31 @@ export function ReturnsScreen({ navigation, route }: Props) {
         sub={place === 'asked' ? `${r.createdBy?.name ?? 'Site'}, ${formatDate(r.createdAt)}` : [projectId ? '' : goingTo(r), `Left ${formatDate(sent ?? r.createdAt)}`].filter(Boolean).join(', ')} />
     );
   };
+  const title = (r: MaterialReturn) => `${r.dispatchedAt ?? (r.flow === 'routed' ? null : r.createdAt) ? 'Challan' : 'Return'} ${r.number}`;
+  const material = (r: MaterialReturn) => r.lines.map((l) => `${l.description}, ${formatNumber(l.qtyDispatched ?? l.qty)} ${l.unit}`).join('; ');
+  const cols: Column<MaterialReturn>[] = [
+    { key: 'no', label: 'Return', width: 150, render: title, sort: (r) => r.number, search: (r) => r.number },
+    ...(projectId ? [] : [{ key: 'project', label: 'Project', width: 170, render: (r: MaterialReturn) => r.projectName ?? '', sort: (r: MaterialReturn) => r.projectName, search: (r: MaterialReturn) => r.projectName }]),
+    { key: 'to', label: 'Going To', width: 160, render: (r) => goingTo(r) || 'Main Store' },
+    { key: 'items', label: 'Material', width: 300, render: material },
+    { key: 'date', label: 'Date', width: 110, render: (r) => formatDate(r.createdAt), sort: (r) => r.createdAt },
+    { key: 'status', label: 'Status', width: 160, render: (r) => RETURN_STATUS_LABEL[r.status], sort: (r) => RETURN_STATUS_LABEL[r.status] },
+    { key: 'act', label: '', width: 170, align: 'right', noExport: true, render: (r) => <Button title={next(r).action} variant={next(r).primary ? 'primary' : 'outline'} onPress={() => open(r)} testID={`return-${r.number}-action`} /> },
+  ];
   const actions: Act[] = data?.mayAdd ? [{ title: 'Return Material', icon: 'undo', onPress: () => (projectId ? navigation.navigate('NewReturn', { id: projectId }) : setPicking(true)), testID: projectId ? 'return-new' : 'create-return' }] : [];
 
   return (
     <ActionPage title="Returns" actions={actions} onBack={() => (projectId ? navigation.navigate('ProjectDetail', { id: projectId }) : navigation.navigate('Dashboard'))} testID="returns-screen">
-      {wide ? <StepStrip steps={returnSteps()} /> : null}
+      {wide && !list ? <StepStrip steps={returnSteps()} /> : null}
       {error ? <ErrorState message={error} onRetry={reload} /> : null}
       {!data && !error ? <Skeleton kind="board" /> : null}
-      {data ? (
+      {data && list ? (
+        <>
+          <Button title="Back To The Board" variant="outline" onPress={() => setList(false)} style={b.self} testID="returns-board-back" />
+          <DataTable columns={cols} rows={data.returns.items} keyOf={(r) => r.id} testID="returns-list" rowTestID={(r) => `return-${r.number}`} onRowPress={open} empty="No returns yet." exportName="Returns" />
+        </>
+      ) : null}
+      {data && !list ? (
         <Board part={data.returns.more} testID="returns-board" columns={COLUMNS.map((c) => {
           const rows = data.returns.items.filter((r) => placeOf(r) === c.key);
           const few = c.key === 'done' && !all && rows.length > FEW;
@@ -108,6 +127,7 @@ export function ReturnsScreen({ navigation, route }: Props) {
           ) };
         })} />
       ) : null}
+      {data && !list ? <Button title="See All As A List" variant="ghost" onPress={() => setList(true)} style={b.self} testID="returns-list-open" /> : null}
       {data ? <OlderRows of={data.returns} pages={pages} onMore={more} testID="returns-older" /> : null}
       {picking ? <PickProject title="Return Material" testID="create-return" onClose={() => setPicking(false)} onPick={(id) => { setPicking(false); navigation.navigate('NewReturn', { id }); }} /> : null}
     </ActionPage>

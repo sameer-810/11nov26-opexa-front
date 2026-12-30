@@ -9,9 +9,10 @@ import { downloadCsv } from '../../../shared/tableExport';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { Button } from '../../../shared/ui/Button';
+import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { ErrorState } from '../../../shared/ui/ErrorState';
 import { HubTabs } from '../../../shared/ui/HubTabs';
-import { Bar, Board, BoardCard, FormGrid, Lines, List, Panel, SearchBox, Tabs, useWide } from '../../../shared/ui/page';
+import { Bar, Board, BoardCard, FormGrid, Lines, List, Panel, SearchBox, Tabs, Two, useWide } from '../../../shared/ui/page';
 import { useAction, useData } from '../../inventory/ui';
 import { dayMonth, rupees, shortRupees } from '../../invoice/money';
 import { salesApi, STAGE_LABEL, type Lead, type LeadStatus } from '../salesApi';
@@ -37,6 +38,7 @@ export function SalesScreen({ navigation }: Props) {
   const phone = !useWide(600);
   const [q, setQ] = useState('');
   const [column, setColumn] = useState<ColumnKey>('new');
+  const [list, setList] = useState(false);
   const [allWon, setAllWon] = useState(false);
   const { data, error, reload } = useData(useCallback(async () => { const [leads, sum] = await Promise.all([salesApi.leads(), salesApi.summary()]); return { leads, sum }; }, []));
   useFocusEffect(useCallback(() => { void reload(); }, [reload]));
@@ -73,20 +75,38 @@ export function SalesScreen({ navigation }: Props) {
   });
   const add = <Button title="New Enquiry" icon="plus" onPress={() => navigation.navigate('NewLead')} testID="sl-new" style={phone ? { flex: 1 } : undefined} />;
   const chosen = COLUMNS.find((c) => c.key === column) ?? COLUMNS[0];
+  const columns: Column<Lead>[] = [
+    { key: 'number', label: 'Enquiry', width: 130, render: (l) => l.number, sort: (l) => l.number },
+    { key: 'client', label: 'Client', width: 200, render: (l) => <Two title={l.clientName} sub={l.contactName} />, csv: (l) => l.clientName, sort: (l) => l.clientName },
+    { key: 'need', label: 'What They Need', width: 260, render: (l) => l.requirement },
+    { key: 'stage', label: 'Stage', width: 130, render: (l) => STAGE_LABEL[l.status], sort: (l) => STAGE_LABEL[l.status] },
+    { key: 'next', label: 'Next Follow Up', width: 140, render: (l) => (l.nextFollowUp ? formatDate(l.nextFollowUp) : ''), sort: (l) => l.nextFollowUp ?? '' },
+    { key: 'value', label: 'Value', width: 120, align: 'right', render: (l) => (value(l) ? rupees(value(l)) : ''), sort: value },
+  ];
   const count = (c: (typeof COLUMNS)[number]) => leads.filter((l) => inColumn(l, c)).length;
 
   return (
-    <AppScreen title="Sales" onBack={back} right={phone ? undefined : add} footer={phone ? add : undefined} testID="sales-screen">
+    <AppScreen title="Sales" onBack={list ? () => setList(false) : back} right={phone ? undefined : add} footer={phone ? add : undefined} testID="sales-screen">
       <HubTabs hub="finance" />
       {problem ? <ErrorBanner message={problem} /> : null}
       {(data?.leads.length ?? 0) > 8 ? <Bar><SearchBox value={q} onChange={setQ} placeholder="Client, contact or phone" testID="sl-search" /></Bar> : null}
-      {!data ? <ActivityIndicator /> : phone ? (
+      {!data ? <ActivityIndicator /> : list ? (
+        <>
+          <Button title="Back To The Board" variant="outline" onPress={() => setList(false)} testID="sl-board-back" />
+          <DataTable exportName="Sales" columns={columns} rows={leads} keyOf={(l) => l.id} onRowPress={open} rowTestID={(l) => `sl-list-${l.number}`} empty="No enquiry here." testID="sl-list" />
+        </>
+      ) : phone ? (
         <>
           <Tabs label="Stage" value={column} onChange={(v) => setColumn(v as ColumnKey)} options={COLUMNS.map((c) => ({ value: c.key, label: `${c.key === 'new' ? 'New' : c.key === 'sent' ? 'Sent' : c.key === 'price' ? 'Price' : 'Won'} ${count(c)}` }))} testID="sl-stage" />
           {count(chosen) ? cards(chosen) : <List items={[]} empty={chosen.none} />}
         </>
       ) : <Board testID="sl-board" columns={COLUMNS.map((c) => ({ key: c.key, title: c.title, count: count(c), children: cards(c) }))} />}
-      {lost.length ? <List title="Lost" testID="sl-lost" items={lost.map((l) => ({ key: l.id, title: l.clientName, sub: [l.number, l.lostReason].filter(Boolean).join(', '), onPress: () => open(l), testID: `sl-row-${l.number}` }))} /> : null}
+      {data && !list ? <Button title="See All As A List" variant="ghost" onPress={() => setList(true)} style={{ alignSelf: 'flex-start' }} testID="sl-all" /> : null}
+      {lost.length && !list ? <DataTable testID="sl-lost" rows={lost} keyOf={(l) => l.id} rowTestID={(l) => `sl-row-${l.number}`} onRowPress={open} columns={[
+        { key: 'client', label: 'Lost', width: 220, render: (l) => l.clientName },
+        { key: 'number', label: 'Enquiry', width: 140, render: (l) => l.number },
+        { key: 'why', label: 'Why', width: 300, render: (l) => l.lostReason ?? '' },
+      ]} /> : null}
       {data ? (
         <Panel title="In Numbers" right={phone ? undefined : <Button title="Download Excel" icon="download" variant="outline" onPress={excel} testID="sl-excel" />}>
           <FormGrid>

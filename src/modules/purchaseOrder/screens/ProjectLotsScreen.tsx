@@ -3,6 +3,7 @@ import { Text } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
+import { useRowPage } from '../../../shared/hooks/useRowPage';
 import { formatDate, formatNumber } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { Button } from '../../../shared/ui/Button';
@@ -34,6 +35,9 @@ export function ProjectLotsScreen({ navigation, route }: Props) {
   }, [id]);
   useFocusEffect(useCallback(() => void load(), [load]));
 
+  const row = useRowPage(navigation, route);
+  if (row.open) return <AppScreen title="From The Main Store" onBack={row.hide} testID="project-lots-screen"><StoreIssuesPanel projectId={id} row={row} /></AppScreen>;
+
   const pending = lots?.filter((l) => l.status === 'in-transit').length ?? 0;
   const shown = (lots ?? []).filter((l) => filter === 'all' || (filter === 'pending') === (l.status === 'in-transit')).reverse();
   const open = (l: Lot) => navigation.navigate('LotDetail', { projectId: id, lotId: l.id });
@@ -51,7 +55,7 @@ export function ProjectLotsScreen({ navigation, route }: Props) {
       {!lots && !error ? <Skeleton /> : null}
       {lots?.length ? <Tabs label="Deliveries" value={filter} onChange={setFilter} testID="lots-filter" options={[{ value: 'all', label: 'All' }, { value: 'pending', label: pending ? `On The Way (${pending})` : 'On The Way' }, { value: 'done', label: 'Received' }]} /> : null}
       {lots ? <DataTable columns={columns} rows={shown} keyOf={(l) => l.id} onRowPress={open} rowTestID={(l) => `project-lot-${l.lotNo}`} phoneRow={(l) => ({ title: l.vendorName ?? '', sub: `${items(l)}. ${sent(l)}`, right: chip(l) })} empty={lots.length ? 'No deliveries here.' : 'No deliveries yet. A delivery shows here when the supplier sends the material.'} testID="project-lots" /> : null}
-      <StoreIssuesPanel projectId={id} />
+      <StoreIssuesPanel projectId={id} row={row} />
     </AppScreen>
   );
 }

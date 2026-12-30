@@ -12,7 +12,7 @@ import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { Dialog } from '../../../shared/ui/Dialog';
 import { ErrorState } from '../../../shared/ui/ErrorState';
-import { Bar, FormGrid, Lines, Panel, SearchBox, Split, Two, useWide, WideField } from '../../../shared/ui/page';
+import { Bar, FormGrid, Lines, Panel, SearchBox, Two, useWide, WideField } from '../../../shared/ui/page';
 import { SelectField } from '../../../shared/ui/SelectField';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { TextField } from '../../../shared/ui/TextField';
@@ -87,19 +87,20 @@ export function CashBook({ scope: first, projects, cats, oneProject, onClose }: 
   return (
     <AppScreen title={oneProject ? 'Project Cash Book' : 'Cash Book'} help="Money the office paid straight away, advances, and vouchers, with the balance after each." onBack={onClose} right={phone ? files : <><Button title="Back To Vouchers" variant="outline" onPress={onClose} testID="vl-book-close" />{files}{add}</>} footer={phone ? add : undefined} testID="cash-book">
       {problem && !entry && !move ? <ErrorBanner message={problem} testID="vl-problem" /> : null}
-      <Split width={300} side={(
         <Panel>
+          <FormGrid columns={4}>
           {oneProject ? null : <SelectField label="Book of" value={scope} onChange={setScope} options={[{ value: OFFICE, label: 'Office' }, { value: ALL_PROJECTS, label: 'All Projects' }, ...projects]} testID="vl-scope" />}
           <SelectField label="Type" value={f.entryType} onChange={set('entryType')} options={[{ value: '', label: 'All' }, ...Object.entries(ENTRY_LABEL).map(([value, label]) => ({ value, label }))]} testID="vl-type" />
           <DateField label="From" value={f.from} onChange={set('from')} testID="vl-from" />
           <DateField label="To" value={f.to} onChange={set('to')} testID="vl-to" />
+          </FormGrid>
           {T ? <Lines items={[{ label: 'Debit', value: rupees(T.dr), testID: 'vl-dr' }, { label: 'Credit', value: rupees(T.cr), testID: 'vl-cr' }, { label: 'Balance', value: rupees(T.balance), testID: 'vl-balance' }, { label: 'Advance not taken back', value: rupees(T.advancesOutstanding), testID: 'vl-advances' }, ...(T.unpaid ? [{ label: 'Not paid yet', sub: 'Not in the balance', value: rupees(T.unpaid) }] : [])]} /> : null}
           <Text style={styles.muted}>Only a paid debit is counted in the project cost. Credit is not counted.</Text>
         </Panel>
-      )} main={error ? <ErrorState message={error} onRetry={reload} /> : data ? (
+      {error ? <ErrorState message={error} onRetry={reload} /> : data ? (
         <DataTable columns={cols} rows={data.rows} keyOf={(r) => r.id} testID="vl-book" empty={mayAdd ? 'Money paid or taken back will show here. Press Add Entry to write it.' : 'Money paid or taken back will show here.'} rowTestID={(r) => `vl-row-${r.number ?? r.id}`} search={q} toolbar={data.rows.length > 8 ? <Bar><SearchBox value={q} onChange={setQ} placeholder="Particulars, person or number" testID="vl-search" /></Bar> : undefined} footLabel="Total"
           phoneRow={(r) => ({ title: r.note || r.particular, sub: `${formatDate(r.date)}, ${sub(r)}`, right: <Text style={[styles.b, r.cr != null && styles.credit]}>{money(r.dr ?? r.cr)}</Text>, extra: act(r) ?? undefined })} />
-      ) : <ActivityIndicator />} />
+      ) : <ActivityIndicator />}
       {entry ? (
         <Dialog title="Add Entry" help={office ? 'Money the office has already paid or taken back. It needs no approval.' : 'Money already paid or taken back for this project. It needs no approval.'} onClose={() => setEntry(null)} width={680} testID="vl-entry-form"
           footer={<><Button title="Close" variant="outline" onPress={() => setEntry(null)} /><Button title="Save" onPress={() => void save()} loading={busy === 'save'} testID="vl-entry-save" /></>}>

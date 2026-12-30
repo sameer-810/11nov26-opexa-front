@@ -1,6 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import { Text, View } from 'react-native';
 import { Button } from '../../../shared/ui/Button';
+import { DataTable, type Column } from '../../../shared/ui/DataTable';
+import { Two } from '../../../shared/ui/page';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { ErrorState } from '../../../shared/ui/ErrorState';
@@ -11,36 +14,36 @@ import { EmptyState } from '../../../shared/ui/EmptyState';
 import { inventoryApi } from '../api/inventoryApi';
 import type { Warehouse } from '../types';
 import { TickRow } from '../blocks';
-import { s, useAction, useData } from '../ui';
+import { s, useAction, useData, type RowPage } from '../ui';
 
 const ACTIVE = [{ value: 'yes', label: 'In Use' }, { value: 'no', label: 'Not In Use' }];
 
 // Main stores (Phase 4): add one, or edit its store name, location name, managers, address and whether it is in use.
 // Owner, store managers and purchasers with "Create and edit main stores" (the server checks it again).
-export function WarehousesTab() {
+export function WarehousesTab({ row }: { row: RowPage }) {
   const { data, error, reload } = useData(inventoryApi.warehouses);
-  const [editing, setEditing] = useState(''); // '' none, 'new', or a store id
-  const done = () => { setEditing(''); void reload(); };
+  useFocusEffect(useCallback(() => void reload(), [reload]));
+  const [adding, setAdding] = useState(false);
+  const editing = row.open || (adding ? 'new' : ''); // a store's own page, or a new one written here
+  const done = () => { if (row.open) row.hide(); else { setAdding(false); void reload(); } };
   if (error) return <ErrorState message={error} onRetry={reload} />;
   if (!data) return <Skeleton />;
+  // A store being written has the page to itself.
+  if (editing) return <View style={s.list} testID="warehouses-tab"><WarehouseForm key={editing} w={data.find((w) => w.id === editing)} onDone={done} onCancel={() => (row.open ? row.hide() : setAdding(false))} /></View>;
+  const lookedBy = (w: Warehouse) => (w.managers.length ? w.managers.map((m) => m.name).join(', ') : 'any store person');
+  const name = (w: Warehouse) => [w.locationName !== w.name ? w.name : '', w.code, w.isCentral ? 'Central Store' : ''].filter(Boolean).join(', ');
+  const columns: Column<Warehouse>[] = [
+    { key: 'store', label: 'Store', width: 240, render: (w) => <Two title={w.locationName} sub={name(w)} />, csv: (w) => `${w.locationName}, ${name(w)}`, sort: (w) => w.locationName },
+    { key: 'by', label: 'Looked After By', width: 200, render: lookedBy, sort: lookedBy },
+    { key: 'address', label: 'Address', width: 220, render: (w) => w.address || '-' },
+    { key: 'status', label: 'Status', width: 120, csv: (w) => (w.isActive ? 'In Use' : 'Not In Use'), render: (w) => <StatusChip label={w.isActive ? 'In Use' : 'Not In Use'} tone={w.isActive ? 'success' : 'neutral'} testID={`warehouse-status-${w.code}`} /> },
+    { key: 'act', label: '', width: 110, align: 'right', noExport: true, render: (w) => <Button title="Change" variant="outline" onPress={() => row.show(w.id)} testID={`warehouse-edit-${w.code}`} /> },
+  ];
   return (
     <View style={s.list} testID="warehouses-tab">
-      {editing === 'new' ? <WarehouseForm onDone={done} onCancel={() => setEditing('')} /> : <Button title="New Main Store" icon="plus" onPress={() => setEditing('new')} testID="warehouse-add" style={s.self} />}
-      {data.length || editing ? null : <EmptyState title="No Main Store Yet" body="Add the store where the company keeps its material." />}
-      {data.map((w) => (
-        <View key={w.id} style={s.card} testID={`warehouse-${w.code}`}>
-          <View style={s.row}>
-            <Text style={s.title}>{w.locationName}</Text>
-            {w.locationName !== w.name ? <Text style={s.muted}>{w.name}</Text> : null}
-            <Text style={s.muted}>{w.code}</Text>
-            {w.isCentral ? <StatusChip label="Central Store" tone="info" /> : null}
-            <StatusChip label={w.isActive ? 'In Use' : 'Not In Use'} tone={w.isActive ? 'success' : 'neutral'} testID={`warehouse-status-${w.code}`} />
-          </View>
-          <Text style={s.muted}>Looked after by {w.managers.length ? w.managers.map((m) => m.name).join(', ') : 'any store person'}</Text>
-          {w.address ? <Text style={s.muted}>{w.address}</Text> : null}
-          {editing === w.id ? <WarehouseForm w={w} onDone={done} onCancel={() => setEditing('')} /> : <Button title="Change" variant="outline" onPress={() => setEditing(w.id)} testID={`warehouse-edit-${w.code}`} style={s.self} />}
-        </View>
-      ))}
+      <Button title="New Main Store" icon="plus" onPress={() => setAdding(true)} testID="warehouse-add" style={s.self} />
+      {data.length ? <DataTable columns={columns} rows={data} keyOf={(w) => w.id} rowTestID={(w) => `warehouse-${w.code}`} testID="warehouses" onRowPress={(w) => row.show(w.id)} />
+        : <EmptyState title="No Main Store Yet" body="Add the store where the company keeps its material." />}
     </View>
   );
 }

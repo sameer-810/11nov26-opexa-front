@@ -6,7 +6,8 @@ import { PERMS, can } from '../../../shared/permissions';
 import { useAuth } from '../../../shared/store/useAuthStore';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { Button } from '../../../shared/ui/Button';
-import { List, QuickLinks, useWide } from '../../../shared/ui/page';
+import { DataTable } from '../../../shared/ui/DataTable';
+import { QuickLinks, Two, useWide } from '../../../shared/ui/page';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { Done, Loading, useLoad } from '../../procurement/ui';
 import { plural, rupees } from '../../purchaseOrder/where';
@@ -34,10 +35,15 @@ function PlansTab({ onOpen }: { onOpen: (id: string) => void }) {
     <>
       <Loading error={error} onRetry={reload} loaded={Boolean(data)} />
       {data ? (
-        <List testID="plans-tab" empty="Nothing saved yet. Choose the suppliers of some items and save the choice." items={data.map((p) => ({
-          key: p.id, title: p.title || plural(p.lineCount, 'item'), testID: `plan-${p.number}`, onPress: () => onOpen(p.id), right: <StatusChip label={PLAN_LABEL[p.status]} tone={PLAN_TONE[p.status]} />,
-          sub: [p.number, p.projectName, formatDate(p.createdAt), plural(p.lineCount, 'item'), rupees(p.selectedAmount), p.difference > 0 ? `${rupees(p.difference)} above the lowest` : ''].filter(Boolean).join(', '),
-        }))} />
+        <DataTable testID="plans-tab" rows={data} keyOf={(p) => p.id} rowTestID={(p) => `plan-${p.number}`} onRowPress={(p) => onOpen(p.id)} empty="Nothing saved yet. Choose the suppliers of some items and save the choice." columns={[
+          { key: 'name', label: 'Choice', width: 220, render: (p) => <Two title={p.title || plural(p.lineCount, 'item')} sub={p.number} />, csv: (p) => `${p.title || p.number}`, sort: (p) => p.number },
+          { key: 'project', label: 'Project', width: 170, render: (p) => p.projectName || '-', sort: (p) => p.projectName },
+          { key: 'date', label: 'Date', width: 110, render: (p) => formatDate(p.createdAt), sort: (p) => p.createdAt },
+          { key: 'items', label: 'Items', width: 70, align: 'right', render: (p) => String(p.lineCount), sort: (p) => p.lineCount },
+          { key: 'total', label: 'Total', width: 130, align: 'right', render: (p) => rupees(p.selectedAmount), sort: (p) => p.selectedAmount },
+          { key: 'above', label: 'Above The Lowest', width: 140, align: 'right', render: (p) => (p.difference > 0 ? rupees(p.difference) : '-') },
+          { key: 'status', label: 'Status', width: 120, csv: (p) => PLAN_LABEL[p.status], render: (p) => <StatusChip label={PLAN_LABEL[p.status]} tone={PLAN_TONE[p.status]} /> },
+        ]} />
       ) : null}
     </>
   );

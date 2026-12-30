@@ -118,7 +118,7 @@ export function BoqListPanel({ project, frame = plainFrame, about, navigation, o
             </WideField>
           </FormGrid>
         ) : null}
-        <DataTable columns={cols} rows={created} keyOf={(b) => b.id} testID="boq-list" cardTestID="boq-list-cards" rowTestID={(b) => `boq-list-row-${b.number}`} empty={!boqs ? 'Loading…' : canCreateBoq(user) ? 'No BOQs yet. Create the first BOQ.' : 'No BOQ is open to you in this project yet.'} />
+        <DataTable columns={cols} rows={created} keyOf={(b) => b.id} testID="boq-list" onRowPress={(b) => setOpenId(b.id)} cardTestID="boq-list-cards" rowTestID={(b) => `boq-list-row-${b.number}`} empty={!boqs ? 'Loading…' : canCreateBoq(user) ? 'No BOQs yet. Create the first BOQ.' : 'No BOQ is open to you in this project yet.'} />
         {opened ? <SetReminder key={`rem-${opened.id}`} module="boq" recordId={opened.id} recordLabel={`${opened.number} ${opened.name}`} onOpenAll={() => navigation.navigate('Reminders')} testID="boq-reminder" /> : null}
         {about}
       </Panel>

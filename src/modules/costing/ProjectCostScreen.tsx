@@ -16,7 +16,7 @@ import { Dialog } from '../../shared/ui/Dialog';
 import { TextField } from '../../shared/ui/TextField';
 import { ErrorBanner } from '../../shared/ui/Banner';
 import { ErrorState } from '../../shared/ui/ErrorState';
-import { FormGrid, Lines, List, Panel, Row, Stat, Two, useWide, WideField, type Fact } from '../../shared/ui/page';
+import { FormGrid, Lines, Panel, Row, Stat, Two, useWide, WideField, type Fact } from '../../shared/ui/page';
 import { SelectField } from '../../shared/ui/SelectField';
 import { colors } from '../../shared/designSystem';
 import { BarRows, CHART, Legend } from '../dashboard/components/charts';
@@ -150,11 +150,13 @@ export function ProjectCostScreen({ navigation, route }: Props) {
         <Panel title="Other Site Expenses" note="Vouchers count after they are paid" style={wide ? styles.half : undefined}>
           {c.expenseByCategory?.length ? <Text style={styles.muted} testID="pc-exp-by-category">{c.expenseByCategory.map((x) => `${CATEGORY_LABEL[x.category] ?? x.category} ${rupees(x.amount)}`).join(', ')}</Text> : null}
           {c.expenses?.length ? null : <Text style={styles.muted}>No other expense yet.</Text>}
-          {c.expenses?.length ? <List items={c.expenses.map((e) => ({
-            key: e.id, testID: `pc-exp-${e.id}`, title: `${CATEGORY_LABEL[e.category] ?? e.category}, ${rupees(e.amount)}`,
-            sub: [formatDate(e.date), e.number, e.note, e.billNo ? `bill ${e.billNo}` : ''].filter(Boolean).join(', '),
-            right: mayAdd ? <Button title="Remove" variant="outline" onPress={() => { setError(''); setVoiding({ id: e.id, reason: '' }); }} testID={`pc-void-${e.id}`} /> : undefined,
-          }))} /> : null}
+          {c.expenses?.length ? <DataTable testID="pc-expenses" rows={c.expenses} keyOf={(e) => e.id} rowTestID={(e) => `pc-exp-${e.id}`} columns={[
+            { key: 'what', label: 'Expense', width: 150, render: (e) => CATEGORY_LABEL[e.category] ?? e.category },
+            { key: 'date', label: 'Date', width: 110, render: (e) => formatDate(e.date) },
+            { key: 'note', label: 'Note', width: 220, render: (e) => [e.number, e.note, e.billNo ? `bill ${e.billNo}` : ''].filter(Boolean).join(', ') },
+            { key: 'amount', label: 'Amount', width: 110, align: 'right', render: (e) => rupees(e.amount) },
+            ...(mayAdd ? [{ key: 'act', label: '', width: 110, align: 'right' as const, noExport: true, render: (e: { id: string }) => <Button title="Remove" variant="outline" onPress={() => { setError(''); setVoiding({ id: e.id, reason: '' }); }} testID={`pc-void-${e.id}`} /> }] : []),
+          ]} /> : null}
         </Panel>
       </View>
       {c.localPurchases ? <LocalPurchaseCost lp={c.localPurchases} onOpen={(lpId) => navigation.navigate('LocalPurchaseDetail', { id: lpId })} /> : null}

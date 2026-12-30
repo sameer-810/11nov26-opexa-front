@@ -194,7 +194,16 @@ export function RfqComparisonScreen({ navigation, route }: Props) {
             <TextField label="Quality, make and terms" value={remarks} onChangeText={setRemarks} multiline testID="cmp-remarks" />
             <View style={styles.end}><Button title="Save Note" variant="outline" onPress={saveRemarks} loading={busy === 'remarks'} testID="cmp-remarks-save" /></View>
           </Panel>
-          {cmp.selections.length ? <List title="Already Chosen" items={cmp.selections.map((s) => ({ key: s.id, title: s.number, sub: label(s.status), right: rupees(s.amount), onPress: () => navigation.navigate('SelectionDetail', { id: s.id }), testID: `cmp-sel-${s.number}` }))} /> : null}
+          {cmp.selections.length ? (
+            <>
+              <Text style={styles.sectionTitle} accessibilityRole="header">Already Chosen</Text>
+              <DataTable rows={cmp.selections} keyOf={(s) => s.id} testID="cmp-selections" rowTestID={(s) => `cmp-sel-${s.number}`} onRowPress={(s) => navigation.navigate('SelectionDetail', { id: s.id })} columns={[
+                { key: 'no', label: 'Choice', width: 180, render: (s) => s.number },
+                { key: 'status', label: 'Status', width: 180, render: (s) => label(s.status) },
+                { key: 'amount', label: 'Amount', width: 140, align: 'right', render: (s) => rupees(s.amount) },
+              ]} />
+            </>
+          ) : null}
         </>
       ) : null}
     </AppScreen>

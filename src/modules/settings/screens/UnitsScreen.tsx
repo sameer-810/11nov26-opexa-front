@@ -9,7 +9,7 @@ import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { Dialog } from '../../../shared/ui/Dialog';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { ErrorState } from '../../../shared/ui/ErrorState';
-import { Bar, Panel, SearchBox, Split, useWide } from '../../../shared/ui/page';
+import { Bar, Panel, SearchBox, useWide } from '../../../shared/ui/page';
 import { SelectField } from '../../../shared/ui/SelectField';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { TextField } from '../../../shared/ui/TextField';
@@ -73,10 +73,10 @@ export function UnitsScreen({ navigation }: Props) {
       {problem && !asking ? <ErrorBanner message={problem} testID="units-problem" /> : null}
       {units.length > 8 ? <Bar><SearchBox label="Search A Unit" value={q} onChange={setQ} testID="units-search" /></Bar> : null}
       {data ? (
-        <Split
-          main={<DataTable columns={columns} rows={shown} keyOf={(u) => u.id} testID="units-table" rowTestID={(u) => `unit-row-${u.code}`} empty="No unit found." phoneRow={(u) => ({ title: `${u.code}, ${u.name}`, sub: u.description || measures(u), right: actions(u) })} />}
-          side={<Converter units={units.filter((u) => u.isActive)} />}
-        />
+        <>
+          <DataTable columns={columns} rows={shown} keyOf={(u) => u.id} onRowPress={manage ? edit : undefined} testID="units-table" rowTestID={(u) => `unit-row-${u.code}`} empty="No unit found." phoneRow={(u) => ({ title: `${u.code}, ${u.name}`, sub: u.description || measures(u), right: actions(u) })} />
+          <Converter units={units.filter((u) => u.isActive)} />
+        </>
       ) : <ActivityIndicator />}
       {form ? <UnitForm key={form.unit?.id ?? 'new'} unit={form.unit} units={units} onSaved={changed} onClose={(m) => { setForm(null); if (m) setNotice(m); }} /> : null}
       {ask ? (
@@ -117,7 +117,7 @@ function Converter({ units }: { units: Unit[] }) {
   if (!source) return null;
   const list = (us: Unit[]) => us.map((u) => ({ value: u.code, label: u.name }));
   return (
-    <Panel title="Change One Unit To Another" testID="converter">
+    <Panel title="Change One Unit To Another" testID="converter" style={{ width: '100%', maxWidth: 720 }}>
       <TextField label="How Much" value={qty} onChangeText={setQty} inputMode="decimal" testID="conv-qty" />
       <SelectField label="From" value={source.code} onChange={setFrom} options={list(options)} testID="conv-from" />
       <SelectField label="To" value={target?.code ?? ''} onChange={setTo} options={list(others)} testID="conv-to" />

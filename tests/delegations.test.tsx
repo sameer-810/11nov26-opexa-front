@@ -72,6 +72,7 @@ describe('1F.2 - Delegation and approval history', () => {
     expect(screen.getByTestId('history-a5-2')).toHaveTextContent(/Meera, Head of Department, on behalf of Kiran/);
     expect(screen.getByTestId('history-a5-2')).toHaveTextContent(/For Kiran on leave/);
     expect(screen.getByTestId('history-a5-3')).toHaveTextContent(/Skipped, Director level/);
-    expect(screen.queryByTestId('approve-a5')).toBeNull();
+    expect(screen.queryByTestId('approve-a5')).toBeNull(); // nothing left to decide
+    expect(screen.queryByTestId('approval-reminder')).toBeNull();
   });
 });

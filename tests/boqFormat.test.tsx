@@ -131,7 +131,7 @@ describe('Q19 - BOQ columns', () => {
     expect(headers().slice(0, 2)).toEqual(['boq-col-serialNo', 'boq-col-description']);
   });
 
-  test('phones get one card per line with the visible columns', async () => {
+  test('phones get the same sheet with the visible columns', async () => {
     const wide = RN.Dimensions.get('window');
     const phone = { width: 390, height: 844, scale: 3, fontScale: 1 };
     RN.Dimensions.set({ window: phone, screen: phone });
@@ -143,13 +143,11 @@ describe('Q19 - BOQ columns', () => {
       { key: 'unit', label: 'UOM', visible: false, order: 4 },
     ];
     await render(<BoqTable columns={columns} lines={[{ id: 'a', projectId: 'p', serialNo: '1', description: 'AHU', unit: 'Nos', quantity: 2, rate: 160000, amount: 320000, supplyAmount: 300000, installationAmount: 20000, overBoq: true, overBoqQty: 1, approvedQty: 3 }]} />);
-    expect(screen.getByTestId('boq-cards')).toBeTruthy();
-    expect(screen.queryByTestId('boq')).toBeNull();
-    const card = within(screen.getByTestId('boq-row-1'));
-    expect(card.getByText('AHU')).toBeTruthy();
-    expect(card.getByText('Install amt')).toBeTruthy();
-    expect(card.queryByText('UOM')).toBeNull();
-    expect(screen.getByTestId('boq-over-1')).toHaveTextContent('Over BOQ by 1 Nos');
+    const sheet = within(screen.getByTestId('boq'));
+    expect(sheet.getByText('AHU')).toBeTruthy();
+    expect(sheet.getByText('Install amt')).toBeTruthy();
+    expect(sheet.queryByText('UOM')).toBeNull();
+    expect(screen.getByTestId('boq-over-summary')).toHaveTextContent(/1 line/);
     expect(screen.getByTestId('boq-total-amount')).toHaveTextContent(/3,20,000/);
     RN.Dimensions.set({ window: wide, screen: wide });
   });

@@ -10,7 +10,7 @@ import { AppScreen } from '../../../shared/ui/AppScreen';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { Button } from '../../../shared/ui/Button';
 import { DataTable, type Column } from '../../../shared/ui/DataTable';
-import { Bar, FormGrid, Lines, Panel, SearchBox, Split, Two } from '../../../shared/ui/page';
+import { Bar, FormGrid, Lines, Panel, Row, SearchBox, Two } from '../../../shared/ui/page';
 import { SelectField } from '../../../shared/ui/SelectField';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { approvalApi } from '../../approval/api/approvalApi';
@@ -32,6 +32,7 @@ const byType = (rows: { category: string; amount: number; count: number }[]) => 
   for (const r of rows) { const category = typeName(r.category); const x = m.get(category); m.set(category, { category, amount: r.amount + (x?.amount ?? 0), count: r.count + (x?.count ?? 0) }); }
   return [...m.values()];
 };
+const half = { flexGrow: 1, flexBasis: 280 };
 const small = { fontSize: 14, lineHeight: 19, color: colors.textMuted };
 const COLS: Column<Expense>[] = [
   { key: 'expense', label: 'Expense', width: 200, render: (e) => <Fill><Two title={e.note || e.category} sub={[e.entryType === 'expense' ? typeName(e.category) : ENTRY_LABEL[e.entryType], e.billNo && `bill ${e.billNo}`].filter(Boolean).join(', ')} /></Fill>, search: (e) => `${e.number} ${e.note} ${e.category} ${e.billNo}`, sort: (e) => e.category },
@@ -77,16 +78,15 @@ export function ExpenseReportScreen({ navigation }: Props) {
         </FormGrid>
       </Panel>
       {data ? (
-        <Split width={300} side={(
-          <>
-            <Panel title="By Type" testID="exp-report-by-category"><Lines items={byType(data.byCategory).map((c) => ({ label: c.category, value: rupees(c.amount), sub: lines(c.count) }))} /></Panel>
-            <Panel title="By Project" testID="exp-report-by-project"><Lines items={data.byProject.map((p) => ({ label: options.projects.find((x) => x.value === p.projectId)?.label ?? p.project, value: rupees(p.amount), sub: lines(p.count) }))} /></Panel>
-          </>
-        )} main={(
+        <>
           <DataTable columns={COLS} rows={data.rows} keyOf={(e) => e.id} testID="exp-report-rows" rowTestID={(e) => `exp-row-${e.number ?? e.id}`} onRowPress={(e) => navigation.navigate('ExpenseForm', { id: e.id })} footLabel="Total" empty="Nothing in these dates."
             search={q} toolbar={data.rows.length > 8 ? <Bar><SearchBox value={q} onChange={setQ} placeholder="Expense, project or person" testID="exp-report-search" /></Bar> : undefined}
             phoneRow={(e) => ({ title: `${e.note || e.category}, ${rupees(e.amount)}`, sub: [formatDate(e.date), e.projectName ?? 'Office', by(e), paid(e)].filter(Boolean).join(', '), right: <StatusChip label={STATUS_LABEL[e.status]} tone={statusTone(e.status)} /> })} />
-        )} />
+          <Row>
+            <Panel title="By Type" testID="exp-report-by-category" style={half}><Lines items={byType(data.byCategory).map((c) => ({ label: c.category, value: rupees(c.amount), sub: lines(c.count) }))} /></Panel>
+            <Panel title="By Project" testID="exp-report-by-project" style={half}><Lines items={data.byProject.map((p) => ({ label: options.projects.find((x) => x.value === p.projectId)?.label ?? p.project, value: rupees(p.amount), sub: lines(p.count) }))} /></Panel>
+          </Row>
+        </>
       ) : error ? null : <ActivityIndicator />}
     </AppScreen>
   );

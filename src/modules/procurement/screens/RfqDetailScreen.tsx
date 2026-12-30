@@ -8,7 +8,7 @@ import { AppScreen } from '../../../shared/ui/AppScreen';
 import { Button } from '../../../shared/ui/Button';
 import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { Dialog } from '../../../shared/ui/Dialog';
-import { Lines, List, Panel, Split, Two, useWide } from '../../../shared/ui/page';
+import { Lines, Panel, Split, Two, useWide } from '../../../shared/ui/page';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { TextField } from '../../../shared/ui/TextField';
 import { ErrorBanner } from '../../../shared/ui/Banner';
@@ -62,6 +62,37 @@ export function RfqDetailScreen({ navigation, route }: Props) {
     </>
   ) : null;
 
+  type Supplier = Rfq['suppliers'][number];
+  type Quote = NonNullable<Rfq['quotations']>[number];
+  const quoteOf = (s: Supplier) => quotes.find((q) => q.vendorId === s.vendorId && q.isCurrent);
+  const said = (s: Supplier) => {
+    const quote = quoteOf(s);
+    return [quote ? `${rupees(quote.total)} with GST, ${quote.source === 'portal' ? 'sent by the supplier' : 'added by us'} ${dayMonth(quote.submittedAt ?? quote.quoteDate)}` : s.sentAt ? `Asked ${dayMonth(s.sentAt)}` : 'Not asked yet', s.declineReason].filter(Boolean).join('. ');
+  };
+  const supplierCols: Column<Supplier>[] = [
+    { key: 'name', label: 'Supplier', width: 180, render: (s) => s.vendorName ?? '', sort: (s) => s.vendorName },
+    { key: 'said', label: 'Quote', width: 260, render: said },
+    { key: 'status', label: 'Status', width: 130, csv: (s) => SUPPLIER_LABEL[s.status], render: (s) => <StatusChip label={SUPPLIER_LABEL[s.status]} tone={s.status === 'quoted' ? 'success' : s.status === 'declined' ? 'neutral' : 'warning'} /> },
+    { key: 'link', label: 'Private Link', width: 260, hidden: !live || !links.length, noExport: true, render: (s) => { const link = links.find((l) => l.vendorId === s.vendorId); return link ? <Text selectable style={styles.muted} testID={`rfq-link-${s.vendorName}`}>{portalUrl(link.portalPath)}</Text> : '-'; } },
+    { key: 'act', label: '', width: 300, hidden: !live, noExport: true, render: (s) => {
+      const link = links.find((l) => l.vendorId === s.vendorId);
+      const quote = quoteOf(s);
+      return (
+        <View style={styles.row}>
+          {link ? <Button title="E-mail Link" variant="outline" onPress={() => void Linking.openURL(mailLink(rfq!, link))} /> : null}
+          {quote ? <Button title="Revise Quote" variant="outline" onPress={() => { setRevise(quote); setMode('quote'); }} testID={`rfq-revise-${s.vendorName}`} /> : null}
+          <Button title="New Link" variant="outline" onPress={() => newLink(s.vendorId)} loading={busy === `link-${s.vendorId}`} />
+          {s.status === 'pending' ? <Button title="Will Not Quote" variant="outline" onPress={() => { setDeclineFor(s.vendorId); setMode('decline'); }} /> : null}
+        </View>
+      );
+    } },
+  ];
+  const olderCols: Column<Quote>[] = [
+    { key: 'vendor', label: 'Supplier', width: 180, render: (q) => q.vendorName ?? '' },
+    { key: 'no', label: 'Quote', width: 130, render: (q) => q.number },
+    { key: 'date', label: 'Date', width: 170, render: (q) => formatDateTime(q.submittedAt ?? q.quoteDate) },
+    { key: 'total', label: 'Total', width: 130, align: 'right', render: (q) => rupees(q.total) },
+  ];
   return (
     <AppScreen title={rfq ? `Quotes For ${rfq.requisitionNumber ?? rfq.number}` : 'Quotes'} onBack={() => navigation.navigate('Rfqs')} testID="rfq-detail"
       right={wide && rfq ? <>{pdf}{cancel}{main}</> : null} footer={wide || !(live || rfq?.status === 'draft' || quotes.length) ? null : main}>
@@ -73,26 +104,8 @@ export function RfqDetailScreen({ navigation, route }: Props) {
             main={(
               <>
                 {links.length ? <Text style={styles.warn}>Copy or e-mail each supplier the private link now. A link is shown only once. Make a new one if it is lost.</Text> : null}
-                <List title="Suppliers" items={rfq.suppliers.map((s) => {
-                  const link = links.find((l) => l.vendorId === s.vendorId);
-                  const quote = quotes.find((q) => q.vendorId === s.vendorId && q.isCurrent);
-                  return {
-                    key: s.vendorId, title: s.vendorName ?? '', testID: `rfq-sup-${s.vendorName}`,
-                    sub: [quote ? `${rupees(quote.total)} with GST, ${quote.source === 'portal' ? 'sent by the supplier' : 'added by us'} ${dayMonth(quote.submittedAt ?? quote.quoteDate)}` : s.sentAt ? `Asked ${dayMonth(s.sentAt)}` : 'Not asked yet', s.declineReason].filter(Boolean).join('. '),
-                    right: <StatusChip label={SUPPLIER_LABEL[s.status]} tone={s.status === 'quoted' ? 'success' : s.status === 'declined' ? 'neutral' : 'warning'} />,
-                    extra: live ? (
-                      <View style={styles.list}>
-                        {link ? <Text selectable style={styles.muted} testID={`rfq-link-${s.vendorName}`}>{portalUrl(link.portalPath)}</Text> : null}
-                        <View style={styles.row}>
-                          {link ? <Button title="E-mail Link" variant="outline" onPress={() => void Linking.openURL(mailLink(rfq, link))} /> : null}
-                          {quote ? <Button title="Revise Quote" variant="outline" onPress={() => { setRevise(quote); setMode('quote'); }} testID={`rfq-revise-${s.vendorName}`} /> : null}
-                          <Button title="New Link" variant="outline" onPress={() => newLink(s.vendorId)} loading={busy === `link-${s.vendorId}`} />
-                          {s.status === 'pending' ? <Button title="Will Not Quote" variant="outline" onPress={() => { setDeclineFor(s.vendorId); setMode('decline'); }} /> : null}
-                        </View>
-                      </View>
-                    ) : undefined,
-                  };
-                })} />
+                <Text style={styles.sectionTitle} accessibilityRole="header">Suppliers</Text>
+                <DataTable columns={supplierCols} rows={rfq.suppliers} keyOf={(s) => s.vendorId} testID="rfq-suppliers" rowTestID={(s) => `rfq-sup-${s.vendorName}`} />
                 <DataTable columns={ITEM_COLS} rows={rfq.lines} keyOf={(l) => l.requisitionLineId} testID="rfq-items" serial compactBelow={0} />
               </>
             )}
@@ -112,7 +125,7 @@ export function RfqDetailScreen({ navigation, route }: Props) {
             )}
           />
           {wide ? null : <View style={styles.row}>{pdf}{cancel}</View>}
-          {quotes.some((q) => !q.isCurrent) ? <List title="Older Quotes" items={quotes.filter((q) => !q.isCurrent).map((q) => ({ key: q.id, title: `${q.vendorName}, ${q.number}`, sub: formatDateTime(q.submittedAt ?? q.quoteDate), right: rupees(q.total) }))} /> : null}
+          {quotes.some((q) => !q.isCurrent) ? <><Text style={styles.sectionTitle} accessibilityRole="header">Older Quotes</Text><DataTable columns={olderCols} rows={quotes.filter((q) => !q.isCurrent)} keyOf={(q) => q.id} testID="rfq-older" /></> : null}
           <History rows={rfq.history} />
           {mode === 'cancel' || mode === 'decline' ? (
             <Dialog title={mode === 'cancel' ? 'Cancel These Quotes?' : 'Supplier Will Not Quote'} onClose={() => setMode('')}

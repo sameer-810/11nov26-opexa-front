@@ -73,8 +73,9 @@ describe('1G - Expense vouchers', () => {
     await signIn('meena@airtech.in', 'Meena12345');
     await openModule('expenses');
     await fireEvent.press(await screen.findByTestId('open-expenses-to-pay'));
-    expect(await screen.findByTestId('pay-EXP-0001')).toHaveTextContent(/Ravi Kumar, Travel/);
-    expect(screen.getByText(/ticket\.pdf/)).toBeTruthy();
+    expect(await screen.findByTestId('pay-EXP-0001')).toHaveTextContent(/Ravi KumarTravel/);
+    await fireEvent.press(screen.getByTestId('pay-EXP-0001')); // the row opens its own page
+    expect(await screen.findByText(/ticket\.pdf/)).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId('pay-submit-EXP-0001'));
     expect(await screen.findByTestId('pay-problem')).toHaveTextContent('Enter the payment number');

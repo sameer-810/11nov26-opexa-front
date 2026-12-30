@@ -17,14 +17,13 @@ import { ApprovalHistory } from './ApprovalHistory';
 import { ForwardApproval } from './ForwardApproval';
 import { RequisitionLineDecisions } from './RequisitionLineDecisions';
 
-type Props = { item: PendingApproval; x: Decision; phone: boolean; onGoesUp: () => void; onOpenMr: (id: string) => void; onOpenLp: (id: string) => void; onForwarded: () => void };
+type Props = { item: PendingApproval; x: Decision; canDecide: boolean; phone: boolean; onGoesUp: () => void; onOpenMr: (id: string) => void; onOpenLp: (id: string) => void; onForwarded: () => void };
 
 // What the opened request asks for, line by line, and below it the rarely used parts.
-export function ApprovalBody({ item, x, phone, onGoesUp, onOpenMr, onOpenLp, onForwarded }: Props) {
+export function ApprovalBody({ item, x, canDecide: waiting, phone, onGoesUp, onOpenMr, onOpenLp, onForwarded }: Props) {
   const [more, setMore] = useState(false);
   const { detail, problem } = x;
   const d = detail?.details ?? null;
-  const waiting = item.status === 'pending';
   const [status, tone] = statusOf(item.status);
   const requisitionId = d?.kind === 'requisition' ? d.requisitionId : undefined;
   const history = <ApprovalHistory items={detail?.history ?? item.history ?? []} testID={`history-${item.id}`} />;

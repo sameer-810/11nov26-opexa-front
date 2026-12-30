@@ -1,14 +1,15 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Text } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { formatDate, parseNumber, todayLocal } from '../../../shared/format';
+import { useRowPage } from '../../../shared/hooks/useRowPage';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { Button } from '../../../shared/ui/Button';
 import { ErrorState } from '../../../shared/ui/ErrorState';
-import { FormGrid, SearchBox, Split, Two, useWide } from '../../../shared/ui/page';
+import { FormGrid, Lines, Panel, SearchBox, Two } from '../../../shared/ui/page';
 import { SelectField } from '../../../shared/ui/SelectField';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { TextField } from '../../../shared/ui/TextField';
@@ -19,6 +20,8 @@ import { fullPublicUrl, monthYear, serviceApi, shareLink, splitSerials, type Ass
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ServiceAssets'>;
 const MANY = 8;
+const ADD = 'add';
+const LINK = 'link';
 const SOON = 60; // days before the end of a warranty in which its chip turns orange
 const EMPTY = { name: '', brand: '', model: '', serials: '', location: '', warrantyMonths: '12', pmEveryMonths: '3' };
 
@@ -29,24 +32,25 @@ function WarrantyChip({ asset }: { asset: Asset }) {
 }
 
 // Client machines with their place, warranty and next service.
-export function AssetsScreen({ navigation }: Props) {
-  const wide = useWide(1000);
+export function AssetsScreen({ navigation, route }: Props) {
   const { data, error, reload } = useData(useCallback(async () => {
     const [rows, projects] = await Promise.all([serviceApi.assets(), projectApi.list().catch(() => [])]);
     return { rows, projects };
   }, []));
-  const [form, setForm] = useState<'' | 'add' | 'link'>('');
+  const page = useRowPage(navigation, route); // a machine, the new machine form and the link are pages of their own
   const [projectId, setProjectId] = useState('');
   const [f, setF] = useState({ ...EMPTY, installedOn: todayLocal() });
   const [q, setQ] = useState('');
   const [link, setLink] = useState('');
   const { busy, problem, run, setProblem } = useAction(() => void reload());
+  useEffect(() => navigation.addListener?.('focus', () => { void reload(); }), [navigation, reload]);
   const back = () => navigation.navigate('Service');
   if (error) return <AppScreen title="Machines" onBack={back}><ErrorState message={error} onRetry={reload} /></AppScreen>;
   if (!data) return <AppScreen title="Machines" onBack={back}><ActivityIndicator /></AppScreen>;
 
   const set = (k: keyof typeof f) => (v: string) => setF((o) => ({ ...o, [k]: v }));
-  const show = (next: typeof form) => { setForm(next); setProblem(''); setLink(''); };
+  const show = (next: string) => { setProblem(''); setLink(''); page.show(next); };
+  const close = () => { setProblem(''); setLink(''); page.hide(); };
   const serials = splitSerials(f.serials);
   const count = Math.max(1, serials.length);
   const save = async () => {
@@ -54,7 +58,7 @@ export function AssetsScreen({ navigation }: Props) {
     const pmEveryMonths = parseNumber(f.pmEveryMonths || '0');
     if (!projectId) return setProblem('Choose the project');
     if (warrantyMonths === null || pmEveryMonths === null) return setProblem('Write the warranty and the service gap in months');
-    if (await run('save', () => serviceApi.addAssets({ projectId, name: f.name.trim(), brand: f.brand.trim() || undefined, model: f.model.trim() || undefined, serials: serials.length ? serials : [''], location: f.location.trim() || undefined, installedOn: f.installedOn, warrantyMonths, pmEveryMonths }))) { setF({ ...EMPTY, installedOn: todayLocal() }); show(''); }
+    if (await run('save', () => serviceApi.addAssets({ projectId, name: f.name.trim(), brand: f.brand.trim() || undefined, model: f.model.trim() || undefined, serials: serials.length ? serials : [''], location: f.location.trim() || undefined, installedOn: f.installedOn, warrantyMonths, pmEveryMonths }))) { setF({ ...EMPTY, installedOn: todayLocal() }); close(); }
   };
   const share = () => run('link', async () => {
     if (!projectId) throw new Error('Choose the project');
@@ -76,15 +80,14 @@ export function AssetsScreen({ navigation }: Props) {
   const list = (
     <>
       {data.rows.length > MANY ? <SearchBox label="Find A Machine" value={q} onChange={setQ} placeholder="Machine, number or project" testID="as-search" /> : null}
-      <DataTable columns={columns} rows={shown} keyOf={(a) => a.id} rowTestID={(a) => `as-row-${a.serialNo || a.id}`} empty={data.rows.length ? 'No machine found.' : 'No machines yet. Add the machines you fixed to follow their warranty and service.'} testID="as-list" />
-      <Button title="Link For Client Complaints" variant="outline" onPress={() => show('link')} testID="as-link-open" style={b.self} />
+      <DataTable columns={columns} rows={shown} keyOf={(a) => a.id} onRowPress={(a) => show(a.id)} rowTestID={(a) => `as-row-${a.serialNo || a.id}`} empty={data.rows.length ? 'No machine found.' : 'No machines yet. Add the machines you fixed to follow their warranty and service.'} testID="as-list" />
+      <Button title="Link For Client Complaints" variant="outline" onPress={() => show(LINK)} testID="as-link-open" style={b.self} />
     </>
   );
   const pick = <SelectField label="Project" options={data.projects.map((p) => ({ value: p.id, label: noCode(p.name) }))} value={projectId} onChange={setProjectId} testID="as-project" />;
   const wrong = problem ? <ErrorBanner message={problem} testID="as-error" /> : null;
-  const cancel = wide ? [{ title: 'Cancel', onPress: () => show('') }] : [];
-  const side = form === 'add' ? (
-    <SideForm page={!wide} title="Add Machine" onBack={() => show('')} testID="as-form" actions={[...cancel, { title: count > 1 ? `Save ${count} Machines` : 'Save Machine', primary: true, onPress: save, loading: busy === 'save', testID: 'as-save' }]}>
+  if (page.open === ADD) return (
+    <SideForm page title="Add Machine" onBack={close} testID="as-form" actions={[{ title: count > 1 ? `Save ${count} Machines` : 'Save Machine', primary: true, onPress: save, loading: busy === 'save', testID: 'as-save' }]}>
       {wrong}
       {pick}
       <TextField label="Machine" value={f.name} onChangeText={set('name')} placeholder="Split AC, 1.5 TR" testID="as-name" />
@@ -100,18 +103,33 @@ export function AssetsScreen({ navigation }: Props) {
         <TextField label="Service Every, Months" value={f.pmEveryMonths} onChangeText={set('pmEveryMonths')} keyboardType="number-pad" testID="as-pm" />
       </FormGrid>
     </SideForm>
-  ) : form === 'link' ? (
-    <SideForm page={!wide} title="Link For Client Complaints" onBack={() => show('')} actions={[...cancel, { title: 'Make The Link', primary: true, onPress: share, loading: busy === 'link', testID: 'as-link' }]}>
+  );
+  if (page.open === LINK) return (
+    <SideForm page title="Link For Client Complaints" onBack={close} actions={[{ title: 'Make The Link', primary: true, onPress: share, loading: busy === 'link', testID: 'as-link' }]}>
       {wrong}
       <Text style={b.small}>The client opens this link and writes the complaint. It comes to New in Service Calls.</Text>
       {pick}
       {link ? <Text style={b.text} selectable testID="as-link-info">{link}</Text> : null}
     </SideForm>
-  ) : null;
-  if (side && !wide) return side;
+  );
+  const one = data.rows.find((a) => a.id === page.open);
+  if (one) return (
+    <AppScreen title={one.name} onBack={close} testID="asset-page">
+      <Panel title={[one.name, one.brand, one.model].filter(Boolean).join(', ')} right={<WarrantyChip asset={one} />} testID="as-detail">
+        <Lines items={[
+          { label: 'Machine number', value: one.serialNo || 'Not written' },
+          { label: 'Project', value: noCode(one.projectName) },
+          { label: 'Place', value: one.location || 'Not written' },
+          { label: 'Fixed on', value: formatDate(one.installedOn) },
+          { label: 'Warranty till', value: formatDate(one.warrantyEnd) },
+          { label: 'Next service', value: one.nextPmDate ? formatDate(one.nextPmDate) : 'Not planned', bad: Boolean(one.nextPmDate && one.nextPmDate <= today) },
+        ]} />
+      </Panel>
+    </AppScreen>
+  );
   return (
-    <ActionPage title="Machines" onBack={back} testID="assets-screen" actions={form === 'add' ? [] : [{ title: 'Add Machine', icon: 'plus', primary: true, onPress: () => show('add'), testID: 'as-add' }]}>
-      {side ? <Split main={list} side={side} /> : list}
+    <ActionPage title="Machines" onBack={back} testID="assets-screen" actions={[{ title: 'Add Machine', icon: 'plus', primary: true, onPress: () => show(ADD), testID: 'as-add' }]}>
+      {list}
     </ActionPage>
   );
 }
