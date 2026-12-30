@@ -35,7 +35,7 @@ const LINKS = ['boq', 'requests', 'store', 'challans', 'execution', 'testing', '
 const PHONE_LINKS = ['boq', 'requests', 'store', 'challans', 'tools'];
 const PHONE_MORE = ['execution', 'testing', 'billing', 'costing', 'documents'];
 // short: a long project name leaves less room beside the title.
-const label = (key: string, short: boolean) => (key === 'store' && short ? 'Store' : key === 'costing' && short ? 'Cost' : key === 'billing' ? 'Bills' : key === 'boq' ? 'BOQ' : key === 'variations' ? 'Changes To The BOQ' : LABEL.get(key) ?? key);
+const label = (key: string, short: boolean) => (key === 'store' && short ? 'Store' : key === 'costing' && short ? 'Cost' : key === 'billing' ? 'Bills' : key === 'boq' ? 'BOQ' : LABEL.get(key) ?? key);
 
 // What needs attention on this project, each line opening the page where it is handled.
 function alertsOf(w: ProjectWorkspace): [key: string, label: string, count: number][] {

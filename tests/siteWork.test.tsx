@@ -45,7 +45,7 @@ test('site check: an open check shows both quantities and can ask for the materi
   await fireEvent.press(screen.getByTestId('sv-mr-SV-0001'));
   await waitFor(() => expect(ask).toHaveBeenCalledWith('p1', 'v1', {}));
   await fireEvent.press(await screen.findByTestId('sv-change-SV-0001'));
-  expect(navigate).toHaveBeenCalledWith('ProjectVariations', { id: 'p1' });
+  expect(navigate).toHaveBeenCalledWith('ProjectDetail', { id: 'p1' });
 });
 
 test('testing: a failed test is tested again and the first result stays', async () => {

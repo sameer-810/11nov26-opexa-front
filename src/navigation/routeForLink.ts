@@ -30,7 +30,7 @@ export function routeForLink(link: string | null | undefined, user: User | null)
   if (l === '/app/procurement' && can(user, PERMS.PURCHASE_MANAGE)) return { name: 'Procurement', params: undefined };
   if ((m = l.match(/^\/app\/service\/([a-f0-9]{24})$/))) return { name: 'TicketDetail', params: { id: m[1] } };
   if ((m = l.match(/^\/app\/sales\/([a-f0-9]{24})$/)) && can(user, PERMS.SALES_MANAGE)) return { name: 'LeadDetail', params: { id: m[1] } };
-  if ((m = l.match(/^\/app\/projects\/([a-f0-9]{24})$/))) return { name: 'ProjectDetail', params: { id: m[1] } };
+  if ((m = l.match(/^\/app\/projects\/([a-f0-9]{24})(\/variations)?$/))) return { name: 'ProjectDetail', params: { id: m[1] } };
   if ((m = l.match(/^\/app\/projects\/([a-f0-9]{24})\/milestones$/))) return { name: 'ProjectMilestones', params: { id: m[1] } };
   if ((m = l.match(/^\/app\/boq\?projectId=([a-f0-9]{24})$/))) return { name: 'Boqs', params: { projectId: m[1] } }; // a BOQ assigned to this person
   if (l === '/app/service') return { name: 'Service', params: undefined };

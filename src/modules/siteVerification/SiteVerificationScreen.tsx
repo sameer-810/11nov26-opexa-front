@@ -51,7 +51,7 @@ export function SiteVerificationScreen({ navigation, route }: Props) {
   const close = () => { setAdding(false); setOpenId(''); };
   const form = adding ? <CheckForm page={!wide} projectId={id} items={data.items} rows={data.rows} onSaved={done} onCancel={close} /> : null;
   if (form && !wide) return form;
-  const side = form ?? (chosen ? <CheckDetail projectId={id} v={chosen} onDone={done} onChange={() => navigation.navigate('ProjectVariations', { id })} /> : null);
+  const side = form ?? (chosen ? <CheckDetail projectId={id} v={chosen} onDone={done} onChange={() => navigation.navigate('ProjectDetail', { id })} /> : null);
   const sideOnly = !wide && Boolean(side);
   const columns: Column<SiteVerification>[] = [
     { key: 'found', label: 'What Was Found', width: 300, render: (v) => <Two title={found(v)} sub={nameOf(v)} />, sort: found, csv: (v) => `${found(v)}, ${nameOf(v)}` },

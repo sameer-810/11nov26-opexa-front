@@ -132,7 +132,7 @@ test('sheet: without edit rights no cell opens; a revision in preparation shows 
   expect(screen.getByTestId('boqg-cell-1-amount')).toHaveTextContent(/7,00,000/);
 });
 
-test('without rates (engineer): no price or total columns; phone gets one card per line with the three groups', async () => {
+test('without rates (engineer): no price or total columns; a phone gets the same sheet', async () => {
   size(1366);
   const redacted = { tender: { qty: 20 }, variation: { qty: 1 }, revised: { qty: 21 }, execution: { qty: 17 }, remaining: { qty: 4 } };
   const { unmount } = await render(<BoqGroupedTable lines={lines.map(noMoney)} summary={redacted} />);
@@ -142,8 +142,7 @@ test('without rates (engineer): no price or total columns; phone gets one card p
   await unmount();
   size(390);
   await render(<BoqGroupedTable lines={lines.map(noMoney)} />);
-  const card = within(screen.getByTestId('boqg-row-1'));
-  expect(card.getByText('TENDERING')).toBeTruthy();
-  expect(card.getByText('8 Nos')).toBeTruthy();
-  expect(card.getByText('MS-0001 · Ground Floor')).toBeTruthy();
+  expect(screen.getByTestId('boqg-group-tender')).toHaveTextContent('TENDERING');
+  expect(screen.getByTestId('boqg-col-serialNo')).toBeTruthy();
+  expect(screen.getByTestId('boqg-row-1')).toHaveTextContent(/MS-0001/);
 });

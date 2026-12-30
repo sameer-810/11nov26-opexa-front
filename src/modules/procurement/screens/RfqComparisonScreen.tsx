@@ -7,7 +7,7 @@ import { downloadCsv } from '../../../shared/tableExport';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { Button } from '../../../shared/ui/Button';
 import { DataTable, type Column } from '../../../shared/ui/DataTable';
-import { FormGrid, Lines, List, Panel, Split, useWide } from '../../../shared/ui/page';
+import { Lines, List, Panel, Split, useWide } from '../../../shared/ui/page';
 import { SelectField } from '../../../shared/ui/SelectField';
 import { StatusChip } from '../../../shared/ui/StatusChip';
 import { TextField } from '../../../shared/ui/TextField';
@@ -15,6 +15,7 @@ import { ErrorBanner } from '../../../shared/ui/Banner';
 import { colors } from '../../../shared/designSystem';
 import { plural, rupees } from '../../purchaseOrder/where';
 import { procurementApi } from '../api/procurementApi';
+import { NumberBox } from '../components/NumberBox';
 import { PickBox } from '../components/PickBox';
 import { PriceRows } from '../components/PriceRows';
 import { useOnTime } from '../onTime';
@@ -25,7 +26,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'RfqComparison'>;
 type Line = Comparison['lines'][number];
 type Supplier = Comparison['suppliers'][number];
 type Quote = NonNullable<Supplier['quote']>;
-type Shown = { key: string; name: string; qty: string; cells: Record<string, { text: string; low?: boolean }> };
+type Shown = { key: string; sno?: number; name: string; qty: string; cells: Record<string, { text: string; low?: boolean }> };
 
 const key = (lineId: string, quoteId: string) => `${lineId}:${quoteId}`;
 const perUnit = (o: Offer) => (o.qty > 0 ? o.taxable / o.qty : o.rate);
@@ -82,16 +83,17 @@ export function RfqComparisonScreen({ navigation, route }: Props) {
   const saveRemarks = async () => { setBusy('remarks'); setSaved(''); try { await procurementApi.saveEvaluation(id, remarks); setSaved('The note is saved.'); } catch (e) { setProblem(errorText(e)); } finally { setBusy(''); } };
 
   const rows: Shown[] = cmp ? [
-    ...cmp.lines.map((l) => {
+    ...cmp.lines.map((l, i) => {
       const low = Math.min(...l.offers.map(perUnit));
-      return { key: l.requisitionLineId, name: l.description, qty: formatNumber(l.qty), cells: Object.fromEntries(l.offers.map((o) => [o.vendorId, { text: rupees(perUnit(o)), low: perUnit(o) === low }])) };
+      return { key: l.requisitionLineId, sno: i + 1, name: l.description, qty: formatNumber(l.qty), cells: Object.fromEntries(l.offers.map((o) => [o.vendorId, { text: rupees(perUnit(o)), low: perUnit(o) === low }])) };
     }),
     ...(quoted.some((s) => s.quote.freight + s.quote.other > 0) ? [{ key: 'transport', name: 'Transport And Other', qty: '', cells: Object.fromEntries(quoted.map((s) => [s.vendorId, { text: rupees(s.quote.freight + s.quote.other) }])) }] : []),
     { key: 'delivery', name: 'Delivery', qty: '', cells: Object.fromEntries(quoted.map((s) => [s.vendorId, { text: days(s.quote) }])) },
     { key: 'payment', name: 'Payment', qty: '', cells: Object.fromEntries(quoted.map((s) => [s.vendorId, { text: s.quote.paymentTerms }])) },
   ] : [];
   const cols: Column<Shown>[] = [
-    { key: 'item', label: 'Item', width: 220, render: (r) => r.name },
+    { key: 'sno', label: 'S.No', width: 62, render: (r) => (r.sno ? String(r.sno) : '') },
+    { key: 'item', label: 'Item', width: 220, render: (r) => r.name, total: () => 'Total Before GST' },
     { key: 'qty', label: 'Qty', width: 70, align: 'right', render: (r) => r.qty },
     ...quoted.map((s): Column<Shown> => ({
       key: s.vendorId, label: s.vendorName ?? '', width: 140, align: 'right', render: (r) => r.cells[s.vendorId]?.text || 'None',
@@ -109,23 +111,24 @@ export function RfqComparisonScreen({ navigation, route }: Props) {
   );
   const choose = canChoose ? <Button title={split ? 'Choose These Suppliers' : `Choose ${first(chosen?.vendorName ?? '')}`} onPress={select} loading={busy === 'select'} style={wide ? undefined : { flex: 1 }} testID="cmp-select" /> : null;
   const whyBox = <TextField label="Why This One" value={why} onChangeText={setWhy} multiline placeholder="Lowest total and fastest" testID="cmp-justification" />;
-  const table = <DataTable columns={cols} rows={rows} keyOf={(r) => r.key} testID="cmp-table" footLabel="Total Before GST" phoneRow={(r) => ({ title: r.name, sub: quoted.map((s) => `${first(s.vendorName)} ${r.cells[s.vendorId]?.text || 'none'}`).join(', '), right: r.qty })} />;
+  const table = <DataTable columns={cols} rows={rows} keyOf={(r) => r.key} testID="cmp-table" footLabel="" compactBelow={0} />;
 
-  const offerBoxes = (l: Line) => l.offers.map((o) => {
+  const offerBox = (l: Line, o: Offer, name: 'alloc' | 'neg') => {
+    if (!canChoose || o.expired) return '';
     const k = key(l.requisitionLineId, o.quoteId);
-    return (
-      <View key={o.quoteId} style={st.offer} testID={`offer-${l.serialNo}-${o.vendorName}`}>
-        <Text style={o.lowest ? styles.title : styles.text}>{o.vendorName}{o.lowest ? ', lowest with transport' : ''}{o.expired ? ', price is too old' : ''}</Text>
-        <Text style={styles.muted}>{formatNumber(o.qty)} {l.unit} at {rupees(o.rate)}{o.discount ? `, discount ${rupees(o.discount)}` : ''}, GST {o.taxPercent}%, {rupees(o.landed)} at site ({rupees(o.landedPerUnit)} for 1 {l.unit})</Text>
-        {canChoose && !o.expired ? (
-          <FormGrid>
-            <TextField label={`Buy (${l.unit})`} value={alloc[k] ?? ''} onChangeText={(v) => setAlloc((a) => ({ ...a, [k]: v }))} keyboardType="decimal-pad" testID={`alloc-${l.serialNo}-${o.vendorName}`} />
-            <TextField label="Rate After Talking ₹" value={neg[k] ?? ''} onChangeText={(v) => setNeg((a) => ({ ...a, [k]: v }))} keyboardType="decimal-pad" testID={`neg-${l.serialNo}-${o.vendorName}`} />
-          </FormGrid>
-        ) : null}
-      </View>
-    );
-  });
+    const [values, set, what] = name === 'alloc' ? [alloc, setAlloc, 'Quantity to buy'] as const : [neg, setNeg, 'Rate after talking'] as const;
+    return <NumberBox value={values[k] ?? ''} onChangeText={(v) => set((a) => ({ ...a, [k]: v }))} accessibilityLabel={`${what}, ${l.description} from ${o.vendorName}`} testID={`${name}-${l.serialNo}-${o.vendorName}`} />;
+  };
+  const offerCols = (l: Line): Column<Offer>[] => [
+    { key: 'supplier', label: 'Supplier', width: 220, render: (o) => `${o.vendorName}${o.lowest ? ', lowest with transport' : ''}${o.expired ? ', price is too old' : ''}`, textStyle: (o) => (o.lowest ? { fontWeight: '700' } : undefined) },
+    { key: 'qty', label: 'Quoted Qty', width: 110, align: 'right', render: (o) => `${formatNumber(o.qty)} ${l.unit}` },
+    { key: 'rate', label: 'Rate', width: 110, align: 'right', render: (o) => rupees(o.rate) },
+    { key: 'disc', label: 'Discount', width: 100, align: 'right', render: (o) => rupees(o.discount) },
+    { key: 'gst', label: 'GST %', width: 80, align: 'right', render: (o) => `${o.taxPercent}%` },
+    { key: 'site', label: 'At Site', width: 150, align: 'right', render: (o) => `${rupees(o.landed)} (${rupees(o.landedPerUnit)} for 1 ${l.unit})` },
+    { key: 'alloc', label: `Buy (${l.unit})`, width: 110, hidden: !canChoose, render: (o) => offerBox(l, o, 'alloc') },
+    { key: 'neg', label: 'Rate After Talking ₹', width: 140, hidden: !canChoose, render: (o) => offerBox(l, o, 'neg') },
+  ];
 
   return (
     <AppScreen title={data ? `${wide ? 'Compare Quotes' : 'Quotes'} For ${data.name}` : 'Compare Quotes'} help={wide ? undefined : 'See all prices and choose one'} onBack={() => navigation.navigate('RfqDetail', { id })} right={wide && cmp ? <>{files}{choose}</> : null} footer={wide ? null : choose} testID="comparison-screen">
@@ -170,7 +173,7 @@ export function RfqComparisonScreen({ navigation, route }: Props) {
                 <Text style={styles.text}>{l.priceSummary.message}</Text>
                 <PriceRows rows={l.priceHistory} unit={l.unit} testID={`price-rows-${l.serialNo}`} />
               </View>
-              {l.offers.length ? <><Text style={styles.title}>Buy this item from more than one supplier</Text>{offerBoxes(l)}</> : <Text style={styles.muted}>Nobody gave a price for this item.</Text>}
+              {l.offers.length ? <><Text style={styles.title}>Buy this item from more than one supplier</Text><DataTable columns={offerCols(l)} rows={l.offers} keyOf={(o) => o.quoteId} testID={`offers-${l.serialNo}`} rowTestID={(o) => `offer-${l.serialNo}-${o.vendorName}`} serial compactBelow={0} /></> : <Text style={styles.muted}>Nobody gave a price for this item.</Text>}
             </Panel>
           ))}
           {cmp.supplierMatrix.length ? (
@@ -200,5 +203,4 @@ export function RfqComparisonScreen({ navigation, route }: Props) {
 
 const st = StyleSheet.create({
   big: { fontSize: 24, lineHeight: 30, fontWeight: '600', color: colors.text },
-  offer: { gap: 8, borderTopWidth: 1, borderColor: colors.border, paddingTop: 12 },
 });

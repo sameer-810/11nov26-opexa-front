@@ -21,7 +21,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'SupplierInvoiceDetail'>
 type Line = SupplierInvoice['lines'][number];
 const amount = (l: Line) => l.qty * l.rate - l.discount;
 const COLS: Column<Line>[] = [
-  { key: 'item', label: 'Item', width: 280, render: (l) => l.description },
+  { key: 'item', label: 'Item', width: 280, render: (l) => l.description, total: () => 'Before GST' },
   { key: 'qty', label: 'Billed', width: 110, align: 'right', render: (l) => `${formatNumber(l.qty)} ${l.unit}` },
   { key: 'rate', label: 'Rate', width: 110, align: 'right', render: (l) => rupees(l.rate) },
   { key: 'gst', label: 'GST', width: 80, align: 'right', render: (l) => `${l.taxPercent}%` },
@@ -70,7 +70,7 @@ export function SupplierInvoiceDetailScreen({ navigation, route }: Props) {
                 {inv.mismatches.length ? (
                   <Section title="Does Not Match" testID="sinv-mismatches">{inv.mismatches.map((m, i) => <Text key={`${m.code}-${i}`} style={styles.danger}>{m.message}</Text>)}</Section>
                 ) : inv.status !== 'draft' ? <Done message="This bill matches the order and what came at site." /> : null}
-                <DataTable columns={COLS} rows={inv.lines} keyOf={(l) => l.poLineId} testID="sinv-lines" footLabel="Before GST" phoneRow={(l) => ({ title: l.description, sub: `${formatNumber(l.qty)} ${l.unit} at ${rupees(l.rate)}, GST ${l.taxPercent}%`, right: rupees(amount(l)) })} />
+                <DataTable columns={COLS} rows={inv.lines} keyOf={(l) => l.poLineId} testID="sinv-lines" footLabel="" serial compactBelow={0} />
                 {live ? (
                   <Section title="Note">
                     <TextField label="Write what you checked, or why you reject" value={remarks} onChangeText={setRemarks} multiline testID="sinv-remarks" />

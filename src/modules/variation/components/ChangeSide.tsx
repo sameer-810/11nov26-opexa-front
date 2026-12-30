@@ -48,7 +48,7 @@ export function ChangeSide({ v, busy, title, onOpenRequest, fetchFile, onCancel,
       {fileError ? <ErrorBanner message={fileError} /> : null}
 
       {mode === 'history' ? v.history.map((h, i) => (
-        <Text key={`${h.action}-${i}`} style={styles.small}>{formatDateTime(h.at)}, {h.action.replace('_', ' ')} by {h.by?.name ?? 'System'}{h.note ? `: ${h.note}` : ''}</Text>
+        <Text key={`${h.action}-${i}`} style={styles.small}>{formatDateTime(h.at)}, {h.revision && h.revision > 1 ? `Rev ${h.revision}, ` : ''}{h.action.replace('_', ' ')} by {h.by?.name ?? 'System'}{h.note ? `: ${h.note}` : ''}</Text>
       )) : null}
       {mode === 'cancel' && onCancel ? form(
         <>

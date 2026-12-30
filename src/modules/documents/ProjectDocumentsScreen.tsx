@@ -32,7 +32,7 @@ type File = { key: string; title: string; kind: string; version: string; by: str
 const NOTES = 'Meeting notes';
 // The folders as people call them, in the order they are looked for; the server keeps its own names.
 const NAMES: Record<string, string> = {
-  Drawings: 'Drawings', BOQ: 'BOQ', 'Change requests': 'BOQ Changes', 'Delivery challans': 'Challans', Invoices: 'Bills', 'Site photos': 'Site Photos', [NOTES]: 'Meeting Notes', 'Material requests': 'Material Requests',
+  Drawings: 'Drawings', BOQ: 'BOQ', 'Change requests': 'Variations', 'Delivery challans': 'Challans', Invoices: 'Bills', 'Site photos': 'Site Photos', [NOTES]: 'Meeting Notes', 'Material requests': 'Material Requests',
   GRNs: 'Returns', Quotations: 'Quotes', 'Purchase orders': 'Orders', 'Measurement sheets': 'Measurement Sheets', Expenses: 'Vouchers', Payments: 'Payments', Handover: 'Handover', Contracts: 'Contracts', Other: 'Other',
 };
 const ORDER = Object.keys(NAMES);

@@ -11,13 +11,14 @@ import { Panel, Split, useWide } from '../../../shared/ui/page';
 import { colors } from '../../../shared/designSystem';
 import { requisitionApi } from '../api/requisitionApi';
 import type { Requisition, RequisitionLine } from '../types';
+import { nonBoqLast } from './mrLines';
 
 export type Page = (p: { title: string; help: string; right?: ReactNode; footer?: ReactNode; onBack?: () => void; children: ReactNode }) => ReactElement;
 type Props = { req: Requisition; page: Page; onClosed: (r: Requisition) => void; onKeep: () => void };
 
 const left = (l: RequisitionLine) => (l.status === 'rejected' ? 0 : l.pending ?? 0);
 const COLS: Column<RequisitionLine>[] = [
-  { key: 'item', label: 'Item', width: 240, render: (l) => l.description },
+  { key: 'item', label: 'Item', width: 240, render: (l) => (l.workOrderItemId ? l.description : <View><Text style={styles.text}>{l.description}</Text><Text style={styles.text}>Non-BOQ</Text></View>) },
   { key: 'ordered', label: 'Approved', width: 110, align: 'right', render: (l) => `${formatNumber(l.qtyApproved ?? l.qtyRequested)} ${l.unit}` },
   { key: 'received', label: 'Received', width: 100, align: 'right', render: (l) => formatNumber(l.received ?? 0) },
   { key: 'left', label: 'Will Not Come', width: 120, align: 'right', render: (l) => <Text style={left(l) ? styles.bad : [styles.text, { textAlign: 'right' }]} testID={`close-left-${l.serialNo}`}>{left(l) ? formatNumber(left(l)) : 'None'}</Text> },
@@ -57,7 +58,7 @@ export function CloseRequest({ req, page, onClosed, onKeep }: Props) {
     right: wide ? buttons : undefined, footer: wide ? undefined : buttons, onBack: onKeep,
     children: (
       <Split
-        main={<DataTable columns={COLS} rows={lines} keyOf={(l) => l.id} rowTestID={(l) => `close-line-${l.serialNo}`} phoneRow={(l) => ({ title: l.description, sub: `${formatNumber(l.received ?? 0)} of ${formatNumber(l.qtyApproved ?? l.qtyRequested)} ${l.unit} received`, right: <Text style={left(l) ? styles.bad : styles.good}>{left(l) ? `${formatNumber(left(l))} will not come` : 'All Received'}</Text> })} />}
+        main={<DataTable serial compactBelow={0} columns={COLS} rows={nonBoqLast(lines, (l) => !l.workOrderItemId)} keyOf={(l) => l.id} rowTestID={(l) => `close-line-${l.serialNo}`} />}
         side={
           <Panel title={short.length ? 'Why Close Now' : 'Close The Request'} testID="req-close-box">
             {short.length ? <TextField label="Reason" value={reason} onChangeText={(v) => { setReason(v); setError(''); }} multiline testID="req-close-reason" /> : null}
@@ -74,5 +75,4 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   text: { fontSize: 15, lineHeight: 21, color: colors.text },
   bad: { fontSize: 15, lineHeight: 21, fontWeight: '600', textAlign: 'right', color: colors.danger },
-  good: { fontSize: 15, lineHeight: 21, fontWeight: '600', color: colors.success },
 });

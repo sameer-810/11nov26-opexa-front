@@ -87,7 +87,7 @@ export function NewRfqScreen({ navigation, route }: Props) {
       {data ? (
         <View style={[st.halves, wide && st.halvesWide]}>
           <View style={wide ? st.half : undefined}>
-            <DataTable columns={cols} rows={open} keyOf={(l) => l.id} testID="rfq-lines" empty="Everything on this request is already ordered." phoneRow={(l) => ({ title: l.description, sub: left(l), extra: qtyBox(l) })} />
+            <DataTable columns={cols} rows={open} keyOf={(l) => l.id} testID="rfq-lines" empty="Everything on this request is already ordered." serial compactBelow={0} />
           </View>
           <View style={[st.stack, wide && st.half]}>
             <Panel title="Suppliers">

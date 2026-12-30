@@ -18,7 +18,8 @@ export const newMrGridRow = (kind: MrRowKind = 'boq'): MrGridRow => ({
 });
 
 // BOQ-linked rows first, Non-BOQ rows last; the order inside each group stays.
-export const orderRows = (rows: MrGridRow[]) => [...rows.filter((r) => r.kind !== 'extra'), ...rows.filter((r) => r.kind === 'extra')];
+export const nonBoqLast = <T,>(rows: T[], isNonBoq: (r: T) => boolean) => [...rows.filter((r) => !isNonBoq(r)), ...rows.filter(isNonBoq)];
+export const orderRows = (rows: MrGridRow[]) => nonBoqLast(rows, (r) => r.kind === 'extra');
 
 // What a chosen line stands for; the same rules as the server (opexa-backend requisition/lineIdentity.js): the BOQ item,
 // else the material (the line's own, or the one its BOQ item is stocked as) in the same unit and, between two BOQ

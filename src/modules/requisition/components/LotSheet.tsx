@@ -6,6 +6,7 @@ import { useEnterNav } from '../../../shared/ui/enterNav';
 import { useWide } from '../../../shared/ui/page';
 import { dayMonth, lateBy } from '../stage';
 import type { IssueSheet, Requisition, RequisitionLine } from '../types';
+import { nonBoqLast } from './mrLines';
 
 export type LotEntry = { qty: string; bad: string; reason: string }; // bad: came but was not taken, with the reason
 export const emptyEntry: LotEntry = { qty: '', bad: '', reason: '' };
@@ -17,11 +18,10 @@ type Props = {
 // What came in each lot, with the boxes of today's lot. Enter moves from box to box, line after line.
 export function LotSheet({ req, lines, lots, lotNo, came, most, value, onChange, errors }: Props) {
   const nav = useEnterNav();
-  const phone = !useWide(700);
   const roomy = useWide(1600);
   const [at, setAt] = useState((lines.find((l) => most(l) > 0) ?? lines[0])?.id ?? '');
   const late = lateBy(req) > 0;
-  const rows = lines.map((l) => {
+  const rows = nonBoqLast(lines, (l) => !l.workOrderItemId).map((l) => {
     const v = value[l.id] ?? emptyEntry;
     const now = parseNumber(v.qty) ?? 0;
     const asked = l.qtyApproved ?? l.qtyRequested;
@@ -31,11 +31,11 @@ export function LotSheet({ req, lines, lots, lotNo, came, most, value, onChange,
     return { l, v, asked, got, left, status, able: most(l) > 0 };
   });
   const box = (r: typeof rows[number], i: number, style: object) => (
-    <TextInput {...nav.cell(i, 0)} value={r.v.qty} onChangeText={(qty) => onChange(r.l.id, { ...r.v, qty })} onFocus={() => setAt(r.l.id)} inputMode="decimal" keyboardType="decimal-pad" editable={r.able} placeholder={phone ? '0' : ''} placeholderTextColor={colors.textMuted}
+    <TextInput {...nav.cell(i, 0)} value={r.v.qty} onChangeText={(qty) => onChange(r.l.id, { ...r.v, qty })} onFocus={() => setAt(r.l.id)} inputMode="decimal" keyboardType="decimal-pad" editable={r.able}
       style={[style, !r.able && s.off, at === r.l.id && r.able && s.boxOn, errors[r.l.id] ? s.boxBad : null]} accessibilityLabel={`${r.l.description}, received in lot ${lotNo}, ${r.l.unit}`} testID={`mr-recv-qty-${r.l.serialNo}`} />
   );
   const badBox = (r: typeof rows[number], i: number, style: object) => (
-    <TextInput {...nav.cell(i, 1)} value={r.v.bad} onChangeText={(bad) => onChange(r.l.id, { ...r.v, bad })} onFocus={() => setAt(r.l.id)} inputMode="decimal" keyboardType="decimal-pad" editable={r.able} placeholder={phone ? '0' : ''} placeholderTextColor={colors.textMuted}
+    <TextInput {...nav.cell(i, 1)} value={r.v.bad} onChangeText={(bad) => onChange(r.l.id, { ...r.v, bad })} onFocus={() => setAt(r.l.id)} inputMode="decimal" keyboardType="decimal-pad" editable={r.able}
       style={[style, !r.able && s.off]} accessibilityLabel={`${r.l.description}, wrong or broken, sent back, ${r.l.unit}`} testID={`mr-recv-rej-${r.l.serialNo}`} />
   );
   const extra = (r: typeof rows[number], i: number) => (
@@ -46,29 +46,6 @@ export function LotSheet({ req, lines, lots, lotNo, came, most, value, onChange,
       {errors[r.l.id] ? <Text style={s.bad}>{errors[r.l.id]}</Text> : null}
     </>
   );
-
-  if (phone) {
-    return (
-      <View style={s.cards}>
-        {rows.map((r, i) => {
-          const fig = (label: string, v: string) => <View style={s.fig}><Text style={s.label}>{label}</Text><Text style={s.figure}>{v}</Text></View>;
-          return (
-            <View key={r.l.id} style={s.card} testID={`mr-recv-line-${r.l.serialNo}`}>
-              <Text style={s.b}>{r.l.serialNo} {r.l.description}</Text>
-              <View style={s.figs}>
-                {fig('Ordered', formatNumber(r.asked))}
-                {lots.length ? fig(lots.length === 1 ? 'Lot 1' : `Lot 1 to ${lots.length}`, formatNumber(r.l.received ?? 0)) : null}
-                <View style={s.fig}><Text style={s.label}>Lot {lotNo}</Text>{box(r, i, s.phoneBox)}</View>
-                {fig('Left', formatNumber(r.left))}
-              </View>
-              {r.able ? <View style={s.badRow}><Text style={[s.label, s.flex]}>Wrong or broken, sent back</Text>{badBox(r, i, s.phoneBad)}</View> : null}
-              {extra(r, i)}
-            </View>
-          );
-        })}
-      </View>
-    );
-  }
 
   const on = rows.find((r) => r.l.id === at) ?? rows[0];
   const W: Record<string, { width: DimensionValue; flexGrow?: number }> = { no: { width: 40 }, item: { width: 230, flexGrow: 1 }, unit: { width: 54 }, num: { width: 78 }, lot: { width: 100 }, status: { width: 180 } };
@@ -94,7 +71,7 @@ export function LotSheet({ req, lines, lots, lotNo, came, most, value, onChange,
           {rows.map((r, i) => (
             <View key={r.l.id} style={[s.tr, on === r && s.rowOn]} testID={`mr-recv-line-${r.l.serialNo}`}>
               <Text style={[s.td, W.no]}>{i + 1}</Text>
-              <Pressable onPress={() => setAt(r.l.id)} style={W.item} accessibilityRole="button" accessibilityLabel={`Show ${r.l.description}`}><Text style={s.td}>{r.l.serialNo} {r.l.description}</Text></Pressable>
+              <Pressable onPress={() => setAt(r.l.id)} style={W.item} accessibilityRole="button" accessibilityLabel={`Show ${r.l.description}`}><Text style={s.td}>{r.l.serialNo} {r.l.description}</Text>{r.l.workOrderItemId ? null : <Text style={[s.td, s.tag]}>Non-BOQ</Text>}</Pressable>
               <Text style={[s.td, W.unit]}>{r.l.unit}</Text><Text style={[s.td, s.right, W.num]}>{formatNumber(r.asked)}</Text>
               {shown.map((x) => <Text key={x.no} style={[s.td, s.calc, s.right, W.lot]}>{came(r.l.id, x.no) ? formatNumber(came(r.l.id, x.no)) : '—'}</Text>)}
               <View style={W.lot}>{box(r, i, s.box)}</View><View style={W.num}>{badBox(r, i, s.box)}</View>
@@ -111,16 +88,8 @@ export function LotSheet({ req, lines, lots, lotNo, came, most, value, onChange,
 const edge = '#D5DCE6';
 const s = StyleSheet.create({
   flex: { flex: 1 },
-  cards: { gap: 10 },
-  card: { gap: 10, padding: 14, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, backgroundColor: colors.surface },
-  figs: { flexDirection: 'row', gap: 6 },
-  fig: { flex: 1, alignItems: 'center', gap: 6 },
-  figure: { fontSize: 16, lineHeight: 42, fontWeight: '600', color: colors.text },
-  phoneBox: { width: '100%', maxWidth: 90, minHeight: 44, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radius.md, textAlign: 'center', fontSize: 16, fontWeight: '600', color: colors.text, backgroundColor: colors.surface },
-  phoneBad: { width: 84, minHeight: 44, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, textAlign: 'center', fontSize: 15, color: colors.text, backgroundColor: colors.surface },
-  badRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   sheet: { borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radius.md, backgroundColor: colors.surface, overflow: 'hidden' },
-  bar: { flexDirection: 'row', alignItems: 'center', gap: 20, minHeight: 38, paddingHorizontal: 12, borderBottomWidth: 1, borderColor: edge },
+  bar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 20, minHeight: 38, paddingHorizontal: 12, borderBottomWidth: 1, borderColor: edge },
   full: { minWidth: '100%' },
   table: { flex: 1 },
   tr: { flexDirection: 'row', borderBottomWidth: 1, borderColor: edge },
@@ -129,9 +98,10 @@ const s = StyleSheet.create({
   head: { backgroundColor: '#F1F3F6', alignItems: 'stretch' },
   th: { paddingHorizontal: 7, paddingVertical: 7, fontSize: 12.5, lineHeight: 17, fontWeight: '600', color: colors.text },
   td: { paddingHorizontal: 7, paddingVertical: 11, fontSize: 13.5, lineHeight: 18, color: colors.text },
+  tag: { paddingTop: 0, color: '#8A3F0C', fontWeight: '600' },
   calc: { backgroundColor: '#F6F8FB', color: colors.textMuted },
   right: { textAlign: 'right' },
-  box: { width: '100%', height: '100%', minHeight: 40, paddingHorizontal: 7, borderWidth: 1, borderColor: '#B9D8E2', textAlign: 'right', fontSize: 13.5, color: colors.text, backgroundColor: colors.surface },
+  box: { width: '100%', height: '100%', minHeight: 44, paddingHorizontal: 7, borderWidth: 1, borderColor: '#B9D8E2', textAlign: 'right', fontSize: 13.5, color: colors.text, backgroundColor: colors.surface },
   boxOn: { borderWidth: 2, borderColor: palette.orange },
   boxBad: { borderWidth: 2, borderColor: colors.danger },
   off: { backgroundColor: '#F6F8FB', borderColor: edge },
@@ -139,7 +109,6 @@ const s = StyleSheet.create({
   reason: { minHeight: 36, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radius.sm, paddingHorizontal: 8, fontSize: 14, color: colors.text, backgroundColor: colors.surface },
   text: { fontSize: 14, color: colors.text },
   label: { fontSize: 14, lineHeight: 19, color: colors.textMuted },
-  b: { fontSize: 15, lineHeight: 21, fontWeight: '600', color: colors.text },
   b13: { fontSize: 13.5, lineHeight: 18, fontWeight: '600' },
   small: { fontSize: 13, lineHeight: 17, color: colors.textMuted },
   good: { color: colors.success },

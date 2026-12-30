@@ -1,11 +1,13 @@
 import { useCallback, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { formatNumber, parseNumber } from '../../../shared/format';
 import { FromTo, Panel, Split } from '../../../shared/ui/page';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { Button } from '../../../shared/ui/Button';
+import { DataTable, type Column } from '../../../shared/ui/DataTable';
+import { colors, radius } from '../../../shared/designSystem';
 import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { SelectField } from '../../../shared/ui/SelectField';
 import { TextField } from '../../../shared/ui/TextField';
@@ -28,6 +30,7 @@ export type ChallanImportExtra = {
 };
 type Choice = { lineId?: string; skip?: boolean; unitOk?: boolean; rejectedQty?: number; rejectReason?: string };
 
+const cell = { minHeight: 44, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radius.md, paddingHorizontal: 10, fontSize: 16, color: colors.text, backgroundColor: colors.surface };
 const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
 const COLS: PreviewColumn<ChallanImportRow>[] = [
   { key: 'description', label: 'On The Challan', width: 210, render: (r) => r.description },
@@ -79,38 +82,40 @@ export function ChallanImportScreen({ navigation, route }: Props) {
         confirmLabel={(p) => `Save Challan, ${p.lineCount} ${p.lineCount === 1 ? 'Item' : 'Items'}`}
         onDone={(d) => { if (d.target) navigation.replace('ChallanDetail', { id: d.target.id, justCreated: true }); }}
         extra={(p, recheck) => {
-          const open = p.rows.filter((r) => r.target?.type !== 'skip' && (!r.target || r.matchedBy === 'manual' || r.unitMismatch));
-          const matched = p.rows.filter((r) => r.target?.type === 'line');
+          const removed = (r: ChallanImportRow) => lines[r.row]?.skip ?? r.target?.type === 'skip';
+          const taken = (r: ChallanImportRow) => r.target?.type === 'line' && !removed(r);
+          const cols: Column<ChallanImportRow>[] = [
+            { key: 'description', label: 'On The Challan', width: 200, render: (r) => r.description },
+            { key: 'qty', label: 'Qty', width: 100, render: (r) => `${r.quantity ?? '?'} ${r.unit}` },
+            { key: 'item', label: 'Our Item', width: 260, render: (r) => (
+              r.target?.type !== 'skip' && (!r.target || r.matchedBy === 'manual' || r.unitMismatch) ? (
+                <View style={styles.list}>
+                  <SelectField label={`Row ${r.row}`} compact placeholder="Choose an item" value={lines[r.row]?.skip ? 'skip' : lines[r.row]?.lineId ?? ''} testID={`dci-row-${r.row}`}
+                    onChange={(v) => set(r.row, { ...(v === 'skip' ? { skip: true } : v ? { lineId: v } : {}), unitOk: lines[r.row]?.unitOk })}
+                    options={[...p.options.map((o) => ({ value: o.id, label: o.label, hint: `Pending ${formatNumber(o.pending)} ${o.unit}` })), { value: 'skip', label: 'Skip this row (not material of this request)' }]} />
+                  {r.unitMismatch && r.target?.unit ? (
+                    <Button title={lines[r.row]?.unitOk ? `Quantity confirmed as ${r.target.unit}` : `Confirm: ${r.quantity} is in ${r.target.unit} (sheet says ${r.unit})`} variant={lines[r.row]?.unitOk ? 'ghost' : 'outline'}
+                      onPress={() => set(r.row, { ...lines[r.row], unitOk: !lines[r.row]?.unitOk })} testID={`dci-unit-${r.row}`} style={{ alignSelf: 'flex-start' }} />
+                  ) : null}
+                </View>
+              ) : removed(r) ? 'Removed' : r.target?.label ?? 'Check the file again'
+            ) },
+            { key: 'rej', label: 'Not Taken', width: 130, render: (r) => (taken(r) ? <TextInput value={rejected[r.row]?.qty ?? ''} onChangeText={(v) => setRej(r.row, 'qty', v)} keyboardType="decimal-pad" style={cell} accessibilityLabel={`Not taken, ${r.description} (${r.target?.unit ?? ''})`} testID={`dci-rej-qty-${r.row}`} /> : '') },
+            { key: 'reason', label: 'Reason', width: 200, render: (r) => (taken(r) ? <TextInput value={rejected[r.row]?.reason ?? ''} onChangeText={(v) => setRej(r.row, 'reason', v)} maxLength={300} style={cell} accessibilityLabel={`Reason not taken, ${r.description}`} testID={`dci-rej-reason-${r.row}`} /> : '') },
+            { key: 'act', label: '', width: 130, noExport: true, render: (r) => (removed(r)
+              ? <Button title="Put Back" variant="ghost" onPress={() => set(r.row, { ...lines[r.row], skip: false })} testID={`dci-putback-${r.row}`} />
+              : <Button title="Remove" variant="ghost" onPress={() => set(r.row, { ...lines[r.row], skip: true })} testID={`dci-remove-${r.row}`} />) },
+          ];
           return (
             <>
               <Text style={styles.muted} testID="dci-info">For {p.requisition.number}.{p.sheetInfo.challanNo ? ` Sheet challan no. ${p.sheetInfo.challanNo}.` : ''}{p.sheetInfo.date ? ` Sheet date ${p.sheetInfo.date}.` : ''}</Text>
-              {open.length ? (
-                <Section title="Choose Our Item" testID="dci-choices">
-                  {open.map((r) => (
-                    <View key={r.row} style={styles.list}>
-                      <SelectField label={`Row ${r.row}: ${r.description} (${r.quantity ?? '?'} ${r.unit})`} placeholder="Choose an item" value={lines[r.row]?.skip ? 'skip' : lines[r.row]?.lineId ?? ''} testID={`dci-row-${r.row}`}
-                        onChange={(v) => set(r.row, { ...(v === 'skip' ? { skip: true } : v ? { lineId: v } : {}), unitOk: lines[r.row]?.unitOk })}
-                        options={[...p.options.map((o) => ({ value: o.id, label: o.label, hint: `Pending ${formatNumber(o.pending)} ${o.unit}` })), { value: 'skip', label: 'Skip this row (not material of this request)' }]} />
-                      {r.unitMismatch && r.target?.unit ? (
-                        <Button title={lines[r.row]?.unitOk ? `Quantity confirmed as ${r.target.unit}` : `Confirm: ${r.quantity} is in ${r.target.unit} (sheet says ${r.unit})`} variant={lines[r.row]?.unitOk ? 'ghost' : 'outline'}
-                          onPress={() => set(r.row, { ...lines[r.row], unitOk: !lines[r.row]?.unitOk })} testID={`dci-unit-${r.row}`} style={{ alignSelf: 'flex-start' }} />
-                      ) : null}
-                    </View>
-                  ))}
+              {p.rows.length ? (
+                <Section title="Items On This Challan" testID="dci-choices">
+                  <Text style={styles.muted}>Not Taken is the quantity you refused (damaged, wrong item). It is taken off the delivered quantity and stays pending on the request.</Text>
+                  <DataTable testID="dci-lines" serial compactBelow={0} columns={cols} rows={p.rows} keyOf={(r) => String(r.row)} />
+                  <Button title="Check The File Again" variant="outline" onPress={recheck} testID="dci-recheck" style={{ alignSelf: 'flex-start' }} />
                 </Section>
               ) : null}
-              {matched.length ? (
-                <Section title="Not Taken At The Gate (Optional)" testID="dci-rejected">
-                  <Text style={styles.muted}>Quantity you refused (damaged, wrong item). It is taken off the delivered quantity and stays pending on the request.</Text>
-                  {matched.map((r) => (
-                    <View key={r.row} style={styles.grid}>
-                      <View style={styles.cell}><TextField label={`Not Taken, ${r.description} (${r.target?.unit ?? ''})`} value={rejected[r.row]?.qty ?? ''} onChangeText={(v) => setRej(r.row, 'qty', v)} keyboardType="decimal-pad" testID={`dci-rej-qty-${r.row}`} /></View>
-                      <View style={styles.cell}><TextField label="Reason" value={rejected[r.row]?.reason ?? ''} onChangeText={(v) => setRej(r.row, 'reason', v)} maxLength={300} testID={`dci-rej-reason-${r.row}`} /></View>
-                    </View>
-                  ))}
-                </Section>
-              ) : null}
-              {open.length || matched.length ? <Button title="Check The File Again" variant="outline" onPress={recheck} testID="dci-recheck" style={{ alignSelf: 'flex-start' }} /> : null}
             </>
           );
         }}

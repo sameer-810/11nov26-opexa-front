@@ -1,9 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { colors, radius } from '../../../shared/designSystem';
 import { formatMoney, formatNumber } from '../../../shared/format';
-import { Lines, Panel, useWide } from '../../../shared/ui/page';
-import { SelectField } from '../../../shared/ui/SelectField';
-import { convertsTo, useUnits } from '../../../shared/units';
+import { useWide } from '../../../shared/ui/page';
 import type { UnitChange } from './useBoqSheetEdit';
 
 const figures = ({ line, unit, quantity, rate }: UnitChange) => {
@@ -40,22 +38,6 @@ export function UnitChangeTable({ change }: { change: UnitChange }) {
         {row('After', after, true)}
       </View>
       <Text style={styles.note}><Text style={styles.b}>The quantity changes, the amount to pay does not.</Text> 1 Km is 1,000 Metre. If 1 Km costs ₹10, then 1,000 Metre also costs ₹10.</Text>
-    </View>
-  );
-}
-
-// The same on a phone, on its own page.
-export function UnitChangeCards({ change, onUnit }: { change: UnitChange; onUnit: (unit: string) => void }) {
-  const units = useUnits();
-  const { before, after, money } = figures(change);
-  const card = (title: string, x: typeof before) => (
-    <Panel title={title}><Lines items={[{ label: 'Quantity', value: x.qty }, ...(money ? [{ label: 'Unit Price', value: x.rate }, { label: 'Total Amount', value: x.total }] : [])]} /></Panel>
-  );
-  return (
-    <View style={styles.gap} testID="boq-unit-change">
-      <SelectField label="Unit" value={change.unit} onChange={onUnit} options={units.filter((u) => u.code === change.line.unit || convertsTo(units, change.line.unit, u.code)).map((u) => ({ value: u.code, label: `${u.code}, ${u.name}` }))} testID="boq-unit-select" />
-      {card('Before', before)}
-      {card('After', after)}
     </View>
   );
 }

@@ -56,7 +56,7 @@ export const companyMenu = (u: User | null, org?: Organization | null): MenuSect
 // Inside a project: only that project's pages. Keys are PROJECT_NAV entries, which carry the rule for who sees them.
 export const PROJECT_MENU: Record<Exclude<SectionKey, 'settings'>, [key: string, label: string][]> = {
   dashboard: [['overview', 'Project Home'], ['approvals', 'Approvals'], ['reminders', 'Reminders'], ['documents', 'Documents'], ['activity', 'History']],
-  boq: [['boq', 'BOQ Items'], ['variations', 'Changes'], ['measurement', 'Quantities']],
+  boq: [['boq', 'BOQ Items'], ['measurement', 'Quantities']],
   request: [['requests', 'Requests']],
   purchase: [['procurement', 'To Buy'], ['purchase-orders', 'Orders'], ['receiving', 'Deliveries'], ['local-purchases', 'Local Purchase']],
   store: [['store', 'Project Store'], ['challans', 'Challans'], ['returns', 'Returns'], ['tools', 'Tools'], ['products', 'Material Status']],

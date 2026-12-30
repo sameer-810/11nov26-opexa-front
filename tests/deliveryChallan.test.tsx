@@ -63,7 +63,7 @@ describe('1C/1D - Material received and delivery challan', () => {
     await fireEvent.changeText(screen.getByTestId('mr-recv-vehicle'), 'MH01AB1234');
     await fireEvent.changeText(screen.getByTestId('mr-recv-remarks'), 'Boxes sealed');
     await fireEvent.press(screen.getByTestId('mr-recv-ok'));
-    expect(await screen.findByTestId('mr-confirm-1')).toHaveTextContent(/8 Nos.*2 still to come after this|2 still to come after this.*8 Nos/);
+    expect(await screen.findByTestId('mr-confirm-1')).toHaveTextContent(/Split AC 2 TR\s*8 Nos\s*2 Nos/);
     await fireEvent.press(screen.getByTestId('mr-recv-create'));
 
     expect(await screen.findByTestId('dc-created')).toHaveTextContent(/DC-0001/);

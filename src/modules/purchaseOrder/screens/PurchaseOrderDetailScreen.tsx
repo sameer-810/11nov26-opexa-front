@@ -14,7 +14,7 @@ import { SetReminder } from '../../reminder/SetReminder';
 import { reminderApi } from '../../reminder/reminderApi';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { ErrorState } from '../../../shared/ui/ErrorState';
-import { Lines, List, Panel, Split, Steps, Two, useWide, type Step } from '../../../shared/ui/page';
+import { Lines, Panel, Split, Steps, Two, useWide, type Step } from '../../../shared/ui/page';
 import { colors } from '../../../shared/designSystem';
 import { Skeleton } from '../../../shared/ui/Skeleton';
 import { procurementApi } from '../../procurement/api/procurementApi';
@@ -160,7 +160,7 @@ export function PurchaseOrderDetailScreen({ navigation, route }: Props) {
         <Split
           main={(
             <>
-              <DataTable columns={cols} rows={po.lines} keyOf={(l) => l.id} testID="po-lines" />
+              <DataTable columns={cols} rows={po.lines} keyOf={(l) => l.id} serial compactBelow={0} testID="po-lines" />
               {calls.length ? <DataTable columns={callCols} rows={calls} keyOf={(f) => f.id} testID="po-calls" /> : null}
               {addCall}
             </>
@@ -170,7 +170,7 @@ export function PurchaseOrderDetailScreen({ navigation, route }: Props) {
       ) : (
         <>
           {stepsPanel}
-          <List items={po.lines.map((l) => ({ key: l.id, title: l.description, sub: toCome(l) <= 0 ? 'All came' : came(l) ? `${formatNumber(came(l))} came, ${formatNumber(toCome(l))} to come` : 'None came yet', right: `${formatNumber(l.qty)} ${l.unit}` }))} testID="po-lines" />
+          <DataTable columns={cols} rows={po.lines} keyOf={(l) => l.id} serial compactBelow={0} testID="po-lines" />
           {last ? <Panel title="Last Call"><Text style={styles.text}>{last.remarks}</Text><Text style={styles.muted}>{[last.responsible.name, dayMonth(last.followUpDate), howText(last)].filter(Boolean).join(', ')}</Text></Panel> : null}
           <View onLayout={(e) => { noteTop.current = e.nativeEvent.layout.y; }}>{addCall}</View>
         </>

@@ -2,7 +2,7 @@ export type SupplierLink = { vendorId: string; vendorName: string | null; email:
 
 export type RfqLine = { requisitionLineId: string; serialNo: string; description: string; specification: string; unit: string; qty: number };
 export type RfqSupplier = { vendorId: string; vendorName: string | null; email: string | null; status: 'pending' | 'quoted' | 'declined'; sentAt: string | null; emailStatus: string; linkActive: boolean; declineReason: string | null };
-export type QuoteLine = { requisitionLineId: string; qty: number; rate: number; discount: number; taxPercent: number; specification: string };
+export type QuoteLine = { requisitionLineId: string; qty: number; rate: number; discount: number; taxPercent: number; specification: string; make?: string; model?: string };
 export type Quotation = {
   id: string; vendorId: string; vendorName: string | null; version: number; isCurrent: boolean; number: string; quoteDate: string; validUntil: string | null;
   deliveryDays: number | null; paymentTerms: string; freight: number; other: number; remarks: string; total: number; source: 'purchaser' | 'portal'; submittedAt?: string; hasAttachment?: boolean; lines: QuoteLine[];
@@ -16,7 +16,7 @@ export type Rfq = {
   quotedCount?: number; pendingCount?: number; links?: SupplierLink[];
 };
 export type NewRfq = { requisitionId: string; vendorIds: string[]; deadline: string; lines?: { requisitionLineId: string; qty: number; specification?: string }[]; expectedDate?: string; paymentTerms?: string; deliveryLocation?: string; terms?: string; remarks?: string; publish?: boolean };
-export type NewQuote = { vendorId: string; number: string; validUntil?: string; deliveryDays?: number; paymentTerms?: string; freight?: number; other?: number; remarks?: string; lines: { requisitionLineId: string; qty: number; rate: number; discount?: number; taxPercent?: number }[] };
+export type NewQuote = { vendorId: string; number: string; validUntil?: string; deliveryDays?: number; paymentTerms?: string; freight?: number; other?: number; remarks?: string; lines: { requisitionLineId: string; qty: number; rate: number; discount?: number; taxPercent?: number; specification?: string; make?: string; model?: string }[] };
 
 export type Offer = { vendorId: string; vendorName: string | null; quoteId: string; qty: number; rate: number; discount: number; taxPercent: number; gst: number; taxable: number; charges: number; landed: number; landedPerUnit: number; fullQty: boolean; expired: boolean; lowest: boolean };
 // P11: dated price rows read from quotations, POs and supplier invoices, keyed by material; per unit, before GST.

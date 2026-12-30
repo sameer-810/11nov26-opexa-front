@@ -74,6 +74,10 @@ test('challan upload: rejected quantity and challan type go with the file; the c
   await fireEvent.press(screen.getByTestId('import-choose'));
   expect(await screen.findByTestId('dci-info')).toHaveTextContent(/MR-0001.*VC-55.*2026-12-20/);
   expect(screen.queryByTestId('import-sheet')).toBeNull();
+  // A row can be removed from the unsent challan and put back.
+  await fireEvent.press(screen.getByTestId('dci-remove-5'));
+  expect(screen.queryByTestId('dci-rej-qty-5')).toBeNull();
+  await fireEvent.press(screen.getByTestId('dci-putback-5'));
   await fireEvent.changeText(screen.getByTestId('dci-rej-qty-5'), '2');
   await fireEvent.changeText(screen.getByTestId('dci-rej-reason-5'), 'Dented casing');
   await fireEvent.press(screen.getByTestId('import-confirm'));
@@ -81,5 +85,5 @@ test('challan upload: rejected quantity and challan type go with the file; the c
   await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith('ChallanDetail', { id: 'dc1', justCreated: true }));
   const last = sent(run.mock.calls[run.mock.calls.length - 1]);
   expect(last).toMatchObject({ requisitionId: 'r1', challanType: 'returnable', returnBy: '2027-01-15' });
-  expect(last.resolutions).toEqual({ lines: { 5: { rejectedQty: 2, rejectReason: 'Dented casing' } } });
+  expect(last.resolutions).toEqual({ lines: { 5: { skip: false, rejectedQty: 2, rejectReason: 'Dented casing' } } });
 });

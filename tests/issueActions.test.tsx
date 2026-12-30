@@ -94,6 +94,8 @@ test('the execution source history shows who got it, the net quantity and why so
 });
 
 test('the acceptance notification link and a repeated BOQ item are recognised', () => {
+  const project = 'a'.repeat(24); // an old BOQ changes link opens the BOQ
+  expect(routeForLink(`/app/projects/${project}/variations`, null)).toEqual({ name: 'ProjectDetail', params: { id: project } });
   expect(routeForLink('/app/projects/p1/material?usage=abc123', null)).toEqual({ name: 'MaterialStatus', params: { id: 'p1', usage: 'abc123' } });
   const rows = [{ ...newMrGridRow(), workOrderItemId: 'a' }, newMrGridRow(), { ...newMrGridRow(), workOrderItemId: 'a' }];
   expect([0, 1, 2].map((i) => sameItemRow(rows, i))).toEqual([3, 0, 1]);

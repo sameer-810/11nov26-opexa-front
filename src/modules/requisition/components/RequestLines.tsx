@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, radius } from '../../../shared/designSystem';
+import { colors } from '../../../shared/designSystem';
 import { formatNumber } from '../../../shared/format';
 import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { StatusChip } from '../../../shared/ui/StatusChip';
-import { useWide } from '../../../shared/ui/page';
 import type { Requisition, RequisitionLine } from '../types';
+import { nonBoqLast } from './mrLines';
 
 type Props = { req: Requisition; lotsOf: (lineId: string) => string[]; canCorrect: boolean; images: (l: RequisitionLine) => ReactNode };
 
@@ -23,8 +23,7 @@ const now = (req: Requisition, l: RequisitionLine, canCorrect: boolean) => {
 
 // Every line of the request with its answer, the reason when it was rejected, and where the material is now.
 export function RequestLines({ req, lotsOf, canCorrect, images }: Props) {
-  const phone = !useWide(600);
-  const boqLine = (l: RequisitionLine) => (!l.workOrderItemId ? <Text testID={`req-extra-${l.serialNo}`} style={s.text}>Extra</Text> : l.billable === false ? `Extra for ${l.serialNo}` : l.serialNo);
+  const boqLine = (l: RequisitionLine) => (!l.workOrderItemId ? <Text testID={`req-extra-${l.serialNo}`} style={s.text}>Non-BOQ</Text> : l.billable === false ? `Extra for ${l.serialNo}` : l.serialNo);
   const chip = (l: RequisitionLine) => { const [label, tone] = answer(req, l); return <StatusChip label={label} tone={tone} testID={`req-line-status-${l.serialNo}`} />; };
   const why = (l: RequisitionLine) => l.rejectReason ?? (l.status === 'rejected' ? '' : l.overrideReason ? `More than the BOQ: ${l.overrideReason}` : '');
   const more = (l: RequisitionLine) => {
@@ -52,21 +51,6 @@ export function RequestLines({ req, lotsOf, canCorrect, images }: Props) {
       {(l.shortClosedQty ?? 0) > 0 ? <Text style={s.small}>{formatNumber(l.shortClosedQty ?? 0)} {l.unit} did not come</Text> : null}
     </View>
   );
-  if (phone) {
-    return (
-      <View style={s.cards}>
-        {req.lines.map((l) => (
-          <View key={l.id} style={s.card} testID={`req-line-${l.serialNo}`}>
-            <View style={s.head}><Text style={[s.b, s.flex]}>{l.workOrderItemId ? `${l.serialNo} ` : ''}{l.description}</Text>{chip(l)}</View>
-            <Text style={s.small}>{formatNumber(l.qtyRequested)} {l.unit}{l.workOrderItemId ? '' : ', extra'}</Text>
-            {more(l)}
-            {why(l) ? <View style={s.rule}><Text style={s.small}>Reason</Text><Text style={s.text}>{why(l)}</Text></View> : null}
-            {req.status === 'open' ? <View style={s.rule}>{where(l)}</View> : null}
-          </View>
-        ))}
-      </View>
-    );
-  }
   const cols: Column<RequisitionLine>[] = [
     { key: 'item', label: 'Item', width: 250, render: (l) => <View style={[s.gap, s.flex]}><Text style={s.text}>{l.description}</Text>{more(l)}</View> },
     { key: 'boq', label: 'BOQ Line', width: 80, render: boqLine },
@@ -75,14 +59,10 @@ export function RequestLines({ req, lotsOf, canCorrect, images }: Props) {
     { key: 'why', label: 'Reason From The Approver', width: 210, render: (l) => (why(l) ? <Text style={s.b}>{why(l)}</Text> : '—') },
     { key: 'now', label: 'Now', width: 190, render: where },
   ];
-  return <DataTable columns={cols} rows={req.lines} keyOf={(l) => l.id} rowTestID={(l) => `req-line-${l.serialNo}`} />;
+  return <DataTable serial compactBelow={0} columns={cols} rows={nonBoqLast(req.lines, (l) => !l.workOrderItemId)} keyOf={(l) => l.id} rowTestID={(l) => `req-line-${l.serialNo}`} />;
 }
 
 const s = StyleSheet.create({
-  cards: { gap: 10 },
-  card: { gap: 4, padding: 14, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, backgroundColor: colors.surface },
-  head: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  rule: { borderTopWidth: 1, borderColor: colors.border, marginTop: 6, paddingTop: 8 },
   gap: { gap: 3 },
   flex: { flex: 1 },
   text: { fontSize: 15, lineHeight: 20, color: colors.text },

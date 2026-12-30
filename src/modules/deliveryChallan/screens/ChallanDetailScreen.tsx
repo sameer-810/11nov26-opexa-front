@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Text } from 'react-native';
+import { Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { ApiError } from '../../../shared/api/apiClient';
@@ -82,12 +82,14 @@ export function ChallanDetailScreen({ navigation, route }: Props) {
     ...(canConfirm ? [{ title: 'Material Received', short: 'Received', icon: 'check' as const, primary: true, onPress: () => void act('confirm', async () => setDc(await challanApi.confirm(dc.id))), loading: busy === 'confirm', testID: 'dc-confirm' }] : []),
   ];
   const qty = (n: number, l: ChallanLine) => `${formatNumber(n)} ${l.unit}`;
+  const rejected = (l: ChallanLine) => l.qtyRejected ?? 0;
   const columns: Column<ChallanLine>[] = [
     { key: 'item', label: 'Item', width: 260, render: (l) => (l.specification ? <Two title={l.description} sub={l.specification} /> : l.description) },
     { key: 'asked', label: 'Asked', width: 100, align: 'right', render: (l) => qty(l.qtyApproved, l) },
     { key: 'now', label: 'On This Challan', width: 120, align: 'right', render: (l) => qty(l.qty, l), textStyle: () => ({ fontWeight: '600' }) },
     { key: 'came', label: 'Came So Far', width: 110, align: 'right', hidden: cancelled, render: (l) => qty(l.cumulative, l) },
     { key: 'left', label: 'Still To Come', width: 110, align: 'right', hidden: cancelled, render: (l) => qty(l.pending, l) },
+    { key: 'rejected', label: 'Not Taken', width: 220, hidden: !dc.lines.some((l) => rejected(l) > 0), render: (l) => (rejected(l) > 0 ? <View testID={`dc-rejected-${l.serialNo}`}><Text style={b.bad}>{qty(rejected(l), l)}</Text><Text style={b.small}>{l.rejectReason}. Still to come on the request.</Text></View> : '') },
   ];
   const who = (p: { name: string } | null) => p?.name ?? '-';
 
@@ -107,8 +109,7 @@ export function ChallanDetailScreen({ navigation, route }: Props) {
       <Split
         main={(
           <>
-            <DataTable testID="dc-lines" columns={columns} rows={dc.lines} keyOf={(l) => l.id} rowTestID={(l) => `dc-line-${l.serialNo}`} phoneRow={(l) => ({ title: l.description, sub: cancelled ? `${qty(l.qtyApproved, l)} asked` : `${qty(l.qtyApproved, l)} asked, ${qty(l.pending, l)} still to come`, right: qty(l.qty, l) })} />
-            {dc.lines.filter((l) => (l.qtyRejected ?? 0) > 0).map((l) => <Panel key={l.id} testID={`dc-rejected-${l.serialNo}`}><Text style={b.bad}>{qty(l.qtyRejected ?? 0, l)} Not Taken</Text><Text style={b.text}>{l.description}: {l.rejectReason}. It is still to come on the request.</Text></Panel>)}
+            <DataTable testID="dc-lines" serial compactBelow={0} columns={columns} rows={dc.lines} keyOf={(l) => l.id} rowTestID={(l) => `dc-line-${l.serialNo}`} />
             <AttachmentList items={dc.attachments} onError={setError} fetchFile={(a) => challanApi.downloadAttachment(dc.id, a)} />
           </>
         )}

@@ -120,7 +120,7 @@ describe('1B - Material request form', () => {
     });
     await signIn('hod@airtech.in', 'Hod12345');
     await openModule('approvals');
-    await fireEvent.press(await screen.findByTestId('review-a1'));
+    await fireEvent.press(await screen.findByTestId('approval-MR-0007'));
     expect(await screen.findByTestId('approve-new-MAT-00002')).toBeTruthy();
     expect(screen.getByTestId('approve-line-MAT-00002')).toHaveTextContent(/Details: SS 304/);
 

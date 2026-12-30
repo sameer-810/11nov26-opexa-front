@@ -49,7 +49,7 @@ export function SelectionDetailScreen({ navigation, route }: Props) {
           <Split
             main={(
               <>
-                <DataTable columns={COLS} rows={s.allocations} keyOf={(a) => `${a.requisitionLineId}-${a.quoteId}`} testID="sel-items" footLabel="Total" rowTestID={(a) => `sel-alloc-${a.serialNo}`} phoneRow={(a) => ({ title: a.description ?? '', sub: `${formatNumber(a.qty)} ${a.unit ?? ''} at ${rupees(a.rate)}, ${talked(a)}`, right: rupees(a.amount) })} />
+                <DataTable columns={COLS} rows={s.allocations} keyOf={(a) => `${a.requisitionLineId}-${a.quoteId}`} testID="sel-items" footLabel="Total" rowTestID={(a) => `sel-alloc-${a.serialNo}`} serial compactBelow={0} />
                 <Panel title="Why This One"><Text style={styles.text}>{s.justification}</Text></Panel>
               </>
             )}

@@ -3,12 +3,14 @@ import { Text, View } from 'react-native';
 import { formatMoney, formatNumber, parseNumber, todayLocal } from '../../../shared/format';
 import { Button } from '../../../shared/ui/Button';
 import { TextField } from '../../../shared/ui/TextField';
-import { FormGrid, Lines, List } from '../../../shared/ui/page';
+import { DataTable, type Column } from '../../../shared/ui/DataTable';
+import { FormGrid, Lines } from '../../../shared/ui/page';
 import { ErrorBanner } from '../../../shared/ui/Banner';
 import { procurementApi } from '../api/procurementApi';
 import type { ProcurementPo, SupplierInvoice } from '../types';
 import { errorText, styles } from '../ui';
 import { DateBox, isDate } from './DateBox';
+import { NumberBox } from './NumberBox';
 import { PickBox } from './PickBox';
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -48,6 +50,16 @@ export function SupplierInvoiceForm({ po, onSaved, onCancel }: { po: Procurement
     } catch (e) { setProblem(errorText(e)); setBusy(false); }
   };
 
+  type Line = ProcurementPo['lines'][number];
+  const box = (l: Line, k: 'qty' | 'rate' | 'tax', name: string, testID?: string) => <NumberBox value={lines[l.id][k]} onChangeText={set(l.id, k)} accessibilityLabel={`${name} of ${l.description}`} testID={testID} />;
+  const cols: Column<Line>[] = [
+    { key: 'item', label: 'Item', width: 220, render: (l) => l.description },
+    { key: 'came', label: 'Came', width: 110, align: 'right', render: (l) => `${formatNumber(l.delivery.accepted)} ${l.unit}` },
+    { key: 'qty', label: 'Quantity Billed', width: 130, render: (l) => box(l, 'qty', `Quantity billed (${l.unit})`, `sinv-qty-${l.serialNo}`) },
+    { key: 'rate', label: 'Rate ₹', width: 120, render: (l) => box(l, 'rate', 'Rate', `sinv-rate-${l.serialNo}`) },
+    { key: 'gst', label: 'GST %', width: 90, render: (l) => box(l, 'tax', 'GST percent') },
+  ];
+
   return (
     <View style={styles.list} testID="sinv-form">
       {problem ? <ErrorBanner message={problem} testID="sinv-form-problem" /> : null}
@@ -64,16 +76,7 @@ export function SupplierInvoiceForm({ po, onSaved, onCancel }: { po: Procurement
           return <PickBox key={l.id} title={`Lot ${l.lotNo}, Challan ${l.challanNo}`} on={on} onPress={() => setLotIds((s) => (on ? s.filter((x) => x !== l.id) : [...s, l.id]))} />;
         })}
       </View>
-      <List items={po.lines.map((l) => ({
-        key: l.id, title: l.description, sub: `${formatNumber(l.delivery.accepted)} ${l.unit} came`,
-        extra: (
-          <FormGrid columns={3}>
-            <TextField label={`Quantity Billed (${l.unit})`} value={lines[l.id].qty} onChangeText={set(l.id, 'qty')} keyboardType="decimal-pad" testID={`sinv-qty-${l.serialNo}`} />
-            <TextField label="Rate ₹" value={lines[l.id].rate} onChangeText={set(l.id, 'rate')} keyboardType="decimal-pad" testID={`sinv-rate-${l.serialNo}`} />
-            <TextField label="GST %" value={lines[l.id].tax} onChangeText={set(l.id, 'tax')} keyboardType="decimal-pad" />
-          </FormGrid>
-        ),
-      }))} />
+      <DataTable columns={cols} rows={po.lines} keyOf={(l) => l.id} testID="sinv-form-lines" serial compactBelow={0} />
       <FormGrid>
         <TextField label="Other Charges ₹" value={other} onChangeText={setOther} keyboardType="decimal-pad" />
         <TextField label="Total On The Bill ₹" value={total} onChangeText={setTotal} placeholder={String(computedTotal)} keyboardType="decimal-pad" testID="sinv-total" />

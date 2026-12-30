@@ -90,7 +90,6 @@ const LotDetailScreen = lazyScreen(() => import('../modules/receiving/screens/Lo
 const MaterialStatusScreen = lazyScreen(() => import('../modules/receiving/screens/MaterialStatusScreen'), 'MaterialStatusScreen');
 const LocalPurchasesScreen = lazyScreen(() => import('../modules/receiving/screens/LocalPurchasesScreen'), 'LocalPurchasesScreen');
 const ProjectClosingScreen = lazyScreen(() => import('../modules/project/screens/ProjectClosingScreen'), 'ProjectClosingScreen');
-const VariationsScreen = lazyScreen(() => import('../modules/variation/screens/VariationsScreen'), 'VariationsScreen');
 const SiteVerificationScreen = lazyScreen(() => import('../modules/siteVerification/SiteVerificationScreen'), 'SiteVerificationScreen');
 const LocalPurchaseDetailScreen = lazyScreen(() => import('../modules/localPurchase/screens/LocalPurchaseDetailScreen'), 'LocalPurchaseDetailScreen');
 const AllLocalPurchasesScreen = lazyScreen(() => import('../modules/localPurchase/screens/AllLocalPurchasesScreen'), 'AllLocalPurchasesScreen');
@@ -206,7 +205,6 @@ export function RootNavigator({ showLanding = Platform.OS === 'web', transparent
         <Stack.Screen name="MaterialStatus" component={MaterialStatusScreen} options={{ title: pageTitle('Material status') }} />
         <Stack.Screen name="LocalPurchases" component={LocalPurchasesScreen} options={{ title: pageTitle('Local purchase') }} />
         <Stack.Screen name="ProjectClosing" component={ProjectClosingScreen} options={{ title: pageTitle('Closing check') }} />
-        <Stack.Screen name="ProjectVariations" component={VariationsScreen} options={{ title: pageTitle('BOQ variations') }} />
         <Stack.Screen name="SiteVerification" component={SiteVerificationScreen} options={{ title: pageTitle('Site verification') }} />
         <Stack.Screen name="LocalPurchaseDetail" component={LocalPurchaseDetailScreen} options={{ title: pageTitle('Local purchase') }} />
         <Stack.Screen name="AllLocalPurchases" component={AllLocalPurchasesScreen} options={{ title: pageTitle('Local purchases') }} />

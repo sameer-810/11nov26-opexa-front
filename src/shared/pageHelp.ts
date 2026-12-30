@@ -25,7 +25,6 @@ const HELP: Record<string, string | [all: string, one: string]> = {
   Boqs: 'Choose a project to see its BOQ, or add a new BOQ.',
   ProjectDetail: 'The full list of work in this project. Press a row to see how much is asked, received and fixed.',
   BoqImport: 'Choose your Excel file. Check the rows, then add them to the BOQ.',
-  ProjectVariations: 'Every change asked in the BOQ after it was approved, with its status.',
   ProjectQuantities: 'For each item: how much is in the BOQ, asked, ordered, received, done and billed.',
   Requisitions: ['Material requests of all projects. A request moves from left to right until it reaches the site.', 'Only the requests of this project. A request moves from left to right until it reaches the site.'],
   NewRequisition: 'Write what material the site needs. Then review it and send it for approval.',
@@ -136,13 +135,13 @@ const REMIND: Record<string, string> = {
   Procurement: 'things to buy', PurchaseOrders: 'the orders', SupplierInvoices: 'the supplier bills', Payables: 'paying suppliers', AllLocalPurchases: 'the local purchases',
   Approvals: 'the approvals', NewRequisition: 'this material request', NewPurchaseOrder: 'this order', PurchaseOrderDetail: 'this order', NewRfq: 'asking for prices', RfqComparison: 'choosing the supplier',
   SelectionDetail: 'this supplier choice', MaterialReceived: 'counting this material', LotDetail: 'counting this delivery', NewReturn: 'this return', ReturnDetail: 'this return',
-  LocalPurchases: 'the local purchase', LocalPurchaseDetail: 'this local purchase', ProjectVariations: 'the BOQ changes', BoqImport: 'the BOQ', ProjectDetail: 'the BOQ', Requisitions: 'the material requests', RequisitionDetail: 'this material request', MrImport: 'this material request', Invoices: 'the client bills', ClientReceipts: 'money from clients', Commitments: 'money kept back', Vouchers: 'the vouchers', MyExpenses: 'the expenses', Sales: 'the enquiries', LeadDetail: 'this enquiry', InvoiceForm: 'this bill',
+  LocalPurchases: 'the local purchase', LocalPurchaseDetail: 'this local purchase', BoqImport: 'the BOQ', ProjectDetail: 'the BOQ', Requisitions: 'the material requests', RequisitionDetail: 'this material request', MrImport: 'this material request', Invoices: 'the client bills', ClientReceipts: 'money from clients', Commitments: 'money kept back', Vouchers: 'the vouchers', MyExpenses: 'the expenses', Sales: 'the enquiries', LeadDetail: 'this enquiry', InvoiceForm: 'this bill',
   SupplierPaymentForm: 'this payment', SupplierPaymentDetail: 'this payment', SupplierInvoiceDetail: 'this supplier bill', NewExpense: 'this expense', ExpenseForm: 'this expense', PayrollRun: 'the payroll',
   SubcontractWorkOrder: 'this contractor bill', SubcontractCertificate: 'this contractor bill', NewTicket: 'this service call', TicketDetail: 'this service call', QuoteForm: 'this quotation', ProjectClosing: 'closing the project', StockCount: 'the store count',
   ProjectWorkspace: 'this project', Store: 'the main store', ProjectStore: 'the project store', ProjectTools: 'the tools of this project', Challans: 'the challans', ChallanImport: 'this challan', Returns: 'the returns', ProjectReturns: 'the returns', Usage: 'the work done',
   SiteVerification: 'the site check', ProjectCommissioning: 'the testing', HandoverAmc: 'the handover', Subcontract: 'the contractors', Service: 'the service calls',
 };
-const PROJECT_BY_ID = ['ProjectWorkspace', 'ProjectVariations', 'BoqImport', 'ProjectDetail', 'NewReturn', 'LocalPurchases', 'ProjectClosing', 'StockCount', 'ProjectReturns', 'Usage', 'SiteVerification', 'ProjectCommissioning', 'HandoverAmc'];
+const PROJECT_BY_ID = ['ProjectWorkspace', 'BoqImport', 'ProjectDetail', 'NewReturn', 'LocalPurchases', 'ProjectClosing', 'StockCount', 'ProjectReturns', 'Usage', 'SiteVerification', 'ProjectCommissioning', 'HandoverAmc'];
 export function remindAbout(route: string, params?: object): { about: string; projectId?: string } | null {
   const p = params as { projectId?: string; id?: string } | undefined;
   return REMIND[route] ? { about: REMIND[route], projectId: p?.projectId ?? (PROJECT_BY_ID.includes(route) ? p?.id : undefined) } : null;

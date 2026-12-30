@@ -1,12 +1,10 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { formatNumber, parseNumber } from '../../../shared/format';
-import { Button } from '../../../shared/ui/Button';
+import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { Icon } from '../../../shared/ui/Icon';
 import { StatusChip } from '../../../shared/ui/StatusChip';
-import { TextField } from '../../../shared/ui/TextField';
-import { useWide } from '../../../shared/ui/page';
-import { colors, glass, radius } from '../../../shared/designSystem';
+import { colors, palette, radius } from '../../../shared/designSystem';
 import type { ApprovalLine, LineDecision } from '../api/approvalApi';
 
 // Per line: the quantity to approve (less than asked = reduced), or a reason to reject it. `ok` = approved by hand.
@@ -36,64 +34,61 @@ export function decisionsFor(lines: ApprovalLine[], drafts: Record<string, LineD
 type Props = {
   lines: ApprovalLine[]; drafts: Record<string, LineDraft>; onChange: (id: string, d: LineDraft) => void;
   plan?: Record<string, string>; // line id → "60 from store, 140 to buy"
-  readOnly?: boolean; limit?: number;
+  readOnly?: boolean;
 };
 
-export function RequisitionLineDecisions({ lines, drafts, onChange, plan = {}, readOnly, limit }: Props) {
-  const phone = !useWide(600);
+const isNonBoq = (l: ApprovalLine) => (l.kind ? l.kind === 'non_boq' : l.inBoq === false);
+const isExtra = (l: ApprovalLine) => (l.kind ? l.kind !== 'boq' : l.inBoq === false);
+
+// The lines of a request as one sheet, the same on phone and desktop. Non-BOQ material last.
+export function RequisitionLineDecisions({ lines, drafts, onChange, plan = {}, readOnly }: Props) {
   const [changing, setChanging] = useState<string[]>([]);
-  const [all, setAll] = useState(false);
-  const shown = limit && !all && lines.length > limit + 1 ? lines.slice(0, limit) : lines;
-  return (
-    <View style={phone && styles.cards}>
-      {shown.map((l, i) => {
-        const d = drafts[l.id] ?? { qty: String(l.qtyApproved), rejectReason: null };
-        const rejecting = d.rejectReason !== null;
-        const extra = l.kind ? l.kind !== 'boq' : l.inBoq === false;
-        const qty = `${formatNumber(l.qtyRequested)} ${l.unit}`;
-        const sub = [phone ? '' : qty, plan[l.id], !extra && l.balance !== undefined ? `${formatNumber(l.balance)} left in BOQ` : ''].filter(Boolean).join(', ');
-        const asked = !extra && l.boqQty !== undefined && l.previouslyRequested ? `${formatNumber(l.previouslyRequested)} of ${formatNumber(l.boqQty)} in the BOQ asked before` : '';
-        return (
-          <View key={l.id} style={phone ? styles.card : [styles.line, i > 0 && styles.rule]} testID={`approve-line-${l.serialNo}`}>
-            <View style={styles.row}>
-              <View style={styles.flex}>
-                <Text style={styles.name}>{l.description}</Text>
-                <Text style={styles.sub} testID={`approve-figures-${l.serialNo}`}>{sub}</Text>
-              </View>
-              {phone ? <Text style={styles.name}>{qty}</Text> : null}
-              {!phone && !readOnly && l.status !== 'rejected' ? <Choice l={l} d={d} onChange={onChange} /> : null}
-            </View>
-            {asked ? <Text style={styles.sub}>{asked}</Text> : null}
-            {extra || l.newMaterial || l.overBy || l.status === 'rejected' ? (
-              <View style={styles.row}>
-                {extra ? <StatusChip label={l.kind === 'package' ? 'Extra For A BOQ Item' : 'Not In BOQ'} tone="warning" testID={`approve-extra-${l.serialNo}`} /> : null}
-                {l.overBy ? <StatusChip label={`${formatNumber(l.overBy)} ${l.unit} More Than BOQ`} tone="warning" /> : null}
-                {l.newMaterial ? <StatusChip label="New Material, Check It" tone="warning" testID={`approve-new-${l.serialNo}`} /> : null}
-                {l.status === 'rejected' ? <StatusChip label="Rejected" tone="danger" /> : null}
-              </View>
-            ) : null}
-            {extra ? <Text style={styles.sub}>Approving it does not change the BOQ quantity or rate.</Text> : null}
-            {l.reason ? <Text style={styles.sub}>Why extra: {l.reason}</Text> : null}
-            {l.specification ? <Text style={styles.sub}>Details: {l.specification}</Text> : null}
-            {l.status === 'rejected' && l.rejectReason ? <Text style={styles.sub}>{l.rejectReason}</Text> : null}
-            {readOnly || l.status === 'rejected' ? null : (
-              <>
-                <View style={[styles.row, phone && styles.between]}>
-                  {rejecting || changing.includes(l.id) ? null : (
-                    <Pressable onPress={() => setChanging((x) => [...x, l.id])} accessibilityRole="button" style={styles.link} testID={`approve-change-${l.serialNo}`}><Text style={styles.linkText}>Change Quantity</Text></Pressable>
-                  )}
-                  {phone ? <Choice l={l} d={d} onChange={onChange} /> : null}
-                </View>
-                {rejecting ? <TextField label="Reason" value={d.rejectReason ?? ''} onChangeText={(v) => onChange(l.id, { ...d, rejectReason: v })} maxLength={300} placeholder="50 are enough for floor 2" testID={`reject-reason-${l.serialNo}`} />
-                  : changing.includes(l.id) ? <TextField label={`Quantity To Approve (${l.unit})`} value={d.qty} onChangeText={(v) => onChange(l.id, { ...d, qty: v })} keyboardType="decimal-pad" testID={`approve-qty-${l.serialNo}`} /> : null}
-              </>
-            )}
+  const rows = [...lines].sort((a, b) => Number(isNonBoq(a)) - Number(isNonBoq(b)));
+  const of = (l: ApprovalLine) => drafts[l.id] ?? { qty: String(l.qtyApproved), rejectReason: null };
+  const open = (l: ApprovalLine) => !readOnly && l.status !== 'rejected';
+  const anyRejected = lines.some((l) => l.status === 'rejected');
+  const cols: Column<ApprovalLine>[] = [
+    { key: 'item', label: 'Item', width: 230, render: (l) => (
+      <View style={styles.item}>
+        <Text style={styles.name}>{l.description}</Text>
+        {isExtra(l) || l.newMaterial || l.overBy ? (
+          <View style={styles.row}>
+            {isExtra(l) ? <StatusChip label={l.kind === 'package' ? 'Extra For A BOQ Item' : 'Non-BOQ'} tone="warning" testID={`approve-extra-${l.serialNo}`} /> : null}
+            {l.overBy ? <StatusChip label={`${formatNumber(l.overBy)} ${l.unit} More Than BOQ`} tone="warning" /> : null}
+            {l.newMaterial ? <StatusChip label="New Material, Check It" tone="warning" testID={`approve-new-${l.serialNo}`} /> : null}
           </View>
-        );
-      })}
-      {shown.length < lines.length ? <Button title={`See All ${lines.length} Lines`} variant="ghost" onPress={() => setAll(true)} style={styles.start} testID="approve-see-all" /> : null}
-    </View>
-  );
+        ) : null}
+        {isExtra(l) ? <Text style={styles.sub}>Approving it does not change the BOQ quantity or rate.</Text> : null}
+        {l.reason ? <Text style={styles.sub}>Why extra: {l.reason}</Text> : null}
+        {l.specification ? <Text style={styles.sub}>Details: {l.specification}</Text> : null}
+      </View>
+    ) },
+    { key: 'asked', label: 'Asked', width: 90, align: 'right', render: (l) => `${formatNumber(l.qtyRequested)} ${l.unit}` },
+    { key: 'qty', label: readOnly ? 'Approved' : 'To Approve', width: 150, render: (l) => {
+      const d = of(l);
+      if (l.status === 'rejected') return '';
+      if (readOnly) return `${formatNumber(l.qtyApproved)} ${l.unit}`;
+      if (changing.includes(l.id) && d.rejectReason === null) return <TextInput value={d.qty} onChangeText={(v) => onChange(l.id, { ...d, qty: v })} inputMode="decimal" accessibilityLabel={`Quantity to approve for ${l.description}, ${l.unit}`} autoFocus style={styles.input} testID={`approve-qty-${l.serialNo}`} />;
+      if (d.rejectReason !== null) return '';
+      return <Pressable onPress={() => setChanging((x) => [...x, l.id])} accessibilityRole="button" accessibilityLabel={`Change quantity of ${l.description}`} style={styles.link} testID={`approve-change-${l.serialNo}`}><Text style={styles.linkText}>Change Quantity</Text></Pressable>;
+    } },
+    { key: 'answer', label: 'Answer', width: 260, hidden: readOnly && !anyRejected, render: (l) => (
+      l.status === 'rejected' ? <StatusChip label="Rejected" tone="danger" /> : open(l) ? <Choice l={l} d={of(l)} onChange={onChange} /> : ''
+    ) },
+    { key: 'reason', label: 'Reason If Rejected', width: 220, hidden: readOnly && !anyRejected, render: (l) => {
+      const d = of(l);
+      if (l.status === 'rejected') return l.rejectReason ?? '';
+      return open(l) && d.rejectReason !== null ? <TextInput value={d.rejectReason} onChangeText={(v) => onChange(l.id, { ...d, rejectReason: v })} maxLength={300} placeholder="50 are enough for floor 2" placeholderTextColor={colors.textMuted} accessibilityLabel={`Reason for rejecting ${l.description}`} autoFocus style={styles.input} testID={`reject-reason-${l.serialNo}`} /> : '';
+    } },
+    { key: 'plan', label: 'Store And Buy', width: 150, hidden: !lines.some((l) => plan[l.id]), render: (l) => plan[l.id] ?? '' },
+    { key: 'boq', label: 'BOQ', width: 170, hidden: !lines.some((l) => !isExtra(l) && (l.balance !== undefined || (l.boqQty !== undefined && l.previouslyRequested))), render: (l) => (isExtra(l) ? '' : (
+      <View testID={`approve-figures-${l.serialNo}`}>
+        {l.balance !== undefined ? <Text style={styles.sub}>{formatNumber(l.balance)} left in BOQ</Text> : null}
+        {l.boqQty !== undefined && l.previouslyRequested ? <Text style={styles.sub}>{formatNumber(l.previouslyRequested)} of {formatNumber(l.boqQty)} in the BOQ asked before</Text> : null}
+      </View>
+    )) },
+  ];
+  return <DataTable columns={cols} rows={rows} keyOf={(l) => l.id} serial compactBelow={0} rowTestID={(l) => `approve-line-${l.serialNo}`} />;
 }
 
 // Reject | Approve of one line. Pressing the chosen one again takes it back.
@@ -114,20 +109,15 @@ function Choice({ l, d, onChange }: { l: ApprovalLine; d: LineDraft; onChange: P
 }
 
 const styles = StyleSheet.create({
-  cards: { gap: 10 },
-  card: { gap: 6, padding: 14, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, backgroundColor: colors.surface },
-  line: { gap: 6, paddingVertical: 12 },
-  rule: { borderTopWidth: 1, borderColor: glass.line },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
-  between: { justifyContent: 'space-between' },
-  flex: { flexGrow: 1, flexBasis: 150, minWidth: 0 },
-  start: { alignSelf: 'flex-start' },
+  item: { gap: 4 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   name: { fontSize: 15, lineHeight: 21, fontWeight: '600', color: colors.text },
   sub: { fontSize: 14, lineHeight: 19, color: colors.textMuted },
   link: { minHeight: 44, justifyContent: 'center' },
   linkText: { fontSize: 14, fontWeight: '600', color: colors.primary },
-  choices: { flexDirection: 'row', gap: 8, marginLeft: 'auto' },
-  choice: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 13, borderWidth: 1, borderColor: '#B9C6D8', borderRadius: radius.md, backgroundColor: colors.surface },
+  input: { width: '100%', minHeight: 44, paddingHorizontal: 10, borderWidth: 2, borderColor: palette.orange, borderRadius: radius.md, fontSize: 15, color: colors.text, backgroundColor: colors.surface },
+  choices: { flexDirection: 'row', gap: 8 },
+  choice: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 11, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radius.md, backgroundColor: colors.surface },
   choiceText: { fontSize: 14, fontWeight: '600', color: colors.text },
   x: { fontSize: 18, lineHeight: 20, color: colors.text },
   yes: { backgroundColor: '#E3F1E8', borderColor: colors.success }, yesText: { color: colors.success },

@@ -16,7 +16,8 @@ export const linking: LinkingOptions<RootStackParamList> = {
       SetPassword: 'app/welcome',
       Projects: 'app/projects',
       NewProject: 'app/projects/new',
-      ProjectDetail: 'app/projects/:id',
+      // The second address is the old BOQ changes page (saved links, notifications): changes are under the BOQ sheet.
+      ProjectDetail: { path: 'app/projects/:id', alias: ['app/projects/:id/variations'] },
       ProjectWorkspace: 'app/projects/:id/overview',
       ProjectReports: 'app/projects/:id/reports',
       EditProject: 'app/projects/:id/edit',
@@ -60,7 +61,6 @@ export const linking: LinkingOptions<RootStackParamList> = {
       MaterialStatus: 'app/projects/:id/material',
       LocalPurchases: 'app/projects/:id/local-purchases',
       ProjectClosing: 'app/projects/:id/closing',
-      ProjectVariations: 'app/projects/:id/variations',
       SiteVerification: 'app/projects/:id/site-verification',
       LocalPurchaseDetail: { path: 'app/local-purchases/:id', stringify: { failedUploads: () => '' } },
       AllLocalPurchases: 'app/local-purchases',

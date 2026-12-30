@@ -37,6 +37,7 @@ import { IssueSheet, issueGrid } from '../components/IssueSheet';
 import { RequestAnswer } from '../components/RequestAnswer';
 import { RequestForm } from '../components/RequestForm';
 import { RequestLines } from '../components/RequestLines';
+import { nonBoqLast } from '../components/mrLines';
 import { RequestHistory, RequestSteps, useTimeline } from '../components/RequisitionTimeline';
 import { SimpleRequestLines, SimpleRequestStatus } from '../simple/RequestStatus';
 import { dayMonth, items, STAGES, stageOf, STATUS_WORD } from '../stage';
@@ -47,7 +48,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'RequisitionDetail'>;
 // The request itself as plain rows, for Excel before anything has come.
 const requestGrid = (r: Requisition): Grid => ({
   title: r.number, head: ['No.', 'BOQ Line', 'Material', 'Specification', 'Make', 'Unit', 'Asked', 'Approved', 'Remark'],
-  rows: r.lines.map((l, i) => [i + 1, l.workOrderItemId ? l.serialNo : 'Extra', l.description, l.specification ?? '', l.make ?? '', l.unit, l.qtyRequested, l.status === 'rejected' ? 0 : l.qtyApproved ?? '', l.remark ?? '']),
+  rows: nonBoqLast(r.lines, (l) => !l.workOrderItemId).map((l, i) => [i + 1, l.workOrderItemId ? l.serialNo : 'Non-BOQ', l.description, l.specification ?? '', l.make ?? '', l.unit, l.qtyRequested, l.status === 'rejected' ? 0 : l.qtyApproved ?? '', l.remark ?? '']),
 });
 
 export function RequisitionDetailScreen({ navigation, route }: Props) {
@@ -101,7 +102,7 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
   const mine = req.raisedBy.id === user?.id;
   const mayAsk = can(user, PERMS.REQUISITION_CREATE);
   const buyer = can(user, PERMS.PURCHASE_MANAGE);
-  const canCancel = (req.status === 'open' && (mine || can(user, PERMS.PROJECT_MANAGE))) || (req.status === 'draft' && mine);
+  const canCancel = (req.status === 'open' && (mine || can(user, PERMS.PROJECT_MANAGE))) || (['draft', 'sent_back'].includes(req.status) && mine);
   // More material found after sending: a new request linked to this one (this one is never changed).
   const canAddMore = ['pending_approval', 'open'].includes(req.status) && mayAsk;
   // Site / store staff record material received on an approved request (Q7).
@@ -245,8 +246,7 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
         ]} />
       ) : null}
       {waiting ? null : simple ? <SimpleRequestLines req={req} />
-        : !wide && isNew ? <List items={req.lines.map((l) => ({ key: l.id, title: l.description, right: `${formatNumber(l.qtyRequested)} ${l.unit}`, testID: `req-line-${l.serialNo}` }))} />
-          : <RequestLines req={req} lotsOf={lotsOf} canCorrect={canResubmit} images={(l) => (
+        : <RequestLines req={req} lotsOf={lotsOf} canCorrect={canResubmit} images={(l) => (
             <>
               {l.attachments?.length ? <AttachmentList items={l.attachments} onError={setError} fetchFile={(a) => requisitionApi.downloadLineImage(req.id, l.id, a.id)} /> : null}
               {canEditLineImages ? <View style={styles.row}><Button title="+ Image" variant="ghost" onPress={() => void addLineImage(l.id)} testID={`req-line-image-${l.id}`} />{l.attachments?.map((a) => <Button key={a.id} title={`Remove ${a.name}`} variant="ghost" onPress={() => void removeLineImage(l.id, a.id)} />)}</View> : null}
@@ -256,7 +256,7 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
       {!simple && req.lines.some((l) => l.variationId) ? (
         <Panel testID="req-variation-note">
           <Text style={styles.text}>Part of this request is more than the BOQ, so a BOQ change was asked for it. The request can be approved after that change is approved, or with a smaller quantity.</Text>
-          <Button title="See The BOQ Changes" variant="outline" onPress={() => navigation.navigate('ProjectVariations', { id: req.projectId })} testID="req-variations" style={styles.self} />
+          <Button title="See The BOQ Sheet" variant="outline" onPress={() => navigation.navigate('ProjectDetail', { id: req.projectId })} testID="req-variations" style={styles.self} />
         </Panel>
       ) : null}
 

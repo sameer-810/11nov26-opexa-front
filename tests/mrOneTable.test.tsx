@@ -110,11 +110,11 @@ test('Simple Mode: one material once, Non-BOQ last', () => {
   expect(orderLines([line('catalog', 'm2'), line('boq', 'b')]).map((l) => l.kind)).toEqual(['boq', 'catalog']);
 });
 
-test('on a phone the same list is drawn as cards, with the Non-BOQ label and the add button', async () => {
+test('on a phone the same sheet is drawn, scrolling sideways, with the Non-BOQ label and the add button', async () => {
   const spy = jest.spyOn(page, 'useWide').mockReturnValue(false);
   await render(<Grid initial={[boq('a'), newMrGridRow('extra')]} />);
   expect(screen.getByTestId('mr-tag-2')).toHaveTextContent('Non-BOQ');
   expect(screen.getByTestId('req-extra-add')).toBeTruthy();
-  expect(screen.queryByText('Serial No')).toBeNull();
+  expect(screen.getByText('Serial No')).toBeTruthy();
   spy.mockRestore();
 });

@@ -12,18 +12,18 @@ export const plainFrame: BoqFrame = ({ links, right, footer, children }) => (
   <View style={styles.gap}>{links}{right ? <View style={styles.row}>{right}</View> : null}{children}{footer ? <View style={styles.row}>{footer}</View> : null}</View>
 );
 
-export type BoqTab = 'items' | 'changes' | 'quantities';
-type Go = { navigate: (route: 'ProjectDetail' | 'ProjectVariations' | 'ProjectQuantities' | 'ProjectWorkspace', params: { id: string }) => void };
-const TAB_ROUTE = { items: 'ProjectDetail', changes: 'ProjectVariations', quantities: 'ProjectQuantities' } as const;
+export type BoqTab = 'items' | 'quantities';
+type Go = { navigate: (route: 'ProjectDetail' | 'ProjectQuantities' | 'ProjectWorkspace', params: { id: string }) => void };
+const TAB_ROUTE = { items: 'ProjectDetail', quantities: 'ProjectQuantities' } as const;
 
-// Beside the page name on a computer: the project, then the three parts of its BOQ.
+// Beside the page name on a computer: the project, then the two parts of its BOQ.
 export function BoqLinks({ project, active, navigation }: { project: { id: string; name: string }; active: BoqTab; navigation: Go }) {
   if (!useWide(600)) return null; // on a phone the header names the project and the menu leads to the other parts
   return (
     <>
       <QuickLinks label="Project" items={[{ label: brandName(project.name), onPress: () => navigation.navigate('ProjectWorkspace', { id: project.id }), testID: 'boq-project-link' }]} />
       <Tabs label="Part of the BOQ" value={active} onChange={(v) => { if (v !== active) navigation.navigate(TAB_ROUTE[v as BoqTab], { id: project.id }); }} testID="boq-tab"
-        options={[{ value: 'items', label: 'Items' }, { value: 'changes', label: 'Changes' }, { value: 'quantities', label: 'Quantities' }]} />
+        options={[{ value: 'items', label: 'Items' }, { value: 'quantities', label: 'Quantities' }]} />
     </>
   );
 }

@@ -18,7 +18,6 @@ const always = () => true;
 export const PROJECT_NAV: ProjectNavItem[] = [
   { key: 'overview', label: 'Project Overview', icon: 'home', route: 'ProjectWorkspace', params: id, show: always, also: ['EditProject', 'ProjectTeam', 'SiteDetail', 'ProjectClosing', 'ProjectMilestones'] },
   { key: 'boq', label: 'BOQ', icon: 'table', route: 'ProjectDetail', params: id, show: always, also: ['BoqImport'] },
-  { key: 'variations', label: 'BOQ Changes', icon: 'swap', route: 'ProjectVariations', params: id, show: always },
   { key: 'requests', label: 'Material Requests', icon: 'clipboard', route: 'Requisitions', params: pid, show: always, also: ['NewRequisition', 'RequisitionDetail', 'RequestMaterials', 'MrImport'] },
   { key: 'procurement', label: 'Procurement', icon: 'cart', route: 'Procurement', params: pid, show: (u) => can(u, PERMS.PURCHASE_MANAGE) },
   { key: 'purchase-orders', label: 'Purchase Orders', icon: 'receipt', route: 'PurchaseOrders', params: pid, show: (u) => any(u, [PERMS.PURCHASE_MANAGE, PERMS.PROJECT_MANAGE]) },
@@ -51,7 +50,7 @@ export const PROJECT_NAV: ProjectNavItem[] = [
 export type ProjectSectionKey = 'overview' | 'boq' | 'materials' | 'procurement' | 'execution' | 'measurements' | 'finance' | 'documents' | 'team' | 'activity';
 export const PROJECT_SECTIONS: { key: ProjectSectionKey; label: string; icon: IconName; items: string[] }[] = [
   { key: 'overview', label: 'Overview', icon: 'home', items: ['overview', 'approvals', 'reminders'] },
-  { key: 'boq', label: 'BOQ & Variations', icon: 'table', items: ['boq', 'variations'] },
+  { key: 'boq', label: 'BOQ & Variations', icon: 'table', items: ['boq'] },
   { key: 'materials', label: 'Materials', icon: 'box', items: ['requests', 'products', 'store', 'tools', 'returns'] },
   { key: 'procurement', label: 'Procurement', icon: 'cart', items: ['procurement', 'purchase-orders', 'receiving', 'challans', 'local-purchases'] },
   { key: 'execution', label: 'Site Execution', icon: 'tool', items: ['execution', 'site-check', 'attendance', 'subcontract', 'testing', 'handover'] },

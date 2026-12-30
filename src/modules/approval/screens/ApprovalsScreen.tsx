@@ -4,7 +4,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
 import { ApiError } from '../../../shared/api/apiClient';
-import { colors, radius } from '../../../shared/designSystem';
+import { colors } from '../../../shared/designSystem';
 import { brandName } from '../../../shared/format';
 import { can, PERMS } from '../../../shared/permissions';
 import { useAuth } from '../../../shared/store/useAuthStore';
@@ -80,21 +80,12 @@ export function ApprovalsScreen({ navigation, route }: Props) {
     { key: 'project', label: 'Project', width: 180, render: project, sort: project },
     waiting ? { key: 'amount', label: 'Amount', width: 110, align: 'right', hidden: !rows.some((a) => a.amount != null), render: amount, sort: (a) => a.amount ?? 0 }
       : { key: 'status', label: '', width: 110, align: 'right', render: (a) => { const [label, tone] = statusOf(a.status); return <StatusChip label={label} tone={tone} />; } },
+    { key: 'asked', label: 'Asked On', width: 120, render: (a) => dayText(a.submittedAt), sort: (a) => a.submittedAt },
   ];
   const list = (
-    <DataTable testID="approvals" columns={columns} rows={rows} keyOf={(a) => a.id} compactBelow={0} empty="Nothing matches this filter." rowTestID={(a) => `approval-${a.transactionNumber}`}
+    <DataTable testID="approvals" columns={columns} rows={rows} keyOf={(a) => a.id} serial compactBelow={0} empty="Nothing matches this filter." rowTestID={(a) => `approval-${a.transactionNumber}`}
       rowStyle={(a) => (side && a.id === open?.id ? styles.on : undefined)} onRowPress={choose} />
   );
-  const cards = rows.map((a) => (
-    <View key={a.id} style={styles.card} testID={`approval-${a.transactionNumber}`}>
-      <View style={styles.row}><Text style={[styles.b, styles.fill]}>{askedTitle(a)}</Text><Text style={styles.b}>{amount(a)}</Text></View>
-      <Text style={styles.text}>{project(a)}</Text>
-      <Text style={styles.muted}>{[a.requesterName, a.submittedAt && lower(dayText(a.submittedAt))].filter(Boolean).join(', ')}</Text>
-      {waiting ? null : <StatusChip label={statusOf(a.status)[0]} tone={statusOf(a.status)[1]} />}
-      <Button title={waiting && a.transactionType === 'requisition' ? 'See And Approve' : 'Open'} variant={waiting && a.transactionType === 'requisition' ? 'primary' : 'outline'} onPress={() => choose(a)} testID={`${waiting ? 'review' : 'view'}-${a.id}`} />
-    </View>
-  ));
-
   const canDecide = open?.status === 'pending' && waiting;
   const body = open ? (
     <ApprovalBody key={open.id} item={open} x={x} phone={phone} onGoesUp={() => { setChosen(open.id); setGoesUp(true); }} onForwarded={() => done()}
@@ -156,20 +147,17 @@ export function ApprovalsScreen({ navigation, route }: Props) {
             {body}
           </Panel>
         ) : null} />
-      ) : cards}
+      ) : list}
       {items || error ? settings : null}
     </AppScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, backgroundColor: colors.surface, padding: 14, gap: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   fill: { flex: 1 },
   right: { minWidth: 360 },
   start: { alignSelf: 'flex-start' },
   on: { backgroundColor: colors.primarySoft },
-  b: { fontSize: 15, lineHeight: 21, fontWeight: '600', color: colors.text },
-  text: { fontSize: 15, lineHeight: 20, color: colors.text },
   muted: { fontSize: 14, lineHeight: 20, color: colors.textMuted },
 });

@@ -15,7 +15,7 @@ import { ErrorBanner } from '../../../shared/ui/Banner';
 import { dayMonth, rupees } from '../../purchaseOrder/where';
 import { procurementApi } from '../api/procurementApi';
 import { QuoteForm } from '../components/QuoteForm';
-import { RFQ_LABEL, RFQ_TONE, type Rfq, type RfqLine, type SupplierLink } from '../types';
+import { RFQ_LABEL, RFQ_TONE, type Quotation, type Rfq, type RfqLine, type SupplierLink } from '../types';
 import { History, Loading, errorText, printDoc, styles, useLoad } from '../ui';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'RfqDetail'>;
@@ -36,6 +36,7 @@ export function RfqDetailScreen({ navigation, route }: Props) {
   const [links, setLinks] = useState<SupplierLink[]>(() => (route.params.links ? JSON.parse(route.params.links) : []));
   const [mode, setMode] = useState<'' | 'quote' | 'cancel' | 'decline'>('');
   const [reason, setReason] = useState('');
+  const [revise, setRevise] = useState<Quotation>();
   const [declineFor, setDeclineFor] = useState('');
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState('');
@@ -55,7 +56,7 @@ export function RfqDetailScreen({ navigation, route }: Props) {
   const cancel = rfq && ['draft', 'sent'].includes(rfq.status) ? <Button title={wide ? 'Cancel' : 'Cancel These Quotes'} variant="outline" onPress={() => setMode('cancel')} testID="rfq-cancel" /> : null;
   const main = rfq ? (
     <>
-      {live ? <Button title="Add A Quote" variant="outline" onPress={() => setMode('quote')} style={grow} testID="rfq-add-quote" /> : null}
+      {live ? <Button title="Add A Quote" variant="outline" onPress={() => { setRevise(undefined); setMode('quote'); }} style={grow} testID="rfq-add-quote" /> : null}
       {rfq.status === 'draft' ? <Button title={`Send To ${rfq.suppliers.length} ${rfq.suppliers.length === 1 ? 'Supplier' : 'Suppliers'}`} onPress={() => run('publish', async () => setLinks((await procurementApi.publishRfq(id)).links ?? []))} loading={busy === 'publish'} style={grow} testID="rfq-publish" /> : null}
       {quotes.length ? <Button title="Compare Quotes" onPress={() => navigation.navigate('RfqComparison', { id })} style={grow} testID="rfq-compare" /> : null}
     </>
@@ -84,6 +85,7 @@ export function RfqDetailScreen({ navigation, route }: Props) {
                         {link ? <Text selectable style={styles.muted} testID={`rfq-link-${s.vendorName}`}>{portalUrl(link.portalPath)}</Text> : null}
                         <View style={styles.row}>
                           {link ? <Button title="E-mail Link" variant="outline" onPress={() => void Linking.openURL(mailLink(rfq, link))} /> : null}
+                          {quote ? <Button title="Revise Quote" variant="outline" onPress={() => { setRevise(quote); setMode('quote'); }} testID={`rfq-revise-${s.vendorName}`} /> : null}
                           <Button title="New Link" variant="outline" onPress={() => newLink(s.vendorId)} loading={busy === `link-${s.vendorId}`} />
                           {s.status === 'pending' ? <Button title="Will Not Quote" variant="outline" onPress={() => { setDeclineFor(s.vendorId); setMode('decline'); }} /> : null}
                         </View>
@@ -91,7 +93,7 @@ export function RfqDetailScreen({ navigation, route }: Props) {
                     ) : undefined,
                   };
                 })} />
-                <DataTable columns={ITEM_COLS} rows={rfq.lines} keyOf={(l) => l.requisitionLineId} testID="rfq-items" phoneRow={(l) => ({ title: l.description, sub: l.specification || undefined, right: `${formatNumber(l.qty)} ${l.unit}` })} />
+                <DataTable columns={ITEM_COLS} rows={rfq.lines} keyOf={(l) => l.requisitionLineId} testID="rfq-items" serial compactBelow={0} />
               </>
             )}
             side={(
@@ -119,7 +121,7 @@ export function RfqDetailScreen({ navigation, route }: Props) {
               <TextField label="Why?" value={reason} onChangeText={setReason} testID="rfq-reason" />
             </Dialog>
           ) : null}
-          {mode === 'quote' ? <Dialog title="Add A Quote" help="Write the prices a supplier gave by phone, e-mail or paper." width={860} onClose={() => setMode('')}><QuoteForm rfq={rfq} onSaved={() => { setMode(''); void reload(); }} onCancel={() => setMode('')} /></Dialog> : null}
+          {mode === 'quote' ? <Dialog title={revise ? 'Revise Quote' : 'Add A Quote'} help={revise ? 'This is saved as a new quote. The old one stays under Older Quotes.' : 'Write the prices a supplier gave by phone, e-mail or paper.'} width={860} onClose={() => setMode('')}><QuoteForm rfq={rfq} from={revise} onSaved={() => { setMode(''); void reload(); }} onCancel={() => setMode('')} /></Dialog> : null}
         </>
       ) : null}
     </AppScreen>

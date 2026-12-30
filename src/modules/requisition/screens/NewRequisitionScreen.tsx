@@ -102,7 +102,7 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
     const r = (rows ?? []).find((x) => x.workOrderItemId === v.workOrderItemId);
     const qty = rowQty(v);
     if (v.kind === 'boq') return { key: `boq-${r?.serialNo ?? v.workOrderItemId}`, label: `${r?.serialNo}. ${r?.description}`, kind: 'boq' as const, qty, unit: r?.unit ?? '', over: Math.max(0, qty - Math.max(r?.balance ?? 0, 0)) };
-    return { key: `${v.kind}-${v.key}`, label: v.kind === 'package' ? `${v.label} (${v.unit}) for S.No ${r?.serialNo}` : v.label, kind: 'extra' as const, qty, unit: v.unit, over: 0 };
+    return { key: `${v.kind}-${v.key}`, label: v.kind === 'package' ? `${v.label} (${v.unit}) for S.No ${r?.serialNo}` : v.label, kind: v.kind, qty, unit: v.unit, over: 0 };
   });
   const count = summary.length;
 

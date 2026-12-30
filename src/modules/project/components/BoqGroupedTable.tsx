@@ -1,20 +1,18 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { colors, radius, spacing } from '../../../shared/designSystem';
 import { formatMoney, formatNumber } from '../../../shared/format';
-import { Tabs } from '../../../shared/ui/page';
 import { Strip } from './BoqFrame';
 import type { BoqSummary, BoqViewLine } from '../types';
 import { BoqSheet, sheetText, type SheetCol, type SheetEdit, type SheetGroup } from './BoqSheet';
 
-// Below this width the sheet becomes one card per line (and the BOQ panel edits in its own form instead).
+// Below this width the BOQ page keeps its buttons at the foot. The sheet itself is the same on every screen.
 export const BOQ_WIDE_MIN = 700;
 
-// under: what stands between the sheet and its totals. cardExtra: what a phone card shows at its end. sheet: the sheet
-// itself, also on a phone. units={false}: the page shows the quantities per unit somewhere else.
+// under: what stands between the sheet and its totals. units={false}: the page shows the quantities per unit somewhere else.
 type Props = {
-  lines: BoqViewLine[]; summary?: BoqSummary; onPressItem?: (line: BoqViewLine) => void; edit?: SheetEdit; onStatus?: (s: { saving: number; failed: number }) => void;
-  onCell?: (line: BoqViewLine, key: SheetCol['key']) => void; onExecution?: (line: BoqViewLine) => void; note?: string; under?: ReactNode; cardExtra?: (line: BoqViewLine) => ReactNode; sheet?: boolean; maxHeight?: string; units?: boolean; split?: boolean;
+  lines: BoqViewLine[]; summary?: BoqSummary; edit?: SheetEdit; onStatus?: (s: { saving: number; failed: number }) => void;
+  onCell?: (line: BoqViewLine, key: SheetCol['key']) => void; onExecution?: (line: BoqViewLine) => void; note?: string; under?: ReactNode; maxHeight?: string; units?: boolean; split?: boolean;
 };
 
 // The client's BOQ sheet: Tendering (the BOQ as awarded) | Variation (approved plus / minus) | Execution (approved measurement).
@@ -53,47 +51,17 @@ function fit(groups: SheetGroup[], lines: BoqViewLine[], room: number): SheetGro
 }
 
 const signed = (n: number) => `${n > 0 ? '+' : ''}${formatNumber(n)}`;
-const cell = (l: BoqViewLine, c: SheetCol) => sheetText(l, c);
 
-// One screen, three groups (decision D1: execution = approved measurement). Wide screens get the spreadsheet (its own
-// scrolling, cells edited in place), phones one card per line. Money columns are left out for people who may not see
-// rates (the server removes them).
-export function BoqGroupedTable({ lines, summary, onPressItem, edit, onStatus, onCell, onExecution, note, under, cardExtra, sheet, maxHeight, units = true, split = false }: Props) {
-  const { width } = useWindowDimensions();
+// One screen, three groups (decision D1: execution = approved measurement): one spreadsheet with its own scrolling and
+// cells edited in place, phones too. Money columns are left out for people who may not see rates (the server removes them).
+export function BoqGroupedTable({ lines, summary, edit, onStatus, onCell, onExecution, note, under, maxHeight, units = true, split = false }: Props) {
   const money = lines.some((l) => l.rate !== undefined);
   const [room, setRoom] = useState(0);
   const groups = useMemo(() => fit(groupsFor(split).map((g) => ({ ...g, cols: g.cols.filter((c) => money || c.kind !== 'money') })), lines, room), [split, money, lines, room]);
 
-  // Phone: all three parts of a line, or one part at a time so a long BOQ is quick to read down.
-  const [part, setPart] = useState('all');
-  const body = width < BOQ_WIDE_MIN && !sheet ? (
-    <View style={styles.cards} testID="boq-grouped-cards">
-      <Tabs label="Part of the BOQ" value={part} onChange={setPart} testID="boqg-part" options={[{ value: 'all', label: 'All' }, { value: 'tender', label: 'Tendering' }, { value: 'variation', label: 'Variation' }, { value: 'execution', label: 'Execution' }]} />
-      {lines.map((l) => (
-        <Pressable key={l.id} onPress={onPressItem ? () => onPressItem(l) : undefined} disabled={!onPressItem} style={({ pressed }) => [styles.card, pressed && styles.pressed]} testID={`boqg-row-${l.serialNo}`}>
-          <Text style={styles.cardTitle}>{l.serialNo}. {l.description}</Text>
-          {l.specification ? <Text style={styles.spec}>{l.specification}</Text> : null}
-          {groups.filter((g) => g.key !== 'notes' && (part === 'all' || part === g.key)).map((g) => (
-            <View key={g.key} style={[styles.cardGroup, { backgroundColor: g.tone }]}>
-              <Text style={styles.groupLabel}>{g.label}</Text>
-              {g.cols.filter((c) => !['serialNo', 'description', 'specification', 'unit'].includes(c.key) && (c.key === 'quantity' || cell(l, c) !== '—')).map((c) => (
-                <View key={c.key} style={styles.pair}>
-                  <Text style={styles.pairLabel}>{c.label}</Text>
-                  <Text style={styles.pairValue}>{cell(l, c)}{c.kind === 'qty' && cell(l, c) !== '—' ? ` ${l.unit}` : ''}</Text>
-                </View>
-              ))}
-            </View>
-          ))}
-          {l.remarks ? <Text style={styles.pairLabel}>Remarks: {l.remarks}</Text> : null}
-          {cardExtra?.(l)}
-        </Pressable>
-      ))}
-    </View>
-  ) : <BoqSheet lines={lines} groups={groups} edit={edit} onStatus={onStatus} onCell={onCell} onExecution={onExecution} note={note} maxHeight={maxHeight} />;
-
   return (
     <View style={styles.gap} onLayout={(e) => setRoom(e.nativeEvent.layout.width)}>
-      {body}
+      <BoqSheet lines={lines} groups={groups} edit={edit} onStatus={onStatus} onCell={onCell} onExecution={onExecution} note={note} maxHeight={maxHeight} />
       {under}
       {summary ? <BoqSummaryCard summary={summary} lines={lines} money={money} units={units} /> : null}
     </View>
@@ -163,17 +131,7 @@ export function BoqUnitTotals({ lines }: { lines: BoqViewLine[] }) {
 
 const styles = StyleSheet.create({
   gap: { gap: spacing.md },
-  pressed: { backgroundColor: '#EDF4FE' },
   right: { textAlign: 'right' },
-  cards: { gap: spacing.sm },
-  card: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, padding: spacing.md, gap: 6, backgroundColor: colors.surface },
-  cardTitle: { fontSize: 15, fontWeight: '700', color: colors.text },
-  spec: { fontSize: 13, color: colors.textMuted },
-  cardGroup: { borderRadius: radius.md, padding: spacing.sm, gap: 2 },
-  groupLabel: { fontSize: 12, fontWeight: '800', color: colors.text, letterSpacing: 1 },
-  pair: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },
-  pairLabel: { fontSize: 13, color: colors.textMuted, flexShrink: 1 },
-  pairValue: { fontSize: 14, color: colors.text, fontWeight: '600', flexShrink: 1, textAlign: 'right' },
   units: { borderWidth: 1, borderColor: '#E5E7EB', borderRadius: radius.sm, overflow: 'hidden' },
   unitRow: { flexDirection: 'row', borderBottomWidth: 1, borderColor: '#EEF0F3' },
   unitHead: { backgroundColor: colors.surfaceAlt },

@@ -26,7 +26,7 @@ const user = (role: User['role'], permissions: string[]) => ({ id: 'u', name: 'X
 const PM = user('project_manager', ['project.manage', 'attendance.self', 'approval.act']);
 const OWNER = user('owner', ['project.manage', 'commercial.view', 'purchase.manage', 'invoice.create', 'invoice.edit', 'reports.view', 'project.view', 'approval.act', 'attendance.viewAll', 'receiving.record', 'store.manage']);
 const BUYER = user('purchaser', ['purchase.manage', 'reports.view', 'attendance.self', 'warehouse.manage']);
-const PROJECT_NAV_COUNT = 28; // the 23 pages before, plus BOQ Changes, Local Purchase, Tools, Site Check and Reminders
+const PROJECT_NAV_COUNT = 27; // the 23 pages before, plus Local Purchase, Tools, Site Check and Reminders
 const keys = (u: User) => PROJECT_NAV.filter((i) => i.show(u)).map((i) => i.key);
 
 describe('project workspace navigation', () => {

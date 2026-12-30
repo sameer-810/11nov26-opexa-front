@@ -51,7 +51,7 @@ test('request detail in plain words; "All 10 came" records the arrival for confi
   expect(screen.getByTestId('requisition-detail-screen')).not.toHaveTextContent(TECHNICAL);
 
   await fireEvent.press(screen.getByTestId('req-material-received'));
-  expect(await screen.findByTestId('mr-recv-line-1')).toHaveTextContent(/Still to come: 10 Nos/);
+  expect(await screen.findByTestId('mr-recv-line-1')).toHaveTextContent(/Split AC 2 TR\s*10 Nos/);
   expect(screen.queryByTestId('mr-recv-vehicle')).toBeNull(); // delivery details are optional, folded away
   await fireEvent.press(screen.getByTestId('mr-recv-all-1'));
   expect(screen.getByTestId('mr-recv-qty-1').props.value).toBe('10');

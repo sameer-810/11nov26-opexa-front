@@ -116,8 +116,10 @@ test('the approver sees BOQ figures for BOQ lines and extra material marked as e
   expect(screen.getByTestId('approve-line-1')).toHaveTextContent(/2 Nos/);
   expect(screen.getByTestId('approve-figures-1')).toHaveTextContent(/4 left in BOQ/);
   expect(screen.getByTestId('approve-line-1')).toHaveTextContent(/6 of 10 in the BOQ asked before/);
-  expect(screen.getByTestId('approve-extra-MAT-00009')).toHaveTextContent('Not In BOQ');
+  expect(screen.getByTestId('approve-extra-MAT-00009')).toHaveTextContent('Non-BOQ');
   expect(screen.getByTestId('approve-extra-3')).toHaveTextContent('Extra For A BOQ Item');
   expect(screen.queryByTestId('approve-extra-1')).toBeNull();
+  // Non-BOQ material is the last row.
+  expect(screen.getAllByTestId(/^approve-line-/).map((r) => r.props.testID)).toEqual(['approve-line-1', 'approve-line-3', 'approve-line-MAT-00009']);
   expect(screen.getByTestId('approve-line-3')).toHaveTextContent(/does not change the BOQ quantity or rate/);
 });

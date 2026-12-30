@@ -7,6 +7,7 @@ import { useAuth } from '../../../shared/store/useAuthStore';
 import { formatNumber, parseNumber } from '../../../shared/format';
 import { AppScreen } from '../../../shared/ui/AppScreen';
 import { Button } from '../../../shared/ui/Button';
+import { DataTable, type Column } from '../../../shared/ui/DataTable';
 import { TextField } from '../../../shared/ui/TextField';
 import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 import { Dialog } from '../../../shared/ui/Dialog';
@@ -128,22 +129,33 @@ export function MaterialReceivedScreen({ navigation, route }: Props) {
 
   // Nothing pending on any item: no entry form, nothing to create.
   if (lines.every((l) => (l.pending ?? receivable(l)) <= 1e-9)) {
+    const done: Column<RequisitionLine>[] = [
+      { key: 'item', label: 'Item', width: 220, render: (l) => l.description },
+      { key: 'asked', label: 'Asked', width: 100, align: 'right', render: (l) => `${formatNumber(l.qtyApproved ?? l.qtyRequested)} ${l.unit}` },
+      { key: 'came', label: 'Received', width: 100, align: 'right', render: (l) => `${formatNumber(l.received ?? 0)} ${l.unit}` },
+    ];
     return (
       <AppScreen title={req.number} help="Nothing more has to come on this request." onBack={back} right={<Button title="Save Lot" onPress={() => undefined} disabled testID="mr-recv-create" />} testID="material-received-screen">
         <Panel>
           <Text style={styles.b} testID="mr-recv-all-done">Everything on this request has been received.</Text>
-          <Lines items={lines.map((l) => ({ label: `${l.serialNo} ${l.description}`, value: `${formatNumber(l.received ?? 0)} of ${formatNumber(l.qtyApproved ?? l.qtyRequested)} ${l.unit}`, testID: `mr-recv-line-${l.serialNo}` }))} />
+          <DataTable testID="mr-recv-lines" serial compactBelow={0} columns={done} rows={lines} keyOf={(l) => l.id} rowTestID={(l) => `mr-recv-line-${l.serialNo}`} />
         </Panel>
       </AppScreen>
     );
   }
   const save = simple ? 'Save' : `Save Lot ${lotNo}`;
+  const confirmColumns: Column<(typeof entered)[number]>[] = [
+    { key: 'item', label: 'Item', width: 200, render: ({ l }) => l.description },
+    { key: 'came', label: 'Came', width: 100, align: 'right', render: ({ l, q }) => `${formatNumber(q)} ${l.unit}` },
+    { key: 'left', label: 'Still To Come After', width: 130, align: 'right', render: ({ l, q }) => `${formatNumber(Math.max(0, receivable(l) - q))} ${l.unit}` },
+    { key: 'rejected', label: 'Not Taken', width: 100, align: 'right', hidden: !entered.some((x) => x.r > 0), render: ({ l, r }) => (r > 0 ? `${formatNumber(r)} ${l.unit}` : '') },
+  ];
   const facts = [supplierName || vendors.find((v) => v.id === vendorId)?.name, vendorChallanNo && `supplier challan ${vendorChallanNo}`, vehicleNo && `vehicle ${vehicleNo}`, picked.length ? `${picked.length} file${picked.length === 1 ? '' : 's'}` : null].filter(Boolean).join(', ');
   const lastLook = confirming ? (
     <Dialog title={simple ? 'Check And Save' : `Check Lot ${lotNo}`} help="The store or the project manager checks it. Stock is added only after they confirm." onClose={() => setConfirming(false)} testID="material-received-confirm"
       footer={<><Button title="Change" variant="outline" onPress={() => setConfirming(false)} disabled={busy} /><Button title={save} icon="check" onPress={create} loading={busy} testID="mr-recv-create" /></>}>
       {error ? <ErrorBanner message={error} testID="mr-recv-error" /> : null}
-      <Lines items={entered.map(({ l, q }) => ({ label: `${l.serialNo} ${l.description}`, value: `${formatNumber(q)} ${l.unit}`, sub: [`${formatNumber(Math.max(0, receivable(l) - q))} still to come after this`, rejectedQty(l.id) > 0 ? `${formatNumber(rejectedQty(l.id))} not taken` : ''].filter(Boolean).join(', '), testID: `mr-confirm-${l.serialNo}` }))} />
+      <DataTable testID="mr-confirm-lines" serial compactBelow={0} columns={confirmColumns} rows={entered} keyOf={(x) => x.l.id} rowTestID={(x) => `mr-confirm-${x.l.serialNo}`} />
       {facts ? <Text style={styles.muted}>{facts}</Text> : null}
     </Dialog>
   ) : null;
@@ -161,26 +173,26 @@ export function MaterialReceivedScreen({ navigation, route }: Props) {
 
   // Simple Mode: how much came of each item, with "All came" for the usual case; delivery details are optional.
   if (simple) {
+    const columns: Column<RequisitionLine>[] = [
+      { key: 'item', label: 'Item', width: 200, render: (l) => (
+        <View>
+          <Text style={styles.b}>{l.description}</Text>
+          {(l.awaitingConfirmation ?? 0) > 0 ? <Text style={styles.muted}>{formatNumber(l.awaitingConfirmation ?? 0)} {l.unit} already recorded, waiting for confirmation.</Text> : null}
+        </View>
+      ) },
+      { key: 'left', label: 'Still To Come', width: 110, align: 'right', render: (l) => `${formatNumber(receivable(l))} ${l.unit}` },
+      { key: 'came', label: 'Came Today', width: 300, render: (l) => (
+        <View>
+          {receivable(l) > 0 ? <QtyStepper value={of(l.id).qty} onChange={(v) => setQty(l.id, v)} unit={l.unit} testID={`mr-recv-qty-${l.serialNo}`} /> : <Text style={styles.muted}>Nothing more to receive here</Text>}
+          {lineErrors[l.id] ? <Text style={styles.err}>{lineErrors[l.id]}</Text> : null}
+        </View>
+      ) },
+      { key: 'all', label: '', width: 180, noExport: true, render: (l) => (receivable(l) > 0 ? <BigButton title={`All ${formatNumber(receivable(l))} Came`} variant="secondary" onPress={() => setQty(l.id, String(receivable(l)))} testID={`mr-recv-all-${l.serialNo}`} /> : null) },
+    ];
     return (
       <AppScreen title={`${req.number}, Lot ${lotNo}`} help="Write how much came today." onBack={back} footer={<Button title="Next" onPress={check} style={styles.flex} testID="mr-recv-ok" />} testID="material-received-screen">
         <Text style={styles.head}>How much came today?</Text>
-        {lines.map((l) => {
-          const max = receivable(l);
-          return (
-            <View key={l.id} style={styles.card} testID={`mr-recv-line-${l.serialNo}`}>
-              <Text style={styles.b}>{l.description}</Text>
-              <Text style={styles.text}>{max > 0 ? `Still to come: ${formatNumber(max)} ${l.unit}` : 'Nothing more to receive here'}</Text>
-              {(l.awaitingConfirmation ?? 0) > 0 ? <Text style={styles.muted}>{formatNumber(l.awaitingConfirmation ?? 0)} {l.unit} already recorded, waiting for confirmation.</Text> : null}
-              {max > 0 ? (
-                <>
-                  <QtyStepper value={of(l.id).qty} onChange={(v) => setQty(l.id, v)} unit={l.unit} testID={`mr-recv-qty-${l.serialNo}`} />
-                  <BigButton title={`All ${formatNumber(max)} Came`} variant="secondary" onPress={() => setQty(l.id, String(max))} testID={`mr-recv-all-${l.serialNo}`} />
-                </>
-              ) : null}
-              {lineErrors[l.id] ? <Text style={styles.err}>{lineErrors[l.id]}</Text> : null}
-            </View>
-          );
-        })}
+        <DataTable testID="mr-recv-lines" serial compactBelow={0} columns={columns} rows={lines} keyOf={(l) => l.id} rowTestID={(l) => `mr-recv-line-${l.serialNo}`} />
         <BigButton title={details ? 'Hide Delivery Details' : 'Add Supplier, Vehicle Or Note'} variant="quiet" onPress={() => setDetails((d) => !d)} testID="mr-recv-more" />
         {details ? deliveryDetails : null}
         <AttachmentPicker picked={picked} onPick={setPicked} />
@@ -234,7 +246,6 @@ const styles = StyleSheet.create({
   across: { flexDirection: 'row', alignItems: 'flex-start' },
   wideCard: { flex: 1.5 },
   photo: { alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 104, borderWidth: 2, borderStyle: 'dashed', borderColor: colors.borderStrong, borderRadius: radius.lg, backgroundColor: colors.surface },
-  card: { gap: 8, padding: 14, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, backgroundColor: colors.surface },
   head: { fontSize: 18, lineHeight: 24, fontWeight: '600', color: colors.text },
   b: { fontSize: 15, lineHeight: 21, fontWeight: '600', color: colors.text },
   text: { fontSize: 15, lineHeight: 21, color: colors.text },

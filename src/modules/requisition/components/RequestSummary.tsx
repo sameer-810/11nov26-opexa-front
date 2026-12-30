@@ -1,9 +1,10 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { formatNumber } from '../../../shared/format';
 import { colors, radius } from '../../../shared/designSystem';
+import { DataTable, type Column } from '../../../shared/ui/DataTable';
 
-// One line of the request as it will be sent: BOQ material, or extra / non-BOQ material for execution.
-export type SummaryLine = { key: string; label: string; kind: 'boq' | 'extra'; qty: number; unit: string; over: number };
+// One line of the request as it will be sent: BOQ material, extra material for a BOQ item, or Non-BOQ material.
+export type SummaryLine = { key: string; label: string; kind: 'boq' | 'package' | 'extra'; qty: number; unit: string; over: number };
 
 // Totals per unit: quantities in different units are never added together.
 const byUnit = (lines: SummaryLine[]) => {
@@ -12,22 +13,23 @@ const byUnit = (lines: SummaryLine[]) => {
   return [...m].map(([u, q]) => `${formatNumber(q)} ${u}`).join(' + ') || '—';
 };
 
+const TYPE = { boq: 'BOQ', package: 'Extra For BOQ Item', extra: 'Non-BOQ' } as const;
+const COLS: Column<SummaryLine>[] = [
+  { key: 'item', label: 'Item', width: 200, render: (l) => l.label },
+  { key: 'type', label: 'Type', width: 100, render: (l) => TYPE[l.kind] },
+  { key: 'qty', label: 'Quantity', width: 90, align: 'right', render: (l) => `${formatNumber(l.qty)} ${l.unit}` },
+  { key: 'over', label: 'More Than BOQ', width: 100, align: 'right', render: (l) => (l.over > 0 ? <Text style={[styles.over, styles.right]}>{formatNumber(l.over)} more than the BOQ</Text> : '—') },
+];
+
 // What is about to be sent, line by line, for the last look before it goes for approval.
 export function RequestSummary({ lines }: { lines: SummaryLine[] }) {
   const boq = lines.filter((l) => l.kind === 'boq');
-  const extra = lines.filter((l) => l.kind === 'extra');
+  const extra = lines.filter((l) => l.kind !== 'boq');
   const over = boq.filter((l) => l.over > 0);
   const fact = (label: string, value: string, id: string) => <View style={[styles.row, id !== 'sum-boq-count' && styles.rule]}><Text style={styles.text}>{label}</Text><Text style={styles.b} testID={id}>{value}</Text></View>;
   return (
     <View style={styles.gap} testID="req-review">
-      <View style={styles.box}>
-        {lines.map((l, i) => (
-          <View key={l.key} style={[styles.row, i > 0 && styles.rule]} testID={`review-${l.key}`}>
-            <View style={styles.flex}><Text style={styles.text}>{l.label}</Text><Text style={styles.small}>{l.kind === 'extra' ? 'Extra, not in BOQ' : 'BOQ'}</Text></View>
-            <View><Text style={styles.b}>{formatNumber(l.qty)} {l.unit}</Text>{l.over > 0 ? <Text style={styles.over}>{formatNumber(l.over)} more than the BOQ</Text> : null}</View>
-          </View>
-        ))}
-      </View>
+      <DataTable serial compactBelow={0} columns={COLS} rows={lines} keyOf={(l) => l.key} rowTestID={(l) => `review-${l.key}`} />
       <View style={styles.box}>
         {fact('BOQ Items', String(boq.length), 'sum-boq-count')}
         {fact('BOQ Quantity', byUnit(boq), 'sum-boq-qty')}
@@ -44,9 +46,8 @@ const styles = StyleSheet.create({
   box: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg, paddingHorizontal: 14 },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 9 },
   rule: { borderTopWidth: 1, borderColor: colors.border },
-  flex: { flex: 1 },
+  right: { textAlign: 'right' },
   text: { fontSize: 15, lineHeight: 21, color: colors.text },
   b: { fontSize: 15, lineHeight: 21, fontWeight: '600', textAlign: 'right', color: colors.text },
-  small: { fontSize: 14, lineHeight: 19, color: colors.textMuted },
   over: { fontSize: 14, lineHeight: 19, fontWeight: '600', color: colors.danger },
 });
