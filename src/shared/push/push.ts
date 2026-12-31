@@ -11,9 +11,9 @@ const KEY = 'opexa.pushToken';
 const isPhone = Platform.OS === 'ios' || Platform.OS === 'android';
 
 if (isPhone) {
-  // Show the alert even while the app is open.
+  // With the app open the pop-up (NotificationAlert) shows it, so no banner; the sound and the tray entry stay.
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
+    handleNotification: async () => ({ shouldShowBanner: false, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
   });
 }
 
@@ -54,6 +54,12 @@ export async function unregisterPush(): Promise<void> {
   if (!token) return;
   await api('/notifications/push-token', { method: 'DELETE', body: { token } }).catch(() => undefined);
   await kvStore.remove(KEY);
+}
+
+export function onPushReceived(cb: () => void): () => void {
+  if (!isPhone) return () => undefined;
+  const sub = Notifications.addNotificationReceivedListener(cb);
+  return () => sub.remove();
 }
 
 // Calls back with the link of a tapped push (also the one that opened the app).

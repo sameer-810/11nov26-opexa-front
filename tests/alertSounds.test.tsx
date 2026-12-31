@@ -207,3 +207,14 @@ test('an alarm rings for 30 seconds when the person has chosen nothing', async (
   await act(async () => { await jest.advanceTimersByTimeAsync(1500); });
   expect(soundingNow()).toBeNull();
 });
+
+test('a pop-up whose notification was read elsewhere goes away, and is not shown again', async () => {
+  await show();
+  await arrive(note('n1', 'approval.assigned'));
+  expect(screen.getAllByTestId('notification-alert')).toHaveLength(1);
+  inbox = inbox.map((n) => ({ ...n, read: true }));
+  await tick();
+  expect(screen.queryByTestId('notification-alert')).toBeNull();
+  await tick();
+  expect(screen.queryByTestId('notification-alert')).toBeNull();
+});

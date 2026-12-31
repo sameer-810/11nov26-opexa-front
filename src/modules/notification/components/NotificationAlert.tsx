@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, spacing } from '../../../shared/designSystem';
 import { useAuth } from '../../../shared/store/useAuthStore';
+import { onPushReceived } from '../../../shared/push/push';
 import { claimForSound, playSound, soundForBatch, stopSound } from '../../../shared/sound/alertSounds';
 import { MODULE_LABEL, reminderApi, type ReminderModule } from '../../reminder/reminderApi';
 import { notificationApi, type AppNotification } from '../api/notificationApi';
@@ -29,6 +30,12 @@ export function NotificationAlert({ onOpen }: { onOpen: (link: string | null) =>
     try {
       const { items } = await notificationApi.list();
       const unread = items.filter((n) => !n.read);
+      // Read elsewhere (the bell, another device, or replaced by a newer reminder): its pop-up goes too.
+      const done = new Set(items.filter((n) => n.read).map((n) => n.id));
+      if (done.size) {
+        setQueue((q) => (q.some((n) => done.has(n.id)) ? q.filter((n) => !done.has(n.id)) : q));
+        if (sounding.current.size && [...sounding.current].every((id) => done.has(id))) { stopSound(); sounding.current = new Set(); }
+      }
       if (!seen.current) { seen.current = new Set(unread.map((n) => n.id)); return; }
       const fresh = unread.filter((n) => !seen.current?.has(n.id));
       fresh.forEach((n) => seen.current?.add(n.id));
@@ -42,6 +49,8 @@ export function NotificationAlert({ onOpen }: { onOpen: (link: string | null) =>
     } catch { /* offline: try again next time */ }
   }, [soundOn, ringSeconds]);
   useEffect(() => { void poll(); const t = setInterval(() => void poll(), POLL_MS); return () => clearInterval(t); }, [poll]);
+  // A push that arrives while the app is open shows as this pop-up at once, not as a second banner.
+  useEffect(() => onPushReceived(() => void poll()), [poll]);
   useEffect(() => stopSound, []);
 
   const top = queue[0];
