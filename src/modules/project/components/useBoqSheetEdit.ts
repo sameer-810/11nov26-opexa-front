@@ -1,5 +1,4 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { ApiError, type FieldError } from '../../../shared/api/apiClient';
 import { parseNumber } from '../../../shared/format';
 import { convertsTo, findUnit, sameUnit, useUnits } from '../../../shared/units';
 import { projectApi } from '../api/projectApi';
@@ -29,21 +28,6 @@ const untouched = (l: BoqViewLine) => !l.description.trim() && !l.unit.trim() &&
 export type UnitChange = { line: BoqViewLine; unit: string; quantity: number; rate?: number; supplyRate?: number; installationRate?: number };
 const NUMERIC: SheetKey[] = ['quantity', 'rate', 'supplyRate', 'installationRate', 'variationQty'];
 const value = (key: SheetKey, v: string) => (NUMERIC.includes(key) ? parseNumber(v) ?? 0 : v.trim());
-
-// A new total for a line: saved as a draft and sent. One already sent, or sent back, is changed through its own endpoint.
-async function sendTotal(projectId: string, workOrderItemId: string, revisedQty: number, reason: string) {
-  const body = { workOrderItemId, revisedQty, reason };
-  try {
-    const v = await variationApi.create(projectId, body);
-    return (v.status === 'draft' ? await variationApi.submit(projectId, v.id) : v).status; // 'cancelled': the approved total was typed again
-  } catch (e) {
-    const open = e instanceof ApiError && e.code === 'VARIATION_OPEN' ? (e.details[0] as (FieldError & { variationId?: string; status?: string }) | undefined) : undefined;
-    if (!open?.variationId) throw e;
-    const change = { revisedQty, reason };
-    if (open.status === 'sent_back') return ((await projectApi.resubmitVariation(projectId, open.variationId, change)) as { status?: string } | undefined)?.status;
-    return (await variationApi.revise(projectId, open.variationId, change))?.status;
-  }
-}
 
 // Everything the BOQ sheet needs to be edited: which cells take input, where a typed value goes, the rows being added
 // and the revision being prepared.
@@ -181,15 +165,18 @@ export function useBoqSheetEdit({ projectId, boqId, addendum = false, mode, mone
     let saved = 0;
     let approvedNow = true;
     try {
-      for (const lineId of new Set([...Object.keys(varied), ...Object.keys(remarked)])) {
+      // All the lines typed go together: one variation, one approval, one notification.
+      const typed = [...new Set([...Object.keys(varied), ...Object.keys(remarked)])].map((lineId) => {
         // A remark alone goes with the total the line has now.
         const line = state.current.lines.find((l) => l.id === lineId);
         const total = varied[lineId] !== undefined ? parseNumber(varied[lineId]) : line?.pendingStatus ? line.pendingRevisedQty : line?.revisedQty ?? line?.quantity;
-        if ((await sendTotal(projectId, lineId, total ?? 0, remarked[lineId] ?? why)) !== 'approved') approvedNow = false;
+        return { workOrderItemId: lineId, revisedQty: total ?? 0, reason: remarked[lineId] ?? why };
+      });
+      if (typed.length) {
+        if ((await variationApi.sendAll(projectId, typed)).status !== 'approved') approvedNow = false;
         saved += 1;
-        const drop = (all: Record<string, string>) => { const next = { ...all }; delete next[lineId]; return next; };
-        setVaried(drop);
-        setRemarked(drop);
+        setVaried({});
+        setRemarked({});
       }
       for (const d of approved ? state.current.drafts.filter(complete) : []) {
         // Without price access the server ignores the rate and proposes the line unpriced.

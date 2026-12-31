@@ -38,6 +38,7 @@ async function open({ view: shown = view, addendum = false, format = 'sitc' }: O
   jest.spyOn(variationApi, 'list').mockResolvedValue([]);
   const spies = {
     boqView, boq,
+    send: jest.spyOn(variationApi, 'sendAll').mockResolvedValue({ number: 'VAR-0001', status: 'pending_approval', count: 1 }),
     create: jest.spyOn(variationApi, 'create').mockResolvedValue({ id: 'v1', status: 'draft' } as never),
     submit: jest.spyOn(variationApi, 'submit').mockResolvedValue({} as never),
     patch: jest.spyOn(variationApi, 'revise').mockResolvedValue({} as never),
@@ -86,20 +87,18 @@ test('typing a new total shows the revised amount and the difference at once, th
   await fireEvent(screen.getByTestId('boqg-input'), 'blur');
   expect(screen.getByTestId('boqg-cell-1-quantity')).toHaveTextContent('10');
   await send();
-  await waitFor(() => expect(api.submit).toHaveBeenCalledWith('p', 'v1'));
-  expect(api.create).toHaveBeenCalledWith('p', { workOrderItemId: 'a', revisedQty: 13, reason: 'Client asked on site' });
+  await waitFor(() => expect(api.send).toHaveBeenCalledWith('p', [{ workOrderItemId: 'a', revisedQty: 13, reason: 'Client asked on site' }]));
+  expect(api.create).not.toHaveBeenCalled();
 });
 
-test('a total already waiting for approval, or sent back, is changed through its own endpoint', async () => {
-  const waiting = (pendingStatus: 'pending_approval' | 'sent_back'): BoqView => ({ ...view, lines: [{ ...tender, pendingStatus, pendingRevisedQty: 12, pendingRevisedAmount: 600000 }] });
-  for (const status of ['pending_approval', 'sent_back'] as const) {
-    const api = await open({ view: waiting(status) });
+test('a total already waiting for approval, or sent back, is sent again in the same single request', async () => {
+  for (const pendingStatus of ['pending_approval', 'sent_back'] as const) {
+    const api = await open({ view: { ...view, lines: [{ ...tender, pendingStatus, pendingRevisedQty: 12, pendingRevisedAmount: 600000 }] } });
     expect(screen.getByTestId('boqg-cell-1-variationQty')).toHaveTextContent('12');
-    api.create.mockRejectedValue(new ApiError('open', 409, 'VARIATION_OPEN', [{ field: 'revisedQty', message: 'VAR-1', variationId: 'v9', status } as never]));
     await typeTotal('1', '14');
     await send();
-    await waitFor(() => expect(status === 'sent_back' ? api.resubmit : api.patch).toHaveBeenCalledWith('p', 'v9', { revisedQty: 14, reason: 'Client asked on site' }));
-    expect(api.submit).not.toHaveBeenCalled();
+    await waitFor(() => expect(api.send).toHaveBeenCalledWith('p', [{ workOrderItemId: 'a', revisedQty: 14, reason: 'Client asked on site' }]));
+    expect(api.patch).not.toHaveBeenCalled();
     await screen.unmount();
     jest.restoreAllMocks();
   }
@@ -164,7 +163,7 @@ test('new variation items are typed row after row with Enter, can be removed, an
 
   await fireEvent.press(screen.getByTestId('boq-revise-submit'));
   await waitFor(() => expect(api.addWork).toHaveBeenCalledTimes(1));
-  expect(api.create).toHaveBeenCalledWith('p', { workOrderItemId: 'a', revisedQty: 8, reason: 'Client asked on site' });
+  expect(api.send).toHaveBeenCalledWith('p', [{ workOrderItemId: 'a', revisedQty: 8, reason: 'Client asked on site' }]);
   expect(api.addWork).toHaveBeenCalledWith('p', { boqId: 'b', serialNo: '3', description: 'Cable tray', unit: 'Nos', quantity: 4, rate: 250, reason: 'Client asked on site' });
   expect(api.revise).not.toHaveBeenCalled();
   expect(api.addItem).not.toHaveBeenCalled();
@@ -181,7 +180,7 @@ test('a variation quantity is kept as it is typed, without Enter or leaving the 
   await fireEvent.press(screen.getByTestId('boqg-cell-1-variationQty'));
   await fireEvent.changeText(screen.getByTestId('boqg-input'), '14');
   await send();
-  await waitFor(() => expect(api.create).toHaveBeenCalledWith('p', { workOrderItemId: 'a', revisedQty: 14, reason: 'Client asked on site' }));
+  await waitFor(() => expect(api.send).toHaveBeenCalledWith('p', [{ workOrderItemId: 'a', revisedQty: 14, reason: 'Client asked on site' }]));
 });
 
 test('a BOQ given to nobody is open to the project engineer for variation quantities', async () => {
@@ -197,7 +196,7 @@ test('a total equal to the tender quantity is kept and sent, and then stays on s
   await typeTotal('1', '10');
   expect(screen.getByTestId('boqg-cell-1-variationQty')).toHaveTextContent('10');
   await send();
-  await waitFor(() => expect(api.create).toHaveBeenCalledWith('p', { workOrderItemId: 'a', revisedQty: 10, reason: 'Client asked on site' }));
+  await waitFor(() => expect(api.send).toHaveBeenCalledWith('p', [{ workOrderItemId: 'a', revisedQty: 10, reason: 'Client asked on site' }]));
   await screen.unmount();
   jest.restoreAllMocks();
   await open({ view: { ...view, lines: [{ ...tender, hasVariation: true }] } });
@@ -216,6 +215,6 @@ test('a variation remark is typed without Enter and sent as the reason, once per
   await fireEvent.press(screen.getByTestId('boqg-cell-1-variationRemark'));
   await fireEvent.changeText(screen.getByTestId('boqg-input'), 'Duct rerouted');
   await send();
-  await waitFor(() => expect(api.create).toHaveBeenCalledWith('p', { workOrderItemId: 'a', revisedQty: 12, reason: 'Duct rerouted' }));
-  expect(api.create).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(api.send).toHaveBeenCalledWith('p', [{ workOrderItemId: 'a', revisedQty: 12, reason: 'Duct rerouted' }]));
+  expect(api.send).toHaveBeenCalledTimes(1);
 });

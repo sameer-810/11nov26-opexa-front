@@ -7,6 +7,8 @@ const base = (projectId: string) => `/projects/${projectId}/variations`;
 export const variationApi = {
   list: (projectId: string, status?: 'open') => api<Variation[]>(`${base(projectId)}${status ? `?status=${status}` : ''}`),
   create: (projectId: string, body: VariationInput) => api<Variation>(base(projectId), { method: 'POST', body }),
+  // Everything typed on the BOQ sheet: one variation, one approval.
+  sendAll: (projectId: string, lines: { workOrderItemId: string; revisedQty: number; reason: string }[]) => api<{ number: string; status: string; count: number }>(`${base(projectId)}/batch`, { method: 'POST', body: { lines } }),
   submit: (projectId: string, id: string) => api<Variation>(`${base(projectId)}/${id}/submit`, { method: 'POST', body: {} }),
   // A material change while it waits for approval, or after approval, makes a new revision and asks the approver again.
   revise: (projectId: string, id: string, body: VariationRevision) => api<Variation>(`${base(projectId)}/${id}`, { method: 'PATCH', body }),

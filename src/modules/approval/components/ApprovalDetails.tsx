@@ -32,10 +32,12 @@ function describe(d: Details): { facts: Fact[]; notes?: string[]; testID?: strin
       };
     }
     case 'boq_variation': {
-      const v = d as unknown as Variation;
+      const v = d as unknown as Variation & { variationLines?: Variation[] };
+      const lines = v.variationLines ?? [v];
+      const change = (l: Variation) => (l.extraQty > 0 ? `${qty(l.extraQty, l.unit)} More` : l.extraQty < 0 ? `${qty(-l.extraQty, l.unit)} Less` : 'No Change');
       return {
         testID: 'approval-variation', notes: ['The BOQ quantity stays as it is. After approval this extra may be asked for, bought and billed.', ...((v.revision ?? 1) > 1 ? [`Version ${v.revision}. It was changed after it was first sent, and this is the latest.`] : [])],
-        facts: [{ label: v.description, sub: `${qty(v.boqQty, v.unit)} in BOQ${v.approvedBefore ? `, ${formatNumber(v.approvedBefore)} extra approved before` : ''}`, value: `${qty(v.extraQty, v.unit)} More` }, { label: 'Why', value: v.reason }, ...(v.requisition ? [{ label: 'Needed For', value: v.requisition.number }] : [])],
+        facts: [...lines.map((l) => ({ label: l.description, sub: `${qty(l.boqQty, l.unit)} in BOQ${l.approvedBefore ? `, ${formatNumber(l.approvedBefore)} extra approved before` : ''}${lines.length > 1 ? `. ${l.reason}` : ''}`, value: change(l) })), ...(lines.length > 1 ? [] : [{ label: 'Why', value: v.reason }]), ...(v.requisition ? [{ label: 'Needed For', value: v.requisition.number }] : [])],
       };
     }
     case 'boq_revision':
