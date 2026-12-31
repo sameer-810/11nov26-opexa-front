@@ -9,7 +9,9 @@ import { variationApi } from '../src/modules/variation/variationApi';
 import { ApiError } from '../src/shared/api/apiClient';
 import type { BoqView, BoqViewLine, Project } from '../src/modules/project/types';
 
-jest.mock('../src/shared/store/useAuthStore', () => ({ useAuth: () => ({ user: { id: 'md', role: 'owner', permissions: ['project.manage', 'boq.edit'] } }) }));
+const owner = { id: 'md', role: 'owner', permissions: ['project.manage', 'boq.edit'] };
+let mockUser = owner;
+jest.mock('../src/shared/store/useAuthStore', () => ({ useAuth: () => ({ user: mockUser }) }));
 afterEach(() => jest.restoreAllMocks());
 
 const base = { projectId: 'p', billedQty: 0, overBoq: false, overBoqQty: 0, executedQty: 0, approvedQty: 0, itemCode: '', remarks: '' };
@@ -180,4 +182,12 @@ test('a variation quantity is kept as it is typed, without Enter or leaving the 
   await fireEvent.changeText(screen.getByTestId('boqg-input'), '14');
   await send();
   await waitFor(() => expect(api.create).toHaveBeenCalledWith('p', { workOrderItemId: 'a', revisedQty: 14, reason: 'Client asked on site' }));
+});
+
+test('a BOQ given to nobody is open to the project engineer for variation quantities', async () => {
+  mockUser = { id: 'eng', role: 'engineer', permissions: ['requisition.create'] };
+  await open();
+  await typeTotal('1', '12');
+  expect(screen.getByTestId('boq-revise-submit')).toBeTruthy();
+  mockUser = owner;
 });
