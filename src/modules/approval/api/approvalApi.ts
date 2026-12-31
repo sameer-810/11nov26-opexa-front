@@ -30,7 +30,8 @@ export type ApprovalDetail = PendingApproval & {
   // The roles working on its project: who asked and who was told. Never names.
   roles?: { role: string; asked: boolean; told: boolean }[];
   details: null | {
-    kind: 'requisition' | 'supplier_selection' | 'po_revision' | 'expense' | 'over_receipt' | 'supplier_payment' | 'early_billing' | 'credit_note' | 'local_purchase' | 'closure_exception' | 'boq_variation' | 'attendance_correction' | 'boq_revision' | 'additional_work';
+    kind: 'requisition' | 'supplier_selection' | 'po_revision' | 'expense' | 'over_receipt' | 'supplier_payment' | 'early_billing' | 'credit_note' | 'local_purchase' | 'closure_exception' | 'boq_variation' | 'attendance_correction' | 'boq_revision' | 'additional_work' | 'boq_baseline';
+    boqId?: string | null; boqNumber?: string; // which BOQ; neither for the tender BOQ
     // Tender BOQ revision / additional work: each line as approved and as asked for (rate only for those who may see it).
     revisionNo?: number; revision?: number; clientApprovalRef?: string; boqChanges?: { action: string; before: BoqChangeSide | null; after: BoqChangeSide | null }[];
     // Attendance correction (P6): the times asked for against what was recorded.

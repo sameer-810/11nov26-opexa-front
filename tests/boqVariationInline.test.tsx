@@ -168,3 +168,16 @@ test('new variation items are typed row after row with Enter, can be removed, an
   expect(api.addItem).not.toHaveBeenCalled();
   expect(api.updateItem).not.toHaveBeenCalled();
 });
+
+test('a variation quantity is kept as it is typed, without Enter or leaving the cell; Escape takes it back', async () => {
+  const api = await open();
+  await fireEvent.press(screen.getByTestId('boqg-cell-1-variationQty'));
+  await fireEvent.changeText(screen.getByTestId('boqg-input'), '13');
+  expect(screen.getByTestId('boq-revise-bar')).toBeTruthy(); // collected while the cell is still open
+  await fireEvent(screen.getByTestId('boqg-input'), 'keyPress', { nativeEvent: { key: 'Escape' } });
+  expect(screen.queryByTestId('boq-revise-bar')).toBeNull();
+  await fireEvent.press(screen.getByTestId('boqg-cell-1-variationQty'));
+  await fireEvent.changeText(screen.getByTestId('boqg-input'), '14');
+  await send();
+  await waitFor(() => expect(api.create).toHaveBeenCalledWith('p', { workOrderItemId: 'a', revisedQty: 14, reason: 'Client asked on site' }));
+});

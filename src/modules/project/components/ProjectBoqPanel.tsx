@@ -141,9 +141,10 @@ export function ProjectBoqPanel({ project, format, boqId, addendum = false, byRu
   const sheetOn = layout === 'grouped' && !!view;
   const mode: SheetMode = !editBoq || !sheetOn ? 'none' : openBoq ? 'direct' : boqStatus === 'approved' && !revisionWaits ? 'revise' : 'none';
   const money = Boolean(view?.lines.some((l) => l.rate !== undefined)) || (isMd && !view?.lines.length);
-  // Approved BOQ: variation quantities by the owner or the person it is given to; new variation items by BOQ editors.
+  // Approved BOQ: variation quantities by the owner, a project manager or the person it is given to (as the server
+  // allows); new variation items by BOQ editors.
   const approved = boqStatus === 'approved';
-  const mayVary = approved && (isMd || (Boolean(assigneeId) && assigneeId === user?.id));
+  const mayVary = approved && (isMd || manage || (Boolean(assigneeId) && assigneeId === user?.id));
   const addItems = approved && editBoq && sheetOn;
   const split = format === 'supply_installation';
   const prefix = addendum ? view?.boqNumber?.replace('BOQ-', '') : undefined;

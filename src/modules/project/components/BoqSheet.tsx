@@ -32,7 +32,7 @@ export type SheetEdit = {
 // onExecution: the Execution Qty cell was pressed (to see where the quantity came from).
 type Props = { onExecution?: (line: BoqViewLine) => void; lines: BoqViewLine[]; groups: SheetGroup[]; edit?: SheetEdit; onStatus?: (s: { saving: number; failed: number }) => void; onCell?: (line: BoqViewLine, key: SheetCol['key']) => void; note?: string; maxHeight?: string };
 type CellState = { value: string; saving?: boolean; error?: string };
-type Editing = { row: number; col: number; value: string; select?: boolean } | null;
+type Editing = { row: number; col: number; value: string; before: string; select?: boolean } | null;
 
 const EDITABLE: SheetKey[] = ['serialNo', 'description', 'specification', 'unit', 'quantity', 'rate', 'supplyRate', 'installationRate', 'itemCode', 'remarks', 'variationQty'];
 const isKey = (k: string): k is SheetKey => (EDITABLE as string[]).includes(k);
@@ -205,6 +205,15 @@ export function BoqSheet({ lines, groups, edit, onStatus, onCell, onExecution, n
     reveal(row, col);
   }, [reveal]);
 
+  // A variation quantity is only collected on screen until it is sent, so it is kept as it is typed: no Enter and no
+  // click elsewhere is needed. A value that is not allowed keeps nothing.
+  const keep = (line: BoqViewLine, key: SheetKey, value: string) => {
+    const e = live.current.edit;
+    if (key !== 'variationQty' || !e) return;
+    const v = value.trim();
+    void e.commit(line, key, problemWith(key, v) || e.check?.(line, key, v) ? '' : v);
+  };
+
   const start = useCallback((row: number, col: number, typed?: string, select = false) => {
     const { lines: ls, cols: cs, cells: cl, edit: e } = live.current;
     const line = ls[row];
@@ -213,7 +222,9 @@ export function BoqSheet({ lines, groups, edit, onStatus, onCell, onExecution, n
     setSel({ row, col });
     e.onSelect?.(line);
     live.current.onCell?.(line, key);
-    setEditing({ row, col, select, value: typed ?? cl[line.id]?.[key]?.value ?? e.staged?.[line.id]?.[key] ?? raw(line, key) });
+    const before = e.staged?.[line.id]?.[key] ?? (isDraftRow(line) || key !== 'variationQty' ? raw(line, key) : '');
+    setEditing({ row, col, select, before, value: typed ?? cl[line.id]?.[key]?.value ?? e.staged?.[line.id]?.[key] ?? raw(line, key) });
+    if (typed !== undefined) keep(line, key, typed); // the key that opened the cell is already a value
     return true;
   }, []);
 
@@ -275,6 +286,8 @@ export function BoqSheet({ lines, groups, edit, onStatus, onCell, onExecution, n
     const key = e.nativeEvent.key;
     const shift = Boolean(e.shiftKey ?? e.nativeEvent.shiftKey);
     if (key === 'Escape') {
+      const { lines: ls, cols: cs } = live.current;
+      keep(ls[ed.row], cs[ed.col].key as SheetKey, ed.before); // take back what was kept while typing
       skipBlur.current = true;
       setEditing(null);
       focusGrid();
@@ -304,7 +317,11 @@ export function BoqSheet({ lines, groups, edit, onStatus, onCell, onExecution, n
     finish(true);
   }, [finish]);
   // The value is also kept where the key handlers read it, so a unit picked and confirmed in one key press is saved.
-  const onType = useCallback((v: string) => { if (live.current.editing) live.current.editing = { ...live.current.editing, value: v }; setEditing((ed) => (ed ? { ...ed, value: v } : ed)); }, []);
+  const onType = useCallback((v: string) => {
+    const { editing: ed, lines: ls, cols: cs } = live.current;
+    if (ed) { live.current.editing = { ...ed, value: v }; keep(ls[ed.row], cs[ed.col].key as SheetKey, v); }
+    setEditing((open) => (open ? { ...open, value: v } : open));
+  }, []);
   // A click types over the cell's value (it is selected); a double click or F2 puts the cursor at its end.
   // A cell still open elsewhere is closed first (its blur normally does that): one cell is typed in at a time.
   const onPress = useCallback((row: number, col: number) => { if (live.current.editing) finish(true); if (!start(row, col, undefined, true)) { select(row, col); const l = live.current; if (l.cols[col]?.key === 'executionQty' && l.lines[row]) l.onExecution?.(l.lines[row]); } }, [start, select, finish]);
