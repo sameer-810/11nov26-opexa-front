@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { colors, radius, spacing } from '../../../shared/designSystem';
 import { formatNumber, parseNumber } from '../../../shared/format';
@@ -18,7 +18,8 @@ import { projectFinanceApi } from '../../projectFinance/projectFinanceApi';
 import { useIsOwner } from '../../../shared/useIsOwner';
 
 // lineIds: the lines of the BOQ on screen; only their variations are listed (all of the project's without it).
-interface Props { projectId: string; lineIds?: string[]; onChanged: () => void; onReview: () => void; onOpenRequest: (id: string) => void }
+// onData: every variation of the project, each time it is read.
+interface Props { projectId: string; lineIds?: string[]; onData?: (all: Variation[]) => void; onChanged: () => void; onReview: () => void; onOpenRequest: (id: string) => void }
 
 const REVISABLE = ['draft', 'pending_approval', 'approved'];
 // The line's total with this variation: what is typed here, as in the sheet.
@@ -27,7 +28,7 @@ const qtyText = (v: Variation) => (v.type === 'changed' ? `changed ${formatNumbe
 
 // Under the BOQ sheet: every variation with its approval status; "Open" shows its history, files and what this person
 // can do with it (approve, send back, correct, cancel, ask for material). "Send for Approval" sits after the last row. A change made while one waits for approval, or after it, goes back to the approver as a new revision.
-export function BoqVariationPanel({ projectId, lineIds, onChanged, onReview, onOpenRequest }: Props) {
+export function BoqVariationPanel({ projectId, lineIds, onData, onChanged, onReview, onOpenRequest }: Props) {
   const owner = useIsOwner();
   const { user } = useAuth();
   const fetcher = useCallback(async () => {
@@ -35,6 +36,7 @@ export function BoqVariationPanel({ projectId, lineIds, onChanged, onReview, onO
     return { variations, mayDecide: new Set(waiting.map((a) => a.id)) };
   }, [projectId]);
   const { data, reload } = useData(fetcher);
+  useEffect(() => { if (data) onData?.(data.variations); }, [data, onData]);
   const { busy, problem, run } = useAction(() => { void reload(); onChanged(); });
   const [editing, setEditing] = useState<{ id: string; qty: string; reason: string; remarks: string } | null>(null);
   const [openId, setOpenId] = useState('');

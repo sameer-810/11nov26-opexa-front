@@ -30,6 +30,8 @@ import { BoqLineHistory } from './BoqLineHistory';
 import { BoqAddendumExtras } from './BoqAddendumExtras';
 import { BoqRevisionsPanel } from './BoqRevisionsPanel';
 import { BoqVariationPanel } from './BoqVariationPanel';
+import { BoqStatusLine } from './BoqStatusLine';
+import type { Variation } from '../../variation/types';
 import { isDraftRow, useBoqSheetEdit, type SheetMode } from './useBoqSheetEdit';
 import { toSheetLine } from './boqSheetRows';
 import { BOQ_FORMAT_LABEL, DEFAULT_BOQ_COLUMNS, type BoqFormat, type BoqItem, type BoqView, type BoqViewLine, type Project } from '../types';
@@ -81,6 +83,7 @@ export function ProjectBoqPanel({ project, format, boqId, addendum = false, byRu
   const [reason, setReason] = useState('');
   // Draws the Variations list again after the sheet saves into it.
   const [variationStamp, setVariationStamp] = useState(0);
+  const [variations, setVariations] = useState<Variation[]>([]);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Reads the BOQ again without clearing what is on screen (totals, other people's changes).
@@ -286,6 +289,12 @@ export function ProjectBoqPanel({ project, format, boqId, addendum = false, byRu
         </View>
       ) : null}
       {sources}
+      {view ? (
+        <BoqStatusLine boqStatus={boqStatus} lineCount={items.length} baseline={baselineApproval} waitingFor={waitingFor}
+          variations={variations.filter((v) => view.lines.some((l) => l.id === v.workOrderItemId))}
+          unsent={sheet.drafts.length > 0 || sheet.changeCount > 0} changeWaits={approved && revisionWaits}
+          onOpenApprovals={can(user, PERMS.APPROVAL_ACT) ? () => navigation.navigate('Approvals') : undefined} />
+      ) : null}
       {columnsOpen ? (
         <BoqColumnsSheet
           columns={columns}
@@ -353,7 +362,7 @@ export function ProjectBoqPanel({ project, format, boqId, addendum = false, byRu
         <BoqUnitTotals lines={lines.filter((l) => !isDraftRow(l) && (l.tendered !== false || l.approvalStatus === 'approved'))} />
       </Panel>
       {addendum ? <BoqAddendumExtras projectId={id} boqId={boqId} stamp={view} /> : null}
-      <BoqVariationPanel key={variationStamp} lineIds={view?.lines.map((l) => l.id)} projectId={id} onChanged={() => { void load(); onChanged(); }} onReview={() => navigation.navigate('Approvals')} onOpenRequest={(reqId) => navigation.navigate('RequisitionDetail', { id: reqId })} />
+      <BoqVariationPanel key={variationStamp} onData={setVariations} lineIds={view?.lines.map((l) => l.id)} projectId={id} onChanged={() => { void load(); onChanged(); }} onReview={() => navigation.navigate('Approvals')} onOpenRequest={(reqId) => navigation.navigate('RequisitionDetail', { id: reqId })} />
       <BoqRevisionsPanel revisions={revisions} />
     </View>
     ),
