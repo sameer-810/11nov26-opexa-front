@@ -52,6 +52,8 @@ export function useBoqSheetEdit({ projectId, boqId, addendum = false, mode, mone
   const [staged, setStaged] = useState<Staged>({});
   // Variation quantities typed on existing lines and not saved yet.
   const [varied, setVaried] = useState<Record<string, string>>({});
+  // Variation remarks typed on existing lines: the reason their variation is sent with.
+  const [remarked, setRemarked] = useState<Record<string, string>>({});
   const [unitChange, setUnitChange] = useState<UnitChange | null>(null);
   const [focus, setFocus] = useState<SheetEdit['focus']>(null);
   const [selected, setSelected] = useState<BoqViewLine | null>(null);
@@ -66,7 +68,7 @@ export function useBoqSheetEdit({ projectId, boqId, addendum = false, mode, mone
     if (isRate && (!money || (key === 'rate') === split)) return false;
     if (approved && isDraftRow(line)) return addItems && (key === 'serialNo' || key === 'description' || key === 'unit' || key === 'variationQty' || isRate);
     if (approved && line.tendered === false) return false; // a variation item is changed from All variations
-    if (key === 'variationQty') return approved && vary;
+    if (key === 'variationQty' || key === 'variationRemark') return approved && vary;
     if (mode === 'none') return false;
     if (isDraftRow(line)) return true;
     if (mode === 'direct') return true;
@@ -109,12 +111,13 @@ export function useBoqSheetEdit({ projectId, boqId, addendum = false, mode, mone
       setDrafts((d) => d.map((x) => (x.id === line.id ? next : x)));
       return;
     }
-    if (key === 'variationQty') {
+    if (key === 'variationQty' || key === 'variationRemark') {
       const text = typed.trim();
-      setVaried((all) => {
+      // What the cell already shows is not a change (the tender quantity of a line with no variation is one).
+      const same = key === 'variationQty' ? parseNumber(text) === line.variationQty : Boolean(line.pendingStatus) && text === line.pendingRemark;
+      (key === 'variationQty' ? setVaried : setRemarked)((all) => {
         const next = { ...all };
-        // The total already on the line (pending, else approved) is not a change.
-        if (!text || parseNumber(text) === (line.pendingStatus ? line.pendingRevisedQty : line.revisedQty ?? line.quantity)) delete next[line.id]; else next[line.id] = text;
+        if (!text || same) delete next[line.id]; else next[line.id] = text;
         return next;
       });
       return;
@@ -161,10 +164,11 @@ export function useBoqSheetEdit({ projectId, boqId, addendum = false, mode, mone
     setFocus({ id: row.id, key: 'description', nonce: count.current });
   }, [nextSerial, money, split, approved]);
   const dropRow = useCallback((id: string) => setDrafts((d) => d.filter((x) => x.id !== id)), []);
-  const discard = useCallback(() => { setStaged({}); setVaried({}); setDrafts([]); setUnitChange(null); }, []);
+  const discard = useCallback(() => { setStaged({}); setVaried({}); setRemarked({}); setDrafts([]); setUnitChange(null); }, []);
 
   const pendingDrafts = drafts.filter((d) => !complete(d)).length;
-  const variationCount = Object.keys(varied).length + (approved ? drafts.filter((d) => !untouched(d)).length : 0);
+  // A line with a new total, a remark or both is one change.
+  const variationCount = new Set([...Object.keys(varied), ...Object.keys(remarked)]).size + (approved ? drafts.filter((d) => !untouched(d)).length : 0);
   const changeCount = Object.keys(staged).length + variationCount;
   // A row that is started but not complete holds the save back, so nothing typed is left out silently.
   const unfinished = approved && drafts.some((d) => !untouched(d) && !complete(d));
@@ -177,10 +181,15 @@ export function useBoqSheetEdit({ projectId, boqId, addendum = false, mode, mone
     let saved = 0;
     let approvedNow = true;
     try {
-      for (const [lineId, typed] of Object.entries(varied)) {
-        if ((await sendTotal(projectId, lineId, parseNumber(typed) ?? 0, why)) !== 'approved') approvedNow = false;
+      for (const lineId of new Set([...Object.keys(varied), ...Object.keys(remarked)])) {
+        // A remark alone goes with the total the line has now.
+        const line = state.current.lines.find((l) => l.id === lineId);
+        const total = varied[lineId] !== undefined ? parseNumber(varied[lineId]) : line?.pendingStatus ? line.pendingRevisedQty : line?.revisedQty ?? line?.quantity;
+        if ((await sendTotal(projectId, lineId, total ?? 0, remarked[lineId] ?? why)) !== 'approved') approvedNow = false;
         saved += 1;
-        setVaried((all) => { const next = { ...all }; delete next[lineId]; return next; });
+        const drop = (all: Record<string, string>) => { const next = { ...all }; delete next[lineId]; return next; };
+        setVaried(drop);
+        setRemarked(drop);
       }
       for (const d of approved ? state.current.drafts.filter(complete) : []) {
         // Without price access the server ignores the rate and proposes the line unpriced.
@@ -206,7 +215,7 @@ export function useBoqSheetEdit({ projectId, boqId, addendum = false, mode, mone
     } finally {
       if (saved) onVariationSaved?.(approvedNow);
     }
-  }, [varied, staged, approved, money, split, addendum, projectId, boqId, discard, onRevision, onVariationSaved]);
+  }, [varied, remarked, staged, approved, money, split, addendum, projectId, boqId, discard, onRevision, onVariationSaved]);
 
   // A draft BOQ line needs a quantity above 0 (an approved one may be revised down to 0).
   const check = useCallback((line: BoqViewLine, key: SheetKey, typed: string) => {
@@ -216,6 +225,7 @@ export function useBoqSheetEdit({ projectId, boqId, addendum = false, mode, mone
       if (isDraftRow(line)) return n !== null && n > 0 ? '' : 'Quantity must be more than 0';
       if (n === null || n === undefined || Number.isNaN(n) || n < 0) return 'Enter the new total quantity, 0 or more';
     }
+    if (key === 'variationRemark' && typed.trim() && typed.trim().length < 5) return 'Enter a remark of at least 5 characters';
     // A unit comes from the central catalogue; the one already on the line stays valid.
     if (key === 'unit' && typed.trim() && units.length && !findUnit(units, typed) && !sameUnit(typed, line.unit ?? '')) return 'Pick a unit from the unit list (Unit management)';
     return '';
@@ -224,13 +234,14 @@ export function useBoqSheetEdit({ projectId, boqId, addendum = false, mode, mone
   const shown: Staged = useMemo(() => {
     const all: Staged = { ...staged };
     for (const [id, q] of Object.entries(varied)) all[id] = { ...all[id], variationQty: q };
+    for (const [id, r] of Object.entries(remarked)) all[id] = { ...all[id], variationRemark: r };
     if (unitChange) {
       const { line, unit, quantity, rate, supplyRate, installationRate } = unitChange;
       const rates = Object.entries({ rate, supplyRate, installationRate }).filter(([, n]) => n !== undefined).map(([k, n]) => [k, String(n)]);
       all[line.id] = { unit, quantity: String(quantity), ...Object.fromEntries(rates) };
     }
     return all;
-  }, [staged, unitChange, varied]);
+  }, [staged, unitChange, varied, remarked]);
   const edit: SheetEdit | undefined = useMemo(() => (mode === 'none' && !vary && !addItems ? undefined : { canEdit, commit: (line, key, typed) => commit(line, key, key === 'unit' ? findUnit(units, typed)?.code ?? typed : typed), check, staged: shown, focus, onSelect: setSelected, onPastEnd: appendOnEnter ? addRow : undefined }), [mode, vary, addItems, canEdit, commit, check, shown, focus, units, appendOnEnter, addRow]);
   return { unitChange, saveUnit, dropUnit: () => setUnitChange(null), edit, drafts, addRow, dropRow, discard, selected, setSelected, changeCount, variationCount, unfinished, pendingDrafts, submitRevision };
 }

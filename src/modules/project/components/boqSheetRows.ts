@@ -11,16 +11,16 @@ export const pendingMoney = (total: number, approved: number) =>
 
 export function toSheetLine(l: BoqViewLine): BoqViewLine {
   const extra = l.tendered === false;
-  const changed = Boolean(l.netVariationQty || l.netVariationAmount);
+  const changed = Boolean(l.netVariationQty || l.netVariationAmount || l.hasVariation);
   const state = l.pendingStatus ? PENDING[l.pendingStatus] : '';
   const item = extra ? `Variation item, ${l.approvalStatus === 'approved' || l.approvalStatus === 'rejected' ? l.approvalStatus : 'pending approval'}` : '';
   return {
     ...l,
     // A variation-only item has nothing under Tendering.
     ...(extra ? { quantity: 0, ...(l.amount === undefined ? {} : { amount: 0 }) } : {}),
-    variationQty: l.pendingStatus ? l.pendingRevisedQty ?? null : l.netVariationQty ? l.revisedQty ?? null : null,
+    variationQty: l.pendingStatus ? l.pendingRevisedQty ?? null : l.netVariationQty || l.hasVariation ? l.revisedQty ?? null : null,
     // No rate means no price access: the sheet then has no money at all.
     ...(l.rate === undefined ? {} : { variationAmount: l.pendingStatus ? l.pendingRevisedAmount ?? null : changed ? l.revisedAmount ?? null : null }),
-    variationRemark: [item || (state && `Pending: ${state.toLowerCase()}`), l.variationRemark].filter(Boolean).join('; '),
+    variationRemark: [item || (state && `Pending: ${state.toLowerCase()}`), l.pendingStatus ? l.pendingRemark : '', l.variationRemark].filter(Boolean).join('; '),
   };
 }

@@ -10,7 +10,7 @@ import type { BoqViewLine } from '../types';
 import { isDraftRow } from './useBoqSheetEdit';
 import { pendingMoney } from './boqSheetRows';
 
-export type SheetKey = 'serialNo' | 'description' | 'specification' | 'unit' | 'quantity' | 'rate' | 'supplyRate' | 'installationRate' | 'itemCode' | 'remarks' | 'variationQty';
+export type SheetKey = 'serialNo' | 'description' | 'specification' | 'unit' | 'quantity' | 'rate' | 'supplyRate' | 'installationRate' | 'itemCode' | 'remarks' | 'variationQty' | 'variationRemark';
 export type SheetCol = { key: keyof BoqViewLine; label: string; width: number; kind: 'text' | 'qty' | 'money' };
 export type SheetGroup = { key: string; label: string; tone: string; cols: SheetCol[] };
 // How the sheet is edited. `commit` saves one cell (or keeps it for a revision); when it throws, the cell keeps what
@@ -34,12 +34,15 @@ type Props = { onExecution?: (line: BoqViewLine) => void; lines: BoqViewLine[]; 
 type CellState = { value: string; saving?: boolean; error?: string };
 type Editing = { row: number; col: number; value: string; before: string; select?: boolean } | null;
 
-const EDITABLE: SheetKey[] = ['serialNo', 'description', 'specification', 'unit', 'quantity', 'rate', 'supplyRate', 'installationRate', 'itemCode', 'remarks', 'variationQty'];
+const EDITABLE: SheetKey[] = ['serialNo', 'description', 'specification', 'unit', 'quantity', 'rate', 'supplyRate', 'installationRate', 'itemCode', 'remarks', 'variationQty', 'variationRemark'];
 const isKey = (k: string): k is SheetKey => (EDITABLE as string[]).includes(k);
 const ROW_H = 34;
 const WINDOW_FROM = 150; // more lines than this: only the rows on screen are drawn (web)
 const web = Platform.OS === 'web';
 const raw = (l: BoqViewLine, k: keyof BoqViewLine) => { const v = l[k]; return v === null || v === undefined ? '' : String(v); };
+
+// What an edit box starts with. The Variation Remark cell shows the server's text; only the user's own is typed over.
+const own = (l: BoqViewLine, k: SheetKey) => (k !== 'variationRemark' ? raw(l, k) : l.pendingStatus ? l.pendingRemark ?? '' : '');
 
 export function sheetText(l: BoqViewLine, c: SheetCol, typed?: string): string {
   // A variation-only item has nothing under Tendering but its price.
@@ -205,11 +208,11 @@ export function BoqSheet({ lines, groups, edit, onStatus, onCell, onExecution, n
     reveal(row, col);
   }, [reveal]);
 
-  // A variation quantity is only collected on screen until it is sent, so it is kept as it is typed: no Enter and no
+  // A variation quantity or remark is only collected on screen until it is sent, so it is kept as it is typed: no Enter and no
   // click elsewhere is needed. A value that is not allowed keeps nothing.
   const keep = (line: BoqViewLine, key: SheetKey, value: string) => {
     const e = live.current.edit;
-    if (key !== 'variationQty' || !e) return;
+    if ((key !== 'variationQty' && key !== 'variationRemark') || !e) return;
     const v = value.trim();
     void e.commit(line, key, problemWith(key, v) || e.check?.(line, key, v) ? '' : v);
   };
@@ -222,8 +225,8 @@ export function BoqSheet({ lines, groups, edit, onStatus, onCell, onExecution, n
     setSel({ row, col });
     e.onSelect?.(line);
     live.current.onCell?.(line, key);
-    const before = e.staged?.[line.id]?.[key] ?? (isDraftRow(line) || key !== 'variationQty' ? raw(line, key) : '');
-    setEditing({ row, col, select, before, value: typed ?? cl[line.id]?.[key]?.value ?? e.staged?.[line.id]?.[key] ?? raw(line, key) });
+    const before = e.staged?.[line.id]?.[key] ?? (isDraftRow(line) || key !== 'variationQty' ? own(line, key) : '');
+    setEditing({ row, col, select, before, value: typed ?? cl[line.id]?.[key]?.value ?? e.staged?.[line.id]?.[key] ?? own(line, key) });
     if (typed !== undefined) keep(line, key, typed); // the key that opened the cell is already a value
     return true;
   }, []);
@@ -246,7 +249,7 @@ export function BoqSheet({ lines, groups, edit, onStatus, onCell, onExecution, n
     setEditing(null);
     if (!save || !line || !e) return true;
     const value = ed.value.trim();
-    const before = e.staged?.[line.id]?.[key] ?? raw(line, key);
+    const before = e.staged?.[line.id]?.[key] ?? own(line, key);
     const failed = cl[line.id]?.[key]?.error;
     if (value === before.trim() && !failed) { setCell(line.id, key, null); return true; }
     const problem = problemWith(key, value) || e.check?.(line, key, value) || '';

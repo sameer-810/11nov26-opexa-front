@@ -111,6 +111,8 @@ export type BoqViewLine = BoqItem & {
   // Variation as a revised TOTAL: net* is approved, pending* is what it would be once the open variations are approved.
   netVariationQty?: number; netVariationAmount?: number; pendingNetQty?: number; pendingNetAmount?: number;
   pendingStatus?: PendingStatus | null; pendingRevisedQty?: number | null; pendingRevisedAmount?: number | null;
+  // hasVariation: a variation exists even when it nets to 0. pendingRemark: the reason of the one waiting.
+  hasVariation?: boolean; pendingRemark?: string;
 };
 type SumCell = { qty: number; amount?: number };
 export type BoqSummary = { tender: SumCell; variation: SumCell; pending?: SumCell; revised: SumCell; execution: SumCell; remaining: SumCell };

@@ -191,3 +191,31 @@ test('a BOQ given to nobody is open to the project engineer for variation quanti
   expect(screen.getByTestId('boq-revise-submit')).toBeTruthy();
   mockUser = owner;
 });
+
+test('a total equal to the tender quantity is kept and sent, and then stays on screen', async () => {
+  const api = await open();
+  await typeTotal('1', '10');
+  expect(screen.getByTestId('boqg-cell-1-variationQty')).toHaveTextContent('10');
+  await send();
+  await waitFor(() => expect(api.create).toHaveBeenCalledWith('p', { workOrderItemId: 'a', revisedQty: 10, reason: 'Client asked on site' }));
+  await screen.unmount();
+  jest.restoreAllMocks();
+  await open({ view: { ...view, lines: [{ ...tender, hasVariation: true }] } });
+  expect(screen.getByTestId('boqg-cell-1-variationQty')).toHaveTextContent('10');
+});
+
+test('a variation remark is typed without Enter and sent as the reason, once per line', async () => {
+  const api = await open({ view: { ...view, lines: [{ ...tender, pendingStatus: 'sent_back', pendingRevisedQty: 12, pendingRevisedAmount: 600000, pendingRemark: 'Old reason' }] } });
+  expect(screen.getByTestId('boqg-cell-1-variationRemark')).toHaveTextContent('Pending: sent back; Old reason');
+  await fireEvent.press(screen.getByTestId('boqg-cell-1-variationRemark'));
+  expect(screen.getByTestId('boqg-input').props.value).toBe('Old reason');
+  await fireEvent.changeText(screen.getByTestId('boqg-input'), 'abc');
+  await fireEvent(screen.getByTestId('boqg-input'), 'blur');
+  expect(screen.getByTestId('boqg-bar-text')).toHaveTextContent(/at least 5 characters/);
+  expect(screen.queryByTestId('boq-revise-bar')).toBeNull();
+  await fireEvent.press(screen.getByTestId('boqg-cell-1-variationRemark'));
+  await fireEvent.changeText(screen.getByTestId('boqg-input'), 'Duct rerouted');
+  await send();
+  await waitFor(() => expect(api.create).toHaveBeenCalledWith('p', { workOrderItemId: 'a', revisedQty: 12, reason: 'Duct rerouted' }));
+  expect(api.create).toHaveBeenCalledTimes(1);
+});

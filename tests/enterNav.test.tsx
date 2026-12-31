@@ -208,7 +208,7 @@ describe('the Tendering BOQ sheet', () => {
     wide();
     const commit = jest.fn(async () => undefined);
     const onPastEnd = jest.fn();
-    await render(<BoqGroupedTable lines={lines} summary={summary} edit={{ canEdit: (_l, k) => k !== 'variationQty', commit, onPastEnd }} />);
+    await render(<BoqGroupedTable lines={lines} summary={summary} edit={{ canEdit: (_l, k) => k !== 'variationQty' && k !== 'variationRemark', commit, onPastEnd }} />);
     await fireEvent.press(screen.getByTestId('boqg-cell-5-quantity'));
     expect(at()).toBe('Tender Qty, Sr. No. 5');
     expect(input().props.value).toBe('14');
