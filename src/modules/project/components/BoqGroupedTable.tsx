@@ -18,6 +18,7 @@ type Props = {
 // The client's BOQ sheet: Tendering (the BOQ as awarded) | Variation (approved plus / minus) | Execution (approved measurement).
 const PRICE: SheetCol[] = [{ key: 'rate', label: 'Unit Price', width: 96, kind: 'money' }];
 const SPLIT_PRICE: SheetCol[] = [{ key: 'supplyRate', label: 'Supply Rate', width: 96, kind: 'money' }, { key: 'installationRate', label: 'Installation Rate', width: 110, kind: 'money' }];
+const SPLIT_TOTAL: SheetCol[] = [{ key: 'supplyAmount', label: 'Total Supply', width: 104, kind: 'money' }, { key: 'installationAmount', label: 'Total Installation', width: 124, kind: 'money' }];
 const groupsFor = (split: boolean): SheetGroup[] => [
   { key: 'tender', label: 'TENDERING', tone: '#D6EEF5', cols: [
     { key: 'serialNo', label: 'Sr. No.', width: 56, kind: 'text' }, { key: 'description', label: 'Description', width: 176, kind: 'text' },
@@ -25,6 +26,7 @@ const groupsFor = (split: boolean): SheetGroup[] => [
     { key: 'unit', label: 'Unit', width: 46, kind: 'text' }, { key: 'quantity', label: 'Tender Qty', width: 80, kind: 'qty' },
     ...(split ? SPLIT_PRICE : PRICE), { key: 'itemCode', label: 'BOQ No.', width: 68, kind: 'text' },
     { key: 'amount', label: 'Total Amount', width: 104, kind: 'money' },
+    ...(split ? SPLIT_TOTAL : []),
   ] },
   { key: 'variation', label: 'VARIATION', tone: '#FDF0C4', cols: [
     { key: 'variationQty', label: 'Variation Qty', width: 96, kind: 'qty' },
