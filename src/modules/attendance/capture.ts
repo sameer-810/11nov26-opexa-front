@@ -18,16 +18,36 @@ export async function currentPosition() {
   };
 }
 
+type Point = { lat: number; lng: number };
+export function metresBetween(a: Point, b: Point) {
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
+  return Math.round(2 * 6371000 * Math.asin(Math.sqrt(h)));
+}
+
+// Follows the person while the screen is open, to move their dot on the map. Nothing is saved or sent. Never asks for
+// permission by itself. Returns the function that stops it.
+export function followPosition(onMove: (p: Point) => void): () => void {
+  let stopped = false;
+  let sub: { remove: () => void } | undefined;
+  const stop = () => { try { sub?.remove(); } catch { /* expo-location's web unsubscribe can throw */ } };
+  void (async () => {
+    try {
+      if ((await Location.getForegroundPermissionsAsync()).status !== 'granted') return;
+      sub = await Location.watchPositionAsync({ accuracy: Location.Accuracy.High, timeInterval: 5000, distanceInterval: 5 },
+        (p) => { if (!stopped) onMove({ lat: p.coords.latitude, lng: p.coords.longitude }); });
+      if (stopped) stop();
+    } catch { /* no live dot; checking in still reads the position itself */ }
+  })();
+  return () => { stopped = true; stop(); };
+}
+
 // How far the person is from a place, when they already allowed their location; null when it is not known. Never asks.
 export async function metresFrom(places: { lat: number; lng: number }[]): Promise<number[] | null> {
   try {
     if ((await Location.getForegroundPermissionsAsync()).status !== 'granted') return null;
     const { latitude, longitude } = (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High })).coords;
-    const rad = (d: number) => (d * Math.PI) / 180;
-    return places.map(({ lat, lng }) => {
-      const a = Math.sin(rad(lat - latitude) / 2) ** 2 + Math.cos(rad(latitude)) * Math.cos(rad(lat)) * Math.sin(rad(lng - longitude) / 2) ** 2;
-      return Math.round(2 * 6371000 * Math.asin(Math.sqrt(a)));
-    });
+    return places.map((p) => metresBetween({ lat: latitude, lng: longitude }, p));
   } catch {
     return null;
   }

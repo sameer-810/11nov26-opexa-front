@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../../navigation/types';
@@ -17,7 +17,8 @@ import { Lines, Panel, Progress, useWide } from '../../../shared/ui/page';
 import { SelectField } from '../../../shared/ui/SelectField';
 import { colors, radius } from '../../../shared/designSystem';
 import { attendanceApi } from '../api/attendanceApi';
-import { CaptureError, currentPosition, metresFrom, takeSelfie } from '../capture';
+import { CaptureError, currentPosition, followPosition, metresBetween, metresFrom, takeSelfie } from '../capture';
+import { MapPick } from '../../../shared/geo/MapPick';
 import { CorrectionDialog } from '../components/CorrectionDialog';
 import { askedByPerson, clock, dayName, FLAG_LABEL, hm, monthName, placeName, time12, type AttendanceRecord, type Correction, type Mine, type Place, type Today } from '../types';
 
@@ -42,6 +43,7 @@ export function AttendanceScreen({ navigation }: Props) {
   const [, tick] = useState(0);
   const [corrections, setCorrections] = useState<Correction[]>([]);
   const [fix, setFix] = useState<{ record?: AttendanceRecord } | null>(null);
+  const [me, setMe] = useState<{ lat: number; lng: number } | null>(null);
 
   const load = useCallback(async () => {
     setLoadError('');
@@ -65,6 +67,9 @@ export function AttendanceScreen({ navigation }: Props) {
     }
   }, [user?.id]);
   useFocusEffect(useCallback(() => void load(), [load]));
+  // The live dot: followed only while this screen is on show.
+  const ready = Boolean(today);
+  useFocusEffect(useCallback(() => (ready ? followPosition(setMe) : undefined), [ready]));
   // Keep the timer moving while the screen is open.
   useEffect(() => {
     const t = setInterval(() => tick((x) => x + 1), 30000);
@@ -107,7 +112,12 @@ export function AttendanceScreen({ navigation }: Props) {
   const shift = today.shiftHours * 60;
   const worked = open ? minutesSince(open.checkIn.at) : 0;
   const place = today.places.find((p) => keyOf(p) === placeKey);
-  const metres = place ? away[placeKey] : undefined;
+  // Once checked in, the map shows the site the person checked in at.
+  const site = open ? today.places.find((p) => p.projectId === (open.project?.id ?? null)) : place;
+  const metres = place?.location && me ? metresBetween(me, place.location) : place ? away[placeKey] : undefined;
+  const map = Platform.OS === 'web' && (site?.location || me) ? (
+    <MapPick circle={site?.location ? { ...site.location, radiusM: site.radiusM } : null} dots={me ? [{ ...me, color: colors.primary }] : []} height={260} testID="att-map" />
+  ) : null;
   const there = place && metres !== undefined && metres <= place.radiusM;
   const where = (r: AttendanceRecord) => (r.project ? placeName(r.project.name) : 'Office');
   const flags = (r: AttendanceRecord) => r.flags.map((f) => FLAG_LABEL[f] ?? f).join(', ');
@@ -125,6 +135,7 @@ export function AttendanceScreen({ navigation }: Props) {
         <Text style={styles.big} testID="att-timer">{hm(worked)}</Text>
         <Text style={styles.muted}>Checked in at {time12(open.checkIn.time)}, {where(open)}</Text>
       </View>
+      {map}
       <Progress value={(worked / shift) * 100} label={worked >= shift ? `${today.shiftHours} hours done. Check out when you leave.` : `${hm(shift - worked)} left of the ${today.shiftHours}-hour day`} />
     </Panel>
   ) : today.places.length === 0 ? (
@@ -138,6 +149,7 @@ export function AttendanceScreen({ navigation }: Props) {
           <Text style={styles.muted}>{place && !place.hasLocation ? 'This place has no location yet. Ask your manager.'
             : metres !== undefined ? `${formatNumber(metres)} metres from the site centre${there ? '' : '. You must be at the site to check in.'}` : 'You must be at the site. Your location and a selfie are saved.'}</Text>
         </View>
+        {map}
         {today.places.length > 1 ? <SelectField label="Place" value={placeKey} onChange={setPlaceKey} placeholder="Choose the place" testID="att-place" options={today.places.map((p) => ({ value: keyOf(p), label: placeName(p.name), hint: p.hasLocation ? undefined : 'No location yet, ask your manager' }))} /> : null}
       </Panel>
       <Pressable onPress={() => void attempt(async () => setSelfie(await takeSelfie()))} accessibilityRole="button" accessibilityLabel={selfie ? 'Take the selfie again' : 'Take a selfie'} style={styles.selfie} testID="att-selfie">

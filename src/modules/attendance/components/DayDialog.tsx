@@ -10,12 +10,17 @@ import { ErrorBanner } from '../../../shared/ui/Banner';
 import { FormGrid, Lines, type Fact } from '../../../shared/ui/page';
 import { SelectField } from '../../../shared/ui/SelectField';
 import { TextField } from '../../../shared/ui/TextField';
+import { MapPick } from '../../../shared/geo/MapPick';
 import { DateBox } from '../../team/components/DateBox';
 import { attendanceApi } from '../api/attendanceApi';
 import { dayName, FLAG_LABEL, placeName, time12, type AttendanceRecord, type Punch, type TeamDay } from '../types';
 
 type Props = { date: string; person: { id: string; name: string }; record?: AttendanceRecord; projects: TeamDay['projects']; onClose: () => void; onSaved: () => void; onMonth: () => void };
 const punch = (label: string, p: Punch): Fact => ({ label, value: time12(p.time), sub: p.manual ? 'Typed by hand' : p.distanceM != null ? `${p.distanceM} m from the centre` : undefined, bad: p.insideSite === false });
+
+// Where the person checked in (green) and out (red); times typed by hand have no place.
+const dotsOf = (r: AttendanceRecord) => ([[r.checkIn, colors.success], [r.checkOut, colors.danger]] as const)
+  .flatMap(([p, color]) => (p?.lat != null && p.lng != null ? [{ lat: p.lat, lng: p.lng, color }] : []));
 
 // One person's day: the selfie, where and when they checked in and out, and the box to correct the times.
 // Without a record it adds the missed day. Both keep a reason.
@@ -62,6 +67,7 @@ export function DayDialog({ date, person, record, projects, onClose, onSaved, on
             record.checkOut ? punch('Out', record.checkOut) : { label: 'Out', value: 'Working' },
             ...record.flags.map((f) => ({ label: FLAG_LABEL[f] ?? f, value: '', sub: f === 'corrected' || f === 'manual' ? record.correctionReason ?? undefined : undefined })),
           ]} />
+          {dotsOf(record).length ? <MapPick dots={dotsOf(record)} height={240} testID="att-day-map" /> : null}
         </>
       ) : null}
       {editing ? (

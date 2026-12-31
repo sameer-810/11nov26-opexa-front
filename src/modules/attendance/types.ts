@@ -1,6 +1,6 @@
 import { brandName } from '../../shared/format';
 
-export type Punch = { at: string; time: string; distanceM: number | null; insideSite: boolean | null; accuracyM: number | null; manual: boolean; photoUrl: string | null };
+export type Punch = { at: string; time: string; distanceM: number | null; insideSite: boolean | null; accuracyM: number | null; manual: boolean; photoUrl: string | null; lat?: number | null; lng?: number | null };
 export type AttendanceRecord = {
   id: string; user: { id: string; name?: string; role?: string }; place: 'project' | 'office';
   project: { id: string; name: string; code: string } | null; date: string; checkIn: Punch; checkOut: Punch | null;
