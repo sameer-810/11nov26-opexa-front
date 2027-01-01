@@ -19,6 +19,8 @@ type Props = {
   // Each one is given only to a person who may do it.
   onCancel?: (reason: string) => void; onResubmit?: (revisedQty: number, reason: string) => void; onSubmit?: () => void; onCreateMr?: () => void;
   onAttach?: (file: PickedFile) => void; onReview?: () => void; onDecide?: (action: 'approve' | 'send_back', note: string) => void;
+  // The history is already open when the change is shown.
+  history?: boolean;
 };
 
 function stepsOf(v: Variation, owner: boolean): Step[] {
@@ -32,10 +34,10 @@ function stepsOf(v: Variation, owner: boolean): Step[] {
 }
 
 // The chosen change: how far it is, why it is asked, its papers and what this person can do with it.
-export function ChangeSide({ v, busy, title, onOpenRequest, fetchFile, onCancel, onResubmit, onSubmit, onCreateMr, onAttach, onReview, onDecide }: Props) {
+export function ChangeSide({ v, busy, title, onOpenRequest, fetchFile, onCancel, onResubmit, onSubmit, onCreateMr, onAttach, onReview, onDecide, history }: Props) {
   const owner = useIsOwner();
   const [fileError, setFileError] = useState('');
-  const [mode, setMode] = useState<'' | 'cancel' | 'resubmit' | 'history' | 'back'>('');
+  const [mode, setMode] = useState<'' | 'cancel' | 'resubmit' | 'history' | 'back'>(history ? 'history' : '');
   const [note, setNote] = useState('');
   const [qty, setQty] = useState(String(v.revisedQty ?? v.boqQty + v.approvedBefore + v.extraQty));
   const id = v.number;

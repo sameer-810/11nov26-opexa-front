@@ -25,6 +25,7 @@ const show = async (list: Variation[], waiting: string[] = []) => {
   const props = { onChanged: jest.fn(), onReview: jest.fn(), onOpenRequest: jest.fn() };
   await render(<BoqVariationPanel projectId="p1" {...props} />);
   await screen.findByTestId('boq-variations');
+  await fireEvent.press(screen.getByTestId('boq-variations-toggle'));
   return { ...props, listed };
 };
 
@@ -48,6 +49,7 @@ test('a draft variation shows Send for Approval after the last row and names nob
 test('approved shows Approved; editing during approval warns, saves a revision and shows Updated – Reapproval Required', async () => {
   const pending = variation({ status: 'pending_approval', approver: owner });
   const { listed } = await show([pending]);
+  await open('VAR-0001');
   await fireEvent.press(screen.getByTestId('boq-variation-edit-VAR-0001'));
   expect(screen.getByTestId('boq-variation-VAR-0001')).toHaveTextContent(/makes revision 2 and sends it for approval again/);
   const revised = variation({ status: 'pending_approval', approver: owner, extraQty: 3, revision: 2, reapprovalRequired: true, history: [...pending.history, { action: 'revised', by: { id: 'eng', name: 'Salman' }, at: '2026-12-02T10:00:00Z', from: 'pending_approval', to: 'pending_approval', note: 'extraQty 2 to 3', revision: 2 }] });
@@ -58,8 +60,6 @@ test('approved shows Approved; editing during approval warns, saves a revision a
   await waitFor(() => expect(revise).toHaveBeenCalledWith('p1', 'v1', { revisedQty: 13, reason: 'Two more rooms', engineerRemarks: '' }));
   await waitFor(() => expect(screen.getByTestId('boq-variation-VAR-0001')).toHaveTextContent(/VAR-0001 · Rev 2.*Updated – Reapproval Required/));
   expect(screen.getByTestId('boq-variation-status')).toHaveTextContent(/Updated – Reapproval Required/);
-  await fireEvent.press(screen.getByTestId('boq-variation-open-VAR-0001'));
-  await fireEvent.press(screen.getByTestId('variation-history-VAR-0001'));
   expect(screen.getByTestId('boq-variation-VAR-0001')).toHaveTextContent(/Rev 2, revised by Salman: extraQty 2 to 3/);
 });
 
@@ -121,4 +121,16 @@ test('an approved change becomes a material request; a cancelled one stays liste
   await open('VAR-0002');
   expect(screen.queryByTestId('variation-cancel-VAR-0002')).toBeNull();
   expect(screen.queryByTestId('variation-attach-VAR-0002')).toBeNull();
+});
+
+test('the list starts folded; lines sent together are one row, opening it shows them with the history', async () => {
+  await show([variation({ status: 'approved' }), variation({ id: 'v2', serialNo: '3', description: 'Ducting', status: 'approved' })]);
+  expect(screen.getByTestId('boq-variations-toggle')).toHaveTextContent(/Variations \(1\)/);
+  expect(screen.getByTestId('boq-variation-VAR-0001')).toHaveTextContent(/2 lines/);
+  expect(screen.queryByText(/Ducting/)).toBeNull();
+  await open('VAR-0001');
+  expect(screen.getByTestId('boq-variation-VAR-0001')).toHaveTextContent(/Ducting.*requested by Salman/);
+  expect(screen.queryByTestId('boq-variation-edit-VAR-0001')).toBeNull();
+  await fireEvent.press(screen.getByTestId('boq-variations-toggle'));
+  expect(screen.queryByTestId('boq-variation-VAR-0001')).toBeNull();
 });
