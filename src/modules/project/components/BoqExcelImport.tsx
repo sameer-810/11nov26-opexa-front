@@ -17,7 +17,7 @@ export type BoqImportRow = ImportRowBase & {
 type Extra = { pricingFormat: BoqFormat; skippedCount: number; totals: { amount: number; supplyAmount: number | null; installationAmount: number | null } | null };
 type Props = { projectId: string; boqId: string; format: BoqFormat; frame?: ImportFrame; onDone: () => void };
 
-const LABELS = { rate: 'Unit Price', supplyRate: 'Supply Price', installationRate: 'Fixing Price', itemCode: 'BOQ No.' };
+const LABELS = { rate: 'SITC Rate', supplyRate: 'Supply Price', installationRate: 'Fixing Price', itemCode: 'BOQ No.' };
 const money = (v?: number | null) => (v === undefined || v === null ? '' : formatMoney(v));
 
 // A client's or contractor's workbook into one BOQ: the columns are mapped to the fields of that BOQ's own pricing
@@ -40,12 +40,13 @@ export function BoqExcelImport({ projectId, boqId, format, frame = plainFrame, o
       docType="boq" steps frame={frame} fields={{ projectId, boqId }} labels={LABELS} onDone={onDone}
       help={{ columns: 'Tell the app which column of your Excel sheet is which. You do this only once for each file.', rows: 'Check the rows read from your file, then add them to the BOQ.' }}
       goes="Choose where each column of your sheet goes in the BOQ."
-      foot="Total Amount is worked out by the app, so the Amount column is not needed. Your choice is remembered for the next file."
-      about={<Panel><Text style={{ fontSize: 15, lineHeight: 21, color: colors.text }} testID="boq-import-format">This BOQ is priced as {BOQ_FORMAT_LABEL[format]}: {split ? 'the file needs a supply price and a fixing price column.' : 'the file needs one unit price column.'} The headings can be on any of the first rows.</Text></Panel>}
+      foot="The app works out Total Amount itself. A Total Amount column is only compared with it. Your choice is remembered for the next file."
+      about={<Panel><Text style={{ fontSize: 15, lineHeight: 21, color: colors.text }} testID="boq-import-format">This BOQ is priced as {BOQ_FORMAT_LABEL[format]}: {split ? 'the file needs a supply price and a fixing price column, or a SITC rate column.' : 'the file needs one SITC rate column.'} The headings can be on any of the first rows.</Text></Panel>}
       confirmLabel={(p) => `Add ${p.validCount} Item${p.validCount === 1 ? '' : 's'}`}
       rows={(p) => (
         <>
-          <CheckedRows rows={p.rows} columns={columns} group="TENDERING" result={(r) => (r.errors.length ? { text: r.errors.join('; '), tone: 'bad' } : r.skipped ? { text: r.warnings.join('; ') || 'Heading, not added', tone: 'muted' } : { text: ['Good', ...r.warnings].join('. '), tone: 'good' })} />
+          {/* Lines priced by SITC rate have no supply or fixing price: their rate gets its own column. */}
+          <CheckedRows rows={p.rows} columns={split && p.rows.some((r) => r.rate !== undefined && r.supplyRate === undefined) ? columns.flatMap((c) => (c.key === 'itemCode' ? [price('rate', 'SITC Rate'), c] : [c])) : columns} group="TENDERING" result={(r) => (r.errors.length ? { text: r.errors.join('; '), tone: 'bad' } : r.skipped ? { text: r.warnings.join('; ') || 'Heading, not added', tone: 'muted' } : { text: ['Good', ...r.warnings].join('. '), tone: 'good' })} />
           <Strip testID="import-summary" items={[
             { label: 'Rows Read', value: String(p.rows.length) }, { label: 'Good', value: String(p.validCount) },
             { label: 'Need A Fix', value: p.errorCount ? String(p.errorCount) : 'None', tone: p.errorCount ? 'bad' : undefined },

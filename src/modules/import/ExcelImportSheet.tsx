@@ -59,7 +59,8 @@ export function ExcelImportSheet<R extends ImportRowBase, X = unknown>({ docType
   };
   const named = preview.fields.map((f) => ({ ...f, label: labels[f.key] ?? f.label }));
   const used = new Set(preview.columns.map((c) => fieldOf(c.col)));
-  const missing = named.filter((f) => f.required && !used.has(f.key));
+  const covered = new Set(named.filter((f) => used.has(f.key)).flatMap((f) => f.covers ?? []));
+  const missing = named.filter((f) => f.required && !used.has(f.key) && !covered.has(f.key));
   const recheck = async () => { if (await check(file, mapping)) setStep('rows'); };
   const good = !preview.needsMapping && !dirty && preview.errorCount === 0 && preview.rows.length > 0;
 

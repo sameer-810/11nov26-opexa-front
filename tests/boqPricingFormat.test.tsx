@@ -215,7 +215,7 @@ describe("Import BOQ from Excel: columns mapped to the fields of the BOQ's forma
     expect(await screen.findByTestId('import-mapping')).toBeTruthy();
     expect(sent(run.mock.calls[0])).toMatchObject({ projectId: 'p1', boqId: 'b1' });
     expect(screen.getByTestId('import-raw-6')).toHaveTextContent('GI duct 24GSqm100650700Zeco');
-    expect(screen.getByTestId('map-col-3')).toHaveTextContent('Unit Price');
+    expect(screen.getByTestId('map-col-3')).toHaveTextContent('SITC Rate');
     expect(screen.getByTestId('map-col-4')).toHaveTextContent('Not used');
     await fireEvent.press(screen.getByTestId('map-col-3'));
     expect(screen.getAllByTestId(/^map-col-3-/).map((n) => (n.props.testID as string).replace('map-col-3-', ''))).toEqual([...FIELDS.sitc.map((f) => f.key), '']);
@@ -234,7 +234,7 @@ describe("Import BOQ from Excel: columns mapped to the fields of the BOQ's forma
     await fireEvent.press(screen.getByTestId('import-back'));
     await fireEvent.press(screen.getByTestId('map-col-3'));
     await fireEvent.press(screen.getByTestId('map-col-3-'));
-    expect(screen.getByTestId('import-missing')).toHaveTextContent(/Unit Price/); // a needed column cannot stay without a choice
+    expect(screen.getByTestId('import-missing')).toHaveTextContent(/SITC Rate/); // a needed column cannot stay without a choice
     expect(screen.getByTestId('import-recheck').props.accessibilityState).toMatchObject({ disabled: true });
     await fireEvent.press(screen.getByTestId('map-col-4'));
     await fireEvent.press(screen.getByTestId('map-col-4-rate'));

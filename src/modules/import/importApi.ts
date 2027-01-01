@@ -3,7 +3,8 @@ import type * as DocumentPicker from 'expo-document-picker';
 import { api, apiBlob } from '../../shared/api/apiClient';
 
 export type ImportDocType = 'boq' | 'mr' | 'delivery_challan' | 'supplier_price';
-export type ImportField = { key: string; label: string; required: boolean };
+// covers: choosing this field makes those required ones unnecessary.
+export type ImportField = { key: string; label: string; required: boolean; covers?: string[] };
 export type ImportColumn = { col: number; header: string; field: string | null; samples?: string[] };
 export type ImportRowBase = { row: number; errors: string[] };
 export type ImportHistory = {
