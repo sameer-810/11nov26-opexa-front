@@ -273,6 +273,20 @@ describe("Import BOQ from Excel: columns mapped to the fields of the BOQ's forma
     expect(screen.getByTestId('import-recheck').props.accessibilityState).toMatchObject({ disabled: true });
     expect(screen.queryByTestId('import-confirm')).toBeNull();
   });
+
+  test('Supply + Installation: a SITC rate column is enough; S.No and other columns may stay Not used', async () => {
+    jest.spyOn(importModule, 'toForm').mockImplementation((_file, extra) => extra as never);
+    const fields = [...common, field('supplyRate', 'Supply Rate', true), field('installationRate', 'Installation Rate', true), { ...field('sitcRate', 'SITC Rate'), covers: ['supplyRate', 'installationRate'] }];
+    const columns = [['S.No', null], ['Description', 'description'], ['Unit', 'unit'], ['Qty', 'quantity'], ['SITC rate', null], ['Remarks', null]].map(([header, f], col) => ({ col, header, field: f, samples: [] }));
+    jest.spyOn(importApi, 'run').mockResolvedValue({ ...base, fields, pricingFormat: 'supply_installation', columns, missingFields: [], needsMapping: true, rows: [], validCount: 0, errorCount: 0 } as never);
+    await render(<BoqExcelImport projectId="p1" boqId="b3" format="supply_installation" onDone={jest.fn()} />);
+    await fireEvent.press(screen.getByTestId('import-choose'));
+    expect(await screen.findByTestId('import-missing')).toHaveTextContent('Still to choose: Supply Price, Fixing Price. Or choose SITC Rate instead of the price columns.');
+    await fireEvent.press(screen.getByTestId('map-col-4'));
+    await fireEvent.press(screen.getByTestId('map-col-4-sitcRate'));
+    expect(screen.queryByTestId('import-missing')).toBeNull();
+    expect(screen.getByTestId('import-recheck').props.accessibilityState).toMatchObject({ disabled: false });
+  });
 });
 
 describe('project form', () => {

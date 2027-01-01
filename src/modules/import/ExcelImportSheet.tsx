@@ -61,6 +61,8 @@ export function ExcelImportSheet<R extends ImportRowBase, X = unknown>({ docType
   const used = new Set(preview.columns.map((c) => fieldOf(c.col)));
   const covered = new Set(named.filter((f) => used.has(f.key)).flatMap((f) => f.covers ?? []));
   const missing = named.filter((f) => f.required && !used.has(f.key) && !covered.has(f.key));
+  // Another field that would do instead of some of the missing ones.
+  const instead = named.filter((f) => f.covers?.some((k) => missing.some((m) => m.key === k))).map((f) => f.label);
   const recheck = async () => { if (await check(file, mapping)) setStep('rows'); };
   const good = !preview.needsMapping && !dirty && preview.errorCount === 0 && preview.rows.length > 0;
 
@@ -84,7 +86,7 @@ export function ExcelImportSheet<R extends ImportRowBase, X = unknown>({ docType
         {preview.sheets.length > 1 ? <ChoiceChips label="Which Sheet" options={preview.sheets.map((x) => ({ value: x, label: x }))} value={preview.sheet} testID="import-sheet" onChange={chooseSheet} /> : null}
       </Panel>
       {failed}
-      {missing.length ? <Text style={styles.bad} testID="import-missing">Still to choose: {missing.map((f) => f.label).join(', ')}.</Text>
+      {missing.length ? <Text style={styles.bad} testID="import-missing">Still to choose: {missing.map((f) => f.label).join(', ')}.{instead.length ? ` Or choose ${instead.join(', ')} instead of the price columns.` : ''}</Text>
         : dirty ? <Text style={styles.warn} testID="import-dirty">You changed the columns. Press Check The Rows.</Text> : null}
       <SheetColumns key={preview.sheet} columns={preview.columns} rows={preview.firstRows ?? []} fields={named} fieldOf={fieldOf} onChange={setField} />
       <Text style={styles.note}>{foot}</Text>
