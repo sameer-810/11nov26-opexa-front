@@ -123,3 +123,14 @@ test('the approver sees BOQ figures for BOQ lines and extra material marked as e
   expect(screen.getAllByTestId(/^approve-line-/).map((r) => r.props.testID)).toEqual(['approve-line-1', 'approve-line-3', 'approve-line-MAT-00009']);
   expect(screen.getByTestId('approve-line-3')).toHaveTextContent(/does not change the BOQ quantity or rate/);
 });
+
+test('a line approved earlier shows "Approved already" and has no Approve or Reject button', async () => {
+  await render(<RequisitionLineDecisions
+    lines={[{ id: 'a', serialNo: '1', description: 'Split AC', unit: 'Nos', qtyRequested: 2, qtyApproved: 2, overBy: 0, status: 'approved', approvedEarlier: true }]}
+    drafts={{}}
+    onChange={jest.fn()}
+  />);
+  expect(screen.getByTestId('approved-already-1')).toHaveTextContent('Approved already');
+  expect(screen.queryByTestId('ok-line-1')).toBeNull();
+  expect(screen.queryByTestId('reject-line-1')).toBeNull();
+});

@@ -117,7 +117,7 @@ export function RequisitionDetailScreen({ navigation, route }: Props) {
   // Close MR: the requester, the store, the purchaser or a manager (the server checks again).
   const canClose = req.status === 'open' && !req.closedAt && (mine || [PERMS.PROJECT_MANAGE, PERMS.STORE_MANAGE, PERMS.PURCHASE_MANAGE].some((p) => can(user, p)));
   const rejected = req.lines.filter((l) => l.status === 'rejected').length;
-  const canResubmit = (req.status === 'sent_back' || (req.status === 'open' && rejected > 0)) && mine && mayAsk;
+  const canResubmit = (['sent_back', 'rejected'].includes(req.status) || (req.status === 'open' && rejected > 0)) && mine && mayAsk;
   const canBuy = buyer && req.status === 'open' && !req.closedAt && req.lines.some((l) => (l.toOrder ?? 0) > 0);
   const canGive = Boolean(sheet?.lines.some((l) => l.canGive && l.leftInStore > 0));
   const came = Boolean(sheet?.lines.some((l) => l.received > 0));

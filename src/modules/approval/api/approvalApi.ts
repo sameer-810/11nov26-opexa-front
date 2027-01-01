@@ -16,7 +16,7 @@ export type PendingApproval = {
 };
 export type ApprovalLine = {
   id: string; serialNo: string; description: string; unit: string; qtyRequested: number; qtyApproved: number; overBy: number;
-  specification?: string; inBoq?: boolean; newMaterial?: boolean; status?: 'approved' | 'reduced' | 'rejected' | null; rejectReason?: string | null;
+  specification?: string; inBoq?: boolean; newMaterial?: boolean; status?: 'approved' | 'reduced' | 'rejected' | null; rejectReason?: string | null; approvedEarlier?: boolean;
   // When the request was raised: BOQ, requested before and the balance left; boq / package (extra for a BOQ line) / non_boq.
   boqQty?: number; previouslyRequested?: number; balance?: number; reason?: string | null; kind?: 'boq' | 'package' | 'non_boq';
 };

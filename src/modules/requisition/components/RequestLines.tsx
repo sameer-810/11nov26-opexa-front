@@ -10,11 +10,11 @@ import { nonBoqLast } from './mrLines';
 type Props = { req: Requisition; lotsOf: (lineId: string) => string[]; canCorrect: boolean; images: (l: RequisitionLine) => ReactNode };
 
 const answer = (req: Requisition, l: RequisitionLine): [string, 'success' | 'danger' | 'warning' | 'neutral'] =>
-  l.status === 'rejected' || req.status === 'rejected' ? ['Rejected', 'danger'] : l.status === 'reduced' ? [`Approved ${formatNumber(l.qtyApproved ?? 0)}`, 'warning'] : l.status === 'approved' || req.status === 'open' ? ['Approved', 'success']
+  l.approvedEarlier ? ['Approved Already', 'success'] : l.status === 'rejected' || req.status === 'rejected' ? ['Rejected', 'danger'] : l.status === 'reduced' ? [`Approved ${formatNumber(l.qtyApproved ?? 0)}`, 'warning'] : l.status === 'approved' || req.status === 'open' ? ['Approved', 'success']
     : req.status === 'draft' ? ['Not Sent', 'neutral'] : req.status === 'sent_back' ? ['Sent Back', 'warning'] : req.status === 'cancelled' ? ['Cancelled', 'neutral'] : ['Waiting', 'warning'];
 const now = (req: Requisition, l: RequisitionLine, canCorrect: boolean) => {
   if (l.status === 'rejected') return canCorrect ? 'Correct It' : 'Will Not Be Bought';
-  if (req.status !== 'open') return '—';
+  if (req.status !== 'open') return l.approvedEarlier ? 'Approved already' : '—';
   if ((l.pending ?? 0) <= 0) return 'All Came';
   if (req.closedAt) return 'Closed Short';
   if ((l.received ?? 0) > 0) return 'Part Came';

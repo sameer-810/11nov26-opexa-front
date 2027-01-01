@@ -49,6 +49,7 @@ export function useBoqSheetEdit({ projectId, boqId, addendum = false, mode, mone
   const canEdit = useCallback((line: BoqViewLine, key: SheetKey) => {
     // Split-rate BOQs type supply and installation rates; SITC BOQs one unit price.
     const isRate = key === 'rate' || key === 'supplyRate' || key === 'installationRate';
+    if (line.review?.status === 'approved') return false; // approved already: only rejected lines change
     if (isRate && (!money || (key === 'rate') === split)) return false;
     if (approved && isDraftRow(line)) return addItems && (key === 'serialNo' || key === 'description' || key === 'unit' || key === 'variationQty' || isRate);
     if (approved && line.tendered === false) return false; // a variation item is changed from All variations

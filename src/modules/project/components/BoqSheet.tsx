@@ -100,7 +100,7 @@ const Row = memo(function Row({ line, index, cols, selCol, editing, cells, stage
         const state = isKey(c.key) ? cells?.[c.key] : undefined;
         const can = editable(line, c.key);
         const selected = selCol === ci;
-        const base = [styles.cell, { width: c.width }, !can && styles.calc, selected && styles.cellSelected, state?.error && styles.cellError, (isKey(c.key) ? staged?.[c.key] !== undefined : (c.key === 'amount' && (staged?.quantity !== undefined || staged?.rate !== undefined || staged?.supplyRate !== undefined || staged?.installationRate !== undefined)) || (c.key === 'variationAmount' && staged?.variationQty !== undefined)) && styles.cellStaged] as ViewStyle[];
+        const base = [styles.cell, { width: c.width }, !can && styles.calc, line.review?.status === 'approved' && styles.lineDone, line.review?.status === 'rejected' && styles.lineNo, selected && styles.cellSelected, state?.error && styles.cellError, (isKey(c.key) ? staged?.[c.key] !== undefined : (c.key === 'amount' && (staged?.quantity !== undefined || staged?.rate !== undefined || staged?.supplyRate !== undefined || staged?.installationRate !== undefined)) || (c.key === 'variationAmount' && staged?.variationQty !== undefined)) && styles.cellStaged] as ViewStyle[];
         if (editing && selected && c.key === 'unit' && units.length) {
           // The company's unit list opens with the cell: Up / Down choose, Enter takes the unit and moves on.
           return (
@@ -443,6 +443,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', height: ROW_H },
   rowSelected: { backgroundColor: '#F2FAFC' },
   cell: { height: ROW_H, justifyContent: 'center', paddingHorizontal: 7, borderRightWidth: 1, borderBottomWidth: 1, borderColor: line },
+  lineDone: { backgroundColor: '#E4E6EB', opacity: 0.65 },
+  lineNo: { backgroundColor: '#FBE5E1' },
   calc: { backgroundColor: '#F7F8FA' },
   cellSelected: { borderWidth: 2, borderColor: colors.primary, paddingHorizontal: 6 },
   cellEditing: { borderWidth: 2, borderColor: colors.primary, paddingHorizontal: 0, backgroundColor: colors.surface },

@@ -44,7 +44,7 @@ const groupsFor = (split: boolean): SheetGroup[] => [
 // The columns share the width of the page. A number or price is never cut: its column is at least as wide as its
 // longest text. When there is not room for all of them the sheet slides sideways.
 function fit(groups: SheetGroup[], lines: BoqViewLine[], room: number): SheetGroup[] {
-  const need = (c: SheetCol) => (c.kind === 'text' ? c.width : Math.max(c.width, 16 + 7.4 * Math.max(0, ...lines.map((l) => sheetText(l, c).length))));
+  const need = (c: SheetCol) => (c.kind === 'text' && c.key !== 'reviewText' ? c.width : Math.max(c.width, 16 + 7.4 * Math.max(0, ...lines.map((l) => sheetText(l, c).length))));
   const all = groups.flatMap((g) => g.cols);
   const wide = new Map(all.map((c) => [c.key, Math.ceil(need(c))]));
   const total = [...wide.values()].reduce((a, b) => a + b, 0);
@@ -59,7 +59,11 @@ const signed = (n: number) => `${n > 0 ? '+' : ''}${formatNumber(n)}`;
 export function BoqGroupedTable({ lines, summary, edit, onStatus, onCell, onExecution, note, under, maxHeight, units = true, split = false }: Props) {
   const money = lines.some((l) => l.rate !== undefined);
   const [room, setRoom] = useState(0);
-  const groups = useMemo(() => fit(groupsFor(split).map((g) => ({ ...g, cols: g.cols.filter((c) => money || c.kind !== 'money') })), lines, room), [split, money, lines, room]);
+  const reviewed = lines.some((l) => l.reviewText);
+  const groups = useMemo(() => fit(groupsFor(split).map((g) => ({
+    ...g,
+    cols: g.cols.filter((c) => money || c.kind !== 'money').flatMap((c): SheetCol[] => (reviewed && c.key === 'description' ? [c, { key: 'reviewText', label: 'Approval', width: 160, kind: 'text' }] : [c])),
+  })), lines, room), [split, money, lines, room, reviewed]);
 
   return (
     <View style={styles.gap} onLayout={(e) => setRoom(e.nativeEvent.layout.width)}>

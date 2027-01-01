@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { ApiError } from '../../shared/api/apiClient';
 import { formatNumber } from '../../shared/format';
 import { stockPlanApi } from '../stockPlan/stockPlanApi';
-import { approvalApi, type ApprovalAction, type ApprovalDetail, type PendingApproval } from './api/approvalApi';
+import { projectApi } from '../project/api/projectApi';
+import { approvalApi, type ApprovalLine, type ApprovalAction, type ApprovalDetail, type PendingApproval } from './api/approvalApi';
 import { decisionsFor, draftsFor, type LineDraft } from './components/RequisitionLineDecisions';
 
 const text = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
@@ -25,6 +26,16 @@ export function useDecision(item: Pick<PendingApproval, 'id'> | null, onDone: (p
     try {
       const d = await approvalApi.get(id);
       if (!live()) return;
+      // A BOQ waiting for a decision is answered line by line too, so its lines come with it.
+      if (d.status === 'pending' && d.details?.kind === 'boq_baseline' && d.projectId) {
+        const view = await projectApi.boqView(d.projectId, d.details.boqId ?? undefined).catch(() => null);
+        if (!live()) return;
+        const lines = view?.lines.map((l): ApprovalLine => ({
+          id: l.id, serialNo: l.serialNo, description: l.description, unit: l.unit, qtyRequested: l.quantity, qtyApproved: l.quantity, overBy: 0,
+          status: l.review?.status ?? null, rejectReason: l.review?.reason ?? null, approvedEarlier: l.review?.status === 'approved',
+        }));
+        if (lines) d.details = { ...d.details, lines };
+      }
       setDetail(d); setDrafts(draftsFor(d.details?.lines ?? []));
       if (d.status !== 'pending' || d.details?.kind !== 'requisition' || !d.details.requisitionId) return;
       // Store figures only help to decide: without them the request still opens.
@@ -50,10 +61,10 @@ export function useDecision(item: Pick<PendingApproval, 'id'> | null, onDone: (p
     } finally { setActing(''); }
   };
 
-  const asked = (detail?.details?.lines ?? []).filter((l) => l.status !== 'rejected');
+  const asked = (detail?.details?.lines ?? []).filter((l) => l.status !== 'rejected' && !l.approvedEarlier);
   const rejected = asked.filter((l) => drafts[l.id] && drafts[l.id]!.rejectReason !== null).length;
   // One button for the whole request until a line is rejected; then it says exactly what will be saved.
   const approveTitle = rejected ? (rejected === asked.length ? `Reject ${rejected}` : `Approve ${asked.length - rejected}, Reject ${rejected}`) : asked.length > 1 ? `Approve All ${asked.length} Lines` : 'Approve';
-  return { detail, drafts, setDraft: (lineId: string, d: LineDraft) => setDrafts((v) => ({ ...v, [lineId]: d })), plan, comment, setComment, asking, setAsking, problem, setProblem, acting, act, approveTitle };
+  return { detail, drafts, setDraft: (lineId: string, d: LineDraft) => { setProblem(''); setDrafts((v) => ({ ...v, [lineId]: d })); }, plan, comment, setComment, asking, setAsking, problem, setProblem, acting, act, approveTitle };
 }
 export type Decision = ReturnType<typeof useDecision>;

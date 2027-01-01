@@ -93,7 +93,7 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
       setRemarks(r.remarks ?? r.note ?? '');
       setExisting(r.attachments ?? []);
       const editableLines = r.status === 'open' ? r.lines.filter((l) => l.status === 'rejected') : r.lines;
-      const saved = rowsFromLines(r.status === 'open' ? editableLines.filter((l) => l.workOrderItemId && l.billable !== false) : editableLines);
+      const saved = rowsFromLines(editableLines);
       setMrRows(saved.length ? saved : [newMrGridRow()]);
     }).catch((e) => setLoadError(message(e)));
   }, [requisitionId]);
@@ -240,6 +240,15 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
         </Panel>
       ) : dateField}
 
+      {loaded?.status === 'open' ? (
+        <Panel testID="req-approved-already">
+          {loaded.lines.filter((l) => l.status !== 'rejected').map((l) => (
+            <Text key={l.id} style={styles.done}>{l.description}: {l.qtyApproved ?? l.qtyRequested} {l.unit}. Approved already.</Text>
+          ))}
+          <Text style={styles.text}>Only the rejected items are below. Change them and send again.</Text>
+        </Panel>
+      ) : null}
+
       <Text style={styles.section} accessibilityRole="header">3. Material</Text>
       {rows.length === 0 ? <EmptyState title="No BOQ items" body="Add extra material below, or ask the office to load the BOQ of this project." /> : null}
       <MrSpreadsheet items={rows} value={mrRows} onChange={(next) => { setMrRows(next); edited(); }} />
@@ -270,6 +279,7 @@ export function NewRequisitionScreen({ navigation, route }: Props) {
 }
 
 const styles = StyleSheet.create({
+  done: { fontSize: 14, color: colors.textMuted, opacity: 0.7 },
   flex: { flex: 1 },
   queued: { fontSize: 15, lineHeight: 22, color: colors.text },
   section: { fontSize: 17, lineHeight: 23, fontWeight: '600', color: colors.text },

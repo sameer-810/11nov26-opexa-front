@@ -16,7 +16,7 @@ export type RequisitionLine = {
   extraWorkItemId?: string | null; // extra material billed to the client through this approved extra-work item
   newMaterial?: boolean; // material added from a request, not yet verified by the purchaser
   status?: LineStatus | null;
-  rejectReason?: string | null;
+  rejectReason?: string | null; approvedEarlier?: boolean;
   attachments?: Attachment[];
   serialNo: string;
   description: string;

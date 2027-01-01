@@ -37,7 +37,7 @@ export function ApprovalBody({ item, x, canDecide: waiting, phone, onGoesUp, onO
       <Blockers items={detail?.blockers} testID="approval-blockers" />
       {waiting ? null : <View style={styles.row}><StatusChip label={status} tone={tone} /></View>}
       {d?.parent ? <Text style={styles.text} testID="approval-additional">More material for {d.parent.number}{d.additionalReason ? `. Why: ${d.additionalReason}` : ''}</Text> : null}
-      {d?.lines ? <RequisitionLineDecisions lines={d.lines} drafts={x.drafts} onChange={x.setDraft} plan={x.plan} readOnly={!waiting} /> : null}
+      {d?.lines ? <RequisitionLineDecisions lines={d.lines} drafts={x.drafts} onChange={x.setDraft} plan={x.plan} readOnly={!waiting} boq={d.kind === 'boq_baseline'} /> : null}
       {d && isBoqApproval(d.kind) && detail?.projectId ? <BoqOnApproval projectId={detail.projectId} d={d} /> : null}
       <ApprovalDetails d={d} onOpenLp={onOpenLp} />
       {waiting && (d?.lines?.length ?? 0) > 1 && !phone ? <Text style={styles.text}>Press Approve or Reject on one line, or use the button below for all lines together. A rejected line needs a reason.</Text> : null}

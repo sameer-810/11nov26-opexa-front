@@ -29,7 +29,8 @@ export function statusSentence(req: Requisition): { tone: Tone; text: string } {
   }
 }
 
-function lineNote(l: RequisitionLine): string | null {
+function lineNote(req: Requisition, l: RequisitionLine): string | null {
+  if (l.approvedEarlier && req.status !== 'open') return 'Approved already';
   if (l.status === 'rejected') return `Not approved${l.rejectReason ? `: ${l.rejectReason}` : ''}`;
   if (l.status === 'reduced') return `Approved ${formatNumber(l.qtyApproved ?? 0)} ${l.unit} (you asked ${formatNumber(l.qtyRequested)})`;
   if (l.newMaterial) return 'New material: the purchaser will check it';
@@ -42,9 +43,9 @@ export function SimpleRequestLines({ req }: { req: Requisition }) {
   return (
     <View style={styles.list} testID="simple-req-lines">
       {req.lines.map((l) => {
-        const note = lineNote(l);
+        const note = lineNote(req, l);
         return (
-          <View key={l.id} style={[styles.card, l.status === 'rejected' && styles.off]} testID={`simple-req-line-${l.serialNo}`}>
+          <View key={l.id} style={[styles.card, (l.status === 'rejected' || (l.approvedEarlier && req.status !== 'open')) && styles.off]} testID={`simple-req-line-${l.serialNo}`}>
             <Text style={styles.name}>{l.description}</Text>
             {note ? <Text style={[styles.note, l.status === 'rejected' && styles.bad]}>{note}</Text> : null}
             {l.status === 'rejected' ? null : (

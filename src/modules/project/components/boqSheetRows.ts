@@ -16,6 +16,7 @@ export function toSheetLine(l: BoqViewLine): BoqViewLine {
   const item = extra ? `Variation item, ${l.approvalStatus === 'approved' || l.approvalStatus === 'rejected' ? l.approvalStatus : 'pending approval'}` : '';
   return {
     ...l,
+    ...(l.review ? { reviewText: l.review.status === 'approved' ? 'Approved already' : `Rejected: ${l.review.reason}` } : {}),
     // A variation-only item has nothing under Tendering.
     ...(extra ? { quantity: 0, ...(l.amount === undefined ? {} : { amount: 0 }) } : {}),
     variationQty: l.pendingStatus ? l.pendingRevisedQty ?? null : l.netVariationQty || l.hasVariation ? l.revisedQty ?? null : null,
