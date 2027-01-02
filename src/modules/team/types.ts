@@ -9,6 +9,7 @@ export type DeletedUser = { deleted: boolean; id: string; replacementUserId?: st
 // The least a row needs for the Edit / Reset password / Delete actions (team list and project team alike).
 export type ActionTarget = { id: string; name: string; email: string; role: string };
 export type MemberUpdate = Partial<{ name: string; phone: string; role: Role; permissions: string[]; isActive: boolean; departmentId: string | null; subcontractorId: string | null; employee: { designation?: string; joiningDate?: string | null; address?: string; reportingManagerId?: string | null } }>;
+export type GpsPerson = { id: string; name: string; role: Role; gpsTracking: boolean };
 export type EmployeeDoc = { id: string; label: string | null; name: string; contentType: string; size: number; uploadedAt: string };
 
 // Phase 2 access: the projects and sites a person works on.

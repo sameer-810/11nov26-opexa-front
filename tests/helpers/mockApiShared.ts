@@ -10,6 +10,7 @@ export type Account = {
   permissions: string[];
   isActive: boolean;
   mustChangePassword: boolean;
+  gpsTracking?: boolean;
 };
 
 export const ALL = [

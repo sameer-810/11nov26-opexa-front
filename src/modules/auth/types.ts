@@ -11,6 +11,7 @@ export type User = {
   isActive: boolean;
   mustChangePassword: boolean;
   departmentId?: string | null;
+  gpsTracking?: boolean; // true = GPS attendance; false/absent = standard attendance, no GPS
   employee?: { designation: string; joiningDate: string | null; address: string; reportingManagerId: string | null };
   emailNotifications?: boolean;
   notificationSound?: boolean;

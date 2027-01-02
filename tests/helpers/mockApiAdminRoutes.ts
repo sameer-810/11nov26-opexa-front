@@ -49,6 +49,22 @@ export function adminRoutes(st: AdminState, path: string, method: string, body: 
     if (method === 'GET') return ok(withTotals(proj));
   }
   if (path.startsWith('/users')) {
+    // GPS switch: owner, admin and project manager (no team.manage needed), never on yourself.
+    const GPS_ROLES = ['owner', 'admin', 'project_manager'];
+    const gpsRow = (u: Account) => ({ id: u.id, name: u.name, role: u.role, gpsTracking: !!u.gpsTracking });
+    if (path === '/users/gps-tracking' && method === 'GET') {
+      if (!me || !GPS_ROLES.includes(me.role)) return fail(403, 'FORBIDDEN', 'You do not have access to this');
+      return ok([...users.values()].filter((u) => u.id !== me.id).map(gpsRow));
+    }
+    const g = path.match(/^\/users\/([^/]+)\/gps-tracking$/);
+    if (g && method === 'PUT') {
+      if (!me || !GPS_ROLES.includes(me.role)) return fail(403, 'GPS_FORBIDDEN', 'Only the owner, an administrator or a project manager can change GPS tracking');
+      const person = byId(g[1]);
+      if (!person) return fail(404, 'NOT_FOUND', 'User not found');
+      if (person.id === me.id) return fail(403, 'OWN_GPS', 'You cannot change your own GPS tracking');
+      person.gpsTracking = !!body.gpsTracking;
+      return ok(gpsRow(person));
+    }
     if (!perms(me).includes('team.manage')) return fail(403, 'FORBIDDEN', 'You do not have access to this');
     if (path === '/users/meta') return ok({ roles: ['purchaser', 'engineer', 'supervisor', 'accounts', 'staff'], roleDefaults: DEFAULTS, permissions: CATALOG });
     if (path === '/users' && method === 'GET') return ok([...users.values()].map(dto));

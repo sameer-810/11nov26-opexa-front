@@ -15,6 +15,7 @@ export type TeamMonth = { month: string; people: { user: { id: string; name: str
 export type Office = { office: { name: string; lat: number; lng: number; radiusM: number } | null; shiftHours: number };
 
 export const hm = (mins: number) => `${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, '0')}m`;
+export type RouteDay = { id: string; name: string; role: string | null; checkInAt: string; checkOutAt: string | null; status: 'pending' | 'ready' | 'failed'; pointCount: number | null };
 export const clock = (mins: number) => `${Math.floor(mins / 60)}:${String(mins % 60).padStart(2, '0')}`;
 // 18:30 -> 6:30 PM
 export const time12 = (t: string) => { const [h, m] = t.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };

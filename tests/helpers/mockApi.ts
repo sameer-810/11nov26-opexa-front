@@ -92,7 +92,7 @@ export function installMockApi() {
   const perms = (a: Account) => (a.role === 'owner' ? ALL : a.permissions);
   const dto = (a: Account) => ({
     id: a.id, name: a.name, email: a.email, phone: a.phone, role: a.role, organizationId: 'o1',
-    permissions: perms(a), isActive: a.isActive, mustChangePassword: a.mustChangePassword,
+    permissions: perms(a), isActive: a.isActive, mustChangePassword: a.mustChangePassword, gpsTracking: !!a.gpsTracking,
   });
   const owner = () => [...users.values()].find((u) => u.role === 'owner');
   const session = (email: string) => {

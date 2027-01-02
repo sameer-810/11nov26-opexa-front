@@ -58,3 +58,8 @@ export function partsFor(catalog: PermissionInfo[]): Part[] {
 const WIDE_ROLES: Role[] = ['project_manager', 'purchaser', 'accounts'];
 export const roleSeesAll = (role: string) => role === 'owner' || WIDE_ROLES.includes(role as Role);
 export const seesAll = (m: { role: string; permissions: string[] }) => roleSeesAll(m.role) || m.permissions.includes(SEES_ALL);
+
+// GPS attendance switch: only these roles may change it for someone else (the server enforces it too, and blocks your own).
+export const GPS_ROLES: string[] = ['owner', 'admin', 'project_manager'];
+export const canManageGps = (me: { id: string; role: string } | null | undefined, personId: string) => !!me && GPS_ROLES.includes(me.role) && me.id !== personId;
+export const GPS_OPTIONS = [{ value: 'gps', label: 'GPS Tracking Enabled' }, { value: 'standard', label: 'Standard Attendance — No GPS' }];

@@ -1,5 +1,5 @@
 import { api, apiBlob } from '../../../shared/api/apiClient';
-import type { AttendanceRecord, AttendanceReport, Calendar, Correction, CorrectionInput, Leave, LeaveType, Mine, Office, ReportFilters, TeamDay, TeamMonth, Today } from '../types';
+import type { AttendanceRecord, AttendanceReport, Calendar, Correction, CorrectionInput, Leave, LeaveType, Mine, Office, ReportFilters, RouteDay, TeamDay, TeamMonth, Today } from '../types';
 
 export type PunchInput = { place: 'project' | 'office'; projectId?: string | null; lat: number; lng: number; accuracy: number; mocked: boolean };
 
@@ -23,6 +23,11 @@ export const attendanceApi = {
   report: (f: ReportFilters) => api<AttendanceReport>(`/attendance/report${reportQs(f)}`),
   reportExcel: (f: ReportFilters) => apiBlob(`/attendance/report.xlsx${reportQs(f)}`),
   today: () => api<Today>('/attendance/today'),
+  gpsRoutes: (date: string) => api<RouteDay[]>(`/attendance/gps/routes?date=${date}`),
+  gpsRouteImage: (id: string) => apiBlob(`/attendance/gps/routes/${id}/image`),
+  gpsStart: (attendanceId: string) => api<{ id: string; open?: boolean; serverTime?: number; config?: { samplingIntervalSeconds: number } }>('/attendance/gps/sessions', { method: 'POST', body: { attendanceId } }),
+  gpsPoints: (sessionId: string, points: object[]) => api<{ accepted: number; duplicates: number; rejected: number; open: boolean }>(`/attendance/gps/sessions/${sessionId}/points`, { method: 'POST', body: { points } }),
+  gpsComplete: (sessionId: string) => api<{ id: string }>(`/attendance/gps/sessions/${sessionId}/complete`, { method: 'POST' }),
   checkIn: (p: PunchInput, selfie: Parameters<typeof form>[1]) => api<AttendanceRecord>('/attendance/check-in', { method: 'POST', body: form(p, selfie) }),
   checkOut: (p: PunchInput, selfie: Parameters<typeof form>[1]) => api<AttendanceRecord>('/attendance/check-out', { method: 'POST', body: form(p, selfie) }),
   mine: (month?: string) => api<Mine>(`/attendance/mine${month ? `?month=${month}` : ''}`),

@@ -19,6 +19,7 @@ import { colors, radius } from '../../../shared/designSystem';
 import { attendanceApi } from '../api/attendanceApi';
 import { CaptureError, currentPosition, followPosition, metresBetween, metresFrom, takeSelfie } from '../capture';
 import { MapPick } from '../../../shared/geo/MapPick';
+import { gpsCheckedIn, gpsCheckedOut, gpsCheckingOut } from '../gps/tracker';
 import { CorrectionDialog } from '../components/CorrectionDialog';
 import { askedByPerson, clock, dayName, FLAG_LABEL, hm, monthName, placeName, time12, type AttendanceRecord, type Correction, type Mine, type Place, type Today } from '../types';
 
@@ -98,8 +99,12 @@ export function AttendanceScreen({ navigation }: Props) {
       const r = await attendanceApi.checkIn(input, photo);
       setSelfie(null);
       setMessage(`Checked in at ${r.checkIn.time}${r.project ? ` at ${r.project.name}` : ''}.`);
+      if (user) void gpsCheckedIn(user, r.id, pos); // does nothing unless GPS tracking is on for this person
     } else {
+      const openId = today!.open!.id;
+      void gpsCheckingOut(openId, pos);
       const r = await attendanceApi.checkOut(input, null);
+      void gpsCheckedOut(openId);
       setMessage(`Checked out at ${r.checkOut?.time}. Worked ${hm(r.workedMinutes)}.`);
     }
     await load();

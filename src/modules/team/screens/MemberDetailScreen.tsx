@@ -14,7 +14,7 @@ import { ErrorState } from '../../../shared/ui/ErrorState';
 import { FormGrid, Lines, Panel, Split, useWide, WideField } from '../../../shared/ui/page';
 import { colors } from '../../../shared/designSystem';
 import { teamApi } from '../api/teamApi';
-import { keysOf, partsFor, seesAll } from '../access';
+import { canManageGps, GPS_OPTIONS, keysOf, partsFor, seesAll } from '../access';
 import { DateBox } from '../components/DateBox';
 import { PermissionEditor } from '../components/PermissionEditor';
 import { NewPasswordDialog, ResetPasswordDialog } from '../components/UserActionDialogs';
@@ -27,6 +27,7 @@ import type { Role } from '../../auth/types';
 import { DepartmentPicker } from '../../department/DepartmentPicker';
 import { ProjectAssignments } from '../components/ProjectAssignments';
 import { can, PERMS } from '../../../shared/permissions';
+import { ChoiceChips } from '../../../shared/ui/ChoiceChips';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'MemberDetail'>;
 
@@ -50,7 +51,8 @@ export function MemberDetailScreen({ navigation, route }: Props) {
   const [password, setPassword] = useState<'' | 'new' | 'reset'>(tempPassword ? 'new' : '');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState<'' | 'save' | 'access' | 'active'>('');
+  const [busy, setBusy] = useState<'' | 'save' | 'access' | 'active' | 'gps'>('');
+  const [gps, setGps] = useState<boolean | null>(null); // unsaved GPS choice; null = nothing picked
   const [stopping, setStopping] = useState(false);
   const [docs, setDocs] = useState<EmployeeDoc[]>([]);
   const [docLabel, setDocLabel] = useState('');
@@ -70,7 +72,7 @@ export function MemberDetailScreen({ navigation, route }: Props) {
   }, [id]);
   useEffect(() => { void load(); }, [load]);
 
-  const run = async (kind: 'save' | 'access' | 'active', body: MemberUpdate, done: string) => {
+  const run = async (kind: 'save' | 'access' | 'active' | 'gps', body: MemberUpdate, done: string) => {
     setError('');
     setMessage('');
     setBusy(kind);
@@ -93,6 +95,9 @@ export function MemberDetailScreen({ navigation, route }: Props) {
   const isOwner = member.role === 'owner';
   const other = !isOwner && member.id !== me?.id;
   const canManage = can(me, PERMS.TEAM_MANAGE);
+  const canSetGps = canManageGps(me, member.id);
+  const gpsMode = (gps ?? !!member.gpsTracking) ? 'gps' : 'standard';
+  const gpsChanged = gps !== null && gps !== !!member.gpsTracking;
   const was = formOf(member);
   const changed = (Object.keys(form) as (keyof Form)[]).some((k) => form[k] !== was[k]);
   const set = <K extends keyof Form>(k: K) => (v: Form[K]) => setForm({ ...form, [k]: v });
@@ -107,6 +112,21 @@ export function MemberDetailScreen({ navigation, route }: Props) {
     if (form.departmentId !== was.departmentId) body.departmentId = form.departmentId;
     if (EMPLOYEE.some((k) => form[k] !== was[k])) body.employee = { designation: form.designation.trim(), joiningDate: form.joiningDate.trim() || null, address: form.address.trim(), reportingManagerId: form.reportingManagerId || null };
     return run('save', body, 'Changes saved');
+  };
+  // Separate endpoint: PUT /users/:id/gps-tracking with only { gpsTracking }.
+  const saveGps = async () => {
+    if (gps === null) return;
+    setError(''); setMessage(''); setBusy('gps');
+    try {
+      const saved = await teamApi.setGps(id, gps);
+      setMember({ ...member, gpsTracking: saved.gpsTracking });
+      setGps(null);
+      setMessage('GPS setting saved');
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Something went wrong');
+    } finally {
+      setBusy('');
+    }
   };
   const saveAccess = async () => { if (access && await run('access', { permissions: access }, 'Access saved')) setAccess(null); };
   const uploadDoc = async () => {
@@ -158,7 +178,10 @@ export function MemberDetailScreen({ navigation, route }: Props) {
           <TextField label="Job Title" value={form.designation} onChangeText={set('designation')} placeholder={ROLE_LABEL[form.role]} editable={canManage} testID="emp-designation" />
           <DepartmentPicker value={form.departmentId} onChange={set('departmentId')} testID="member-department" />
           <WideField><TextField label="Address" value={form.address} onChangeText={set('address')} editable={canManage} testID="emp-address" /></WideField>
+          {canSetGps ? <WideField><ChoiceChips label="GPS Tracking" value={gpsMode} onChange={(v) => setGps(v === 'gps')} options={GPS_OPTIONS} testID="emp-gps" /></WideField>
+            : <WideField><TextField label="GPS Tracking" value={GPS_OPTIONS.find((o) => o.value === gpsMode)?.label ?? ''} editable={false} testID="emp-gps-readonly" /></WideField>}
         </FormGrid>
+        {canSetGps ? <Button title="Save GPS Setting" variant="outline" onPress={() => void saveGps()} loading={busy === 'gps'} disabled={!gpsChanged} style={styles.tall} testID="save-gps" /> : null}
         {form.role !== was.role ? <Text style={styles.muted} testID="role-note">After saving, this person gets the usual rights of a {ROLE_LABEL[form.role]}. You can then change them with Change Access.</Text> : null}
       </Panel>
       <Panel title="What This Person Can Do" testID="member-access">

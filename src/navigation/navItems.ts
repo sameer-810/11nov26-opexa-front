@@ -4,6 +4,7 @@ import type { IconName } from '../shared/ui/Icon';
 import type { RootStackParamList } from './types';
 import { canSeeActivityLog } from '../modules/activity/activityApi';
 import { HUBS, hubTabs, type HubKey } from './hubs';
+import { GPS_ROLES } from '../modules/team/access';
 
 // `id` names a grouped entry (testID nav-<id>); `to` is where it opens when that depends on what the person may see.
 export type NavItem = { route: keyof RootStackParamList; label: string; icon: IconName; show: (u: User | null, org?: Organization | null) => boolean; also?: (keyof RootStackParamList)[]; id?: string; to?: (u: User | null, org?: Organization | null) => keyof RootStackParamList };
@@ -45,6 +46,8 @@ export const NAV_ITEMS: NavItem[] = [
   { route: 'Overview', label: 'Analytics', icon: 'chart', show: (u) => can(u, PERMS.PROJECT_MANAGE) && can(u, PERMS.COMMERCIAL_VIEW) },
   { route: 'ActivityLog', label: 'Activity log', icon: 'shield', show: canSeeActivityLog },
   { route: 'Team', label: 'Team', icon: 'users', show: (u) => can(u, PERMS.TEAM_MANAGE) || can(u, PERMS.TEAM_VIEW), also: ['AddMember', 'MemberDetail'] },
+  { route: 'GpsTracking', label: 'GPS tracking', icon: 'users', show: (u) => !!u && GPS_ROLES.includes(u.role) },
+  { route: 'RouteHistory', label: 'Route history', icon: 'users', show: (u) => !!u && GPS_ROLES.includes(u.role) },
   { route: 'Units', label: 'Unit management', icon: 'layers', show: always },
   { route: 'Settings', label: 'Settings', icon: 'sliders', show: (u) => can(u, PERMS.SETTINGS_MANAGE) },
 ];

@@ -15,6 +15,7 @@ import { linking } from './linking';
 import { nextProject } from './projectNav';
 import { BRAND } from '../shared/brand';
 import { preloadScreens } from './lazyScreen';
+import { GpsBanner } from '../modules/attendance/gps/GpsBanner';
 
 // Waits until the saved session has been checked before reading the URL,
 // so links like /app open the right screen after a page reload.
@@ -68,6 +69,7 @@ export function AppNavigator() {
       key={navMode(isSignedIn, user?.mustChangePassword)}
       linking={linking} documentTitle={{ formatter: (options) => options?.title ?? BRAND.product }}>
       {isSignedIn ? <OfflineSync /> : null}
+      {isSignedIn && user && !user.mustChangePassword ? <GpsBanner userId={user.id} /> : null}
       {isSignedIn && !user?.mustChangePassword ? <NotificationAlert onOpen={go} /> : null}
       {shell ? (
         <WebShell route={route} tab={tab} projectId={projectId} go={(name, params) => (navigationRef.navigate as (n: string, p?: object) => void)(name, params)}>

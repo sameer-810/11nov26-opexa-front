@@ -27,6 +27,7 @@ export const linking: LinkingOptions<RootStackParamList> = {
       ProjectTools: 'app/projects/:projectId/tools',
       Settings: 'app/settings',
       Units: 'app/settings/units',
+  RouteHistory: 'app/attendance/routes',
       Clients: 'app/clients',
       ClientForm: 'app/clients/edit',
       Responsible: 'app/settings/responsible',

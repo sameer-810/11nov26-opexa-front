@@ -16,12 +16,15 @@ import { RedirectToSignIn } from './RedirectToSignIn';
 import { canPaySuppliers, canSeePayables } from '../modules/supplierPayment/supplierPaymentApi';
 import { pageTitle } from '../shared/brand';
 import { hasPayroll } from '../shared/permissions';
+import { GPS_ROLES } from '../modules/team/access';
 import { lazyScreen } from './lazyScreen';
 
 // Everything but the first screens is fetched when opened (see lazyScreen).
 const TeamScreen = lazyScreen(() => import('../modules/team/screens/TeamScreen'), 'TeamScreen');
 const AddMemberScreen = lazyScreen(() => import('../modules/team/screens/AddMemberScreen'), 'AddMemberScreen');
 const MemberDetailScreen = lazyScreen(() => import('../modules/team/screens/MemberDetailScreen'), 'MemberDetailScreen');
+const GpsTrackingScreen = lazyScreen(() => import('../modules/team/screens/GpsTrackingScreen'), 'GpsTrackingScreen');
+const RouteHistoryScreen = lazyScreen(() => import('../modules/attendance/screens/RouteHistoryScreen'), 'RouteHistoryScreen');
 const ProjectsScreen = lazyScreen(() => import('../modules/project/screens/ProjectsScreen'), 'ProjectsScreen');
 const ProjectFormScreen = lazyScreen(() => import('../modules/project/screens/ProjectFormScreen'), 'ProjectFormScreen');
 const ProjectDetailScreen = lazyScreen(() => import('../modules/project/screens/ProjectDetailScreen'), 'ProjectDetailScreen');
@@ -170,6 +173,8 @@ export function RootNavigator({ showLanding = Platform.OS === 'web', transparent
         {(manageTeam || can(user, PERMS.TEAM_VIEW)) && <Stack.Screen name="Team" component={TeamScreen} options={{ title: pageTitle('Team') }} />}
         {manageTeam && <Stack.Screen name="AddMember" component={AddMemberScreen} options={{ title: pageTitle('Add member') }} />}
         {manageTeam && <Stack.Screen name="MemberDetail" component={MemberDetailScreen} options={{ title: pageTitle('Team member') }} />}
+        {GPS_ROLES.includes(user?.role ?? '') && <Stack.Screen name="RouteHistory" component={RouteHistoryScreen} options={{ title: pageTitle('Route history') }} />}
+          {GPS_ROLES.includes(user?.role ?? '') && <Stack.Screen name="GpsTracking" component={GpsTrackingScreen} options={{ title: pageTitle('GPS tracking') }} />}
         <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} options={{ title: pageTitle('Change password') }} />
         <Stack.Screen name="Projects" component={ProjectsScreen} options={{ title: pageTitle('Projects') }} />
         {manageProjects && <Stack.Screen name="NewProject" component={ProjectFormScreen} options={{ title: pageTitle('New project') }} />}

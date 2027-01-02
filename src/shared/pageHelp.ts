@@ -109,6 +109,7 @@ const HELP: Record<string, string | [all: string, one: string]> = {
   QuoteForm: 'Make a price list for the client. If the client agrees, this list becomes the BOQ.',
   Tally: 'Make a file of bills and payments for the accountant to put in Tally.',
   Team: 'Everyone who uses the app. Press the pencil to edit, the key for a new password, the bin to delete.',
+  GpsTracking: 'Choose whether each person’s attendance records their GPS location. You cannot change your own.',
   AddMember: 'Add a new person and choose what they can do. They sign in with this email.',
   MemberDetail: 'Details, projects and papers of this person.',
   Attendance: 'Check in when you reach the site, and check out when you leave.',

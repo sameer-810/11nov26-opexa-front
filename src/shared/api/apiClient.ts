@@ -163,7 +163,8 @@ function fetchShared<T>(path: string, options: Options): Promise<T> {
 
 export async function api<T>(path: string, options: Options = {}): Promise<T> {
   // Signing in and confirming the session change no records, so the saved copies stay usable after them.
-  if ((options.method ?? 'GET') !== 'GET') { if (path.startsWith('/auth/')) clearApiMemory(); else noteWrite(); return load<T>(path, options); }
+  // Location points are sent every minute and change nothing a screen shows, so they leave the saved copies alone.
+  if ((options.method ?? 'GET') !== 'GET') { if (path.startsWith('/auth/')) clearApiMemory(); else if (!path.startsWith('/attendance/gps/')) noteWrite(); return load<T>(path, options); }
   const asked = mode;
   if (asked === 'saved') return savedCopy<T>(path);
   const hit = recent.get(path);

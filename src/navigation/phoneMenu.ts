@@ -3,6 +3,7 @@ import { canSeePayables } from '../modules/supplierPayment/supplierPaymentApi';
 import { can, canSeeCosting, canSeeReceivables, hasPayroll, PERMS } from '../shared/permissions';
 import type { IconName } from '../shared/ui/Icon';
 import type { RootStackParamList } from './types';
+import { GPS_ROLES } from '../modules/team/access';
 
 export type PhoneMenuItem = { id: string; label: string; icon: IconName; route: keyof RootStackParamList; params?: object };
 
@@ -37,6 +38,8 @@ export function phoneMenu(u: User | null, org?: Organization | null): PhoneMenuI
     payroll && self && { id: 'payslips', label: 'My payslips', icon: 'rupee', route: 'Payslips' },
     can(u, PERMS.ATTENDANCE_VIEW) && { id: 'team-attendance', label: 'Team attendance', icon: 'users', route: 'TeamAttendance' },
     (can(u, PERMS.TEAM_MANAGE) || can(u, PERMS.TEAM_VIEW)) && { id: 'team', label: 'Team', icon: 'users', route: 'Team' },
+    !!u && GPS_ROLES.includes(u.role) && { id: 'gps-tracking', label: 'GPS tracking', icon: 'users', route: 'GpsTracking' },
+    !!u && GPS_ROLES.includes(u.role) && { id: 'route-history', label: 'Route history', icon: 'users', route: 'RouteHistory' },
     { id: 'password', label: 'Change password', icon: 'lock', route: 'ChangePassword' },
   ];
   return items.filter(Boolean) as PhoneMenuItem[];
